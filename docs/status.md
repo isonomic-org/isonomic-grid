@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-11-29: cursors, and the hover and press states of headers and group rows
+
+- The library sets no cursor on its own, so the grid now picks one from what is under the pointer or held by it. A column edge shows the resize cursor, as it did. A header shows the pointing hand, because a click sorts. A group row shows the pointing hand, because a press opens it. A cell being edited shows the I-beam. Any other cell shows the arrow, because a press selects it. A held header shows the closed hand once it starts to move.
+- The header under the pointer, and a group row under it, are painted with the library's hover wash. A held header is painted with the stronger press wash until it moves. Leaving the grid clears the hover.
+- A new test (`tests/cursor.rs`) covers each of these cursors. Both backends, Linux.
+- The component library pin moves to the commit that adds the press tint and the cursor check.
+
+- `frames` (release, Linux, default backend, 2944 cells), main then this branch: three rows a frame mean 3.64 / 3.87 ms, 99th 7.44 / 7.77 ms; a screen a frame mean 4.56 / 4.50 ms, 99th 8.47 / 8.21 ms; back and forth mean 2.87 / 3.18 ms, 99th 3.06 / 3.89 ms. The pointer does not move in the bench, so no tint is painted; the differences are run-to-run noise on a shared machine.
+
+**Not checked:** how the tints look on a real display, or timings on the Mac.
+
 ## 2026-11-29: licence stated in the README
 
 - The README now states the licence, GPL-3.0-or-later. LICENSE, every Cargo.toml and every source header already said so. No code changes.

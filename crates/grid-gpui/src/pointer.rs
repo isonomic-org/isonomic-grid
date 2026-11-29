@@ -7,11 +7,11 @@
 use grid_interact::Cell;
 use grid_layout::{Hit, Viewport};
 use ui::{
-    Context, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, ScrollEvent, TextRun,
-    Window, point, px,
+    App, Context, CursorStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point,
+    ScrollEvent, TextRun, Window, point, px,
 };
 
-use crate::element::PADDING_REMS;
+use crate::element::{PADDING_REMS, Tint};
 use crate::view::GridView;
 
 /// How close to a column's right edge, in rems, a press in the header
@@ -67,10 +67,18 @@ impl GridView {
         }
         match self.drag {
             None => {
-                // Nothing is being dragged: show whether an edge could be.
+                // Nothing is being dragged: show whether an edge could be,
+                // and what else is under the pointer.
                 let over = self.edge_at(event.position, window).is_some();
-                if over != self.over_edge {
+                let hovered = self.hit(event.position);
+                let group = match hovered {
+                    Hit::Cell { row, .. } => self.state.update(cx, |state, _| state.is_group(row)),
+                    _ => false,
+                };
+                if over != self.over_edge || hovered != self.hovered || group != self.over_group {
                     self.over_edge = over;
+                    self.hovered = hovered;
+                    self.over_group = group;
                     cx.notify();
                 }
             }
@@ -146,6 +154,67 @@ impl GridView {
         });
         // The change redraws the grid, and drawing it takes the next step.
         self.autoscroll = moved;
+    }
+
+    /// The pointer left the grid: nothing in it is hovered.
+    pub(crate) fn leave(&mut self, cx: &mut Context<Self>) {
+        if self.drag.is_none() && (self.over_edge || self.hovered != Hit::Outside) {
+            self.over_edge = false;
+            self.over_group = false;
+            self.hovered = Hit::Outside;
+            cx.notify();
+        }
+    }
+
+    /// The cursor over the grid. A column edge resizes, a held column
+    /// moves with the closed hand, a header sorts and a group row opens
+    /// with the pointing hand, a cell being edited takes text, and any
+    /// other cell selects with the arrow.
+    pub fn pointer_cursor(&self, cx: &App) -> CursorStyle {
+        match self.drag {
+            Some(Drag::Resize { .. }) => return CursorStyle::ResizeColumn,
+            Some(Drag::Column { moved: true, .. }) => return CursorStyle::ClosedHand,
+            Some(Drag::Column { .. }) => return CursorStyle::PointingHand,
+            Some(Drag::Select { .. }) => return CursorStyle::Arrow,
+            None => {}
+        }
+        if self.over_edge {
+            return CursorStyle::ResizeColumn;
+        }
+        match self.hovered {
+            Hit::Header { .. } => CursorStyle::PointingHand,
+            Hit::Cell { .. } if self.over_group => CursorStyle::PointingHand,
+            Hit::Cell { row, column }
+                if self
+                    .state
+                    .read(cx)
+                    .editing()
+                    .is_some_and(|edit| edit.cell == Cell { row, column }) =>
+            {
+                CursorStyle::IBeam
+            }
+            _ => CursorStyle::Arrow,
+        }
+    }
+
+    /// What the header and group rows tint: the header under the pointer
+    /// or held by it, and the group row under the pointer.
+    pub(crate) fn tint(&self) -> Tint {
+        if let Some(Drag::Column { column, moved, .. }) = self.drag {
+            // A held header reads pressed until it moves; then it rides
+            // along with the pointer, still tinted.
+            return Tint { header: Some(column), pressed: !moved, group: None };
+        }
+        if self.drag.is_some() || self.over_edge {
+            return Tint::default();
+        }
+        match self.hovered {
+            Hit::Header { column } => Tint { header: Some(column), ..Tint::default() },
+            Hit::Cell { row, .. } if self.over_group => {
+                Tint { group: Some(row), ..Tint::default() }
+            }
+            _ => Tint::default(),
+        }
     }
 
     pub(crate) fn mouse_up(&mut self, cx: &mut Context<Self>) {

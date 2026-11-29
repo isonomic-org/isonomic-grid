@@ -3665,7 +3665,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui?rev=9e4668082f45f6784e0d7c8a6b7c3770a8cfac24#9e4668082f45f6784e0d7c8a6b7c3770a8cfac24"
+source = "git+https://github.com/isonomic-org/isonomic-ui?rev=60d38669c466ad70391013f1c4eb1f81ba008536#60d38669c466ad70391013f1c4eb1f81ba008536"
 dependencies = [
  "gpui-fast",
  "gpui-fast-platform",
@@ -3682,7 +3682,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-assets"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui?rev=9e4668082f45f6784e0d7c8a6b7c3770a8cfac24#9e4668082f45f6784e0d7c8a6b7c3770a8cfac24"
+source = "git+https://github.com/isonomic-org/isonomic-ui?rev=60d38669c466ad70391013f1c4eb1f81ba008536#60d38669c466ad70391013f1c4eb1f81ba008536"
 dependencies = [
  "anyhow",
  "gpui-fast",
@@ -3697,7 +3697,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-base"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui?rev=9e4668082f45f6784e0d7c8a6b7c3770a8cfac24#9e4668082f45f6784e0d7c8a6b7c3770a8cfac24"
+source = "git+https://github.com/isonomic-org/isonomic-ui?rev=60d38669c466ad70391013f1c4eb1f81ba008536#60d38669c466ad70391013f1c4eb1f81ba008536"
 dependencies = [
  "aho-corasick",
  "anyhow",
@@ -3739,7 +3739,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-component"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui?rev=9e4668082f45f6784e0d7c8a6b7c3770a8cfac24#9e4668082f45f6784e0d7c8a6b7c3770a8cfac24"
+source = "git+https://github.com/isonomic-org/isonomic-ui?rev=60d38669c466ad70391013f1c4eb1f81ba008536#60d38669c466ad70391013f1c4eb1f81ba008536"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3786,7 +3786,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-macros"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui?rev=9e4668082f45f6784e0d7c8a6b7c3770a8cfac24#9e4668082f45f6784e0d7c8a6b7c3770a8cfac24"
+source = "git+https://github.com/isonomic-org/isonomic-ui?rev=60d38669c466ad70391013f1c4eb1f81ba008536#60d38669c466ad70391013f1c4eb1f81ba008536"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",

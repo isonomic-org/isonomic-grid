@@ -8,12 +8,12 @@ use grid_interact::{LineEdit, Move};
 use grid_layout::Hit;
 use ui::base::Scrollbar;
 use ui::base::input::InputState;
-use ui::component::ActiveTheme as _;
 use ui::component::menu::ContextMenuExt as _;
+use ui::component::{ActiveTheme as _, press_fills};
 use ui::{
     App, Bounds, ClipboardItem, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, Pixels, Point, Render, Styled as _, Subscription,
-    Window, div, point, px, size,
+    IntoElement, MouseButton, ParentElement as _, Pixels, Point, Render,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, point, px, size,
 };
 
 use crate::actions::*;
@@ -37,8 +37,11 @@ pub struct GridView {
     /// whether the bar is open.
     pub(crate) search_input: Option<Entity<InputState>>,
     pub(crate) searching: bool,
-    /// Whether the pointer is over a column edge it could drag.
+    /// Whether the pointer is over a column edge it could drag, and
+    /// what else it rests on.
     pub(crate) over_edge: bool,
+    pub(crate) hovered: Hit,
+    pub(crate) over_group: bool,
     scroll: GridScrollHandle,
     _observe: Subscription,
 }
@@ -56,6 +59,8 @@ impl GridView {
             search_input: None,
             searching: false,
             over_edge: false,
+            hovered: Hit::Outside,
+            over_group: false,
             scroll: GridScrollHandle::default(),
             _observe: observe,
         }
@@ -214,6 +219,8 @@ impl Render for GridView {
                 window.request_animation_frame();
             }
         }
+        // Headers and group rows take the library's hover and press wash.
+        let (hover, pressed) = press_fills(cx.theme().background, cx);
         let theme = cx.theme();
         let colors = Colors {
             background: theme.background,
@@ -223,6 +230,8 @@ impl Render for GridView {
             selection: theme.selection,
             caret: theme.caret,
             error: theme.danger,
+            hover,
+            pressed,
         };
         let element = GridElement {
             view: cx.entity(),
@@ -230,7 +239,8 @@ impl Render for GridView {
             state: self.state.clone(),
             frame: self.frame.clone(),
             scroll: self.scroll.clone(),
-            resizing: self.over_edge || matches!(self.drag, Some(Drag::Resize { .. })),
+            cursor: self.pointer_cursor(cx),
+            tint: self.tint(),
             colors,
         };
         let header = px(self.frame.borrow().layout.as_ref().map_or(0.0, |layout| layout.header));
@@ -238,6 +248,11 @@ impl Render for GridView {
         let bar = Scrollbar::track_width(cx);
         let grid = div()
             .id("isonomic-grid")
+            .on_hover(cx.listener(|this, over: &bool, _, cx| {
+                if !*over {
+                    this.leave(cx);
+                }
+            }))
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .relative()

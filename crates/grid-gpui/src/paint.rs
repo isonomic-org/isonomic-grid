@@ -42,6 +42,11 @@ pub(crate) fn paint_band(
         if cell.selected {
             window.paint_quad(fill(cell.bounds, brush.colors.selection));
         }
+        match cell.tint {
+            1 => window.paint_quad(fill(cell.bounds, brush.colors.hover)),
+            2 => window.paint_quad(fill(cell.bounds, brush.colors.pressed)),
+            _ => {}
+        }
     }
     // Where the text of a cell being edited was put, and its line.
     let mut edited = None;
