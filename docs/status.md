@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-11-29: the component library at its current main
+
+- `crates/ui` now pins the component library at `51d6a592`, its main on 29 November, in place of `834fc6a5`. The faster backend's packages stay at 0.1.14, the version the library's own lock file holds at that revision. No code in this repository had to change.
+- Checked on Linux (four cores, a virtual machine): format, lint and the 53 tests pass on the default backend and on the faster one, and `cargo xtask deps` and `cargo xtask sizes` pass. The screenshot example's three frames (`docs/images/grid.png`, `grid-grouped.png`, `grid-pinned.png`) are identical to the pixel with the old ones.
+
+**Not checked yet:** this revision on the Intel Mac, and timings at it. Whether the library's newer code closes any of the requests in `docs/requests.md` is being checked one request at a time.
+
 ## 2026-11-26: measured on the Intel Mac; scrolling is inside the frame budget
 
 macOS 15.7 on a 2.6 GHz six-core Intel laptop, release build.
