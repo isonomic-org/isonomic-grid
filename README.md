@@ -67,3 +67,9 @@ cargo xtask sizes     # every file under 20 KB
 ```
 
 The specification is in `docs/spec.md`. Working rules are in `CLAUDE.md`. Current state is in `docs/status.md`.
+
+## Licence
+
+Copyright 2026 Anud Inc. Isonomic Grid is free software, licensed under the GNU General
+Public License, version 3 or (at your option) any later version (`GPL-3.0-or-later`).
+See [LICENSE](LICENSE).

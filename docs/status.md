@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-11-29: licence stated in the README
+
+- The README now states the licence, GPL-3.0-or-later. LICENSE, every Cargo.toml and every source header already said so. No code changes.
+
 ## 2026-11-29: the scrollbars take their width from the theme
 
 - `crates/ui` now pins the component library at `9e466808`, its main later on 29 November. The faster backend's packages stay at 0.1.14, as in the library's own lock file.
