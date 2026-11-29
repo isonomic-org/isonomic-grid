@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-11-29: the scrollbars take their width from the theme
+
+- `crates/ui` now pins the component library at `9e466808`, its main later on 29 November. The faster backend's packages stay at 0.1.14, as in the library's own lock file.
+- The band the scrollbars sit in is as wide as the track the theme gives (`Scrollbar::track_width`, public since that revision) instead of the library's built-in default, so a theme with wider or narrower bars no longer leaves the cells under or short of them.
+- G3 is closed and removed from `docs/requests.md`: the layout viewport the grid gives the scrollbars was already documented (`viewport_from_layout`), and the track width is now public.
+- The component library also gained underlines and strikes on text ranges at this revision; the grid does not use them yet.
+- Checked on Linux (four cores, a virtual machine): format, lint and the 53 tests pass on the default backend and on the faster one, and `cargo xtask deps` and `cargo xtask sizes` pass. With the default theme the track width is the same as before, so nothing drawn moves; no frame timings were taken, as the paint path is unchanged.
+
+**Not checked yet:** this revision on the Intel Mac.
+
 ## 2026-11-29: requests checked against the component library
 
 - G2 (measuring text without drawing it) is closed: the window's text system shapes a line from an event handler, which is how a double click on a column's edge already fits the column (`fit_column` in `pointer.rs`). No frame is waited for. The request is removed from `docs/requests.md`.
