@@ -12,10 +12,6 @@ What Isonomic Grid needs from repositories it does not own. Each is written to b
 
 **Shared with** Isonomic Editor's request R5.
 
-### G3. The scrollbar's hit area over a custom viewport
-
-**Need.** The standard scrollbars sit over the grid, which keeps its own scroll state and paints its own cells. They work. Two things would make it cleaner: a documented way to give the scrollbar a viewport that excludes a header band (the grid positions an absolutely placed box for this today), and a way to learn the track width the theme gives, which is currently `#[doc(hidden)]`.
-
 ## To the SDK
 
 ### G4. Reserve a `grid` module in the app crate

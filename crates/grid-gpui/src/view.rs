@@ -245,7 +245,7 @@ impl Render for GridView {
         };
         let header = px(self.frame.borrow().layout.as_ref().map_or(0.0, |layout| layout.header));
         let view = cx.entity();
-        let bar = Scrollbar::width();
+        let bar = Scrollbar::track_width(cx);
         let grid = div()
             .id("isonomic-grid")
             .on_hover(cx.listener(|this, over: &bool, _, cx| {

@@ -9,7 +9,23 @@ Newest first.
 - A new test (`tests/cursor.rs`) covers each of these cursors. Both backends, Linux.
 - The component library pin moves to the commit that adds the press tint and the cursor check.
 
-**Not checked:** how the tints look on a real display, or frame time. One rectangle is painted per hovered cell, so `frames` should not move.
+- `frames` (release, Linux, default backend, 2944 cells), main then this branch: three rows a frame mean 3.64 / 3.87 ms, 99th 7.44 / 7.77 ms; a screen a frame mean 4.56 / 4.50 ms, 99th 8.47 / 8.21 ms; back and forth mean 2.87 / 3.18 ms, 99th 3.06 / 3.89 ms. The pointer does not move in the bench, so no tint is painted; the differences are run-to-run noise on a shared machine.
+
+**Not checked:** how the tints look on a real display, or timings on the Mac.
+
+## 2026-11-29: licence stated in the README
+
+- The README now states the licence, GPL-3.0-or-later. LICENSE, every Cargo.toml and every source header already said so. No code changes.
+
+## 2026-11-29: the scrollbars take their width from the theme
+
+- `crates/ui` now pins the component library at `9e466808`, its main later on 29 November. The faster backend's packages stay at 0.1.14, as in the library's own lock file.
+- The band the scrollbars sit in is as wide as the track the theme gives (`Scrollbar::track_width`, public since that revision) instead of the library's built-in default, so a theme with wider or narrower bars no longer leaves the cells under or short of them.
+- G3 is closed and removed from `docs/requests.md`: the layout viewport the grid gives the scrollbars was already documented (`viewport_from_layout`), and the track width is now public.
+- The component library also gained underlines and strikes on text ranges at this revision; the grid does not use them yet.
+- Checked on Linux (four cores, a virtual machine): format, lint and the 53 tests pass on the default backend and on the faster one, and `cargo xtask deps` and `cargo xtask sizes` pass. With the default theme the track width is the same as before, so nothing drawn moves; no frame timings were taken, as the paint path is unchanged.
+
+**Not checked yet:** this revision on the Intel Mac.
 
 ## 2026-11-29: requests checked against the component library
 
