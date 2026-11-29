@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-11-29: requests checked against the component library
+
+- G2 (measuring text without drawing it) is closed: the window's text system shapes a line from an event handler, which is how a double click on a column's edge already fits the column (`fit_column` in `pointer.rs`). No frame is waited for. The request is removed from `docs/requests.md`.
+- G4 is filed as isonomic-org/isonomic-sdk#72.
+- G1 and G3 are being worked on in the component library. For G3, the scrollbar's layout viewport is already documented there (`viewport_from_layout`); the themed track width is the part still to make public.
+
+No code changed.
+
 ## 2026-11-29: the component library at its current main
 
 - `crates/ui` now pins the component library at `51d6a592`, its main on 29 November, in place of `834fc6a5`. The faster backend's packages stay at 0.1.14, the version the library's own lock file holds at that revision. No code in this repository had to change.
