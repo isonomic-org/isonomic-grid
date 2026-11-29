@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-11-29: cursors, and the hover and press states of headers and group rows
+
+- The library sets no cursor on its own, so the grid now picks one from what is under the pointer or held by it. A column edge shows the resize cursor, as it did. A header shows the pointing hand, because a click sorts. A group row shows the pointing hand, because a press opens it. A cell being edited shows the I-beam. Any other cell shows the arrow, because a press selects it. A held header shows the closed hand once it starts to move.
+- The header under the pointer, and a group row under it, are painted with the library's hover wash. A held header is painted with the stronger press wash until it moves. Leaving the grid clears the hover.
+- A new test (`tests/cursor.rs`) covers each of these cursors. Both backends, Linux.
+- The component library pin moves to the commit that adds the press tint and the cursor check.
+
+**Not checked:** how the tints look on a real display, or frame time. One rectangle is painted per hovered cell, so `frames` should not move.
+
 ## 2026-11-29: requests checked against the component library
 
 - G2 (measuring text without drawing it) is closed: the window's text system shapes a line from an event handler, which is how a double click on a column's edge already fits the column (`fit_column` in `pointer.rs`). No frame is waited for. The request is removed from `docs/requests.md`.

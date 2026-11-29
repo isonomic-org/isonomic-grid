@@ -57,6 +57,18 @@ pub struct Colors {
     pub selection: Hsla,
     pub caret: Hsla,
     pub error: Hsla,
+    /// Under the pointer, and held by it, on a header or group row.
+    pub hover: Hsla,
+    pub pressed: Hsla,
+}
+
+/// What the pointer rests on or holds, which those cells answer with
+/// a tint: a header column, whether it is held, and a group row.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tint {
+    pub header: Option<usize>,
+    pub pressed: bool,
+    pub group: Option<usize>,
 }
 
 pub struct Painted {
@@ -79,6 +91,8 @@ pub struct Painted {
     /// cell scrolled partly under a pinned band is cut off by it.
     pub(crate) within: Bounds<Pixels>,
     pub(crate) selected: bool,
+    /// 1 under the pointer, 2 held by it.
+    pub(crate) tint: u8,
     /// The cell the keyboard acts on.
     pub(crate) active: bool,
     /// Being edited: where the caret is, what is being composed, and
@@ -98,8 +112,9 @@ pub struct GridElement {
     pub state: Entity<GridState>,
     pub frame: SharedFrame,
     pub scroll: crate::scroll::GridScrollHandle,
-    /// Whether a column edge is under the pointer or being dragged.
-    pub resizing: bool,
+    /// The cursor over the grid, from what the pointer is on or doing.
+    pub cursor: CursorStyle,
+    pub tint: Tint,
     pub colors: Colors,
 }
 
@@ -272,6 +287,7 @@ impl Element for GridElement {
                             opaque: *row_pinned || *column_pinned,
                             within: clip(*column_pinned, *row_pinned),
                             selected: !*group && selection.contains(cell),
+                            tint: u8::from(*group && self.tint.group == Some(*row)),
                             active: !*group && selection.active == cell,
                         });
                     }
@@ -315,6 +331,10 @@ impl Element for GridElement {
                         opaque: true,
                         within: clip(pinned, true),
                         selected: false,
+                        tint: match self.tint.header {
+                            Some(held) if held == *column => 1 + u8::from(self.tint.pressed),
+                            _ => 0,
+                        },
                         active: false,
                         editing: None,
                     });
@@ -346,9 +366,7 @@ impl Element for GridElement {
         window: &mut Window,
         cx: &mut App,
     ) {
-        if self.resizing {
-            window.set_cursor_style(CursorStyle::ResizeColumn, hitbox);
-        }
+        window.set_cursor_style(self.cursor, hitbox);
         let colors = self.colors;
         let style = window.text_style();
         let font_size = style.font_size.to_pixels(window.rem_size());
