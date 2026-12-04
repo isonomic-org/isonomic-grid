@@ -29,6 +29,15 @@ pub enum Compare {
     Contains,
     /// Text starts with, ignoring case and accents.
     StartsWith,
+    /// Text ends with, ignoring case and accents.
+    EndsWith,
+}
+
+impl Compare {
+    /// Whether this test reads text rather than ordering values.
+    pub fn is_textual(self) -> bool {
+        matches!(self, Self::Contains | Self::StartsWith | Self::EndsWith)
+    }
 }
 
 /// A filter expression. A comparison with a null cell is false;
@@ -38,9 +47,51 @@ pub enum Filter {
     All(Vec<Filter>),
     Any(Vec<Filter>),
     Not(Box<Filter>),
-    Is { column: ColumnId, compare: Compare, value: Value },
-    OneOf { column: ColumnId, values: Vec<Value> },
-    IsNull { column: ColumnId },
+    Is {
+        column: ColumnId,
+        compare: Compare,
+        value: Value,
+    },
+    OneOf {
+        column: ColumnId,
+        values: Vec<Value>,
+    },
+    IsNull {
+        column: ColumnId,
+    },
+    /// Null, or text with nothing in it. Empty text and null are
+    /// different values; this is the one test that matches both.
+    IsEmpty {
+        column: ColumnId,
+    },
+}
+
+impl Filter {
+    /// The most filters nested inside one another, a limit on input.
+    pub const MAX_DEPTH: usize = 16;
+
+    /// How deeply the expression nests; a leaf is one.
+    pub fn depth(&self) -> usize {
+        match self {
+            Self::All(parts) | Self::Any(parts) => {
+                1 + parts.iter().map(Self::depth).max().unwrap_or(0)
+            }
+            Self::Not(inner) => 1 + inner.depth(),
+            _ => 1,
+        }
+    }
+
+    /// Every column the expression reads.
+    pub fn columns(&self) -> Vec<&ColumnId> {
+        match self {
+            Self::All(parts) | Self::Any(parts) => parts.iter().flat_map(Self::columns).collect(),
+            Self::Not(inner) => inner.columns(),
+            Self::Is { column, .. }
+            | Self::OneOf { column, .. }
+            | Self::IsNull { column }
+            | Self::IsEmpty { column } => vec![column],
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -53,6 +104,12 @@ pub enum AggregateFn {
     Average,
     Min,
     Max,
+    /// Distinct non-null values.
+    CountDistinct,
+    /// The first non-null value, in the view's order.
+    First,
+    /// The last non-null value, in the view's order.
+    Last,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

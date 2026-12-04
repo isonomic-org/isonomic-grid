@@ -17,7 +17,7 @@ fn holds(ordering: Ordering, test: Compare) -> bool {
         Compare::Le => ordering != Ordering::Greater,
         Compare::Gt => ordering == Ordering::Greater,
         Compare::Ge => ordering != Ordering::Less,
-        Compare::Contains | Compare::StartsWith => false,
+        Compare::Contains | Compare::StartsWith | Compare::EndsWith => false,
     }
 }
 
@@ -38,6 +38,15 @@ fn text_matches(hay: &str, needle: &str, prefix: bool) -> bool {
     hay.windows(needle.len()).any(|window| window.eq_ignore_ascii_case(needle))
 }
 
+/// Whether `hay` ends with an already folded needle.
+fn text_ends_with(hay: &str, needle: &str) -> bool {
+    if !hay.is_ascii() || !needle.is_ascii() {
+        return fold(hay).ends_with(needle);
+    }
+    let (hay, needle) = (hay.as_bytes(), needle.as_bytes());
+    hay.len().checked_sub(needle.len()).is_some_and(|at| hay[at..].eq_ignore_ascii_case(needle))
+}
+
 fn column_of(table: &Table, id: &ColumnId) -> Result<usize, SourceError> {
     table.column_index(id).ok_or(SourceError::UnknownColumn)
 }
@@ -48,7 +57,7 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
     if value.is_null() {
         return Bitmap::new(len, false);
     }
-    let textual = matches!(test, Compare::Contains | Compare::StartsWith);
+    let textual = test.is_textual();
     match (column, value) {
         (Column::Int(data, valid), Value::Int(_) | Value::Date(_) | Value::DateTime(_))
         | (Column::Int(data, valid), Value::Duration(_) | Value::Choice(_) | Value::Ref(_))
@@ -81,11 +90,13 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
         (Column::Text(text), Value::Text(wanted)) if textual => {
             // Match each distinct string once, then look rows up.
             let needle = fold(wanted);
-            let prefix = test == Compare::StartsWith;
             let hits: Vec<bool> = text
                 .dictionary()
                 .iter()
-                .map(|entry| text_matches(entry, &needle, prefix))
+                .map(|entry| match test {
+                    Compare::EndsWith => text_ends_with(entry, &needle),
+                    _ => text_matches(entry, &needle, test == Compare::StartsWith),
+                })
                 .collect();
             let (codes, valid) = (text.codes(), text.validity());
             Bitmap::from_fn(len, |row| valid[row] && hits[codes[row] as usize])
@@ -116,26 +127,34 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
     }
 }
 
-/// The rows a filter keeps.
+/// The rows a filter keeps. An expression nested deeper than
+/// [`Filter::MAX_DEPTH`] is refused.
 pub fn matching(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
+    if filter.depth() > Filter::MAX_DEPTH {
+        return Err(SourceError::Limit("filter depth"));
+    }
+    rows_of(table, filter)
+}
+
+fn rows_of(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
     let len = table.len();
     Ok(match filter {
         Filter::All(parts) => {
             let mut out = Bitmap::new(len, true);
             for part in parts {
-                out.and(&matching(table, part)?);
+                out.and(&rows_of(table, part)?);
             }
             out
         }
         Filter::Any(parts) => {
             let mut out = Bitmap::new(len, false);
             for part in parts {
-                out.or(&matching(table, part)?);
+                out.or(&rows_of(table, part)?);
             }
             out
         }
         Filter::Not(inner) => {
-            let mut out = matching(table, inner)?;
+            let mut out = rows_of(table, inner)?;
             out.not();
             out
         }
@@ -154,6 +173,19 @@ pub fn matching(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
             let index = column_of(table, column)?;
             let (_, data) = table.column(index).ok_or(SourceError::UnknownColumn)?;
             Bitmap::from_fn(len, |row| data.is_null(row))
+        }
+        Filter::IsEmpty { column } => {
+            let index = column_of(table, column)?;
+            let (_, data) = table.column(index).ok_or(SourceError::UnknownColumn)?;
+            match data {
+                Column::Text(text) => {
+                    let empty: Vec<bool> =
+                        text.dictionary().iter().map(|entry| entry.is_empty()).collect();
+                    let (codes, valid) = (text.codes(), text.validity());
+                    Bitmap::from_fn(len, |row| !valid[row] || empty[codes[row] as usize])
+                }
+                _ => Bitmap::from_fn(len, |row| data.is_null(row)),
+            }
         }
     })
 }

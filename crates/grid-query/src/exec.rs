@@ -90,23 +90,33 @@ impl Plan<'_> {
     }
 }
 
-/// Runs a query against a table.
-pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceError> {
-    let column = |id| table.column_index(id).ok_or(SourceError::UnknownColumn);
-    let mut keep = match &query.filter {
+/// The rows that pass a query's filter and search, in table order.
+pub(crate) fn matched(
+    table: &Table,
+    filter: Option<&grid_core::Filter>,
+    query: &ViewQuery,
+) -> Result<Bitmap, SourceError> {
+    let mut keep = match filter {
         Some(filter) => matching(table, filter)?,
         None => Bitmap::new(table.len(), true),
     };
     if !query.search.trim().is_empty() {
         let mut searched = Vec::new();
         for id in &query.columns {
-            searched.push(column(id)?);
+            searched.push(table.column_index(id).ok_or(SourceError::UnknownColumn)?);
         }
         if searched.is_empty() {
             searched = (0..table.specs().len()).collect();
         }
         keep.and(&search(table, &query.search, &searched));
     }
+    Ok(keep)
+}
+
+/// Runs a query against a table.
+pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceError> {
+    let column = |id| table.column_index(id).ok_or(SourceError::UnknownColumn);
+    let keep = matched(table, query.filter.as_ref(), query)?;
     let rows = keep.ones();
     let mut group_columns = Vec::new();
     for id in &query.group_by {

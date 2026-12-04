@@ -70,7 +70,7 @@ pub struct ViewQuery {
 
 - It is plain data: serializable, comparable, and safe to hand to an agent or a SQL adapter.
 - **Pipeline (memory mode):** filter, then sort, then group, then aggregate, then flatten by expansion. Each stage caches its output and recomputes only what a change set touches. A changed sort does not re-run the filter.
-- **Facets:** distinct values with counts and numeric ranges per column, computed against the other columns' filters, to feed filter menus.
+- **Facets:** distinct values with counts and numeric ranges per column, computed against the other columns' filters, to feed filter menus. "The other columns' filters" are the query's filter with its top-level conditions on this column alone taken out; a condition that also reads another column stays. The search applies. Nulls are counted apart from the values.
 - **Functions** (filters, comparators, aggregations) are named entries in registries, so a query never contains a closure.
 - **Executor notes (memory mode).** Filters produce bitmaps and combine with bitwise operations. Sorting orders (key, row) pairs, with keys taken from numbers directly and from text through the collated rank. Grouping aggregates over dictionary codes where it can and hashes otherwise. Every stage works on a snapshot, is cancelable by generation, and reports progress when it runs longer than 200 ms; the previous order stays on screen until the new one is ready. Whether to split a sort across threads is decided by measurement on the target machine.
 - **One expression language.** Validation rules, computed columns, conditional formatting and third-party type manifests use the same expression language as Isonomic Views, through the `ExprEngine` trait (B13).

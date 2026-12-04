@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2026-12-04: a feature list, and facets, export, fill series, selection summaries and new filters and aggregates
+
+- `FEATURES.md` lists 107 features from the specification with their state: 50 done, 20 partial, 37 missing. The repository's issues and wiki could not be reached from the machine it was written on, so it is drawn from the specification, this file and the code.
+- **Filters.** `Compare::EndsWith`, ignoring case and accents like contains. `Filter::IsEmpty` matches null and empty text; `IsNull` still matches only null. A filter nested deeper than 16 (`Filter::MAX_DEPTH`, the B19 limit) is refused with `SourceError::Limit` instead of being run.
+- **Aggregates.** `CountDistinct`, `First` and `Last`. All three skip nulls; first and last follow the view's order, so in a group they are the group's first and last rows as shown.
+- **Facets** (`grid_query::facet`). A column's distinct values with counts in its sort order, its range and its null count, over the rows the other columns' filters and the search keep; at most 10,000 values, then `truncated`. Text facets count dictionary codes and order them by the cached rank. The specification now says exactly which filters "the other columns'" are (`docs/spec/data.md`, B6).
+- **Selection summaries** (`grid_query::summarize`): cells, values, numbers, and sum, average, minimum and maximum of the numbers, for a status bar. An integer sum stays exact until it overflows.
+- **Fill series** (`grid_interact::fill_series`): two or more seeds a constant step apart continue (integers, floats, dates, date-times, durations, text ending in a number with padding kept); anything else repeats the seeds; an overflowing series repeats too.
+- **Export** (`grid_formats::export`): chosen rows and columns as CSV, TSV or JSON, with or without headers. JSON keeps numbers and yes-or-no typed, writes null as null and the rest in the text form import reads back.
+- None of this is drawn yet: the filter menus, the status bar and the fill handle are still to come in the view. No view code changed.
+- New tests: `grid-query/tests/facets.rs` (8), `grid-interact/tests/fill.rs` (4), `grid-formats/tests/export.rs` (3). The headless suite is 43 tests and passes.
+- `bench` (release, Linux, eight cores, a virtual machine), the parent commit then this branch, the same build directory, three runs each: text contains 19.5 to 20.0 / 21.7 to 22.1 ms; search all columns 16.1 to 16.6 / 19.0 to 20.8 ms. The other cases moved within run-to-run noise (sort by integer 67 to 96 ms on both). The two slower cases do not run the new code: with the three new aggregate arms stubbed out they return to the parent's times, and moving the arms into their own function or module did not help, so this is a change in how the compiler lays out the query loop, not new work. Both stay far inside their 150 ms budgets. Not fixed.
+
+The view crate still compiles with its tests and examples (`cargo check -p grid-gpui --all-targets`); its tests were not run, as no view code changed.
+
+**Not checked:** the view tests on either backend, and timings on the Mac.
+
 ## 2026-11-29: cursors, and the hover and press states of headers and group rows
 
 - The library sets no cursor on its own, so the grid now picks one from what is under the pointer or held by it. A column edge shows the resize cursor, as it did. A header shows the pointing hand, because a click sorts. A group row shows the pointing hand, because a press opens it. A cell being edited shows the I-beam. Any other cell shows the arrow, because a press selects it. A held header shows the closed hand once it starts to move.

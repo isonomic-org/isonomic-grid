@@ -10,6 +10,7 @@ license.workspace = true
 grid-core.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 grid-query.workspace = true
 
 

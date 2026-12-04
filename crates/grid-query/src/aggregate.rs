@@ -3,9 +3,11 @@
 
 use grid_core::{AggregateFn, Column, Table, Value, compare};
 
-/// One aggregate over the given rows of one column. Nulls are
-/// skipped; so is not-a-number. An aggregate over no values is null,
-/// except the counts.
+/// One aggregate over the given rows of one column, which are in the
+/// view's order. Nulls are skipped. Not-a-number is skipped by
+/// sum, average, minimum and maximum, and counted as a value by the
+/// counts, first and last. An aggregate over no values is null, except the
+/// counts.
 pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32]) -> Value {
     if function == AggregateFn::Count {
         return Value::Int(rows.len() as i64);
@@ -14,6 +16,9 @@ pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32
     let present = |row: &&u32| !column.is_null(**row as usize);
     if function == AggregateFn::CountValues {
         return Value::Int(rows.iter().filter(present).count() as i64);
+    }
+    if matches!(function, AggregateFn::First | AggregateFn::Last | AggregateFn::CountDistinct) {
+        return ordered_or_distinct(column, spec.ty, function, rows);
     }
     if matches!(function, AggregateFn::Min | AggregateFn::Max) {
         let cells = rows.iter().filter(present).map(|row| column.get(spec.ty, *row as usize));
@@ -60,4 +65,19 @@ pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32
         (AggregateFn::Sum, ..) => Value::Float(float),
         _ => Value::Float(float / count as f64),
     }
+}
+
+/// First, last and distinct count.
+fn ordered_or_distinct(
+    column: &Column,
+    ty: grid_core::ColumnType,
+    function: AggregateFn,
+    rows: &[u32],
+) -> Value {
+    if function == AggregateFn::CountDistinct {
+        return Value::Int(crate::distinct::distinct(column, ty, rows) as i64);
+    }
+    let mut cells = rows.iter().filter(|row| !column.is_null(**row as usize));
+    let row = if function == AggregateFn::First { cells.next() } else { cells.last() };
+    row.map_or(Value::Null, |row| column.get(ty, *row as usize))
 }

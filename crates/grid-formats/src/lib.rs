@@ -9,10 +9,12 @@
 
 mod date;
 mod delimited;
+mod export;
 mod import;
 mod text;
 
 pub use date::{date_from_days, datetime_from_micros, days_from_date, micros_from_datetime};
 pub use delimited::{read_delimited, write_delimited};
+pub use export::{ExportFormat, ExportOptions, export};
 pub use import::{import_delimited, infer_type, paste_edits};
 pub use text::{ParseError, format_value, parse_value};

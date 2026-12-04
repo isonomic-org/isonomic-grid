@@ -20,8 +20,9 @@ impl Decimal {
 }
 
 /// One cell's value.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 pub enum Value {
+    #[default]
     Null,
     Bool(bool),
     Int(i64),
