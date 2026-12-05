@@ -9,3 +9,5 @@
 | M4 Editing and formats | Typed parsing, paste, cut, fill, range clear, import and a one-line cell editor with composition are in. A menu on a secondary click sorts, pins, fits, hides and shows columns and cuts, copies and pastes. A search bar narrows the rows to those holding the text typed. Pickers and the typed clipboard payload are not. |
 | M5 Integration | Not started. |
 | M6 Hardening | Not started. |
+
+An architecture review of 5 December 2026, with measurements and a staged optimization plan, is in [`research/architecture.md`](research/architecture.md). It changes no milestone: it lists what M1 to M5 still owe the specification and in what order to take it.

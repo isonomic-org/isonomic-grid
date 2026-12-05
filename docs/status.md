@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-05: an architecture review and an optimization plan
+
+- `docs/research/architecture.md` describes the engine as it stands, lists where it is weak, and gives a plan in four stages with a size for each step. `docs/research/findings.md` holds the evidence, by file and line, and `docs/research/issues.md` holds seven issues written to be filed. No code changed.
+- Measured at a million rows on a four-core Linux virtual machine, release build, with the bench and a scratch program over the headless crates' public API: the common operations are inside their budgets (sort by integer 63 ms, numeric filter 1.7 ms, grouped sum 37 ms), and these are not: 1,000 deletes in one batch 82.8 s, a set filter of 10,000 values 15 s, 2,000 open groups among 906,285 10.7 s, the maximum of a text column 882 ms, a text sort after one new string 451 ms.
+- Three results are wrong today: a refused batch that held a delete, and an undone delete, leave the row at the end of an unsorted view; decimals are compared and summed as floats (0.1 + 0.2 + 0.3 gives 0.6000000000000001); import reads `00123` as the integer 123.
+- Where code and specification disagree is listed in the review, section 2. Nothing is fixed here; each step of the plan fixes one side and says which.
+
+- `frames` on the same machine, default backend, 2,944 cells, unchanged code: three rows a frame mean 3.2 to 3.4 ms, 99th 6.3 to 6.9 ms; a screen a frame mean 3.8 to 4.0 ms; back and forth 2.7 to 3.0 ms; the same at a million rows. A temporary timing patch, not kept, puts about two-thirds of a scrolling frame in painting some 15,000 glyphs one call at a time and a tenth in building the cells, so the plan for the frame starts there.
+
+**Not checked:** no profiler was available, so the smaller view findings are bounded by those timings and not measured one by one; nothing was run on the Mac or on the faster backend; the issues are not filed.
+
 ## 2026-11-29: cursors, and the hover and press states of headers and group rows
 
 - The library sets no cursor on its own, so the grid now picks one from what is under the pointer or held by it. A column edge shows the resize cursor, as it did. A header shows the pointing hand, because a click sorts. A group row shows the pointing hand, because a press opens it. A cell being edited shows the I-beam. Any other cell shows the arrow, because a press selects it. A held header shows the closed hand once it starts to move.
