@@ -4,7 +4,7 @@ Prefix `FILT`. QA plan: [filter-qa.md](filter-qa.md). Specification: B6 (the vie
 
 ## Summary
 
-Filtering decides which rows a view shows. It has three faces: typed conditions on columns combined in a tree of AND, OR and NOT; a quick search across columns; and the menus that build both. Like sort it never touches data: a filter produces a bitmap over rows, and the bitmap feeds the rest of the pipeline. The semantics must be the same from the in-memory executor and from any source.
+Filtering decides which rows a view shows. It has three faces: typed conditions on columns combined in a tree of AND, OR and NOT; a quick search across columns; and the menus that build both. Like sort it never touches data: a filter produces a bitmap over rows that feeds the rest of the pipeline, with the same semantics from every executor.
 
 ## Expected behaviour
 
@@ -101,10 +101,9 @@ Filtering decides which rows a view shows. It has three faces: typed conditions 
 **Perspective.**
 - The operators: [`include/perspective/base.h` L222](https://github.com/perspective-dev/perspective/blob/27b269b77807184a9c597c618fa014dadb9184b2/rust/perspective-server/cpp/perspective/src/include/perspective/base.h#L222); a filter term: [`cpp/filter.cpp` L22](https://github.com/perspective-dev/perspective/blob/27b269b77807184a9c597c618fa014dadb9184b2/rust/perspective-server/cpp/perspective/src/cpp/filter.cpp#L22).
 - The client's form, a triple of column, operator and scalar or list: [`config/filters.rs` L103](https://github.com/perspective-dev/perspective/blob/27b269b77807184a9c597c618fa014dadb9184b2/rust/perspective-client/src/rust/config/filters.rs#L103); AND or OR over all terms: [`config/view_config.rs` L138](https://github.com/perspective-dev/perspective/blob/27b269b77807184a9c597c618fa014dadb9184b2/rust/perspective-client/src/rust/config/view_config.rs#L138).
-- The filter row in the settings panel, with a value dropdown: [`filter_dropdown.rs`](https://github.com/perspective-dev/perspective/blob/27b269b77807184a9c597c618fa014dadb9184b2/rust/perspective-viewer/src/rust/components/settings_panel/column_selector/config_selector/filter_dropdown.rs).
 - Lesson: a filter as a serializable triple that a server can run is the same contract as `ViewQuery` to a windowed source.
 
-**Rust and the same UI framework.** None of the native tables filters rows. The component table and the editor's table leave it to the caller (the editor's `column_filter` is a column visibility mask: [`ui/src/components/data_table.rs` L402](https://github.com/zed-industries/zed/blob/ce8287d2db6a529656c58b26161187b499652caf/crates/ui/src/components/data_table.rs#L402)). The filter menus here are built from the component library's ordinary inputs, popovers and lists (B8, "chrome").
+**Rust and the same UI framework.** None of the native tables filters rows. The component table and the editor's table leave it to the caller (the editor's `column_filter` is a column visibility mask: [`ui/src/components/data_table.rs` L402](https://github.com/zed-industries/zed/blob/ce8287d2db6a529656c58b26161187b499652caf/crates/ui/src/components/data_table.rs#L402)). The menus here are built from ordinary library inputs, popovers and lists (B8).
 
 ## Implementation strategy
 
