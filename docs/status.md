@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-06: research sweep 1 for the grid
+
+- `research/grid/` is new: an inventory of every grid feature and interaction in fifteen areas with its state here (`features.md`), and for the first six areas (typed columns, virtualization, sort, filter, selection, editing) a feature file and a QA plan each, plus a list of public demos to record (`videos.md`). The directory is laid out to move unchanged into the research repository.
+- Each feature file gives expected behaviour, edge cases, accessibility, how six web grids and the native tables for this UI framework do it with links to their source at pinned commits, and a strategy for this engine. The six QA plans hold 508 numbered cases, each marked headless, view or by hand.
+- The names rule (rule 13 in `CLAUDE.md`, rule 11 in `docs/spec/foundations.md`) now excepts `research/`, which has to name the grids it compares. This is a change to the rule, not to code: the specification was the side that moved.
+- Reading the code for the strategies turned up differences from the specification that are recorded as open questions, not changed here: typed empty text becomes null though B21 says they differ; text "equals" is exact while "contains" folds case and accents; `Not` over a comparison keeps nulls; importing `007` gives the integer 7; a column of the word `inf` is inferred as float.
+- No code changed, so no benchmark was run. Checked on Linux: format, lint and tests over the headless crates, `cargo xtask deps` and `cargo xtask sizes` pass, as do the file-size and older-name checks CI runs. Every source link was checked against the file tree of its pinned commit, and every demo URL in `videos.md` answered.
+
+**Not checked:** the view crates were not built or tested here (no Rust file changed, and the machine had too little free disk for the UI framework's build); that each cited line still shows the named function on a later commit (the links are pinned so they do not need to); the demos' behaviour itself, since nothing is recorded yet.
+
 ## 2026-11-29: cursors, and the hover and press states of headers and group rows
 
 - The library sets no cursor on its own, so the grid now picks one from what is under the pointer or held by it. A column edge shows the resize cursor, as it did. A header shows the pointing hand, because a click sorts. A group row shows the pointing hand, because a press opens it. A cell being edited shows the I-beam. Any other cell shows the arrow, because a press selects it. A held header shows the closed hand once it starts to move.

@@ -9,3 +9,4 @@
 | M4 Editing and formats | Typed parsing, paste, cut, fill, range clear, import and a one-line cell editor with composition are in. A menu on a secondary click sorts, pins, fits, hides and shows columns and cuts, copies and pastes. A search bar narrows the rows to those holding the text typed. Pickers and the typed clipboard payload are not. |
 | M5 Integration | Not started. |
 | M6 Hardening | Not started. |
+| Research | Sweep 1 is in `research/grid/`: the feature inventory, and feature files with QA plans for typed columns, virtualization, sort, filter, selection and editing, with a list of demos to record. Nine areas are left for sweeps 2 and 3, and no demo is recorded yet. |
