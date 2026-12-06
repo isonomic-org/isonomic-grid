@@ -110,7 +110,7 @@ Every feature and interaction a data grid of this class is expected to have, gro
 | Feature | The user can | Spec | State |
 |---|---|---|---|
 | Start an edit | Type, Enter, F2 or double click | B9 | done |
-| Commit and cancel | Enter, Escape, a press elsewhere; Tab is in the specification | B9 | part: Enter, Escape and a press elsewhere |
+| Commit and cancel | Enter, Tab or any move, Escape, a press elsewhere | B9 | done |
 | Validation | Have text a type cannot hold refused in place | B9 | done |
 | Toggle | Space on a yes-or-no cell | B9 | done |
 | Clear | Delete over a selection | B9 | done |
@@ -118,7 +118,7 @@ Every feature and interaction a data grid of this class is expected to have, gro
 | All-or-nothing batches | Have a paste with one bad field change nothing | rule 8 | done |
 | Composition | Type with an input method | B9 | done |
 | Per-type editors | Select, date picker, multi-choice | B8 | none |
-| Read-only columns and cells | Be stopped from editing | B9 | none |
+| Read-only columns and cells | Be stopped from editing | B9 | part: whole columns (`ColumnSpec::editable`); no rule per cell |
 | Fill handle | Drag to copy or continue a series | B9 | none on main |
 | Pending and failed cells | See an edit waiting on, or refused by, a source | B20 | none |
 | Add and delete rows | Insert and remove rows | B9 | headless done; no gesture |
