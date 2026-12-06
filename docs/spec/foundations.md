@@ -18,7 +18,7 @@
 8. **Tokens only.** No raw colors, sizes or durations.
 9. **Hermetic tests.** No network, no real timers.
 10. **Small files.** Every file under 20 KB.
-11. **Names.** No other product, repository or account name anywhere except `THIRD_PARTY_NOTICES.md`.
+11. **Names.** No other product, repository or account name anywhere except `THIRD_PARTY_NOTICES.md` and `research/`, which holds notes on how other grids work and links to their source.
 12. **Third-party code never runs natively.** A third-party column type is data plus a view.
 13. **Every limit in B19 is enforced** on load, import, paste and live update.
 14. **Rows are never compared with the collator.** Text sorts through its dictionary and a cached rank.

@@ -16,7 +16,7 @@ Read `docs/spec.md` before changing behavior, and `docs/status.md` for where thi
 10. **Hermetic tests.** No network, no real timers, no randomness without a fixed seed.
 11. **Small files.** Every file under 20 KB. `cargo xtask sizes` checks.
 12. **Tokens only** in view code: no raw colors, sizes or durations.
-13. **Names.** No other product, repository or account name anywhere in this repository except dependency manifests and `THIRD_PARTY_NOTICES.md`.
+13. **Names.** No other product, repository or account name anywhere in this repository except dependency manifests, `THIRD_PARTY_NOTICES.md` and `research/`, which holds notes on how other grids work and links to their source.
 14. **The engines do not depend on each other.** Adapters between the grid and the editor, views or canvas live where both are already linked.
 
 ## Workflow
