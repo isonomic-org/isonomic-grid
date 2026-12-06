@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-06: tests for the boundaries of typed cell text
+
+- Two new test files in `grid-formats` (`tests/values.rs`, `tests/dates.rs`, 20 tests) cover what the one round-trip test did not: decimals at the ends of their range and scale, whole-number and reference bounds, floats bit for bit, leap days and month lengths, the year bounds, every day of eight centuries there and back, moments before the epoch, fractions of a second, offsets across midnight and the new year, durations, choices by folded label, hex bytes, blank text for every type, the error's text, and junk (fixed and generated from a fixed seed) that must be refused without a panic.
+- No product code changes. Defects found while writing them are filed and not covered by a test yet: #36 (huge and malformed offsets), #40 (signs in date parts), #46 (years outside 0000 to 9999 do not read back), #49 (`micros_from_datetime` overflows), #50 (durations clamp and lose precision), #53 (a sign read as a hex digit), #55 (choice labels with a semicolon or outer spaces do not read back) and #59 (decimals with a scale above 28 do not read back).
+- Checked on Linux: format, lint, tests, `cargo xtask deps` and `cargo xtask sizes` pass. The pipeline is untouched, so no bench numbers.
+
 ## 2026-11-29: cursors, and the hover and press states of headers and group rows
 
 - The library sets no cursor on its own, so the grid now picks one from what is under the pointer or held by it. A column edge shows the resize cursor, as it did. A header shows the pointing hand, because a click sorts. A group row shows the pointing hand, because a press opens it. A cell being edited shows the I-beam. Any other cell shows the arrow, because a press selects it. A held header shows the closed hand once it starts to move.
