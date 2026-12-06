@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-06: more tests for delimited text, import and paste
+
+- A new test file (`crates/grid-formats/tests/delimited_edges.rs`, eight tests) covers what the existing tests did not: every kind of line break, blank lines, quoted empty fields, quotes inside unquoted fields, an open quote, the byte-order mark away from the start, round trips of awkward fields under four delimiters, 50,000 rows and a 2 MiB field; which type inference picks at each boundary; blank and repeated titles, short and long rows, and the row, column and cell-size limits on import; and paste past the last column and last row, onto read-only columns, with no target rows, and with a bad cell anywhere, which fails the whole paste and leaves the table as it was.
+- No product code changed, so no pipeline numbers were taken.
+- Defects found while writing them, filed and not fixed here: a date-time with a huge UTC offset panics the parser (#36); a row with one empty field is lost on a write and read (#37); a first field starting with U+FEFF loses it on a write and read (#38); date parts accept a sign (#40); a paste past the last row into read-only columns appends empty rows (#43).
+
 ## 2026-11-29: cursors, and the hover and press states of headers and group rows
 
 - The library sets no cursor on its own, so the grid now picks one from what is under the pointer or held by it. A column edge shows the resize cursor, as it did. A header shows the pointing hand, because a click sorts. A group row shows the pointing hand, because a press opens it. A cell being edited shows the I-beam. Any other cell shows the arrow, because a press selects it. A held header shows the closed hand once it starts to move.
