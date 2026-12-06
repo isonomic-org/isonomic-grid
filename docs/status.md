@@ -9,6 +9,11 @@ Newest first.
 - Defects these tests found are filed and not fixed here: `!=` against not-a-number on an integer column (45), not-a-number cells that no filter can select (47), values of another non-numeric type matching rows (56), a deeply nested filter overflowing the stack (58), and bitmaps of different lengths combined (60). Decimals and large integers compared through floats (41) and references ordered as signed (44) were filed already and showed up here too.
 - Checked on Linux: format, lint, tests, `cargo xtask deps` and `cargo xtask sizes`. The pipeline is untouched, so no bench numbers.
 
+## 2026-12-06: tests for the table's rows, IDs, limits and text ranks
+
+- `grid-core` had no tests of its own. Two files now cover the in-memory table directly: `tests/table.rs` (rows pushed, set, removed and restored; IDs never issued twice; positions and IDs kept in step; refused changes leaving the rows, the dictionary and the version alone; the row, column and cell-size limits; every column type refusing every other type's value and returning its own extreme values exactly) and `tests/text.rs` (ranks agreeing with `compare` through edits, removals and restores; strings that fold alike ranking apart; null text against the empty string; the dictionary keeping one entry per string).
+- Tests only; no product code changed. Three defects found on the way are filed and not fixed here: #34 (restoring under the largest ID panics), #35 (the ID counter overflows, and in a release build wraps and reuses IDs), #39 (the cell-size limit skips multi-choice values).
+
 ## 2026-11-29: cursors, and the hover and press states of headers and group rows
 
 - The library sets no cursor on its own, so the grid now picks one from what is under the pointer or held by it. A column edge shows the resize cursor, as it did. A header shows the pointing hand, because a click sorts. A group row shows the pointing hand, because a press opens it. A cell being edited shows the I-beam. Any other cell shows the arrow, because a press selects it. A held header shows the closed hand once it starts to move.
