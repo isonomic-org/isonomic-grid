@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-06: wording in the specification
+
+- The integration section says where a shared-contract change is requested, in the words of the working rules. The budgets are stated for an Intel Mac. The scope names the grid view by what it is. Two phrases in the status page of 25 November are plainer.
+- No code changed, and nothing the grid does changed.
+
 ## 2026-11-29: cursors, and the hover and press states of headers and group rows
 
 - The library sets no cursor on its own, so the grid now picks one from what is under the pointer or held by it. A column edge shows the resize cursor, as it did. A header shows the pointing hand, because a click sorts. A group row shows the pointing hand, because a press opens it. A cell being edited shows the I-beam. Any other cell shows the arrow, because a press selects it. A held header shows the closed hand once it starts to move.
