@@ -35,7 +35,7 @@ Every feature and interaction a data grid of this class is expected to have, gro
 | Format | See each type in its own form: aligned numbers, ISO dates, choice labels | B4, B8 | part: one plain format per type; no patterns, locale or currency |
 | Parse | Type or paste text and get a typed value, or a refusal | B4, B9 | done for the built-in types |
 | Type inference | Import a delimited file and get typed columns | B12 | done (`infer_type`) |
-| Per-type painter | See checkboxes, choice pills, links, progress bars, sparklines | B8 | part: text and checkbox |
+| Per-type painter | See checkboxes, choice pills, links, progress bars, sparklines | B8 | part: text, with numbers aligned to the end; a yes-or-no cell is drawn as text |
 | Per-type editor | Edit with an input, select, date picker or checkbox | B8, B9 | part: one-line text editor and checkbox toggle |
 | Per-type operators | Get the filters, comparisons and aggregates that suit the type | B4, B6 | part: one fixed set, checked by type |
 | Type registry | Register a native type, or declare one as data | B4 | none |
@@ -110,7 +110,7 @@ Every feature and interaction a data grid of this class is expected to have, gro
 | Feature | The user can | Spec | State |
 |---|---|---|---|
 | Start an edit | Type, Enter, F2 or double click | B9 | done |
-| Commit and cancel | Enter, Tab, Escape, click away | B9 | done |
+| Commit and cancel | Enter, Escape, a press elsewhere; Tab is in the specification | B9 | part: Enter, Escape and a press elsewhere |
 | Validation | Have text a type cannot hold refused in place | B9 | done |
 | Toggle | Space on a yes-or-no cell | B9 | done |
 | Clear | Delete over a selection | B9 | done |
