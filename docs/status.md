@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-06: more tests for edit batches and undo
+
+- `crates/grid-query/tests/edits.rs`: a batch refused at its last edit, for each kind of refusal, leaves every row's values, the reported changes and a sorted view as they were; the IDs of rows inserted by a refused batch are not handed out again; a batch refused at the row limit puts its deleted rows back; a restored row is checked like an inserted one.
+- `crates/grid-interact/tests/edit_log.rs`: the log keeps only its limit of steps (a limit of zero keeps one); a refused or empty batch does not cut redo and a new edit does; a step undoes its edits newest first and redo brings an inserted row back under its ID; a failed undo or redo changes nothing and can be tried again; a fixed-seed history of 600 mixed steps undoes and redoes to the same states.
+- Tests only; no product code changed, so no pipeline numbers.
+- Found while writing them, filed and not fixed here: a row put back by a refused batch or by undoing a delete lands at the end of the table, which reorders an unsorted view (#51).
+
 ## 2026-11-29: cursors, and the hover and press states of headers and group rows
 
 - The library sets no cursor on its own, so the grid now picks one from what is under the pointer or held by it. A column edge shows the resize cursor, as it did. A header shows the pointing hand, because a click sorts. A group row shows the pointing hand, because a press opens it. A cell being edited shows the I-beam. Any other cell shows the arrow, because a press selects it. A held header shows the closed hand once it starts to move.
