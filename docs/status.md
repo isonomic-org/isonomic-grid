@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-06: tests for filter trees and the row bitmap
+
+- Two new test files in `crates/grid-query/tests` (`filter.rs`, `filter_values.rs`, with shared tables in `support/mod.rs`), 16 tests, no product code changed.
+- Covered now: bitmaps of 0, 1, 2, 63, 64, 65, 127, 128, 129 and 200 rows (nothing set past the end, `not`, `and`, `or`, `ones`, `count`); empty `All`, `Any` and `OneOf`; `Not` keeping null rows; De Morgan and distribution over nested trees; `OneOf` against `Any` of equals, with nulls, repeats and values of another type in the list; an unknown column at any depth; a null value under every comparison; empty text against null; folded needles and text order; integers at `i64::MIN` and `i64::MAX`; not-a-number and the infinities in a float column; each stored type against its own values; filters after cells are rewritten and rows removed; a text column holding only nulls; a filter tree through JSON and back.
+- Defects these tests found are filed and not fixed here: `!=` against not-a-number on an integer column (45), not-a-number cells that no filter can select (47), values of another non-numeric type matching rows (56), a deeply nested filter overflowing the stack (58), and bitmaps of different lengths combined (60). Decimals and large integers compared through floats (41) and references ordered as signed (44) were filed already and showed up here too.
+- Checked on Linux: format, lint, tests, `cargo xtask deps` and `cargo xtask sizes`. The pipeline is untouched, so no bench numbers.
+
 ## 2026-11-29: cursors, and the hover and press states of headers and group rows
 
 - The library sets no cursor on its own, so the grid now picks one from what is under the pointer or held by it. A column edge shows the resize cursor, as it did. A header shows the pointing hand, because a click sorts. A group row shows the pointing hand, because a press opens it. A cell being edited shows the I-beam. Any other cell shows the arrow, because a press selects it. A held header shows the closed hand once it starts to move.
