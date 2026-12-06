@@ -38,7 +38,7 @@ Feature: [virtualization.md](virtualization.md). Layers: `H` headless test in `g
 
 | ID | L | Covers | Steps | Expected |
 |---|---|---|---|---|
-| VIRT-Q15 | H | B1 | G-SMALL, VP default, scroll 0: `visible_rows`, `visible_columns` | Rows 0 to 24 (25 rows for 600 pixels less the header), columns 0 to 6; middle band only |
+| VIRT-Q15 | H | B1 | G-SMALL, VP default, scroll 0: `visible_rows`, `visible_columns` | Exactly the rows and columns the body holds at that size, partly visible ones included; middle band only |
 | VIRT-Q16 | H | B6 | PINS(2, 1, 1, 1) on G-SMALL, scrolled to the middle | Three bands per axis; pinned bands hold their indices whatever the scroll; the middle band excludes them |
 | VIRT-Q17 | H | B6 | The same, read each band's `start` | Lead at 0; tail flush with the far edge; middle offset by the scroll within the remaining space |
 | VIRT-Q18 | H | E4 | Pinned widths sum to more than the viewport | Middle band empty; pinned bands returned; no negative extents |
