@@ -9,6 +9,11 @@ Newest first.
 - Tests only; no product code changed, so no pipeline numbers.
 - Found while writing them, filed and not fixed here: a row put back by a refused batch or by undoing a delete lands at the end of the table, which reorders an unsorted view (#51).
 
+## 2026-12-06: sort keys tested at their edges
+
+- A new test file (`crates/grid-query/tests/sort_keys.rs`, 20 tests) covers what the sort was not yet tested on: integers, dates, date-times and durations at the ends of their range; floats from infinity to infinity, the smallest subnormals, both zeros as one value and every not-a-number as one value; decimals across scales; choices by option order; choice sets, bytes, custom values, booleans and empty text; later keys ordering the nulls of earlier keys in every mix of directions; a repeated key; empty and one-row tables; ties after rows are put back out of ID order; and the same at 5,000 rows, where the radix path runs, checked against an order computed from the cells themselves. No product code changes, so no pipeline numbers were taken.
+- Three defects found and filed, not fixed here: decimals are compared as floats, so different values can tie and one amount at two scales can differ (#41); `compare` ties date-times and durations beyond 2^53 and all references, unlike the sort (#42); references of 2^63 and above sort and filter as negative numbers (#44).
+
 ## 2026-12-06: tests for the table's rows, IDs, limits and text ranks
 
 - `grid-core` had no tests of its own. Two files now cover the in-memory table directly: `tests/table.rs` (rows pushed, set, removed and restored; IDs never issued twice; positions and IDs kept in step; refused changes leaving the rows, the dictionary and the version alone; the row, column and cell-size limits; every column type refusing every other type's value and returning its own extreme values exactly) and `tests/text.rs` (ranks agreeing with `compare` through edits, removals and restores; strings that fold alike ranking apart; null text against the empty string; the dictionary keeping one entry per string).
