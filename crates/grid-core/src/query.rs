@@ -43,12 +43,29 @@ pub enum Filter {
     IsNull { column: ColumnId },
 }
 
+impl Filter {
+    /// Whether the expression nests deeper than `limit` levels. A
+    /// single test is one level. Looks no deeper than it must.
+    pub fn deeper_than(&self, limit: usize) -> bool {
+        match self {
+            _ if limit == 0 => true,
+            Self::All(parts) | Self::Any(parts) => {
+                parts.iter().any(|part| part.deeper_than(limit - 1))
+            }
+            Self::Not(inner) => inner.deeper_than(limit - 1),
+            _ => false,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AggregateFn {
     /// Rows, nulls included.
     Count,
     /// Non-null cells.
     CountValues,
+    /// Distinct non-null values.
+    CountDistinct,
     Sum,
     Average,
     Min,

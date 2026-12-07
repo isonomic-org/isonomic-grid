@@ -7,6 +7,8 @@ use grid_core::{
     Column, ColumnId, ColumnType, Compare, Filter, SourceError, Table, Value, compare, fold,
 };
 
+use grid_core::limits::MAX_FILTER_DEPTH;
+
 use crate::Bitmap;
 
 fn holds(ordering: Ordering, test: Compare) -> bool {
@@ -61,6 +63,13 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
                 Value::Ref(v) => *v as i64,
                 _ => 0,
             };
+            if spec.ty == ColumnType::Ref {
+                // References are unsigned.
+                let wanted = wanted as u64;
+                return Bitmap::from_fn(len, |row| {
+                    valid[row] && holds((data[row] as u64).cmp(&wanted), test)
+                });
+            }
             Bitmap::from_fn(len, |row| valid[row] && holds(data[row].cmp(&wanted), test))
         }
         (Column::Int(data, valid), Value::Float(wanted)) if !textual => {
@@ -116,26 +125,34 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
     }
 }
 
-/// The rows a filter keeps.
+/// The rows a filter keeps. A filter nested deeper than
+/// `MAX_FILTER_DEPTH` is refused.
 pub fn matching(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
+    if filter.deeper_than(MAX_FILTER_DEPTH) {
+        return Err(SourceError::Limit("filter depth"));
+    }
+    walk(table, filter)
+}
+
+fn walk(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
     let len = table.len();
     Ok(match filter {
         Filter::All(parts) => {
             let mut out = Bitmap::new(len, true);
             for part in parts {
-                out.and(&matching(table, part)?);
+                out.and(&walk(table, part)?);
             }
             out
         }
         Filter::Any(parts) => {
             let mut out = Bitmap::new(len, false);
             for part in parts {
-                out.or(&matching(table, part)?);
+                out.or(&walk(table, part)?);
             }
             out
         }
         Filter::Not(inner) => {
-            let mut out = matching(table, inner)?;
+            let mut out = walk(table, inner)?;
             out.not();
             out
         }

@@ -67,6 +67,22 @@ impl ColumnType {
     }
 }
 
+/// How a column's numbers are shown. Editing, copying and plain
+/// export keep the plain text form, which reads back exactly.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Format {
+    /// The plain text form.
+    #[default]
+    Plain,
+    /// A fixed number of decimal places, with or without thousands
+    /// separators.
+    Number { decimals: u8, grouped: bool },
+    /// A grouped amount after a currency symbol.
+    Currency { symbol: String, decimals: u8 },
+    /// The value times one hundred, with a percent sign.
+    Percent { decimals: u8 },
+}
+
 /// A column's declaration.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ColumnSpec {
@@ -76,6 +92,9 @@ pub struct ColumnSpec {
     /// The labels of a choice column, by index.
     pub choices: Vec<String>,
     pub editable: bool,
+    /// How numbers in the column are shown.
+    #[serde(default)]
+    pub format: Format,
 }
 
 impl ColumnSpec {
@@ -86,7 +105,13 @@ impl ColumnSpec {
             ty,
             choices: Vec::new(),
             editable: true,
+            format: Format::Plain,
         }
+    }
+
+    pub fn format(mut self, format: Format) -> Self {
+        self.format = format;
+        self
     }
 
     pub fn choices(mut self, labels: &[&str]) -> Self {
