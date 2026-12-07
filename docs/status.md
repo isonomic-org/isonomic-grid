@@ -20,6 +20,12 @@ Newest first.
 - Tests only; no product code changed, so no pipeline numbers.
 - Found while writing them, filed and not fixed here: a row put back by a refused batch or by undoing a delete lands at the end of the table, which reorders an unsorted view (#51).
 
+## 2026-12-06: tests for the boundaries of typed cell text
+
+- Two new test files in `grid-formats` (`tests/values.rs`, `tests/dates.rs`, 20 tests) cover what the one round-trip test did not: decimals at the ends of their range and scale, whole-number and reference bounds, floats bit for bit, leap days and month lengths, the year bounds, every day of eight centuries there and back, moments before the epoch, fractions of a second, offsets across midnight and the new year, durations, choices by folded label, hex bytes, blank text for every type, the error's text, and junk (fixed and generated from a fixed seed) that must be refused without a panic.
+- No product code changes. Defects found while writing them are filed and not covered by a test yet: #36 (huge and malformed offsets), #40 (signs in date parts), #46 (years outside 0000 to 9999 do not read back), #49 (`micros_from_datetime` overflows), #50 (durations clamp and lose precision), #53 (a sign read as a hex digit), #55 (choice labels with a semicolon or outer spaces do not read back) and #59 (decimals with a scale above 28 do not read back).
+- Checked on Linux: format, lint, tests, `cargo xtask deps` and `cargo xtask sizes` pass. The pipeline is untouched, so no bench numbers.
+
 ## 2026-12-06: sort keys tested at their edges
 
 - A new test file (`crates/grid-query/tests/sort_keys.rs`, 20 tests) covers what the sort was not yet tested on: integers, dates, date-times and durations at the ends of their range; floats from infinity to infinity, the smallest subnormals, both zeros as one value and every not-a-number as one value; decimals across scales; choices by option order; choice sets, bytes, custom values, booleans and empty text; later keys ordering the nulls of earlier keys in every mix of directions; a repeated key; empty and one-row tables; ties after rows are put back out of ID order; and the same at 5,000 rows, where the radix path runs, checked against an order computed from the cells themselves. No product code changes, so no pipeline numbers were taken.
