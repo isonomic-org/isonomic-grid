@@ -7,6 +7,12 @@ Newest first.
 - The integration section says where a shared-contract change is requested, in the words of the working rules. The budgets are stated for an Intel Mac. The scope names the grid view by what it is. Two phrases in the status page of 25 November are plainer.
 - No code changed, and nothing the grid does changed.
 
+## 2026-12-06: more tests for delimited text, import and paste
+
+- A new test file (`crates/grid-formats/tests/delimited_edges.rs`, eight tests) covers what the existing tests did not: every kind of line break, blank lines, quoted empty fields, quotes inside unquoted fields, an open quote, the byte-order mark away from the start, round trips of awkward fields under four delimiters, 50,000 rows and a 2 MiB field; which type inference picks at each boundary; blank and repeated titles, short and long rows, and the row, column and cell-size limits on import; and paste past the last column and last row, onto read-only columns, with no target rows, and with a bad cell anywhere, which fails the whole paste and leaves the table as it was.
+- No product code changed, so no pipeline numbers were taken.
+- Defects found while writing them, filed and not fixed here: a date-time with a huge UTC offset panics the parser (#36); a row with one empty field is lost on a write and read (#37); a first field starting with U+FEFF loses it on a write and read (#38); date parts accept a sign (#40); a paste past the last row into read-only columns appends empty rows (#43).
+
 ## 2026-12-06: sort keys tested at their edges
 
 - A new test file (`crates/grid-query/tests/sort_keys.rs`, 20 tests) covers what the sort was not yet tested on: integers, dates, date-times and durations at the ends of their range; floats from infinity to infinity, the smallest subnormals, both zeros as one value and every not-a-number as one value; decimals across scales; choices by option order; choice sets, bytes, custom values, booleans and empty text; later keys ordering the nulls of earlier keys in every mix of directions; a repeated key; empty and one-row tables; ties after rows are put back out of ID order; and the same at 5,000 rows, where the radix path runs, checked against an order computed from the cells themselves. No product code changes, so no pipeline numbers were taken.
