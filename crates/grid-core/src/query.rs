@@ -93,8 +93,8 @@ impl Expansion {
         match self {
             Self::All => true,
             Self::None => false,
-            Self::Only(open) => open.iter().any(|p| p == path),
-            Self::AllExcept(closed) => !closed.iter().any(|p| p == path),
+            Self::Only(open) => open.iter().any(|p| Value::same_path(p, path)),
+            Self::AllExcept(closed) => !closed.iter().any(|p| Value::same_path(p, path)),
         }
     }
 }

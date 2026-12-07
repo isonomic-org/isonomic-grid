@@ -79,6 +79,17 @@ impl Value {
         matches!(self, Self::Null)
     }
 
+    /// Whether two values are the same group key. Unlike `==`, this
+    /// holds between two not-a-numbers, which share one group.
+    pub fn same_key(&self, other: &Self) -> bool {
+        self == other || (self.class() == 1 && other.class() == 1)
+    }
+
+    /// Whether two group paths name the same group.
+    pub fn same_path(a: &[Self], b: &[Self]) -> bool {
+        a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.same_key(y))
+    }
+
     /// The value as a number, for numeric types.
     pub fn as_f64(&self) -> Option<f64> {
         match self {

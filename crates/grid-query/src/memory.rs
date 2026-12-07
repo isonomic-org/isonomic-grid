@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use grid_core::{
     Capabilities, Change, ColumnSpec, Count, DataSource, Edit, Expansion, FetchRequest, Page,
-    PageRequest, PageRow, SourceError, Table, ViewQuery,
+    PageRequest, PageRow, SourceError, Table, Value, ViewQuery,
 };
 
 use crate::{ViewResult, ViewRow, execute};
@@ -100,18 +100,18 @@ impl DataSource for MemorySource {
             return Err(SourceError::Unsupported("a group path deeper than the grouping"));
         }
         let groups = query.group_by.len();
-        let mut current: &[grid_core::Value] = &[];
+        let mut current: &[Value] = &[];
         let mut level: Vec<&ViewRow> = Vec::new();
         for row in &result.rows {
             match row {
                 ViewRow::Group { depth: at, path, .. } => {
                     current = path;
-                    if *at == depth && path[..depth] == request.group_path[..] {
+                    if *at == depth && Value::same_path(&path[..depth], &request.group_path) {
                         level.push(row);
                     }
                 }
                 ViewRow::Data { .. } => {
-                    if depth == groups && current == request.group_path.as_slice() {
+                    if depth == groups && Value::same_path(current, &request.group_path) {
                         level.push(row);
                     }
                 }
@@ -141,7 +141,7 @@ impl DataSource for MemorySource {
             .iter()
             .map(|row| match row {
                 ViewRow::Group { path, count, aggregates, .. } => PageRow::Group {
-                    key: path.last().cloned().unwrap_or(grid_core::Value::Null),
+                    key: path.last().cloned().unwrap_or(Value::Null),
                     count: *count,
                     aggregates: aggregates.clone(),
                 },
