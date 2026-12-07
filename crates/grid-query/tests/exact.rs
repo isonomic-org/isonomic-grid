@@ -123,6 +123,17 @@ fn compare_agrees_with_the_sort_for_times_and_references() {
 }
 
 #[test]
+fn a_reference_filter_keeps_the_sign_of_a_number_operand() {
+    let table = table(ColumnType::Ref, &[Value::Ref(0), Value::Ref(u64::MAX), Value::Null]);
+    assert_eq!(kept(&table, Compare::Ge, Value::Int(-1)), [0, 1]);
+    assert_eq!(kept(&table, Compare::Lt, Value::Int(-1)), Vec::<u32>::new());
+    assert_eq!(kept(&table, Compare::Ne, Value::Int(-1)), [0, 1]);
+    assert_eq!(kept(&table, Compare::Gt, Value::Int(0)), [1]);
+    assert_eq!(kept(&table, Compare::Eq, Value::Ref(u64::MAX)), [1]);
+    assert_eq!(kept(&table, Compare::Lt, Value::Ref(u64::MAX)), [0]);
+}
+
+#[test]
 fn a_filter_past_the_depth_limit_is_refused() {
     let table = table(ColumnType::Int, &[Value::Int(1), Value::Null]);
     let nested = |depth: usize| {

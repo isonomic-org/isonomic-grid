@@ -78,6 +78,19 @@ fn decimals_round_half_away_from_zero_exactly() {
 }
 
 #[test]
+fn floats_round_from_their_binary_value_with_ties_to_even() {
+    assert_eq!(shown(&Value::Float(0.125), number(2, false)), "0.12");
+    assert_eq!(shown(&Value::Float(0.375), number(2, false)), "0.38");
+    assert_eq!(shown(&Value::Float(-0.125), number(2, false)), "-0.12");
+    assert_eq!(shown(&Value::Float(2.5), number(0, false)), "2");
+    // 2.675 is held as a little less than itself.
+    assert_eq!(shown(&Value::Float(2.675), number(2, false)), "2.67");
+    // The same numbers as decimals round half away from zero.
+    assert_eq!(shown(&dec(125, 3), number(2, false)), "0.13");
+    assert_eq!(shown(&dec(2675, 3), number(2, false)), "2.68");
+}
+
+#[test]
 fn currency_and_percent() {
     assert_eq!(shown(&dec(123456, 2), money(2)), "$1,234.56");
     assert_eq!(shown(&dec(-123456, 2), money(2)), "-$1,234.56");

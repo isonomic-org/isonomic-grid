@@ -178,19 +178,36 @@ impl GridState {
 
     /// The last selected range as tab-separated text.
     pub fn copy_text(&mut self) -> String {
-        let Some(range) = self.selection.ranges.last().copied() else { return String::new() };
+        self.copied().text
+    }
+
+    /// The last selected range as tab-separated text, for the
+    /// clipboard: at most the export limit of rows. When rows were left
+    /// out it says so with a [`GridEvent::Notice`].
+    pub fn copy(&mut self, cx: &mut Context<Self>) -> Export {
+        let copied = self.copied();
+        if copied.truncated {
+            let rows = copied.rows;
+            cx.emit(GridEvent::Notice(format!("only the first {rows} rows were copied")));
+        }
+        copied
+    }
+
+    fn copied(&mut self) -> Export {
+        let Some(range) = self.selection.ranges.last().copied() else {
+            return Export { text: String::new(), rows: 0, truncated: false };
+        };
         let ((top, bottom), (left, right)) = (range.rows(), range.columns());
-        // A copy carries at most the export limit of rows.
-        let bottom = bottom
-            .min(self.row_count().saturating_sub(1))
-            .min(top.saturating_add(MAX_EXPORT_ROWS - 1));
+        let bottom = bottom.min(self.row_count().saturating_sub(1));
+        let end = bottom.min(top.saturating_add(MAX_EXPORT_ROWS - 1));
         let mut lines = Vec::new();
-        for row in top..=bottom {
+        for row in top..=end {
             lines.push(
                 (left..=right).map(|column| self.plain_text(row, column)).collect::<Vec<_>>(),
             );
         }
-        write_delimited(lines, '\t')
+        let rows = lines.len();
+        Export { text: write_delimited(lines, '\t'), rows, truncated: end < bottom }
     }
 
     /// The rows and columns shown, in their order, as delimited text.

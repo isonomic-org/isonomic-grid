@@ -9,10 +9,10 @@ extern crate ui as gpui;
 mod common;
 
 use common::{click, keys, settle, text};
-use grid_core::limits::{MAX_PAINTED_CHARS, MAX_PASTE_BYTES};
+use grid_core::limits::{MAX_EXPORT_ROWS, MAX_PAINTED_CHARS, MAX_PASTE_BYTES};
 use grid_core::{ColumnId, ColumnSpec, ColumnType, Decimal, Format, Table, Value, ViewQuery};
 use grid_formats::ExportOptions;
-use grid_gpui::{GridState, GridView};
+use grid_gpui::{GridEvent, GridState, GridView};
 use ui::{AppContext as _, Entity, Modifiers, TestAppContext, VisualTestContext};
 
 fn open(cx: &mut TestAppContext) -> (Entity<GridView>, &mut VisualTestContext) {
@@ -171,4 +171,48 @@ fn a_paste_over_the_size_limit_changes_nothing(cx: &mut TestAppContext) {
     let rows = view.update(cx, |view, cx| view.state().update(cx, |state, _| state.row_count()));
     assert_eq!(rows, 3);
     assert_eq!(text(&view, cx, 0, 0), "desk, oak");
+}
+
+#[ui::test]
+fn a_copy_stops_at_the_row_limit_and_says_so(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        ui::init(cx);
+        grid_gpui::init(cx);
+    });
+    let mut table = Table::new(vec![ColumnSpec::new("n", "N", ColumnType::Int)]);
+    for _ in 0..=MAX_EXPORT_ROWS {
+        table.push(&[Value::Int(7)]).unwrap();
+    }
+    let notices = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = notices.clone();
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let state = cx.new(|cx| GridState::new(table, cx));
+        cx.subscribe(&state, move |_, _, event: &GridEvent, _| {
+            if let GridEvent::Notice(notice) = event {
+                seen.borrow_mut().push(notice.clone());
+            }
+        })
+        .detach();
+        let view = GridView::new(state, cx);
+        window.focus(&ui::Focusable::focus_handle(&view, cx), cx);
+        view
+    });
+    settle(cx);
+    let copy = |cx: &mut VisualTestContext| {
+        view.update(cx, |view, cx| view.state().update(cx, |state, cx| state.copy(cx)))
+    };
+
+    // A selection within the limit is copied whole, with no notice.
+    click(&view, cx, 0, 0, Modifiers::none());
+    click(&view, cx, 2, 0, Modifiers::shift());
+    let small = copy(cx);
+    assert_eq!((small.text.as_str(), small.rows, small.truncated), ("7\n7\n7\n", 3, false));
+    assert!(notices.borrow().is_empty());
+
+    // Every row is one past the limit: the last is left out and reported.
+    keys(cx, "secondary-a");
+    let all = copy(cx);
+    assert_eq!((all.rows, all.truncated), (MAX_EXPORT_ROWS, true));
+    assert_eq!(all.text.len(), 2 * MAX_EXPORT_ROWS);
+    assert_eq!(*notices.borrow(), [format!("only the first {MAX_EXPORT_ROWS} rows were copied")]);
 }

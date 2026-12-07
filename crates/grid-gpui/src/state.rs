@@ -32,6 +32,9 @@ pub enum GridEvent {
     ColumnsChanged,
     /// A paste or an edit was refused, and why. Nothing was changed.
     Refused(String),
+    /// Something the user should know about an action that went
+    /// ahead, such as rows left out of a copy at the limit.
+    Notice(String),
 }
 
 /// One grid: its data, what it shows of it, and where the user is.

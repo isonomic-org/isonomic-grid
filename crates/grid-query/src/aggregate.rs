@@ -24,8 +24,8 @@ fn decimal_sum(values: impl Iterator<Item = Decimal>) -> Option<Value> {
 
 /// One aggregate over the given rows of one column. Nulls are
 /// skipped; so is not-a-number, except by the distinct count, where
-/// it is one value. A sum of decimals is exact while it fits. An aggregate over no values is null,
-/// except the counts.
+/// it is one value. A sum of decimals is exact while it fits. An
+/// aggregate over no values is null, except the counts.
 pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32]) -> Value {
     if function == AggregateFn::Count {
         return Value::Int(rows.len() as i64);

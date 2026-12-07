@@ -64,10 +64,15 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
                 _ => 0,
             };
             if spec.ty == ColumnType::Ref {
-                // References are unsigned.
-                let wanted = wanted as u64;
+                // References are unsigned; a reference operand is read
+                // back as one, any other operand keeps its sign, so a
+                // negative number lies below every reference.
+                let wanted = match value {
+                    Value::Ref(v) => i128::from(*v),
+                    _ => i128::from(wanted),
+                };
                 return Bitmap::from_fn(len, |row| {
-                    valid[row] && holds((data[row] as u64).cmp(&wanted), test)
+                    valid[row] && holds(i128::from(data[row] as u64).cmp(&wanted), test)
                 });
             }
             Bitmap::from_fn(len, |row| valid[row] && holds(data[row].cmp(&wanted), test))

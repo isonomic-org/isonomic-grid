@@ -46,6 +46,7 @@ fn fixed_decimal(value: Decimal, decimals: u8, shift: u8) -> Option<Fixed> {
     Some((value.mantissa < 0 && digits != 0, whole.to_owned(), fraction))
 }
 
+/// Rounds from the binary value; an exact tie goes to the even digit.
 fn fixed_float(value: f64, decimals: u8, shift: u8) -> Option<Fixed> {
     let value = value * 10f64.powi(i32::from(shift));
     if !value.is_finite() {
@@ -88,6 +89,10 @@ fn join(sign: bool, before: &str, whole: &str, fraction: &str, after: &str) -> S
 
 /// The text a cell shows: the column's format applied to its number.
 /// Integers and decimals are rounded exactly, half away from zero.
+/// A float is rounded from its binary value, and an exact tie goes to
+/// the even digit: 0.125 at two places shows "0.12", and 2.675, held
+/// as a little less, shows "2.67". A column that needs decimal
+/// rounding holds decimals.
 /// A value the format does not cover (text, a date, not-a-number, an
 /// infinity) shows its plain form, and null shows nothing.
 pub fn display_value(value: &Value, spec: &ColumnSpec) -> String {

@@ -303,7 +303,7 @@ impl Render for GridView {
                 this.state.update(cx, |state, cx| state.select_all(cx));
             }))
             .on_action(cx.listener(|this, _: &Copy, _, cx| {
-                let text = this.state.update(cx, |state, _| state.copy_text());
+                let text = this.state.update(cx, |state, cx| state.copy(cx).text);
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
             }))
             .on_action(cx.listener(|this, _: &Undo, _, cx| {
@@ -341,7 +341,7 @@ impl Render for GridView {
                 if this.state.read(cx).editing().is_some() {
                     return;
                 }
-                let text = this.state.update(cx, |state, _| state.copy_text());
+                let text = this.state.update(cx, |state, cx| state.copy(cx).text);
                 cx.write_to_clipboard(ClipboardItem::new_string(text));
                 this.state.update(cx, |state, cx| state.clear_selection(cx));
             }))
