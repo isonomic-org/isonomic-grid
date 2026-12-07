@@ -4,6 +4,8 @@
 //! Facets for filter menus, find with next and previous, and the
 //! status bar's summaries.
 
+use std::ops::RangeInclusive;
+
 use grid_core::limits::{MAX_FACET_VALUES, MAX_FIND_MATCHES};
 use grid_core::*;
 use grid_query::*;
@@ -245,7 +247,8 @@ fn a_summary_cuts_blocks_to_the_view_and_skips_group_rows() {
     let columns = [col("n")];
     let s = summarize(&t, &rows, &columns, &[(3..=usize::MAX, 0..=9)]).unwrap();
     assert_eq!((s.cells, s.sum), (2, Value::Int(7)));
-    let s = summarize(&t, &rows, &columns, &[(9..=12, 0..=0), (2..=1, 0..=0)]).unwrap();
+    let s = summarize(&t, &rows, &columns, &[(9..=12, 0..=0), (RangeInclusive::new(2, 1), 0..=0)])
+        .unwrap();
     assert_eq!(s.cells, 0, "a block past the end or turned around is empty");
     let s = summarize(&t, &rows, &columns, &[]).unwrap();
     assert_eq!(s.cells, 0);
