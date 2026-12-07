@@ -11,6 +11,7 @@ grid-core.workspace = true
 
 [dev-dependencies]
 grid-query.workspace = true
+serde_json.workspace = true
 
 
 [lints]

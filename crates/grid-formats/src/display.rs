@@ -1,0 +1,108 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use grid_core::{ColumnSpec, Decimal, Format, Value};
+
+use crate::format_value;
+
+/// The most decimal places a format shows.
+const MAX_DECIMALS: u8 = 28;
+
+/// A number cut to a fixed count of decimal places: whether it is
+/// below zero, the digits before the point and the digits after it.
+type Fixed = (bool, String, String);
+
+fn power(exponent: u32) -> Option<u128> {
+    10u128.checked_pow(exponent)
+}
+
+/// Rounds half away from zero, exactly. `shift` moves the point right
+/// (2 for a percentage). `None` when the shifted value does not fit.
+fn fixed_decimal(value: Decimal, decimals: u8, shift: u8) -> Option<Fixed> {
+    let mut digits = value.mantissa.unsigned_abs();
+    let mut scale = u32::from(value.scale);
+    let shift = u32::from(shift);
+    if scale >= shift {
+        scale -= shift;
+    } else {
+        digits = digits.checked_mul(power(shift - scale)?)?;
+        scale = 0;
+    }
+    let decimals = u32::from(decimals);
+    if scale > decimals {
+        // Dropping more places than the widest number has leaves zero.
+        digits = match power(scale - decimals) {
+            Some(divisor) => {
+                let (whole, rest) = (digits / divisor, digits % divisor);
+                whole + u128::from(rest >= divisor - rest)
+            }
+            None => 0,
+        };
+        scale = decimals;
+    }
+    let text = format!("{digits:0>width$}", width = scale as usize + 1);
+    let (whole, fraction) = text.split_at(text.len() - scale as usize);
+    let fraction = format!("{fraction:0<width$}", width = decimals as usize);
+    Some((value.mantissa < 0 && digits != 0, whole.to_owned(), fraction))
+}
+
+fn fixed_float(value: f64, decimals: u8, shift: u8) -> Option<Fixed> {
+    let value = value * 10f64.powi(i32::from(shift));
+    if !value.is_finite() {
+        return None;
+    }
+    let text = format!("{:.*}", usize::from(decimals), value.abs());
+    let (whole, fraction) = text.split_once('.').unwrap_or((&text, ""));
+    let nonzero = text.bytes().any(|byte| byte.is_ascii_digit() && byte != b'0');
+    Some((value < 0.0 && nonzero, whole.to_owned(), fraction.to_owned()))
+}
+
+fn fixed(value: &Value, decimals: u8, shift: u8) -> Option<Fixed> {
+    let decimals = decimals.min(MAX_DECIMALS);
+    match value {
+        Value::Int(v) => {
+            fixed_decimal(Decimal { mantissa: i128::from(*v), scale: 0 }, decimals, shift)
+        }
+        Value::Decimal(v) => fixed_decimal(*v, decimals, shift),
+        Value::Float(v) => fixed_float(*v, decimals, shift),
+        _ => None,
+    }
+}
+
+fn grouped(whole: &str) -> String {
+    let mut out = String::with_capacity(whole.len() + whole.len() / 3);
+    for (index, digit) in whole.chars().enumerate() {
+        if index > 0 && (whole.len() - index).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+fn join(sign: bool, before: &str, whole: &str, fraction: &str, after: &str) -> String {
+    let sign = if sign { "-" } else { "" };
+    let point = if fraction.is_empty() { "" } else { "." };
+    format!("{sign}{before}{whole}{point}{fraction}{after}")
+}
+
+/// The text a cell shows: the column's format applied to its number.
+/// Integers and decimals are rounded exactly, half away from zero.
+/// A value the format does not cover (text, a date, not-a-number, an
+/// infinity) shows its plain form, and null shows nothing.
+pub fn display_value(value: &Value, spec: &ColumnSpec) -> String {
+    let shown = match &spec.format {
+        Format::Plain => None,
+        Format::Number { decimals, grouped: group } => {
+            fixed(value, *decimals, 0).map(|(sign, whole, fraction)| {
+                let whole = if *group { grouped(&whole) } else { whole };
+                join(sign, "", &whole, &fraction, "")
+            })
+        }
+        Format::Currency { symbol, decimals } => fixed(value, *decimals, 0)
+            .map(|(sign, whole, fraction)| join(sign, symbol, &grouped(&whole), &fraction, "")),
+        Format::Percent { decimals } => fixed(value, *decimals, 2)
+            .map(|(sign, whole, fraction)| join(sign, "", &grouped(&whole), &fraction, "%")),
+    };
+    shown.unwrap_or_else(|| format_value(value, spec))
+}
