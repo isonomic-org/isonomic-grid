@@ -17,6 +17,31 @@ impl Decimal {
     pub fn to_f64(self) -> f64 {
         self.mantissa as f64 / 10f64.powi(i32::from(self.scale))
     }
+
+    /// Orders two decimals by their exact value, whatever their
+    /// scales: 1.5 and 1.50 are equal.
+    pub fn compare(self, other: Self) -> Ordering {
+        let signs = self.mantissa.signum().cmp(&other.mantissa.signum());
+        if signs != Ordering::Equal || self.mantissa == 0 {
+            return signs;
+        }
+        // Same sign, neither zero. Bring the coarser one to the finer
+        // scale; if that leaves the range, it is the larger magnitude.
+        let raise =
+            |mantissa: i128, by: u8| (0..by).try_fold(mantissa, |value, _| value.checked_mul(10));
+        let magnitudes = if self.scale <= other.scale {
+            match raise(self.mantissa, other.scale - self.scale) {
+                Some(mine) => mine.unsigned_abs().cmp(&other.mantissa.unsigned_abs()),
+                None => Ordering::Greater,
+            }
+        } else {
+            match raise(other.mantissa, self.scale - other.scale) {
+                Some(theirs) => self.mantissa.unsigned_abs().cmp(&theirs.unsigned_abs()),
+                None => Ordering::Less,
+            }
+        };
+        if self.mantissa < 0 { magnitudes.reverse() } else { magnitudes }
+    }
 }
 
 /// One cell's value.
@@ -54,6 +79,17 @@ impl Value {
         matches!(self, Self::Null)
     }
 
+    /// Whether two values are the same group key. Unlike `==`, this
+    /// holds between two not-a-numbers, which share one group.
+    pub fn same_key(&self, other: &Self) -> bool {
+        self == other || (self.class() == 1 && other.class() == 1)
+    }
+
+    /// Whether two group paths name the same group.
+    pub fn same_path(a: &[Self], b: &[Self]) -> bool {
+        a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.same_key(y))
+    }
+
     /// The value as a number, for numeric types.
     pub fn as_f64(&self) -> Option<f64> {
         match self {
@@ -87,14 +123,29 @@ impl Value {
 
 /// Orders two values the way every executor must: by class first
 /// (values, not-a-number, null), numbers by magnitude across numeric
-/// types, text by folded form then by bytes.
+/// types, text by folded form then by bytes. Integers, decimals,
+/// dates, date-times, durations and references compare exactly;
+/// references are unsigned.
 pub fn compare(a: &Value, b: &Value) -> Ordering {
     let classes = a.class().cmp(&b.class());
     if classes != Ordering::Equal || a.class() != 0 {
         return classes;
     }
     match (a, b) {
-        (Value::Int(x), Value::Int(y)) => x.cmp(y),
+        (Value::Int(x), Value::Int(y))
+        | (Value::DateTime(x), Value::DateTime(y))
+        | (Value::Duration(x), Value::Duration(y)) => x.cmp(y),
+        (Value::Date(x), Value::Date(y)) => x.cmp(y),
+        (Value::Choice(x), Value::Choice(y)) => x.cmp(y),
+        (Value::Ref(x), Value::Ref(y)) => x.cmp(y),
+        (Value::Bool(x), Value::Bool(y)) => x.cmp(y),
+        (Value::Decimal(x), Value::Decimal(y)) => x.compare(*y),
+        (Value::Decimal(x), Value::Int(y)) => {
+            x.compare(Decimal { mantissa: i128::from(*y), scale: 0 })
+        }
+        (Value::Int(x), Value::Decimal(y)) => {
+            Decimal { mantissa: i128::from(*x), scale: 0 }.compare(*y)
+        }
         (Value::Text(x), Value::Text(y)) => fold(x).cmp(&fold(y)).then_with(|| x.cmp(y)),
         (Value::Choices(x), Value::Choices(y)) => x.cmp(y),
         (Value::Bytes(x), Value::Bytes(y)) => x.cmp(y),

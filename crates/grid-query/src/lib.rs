@@ -16,6 +16,7 @@ mod filter;
 mod keys;
 mod memory;
 mod radix;
+pub mod semantics;
 
 pub use aggregate::aggregate;
 pub use bitmap::Bitmap;

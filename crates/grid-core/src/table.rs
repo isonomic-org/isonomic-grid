@@ -114,6 +114,7 @@ impl Table {
         }
         let bytes = match value {
             Value::Bytes(bytes) => bytes.len(),
+            Value::Choices(choices) => choices.len().saturating_mul(4),
             other => other.as_str().map_or(0, str::len),
         };
         if bytes > self.limits.cell_bytes { Err(SourceError::Limit("cell size")) } else { Ok(()) }

@@ -1,11 +1,71 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use grid_core::{AggregateFn, Column, Table, Value, compare};
+use grid_core::{AggregateFn, Column, ColumnType, Decimal, Table, Value, compare};
+
+/// The exact sum of decimals, at the finest scale among them. `None`
+/// when it does not fit, and the caller falls back to a float; null
+/// when there is nothing to add.
+fn decimal_sum(values: impl Iterator<Item = Decimal>) -> Option<Value> {
+    let mut sum: Option<Decimal> = None;
+    for value in values {
+        let Some(so_far) = sum else {
+            sum = Some(value);
+            continue;
+        };
+        let scale = so_far.scale.max(value.scale);
+        let raise = |d: Decimal| {
+            (d.scale..scale).try_fold(d.mantissa, |mantissa, _| mantissa.checked_mul(10))
+        };
+        sum = Some(Decimal { mantissa: raise(so_far)?.checked_add(raise(value)?)?, scale });
+    }
+    Some(sum.map_or(Value::Null, Value::Decimal))
+}
+
+/// The number of distinct non-null values among the rows. Text is
+/// counted by dictionary code, never by comparing strings; every
+/// not-a-number counts as one value, and zero as one whatever its sign.
+fn distinct(ty: ColumnType, column: &Column, rows: &[u32]) -> usize {
+    let present = rows.iter().map(|row| *row as usize).filter(|row| !column.is_null(*row));
+    match column {
+        Column::Text(text) => {
+            let mut seen = vec![false; text.dictionary().len()];
+            let codes = text.codes();
+            present.filter(|row| !std::mem::replace(&mut seen[codes[*row] as usize], true)).count()
+        }
+        Column::Int(data, _) => {
+            let mut cells: Vec<i64> = present.map(|row| data[row]).collect();
+            cells.sort_unstable();
+            cells.dedup();
+            cells.len()
+        }
+        Column::Float(data, _) => {
+            let cells: Vec<f64> = present.map(|row| data[row]).collect();
+            let nan = cells.iter().any(|cell| cell.is_nan());
+            let mut cells: Vec<f64> = cells.into_iter().filter(|cell| !cell.is_nan()).collect();
+            cells.sort_unstable_by(f64::total_cmp);
+            cells.dedup_by(|a, b| a == b);
+            cells.len() + usize::from(nan)
+        }
+        Column::Bool(data, _) => {
+            let mut seen = [false; 2];
+            present
+                .filter(|row| !std::mem::replace(&mut seen[usize::from(data[*row])], true))
+                .count()
+        }
+        Column::Other(_) => {
+            let mut cells: Vec<Value> = present.map(|row| column.get(ty, row)).collect();
+            cells.sort_by(compare);
+            cells.dedup_by(|a, b| compare(a, b).is_eq());
+            cells.len()
+        }
+    }
+}
 
 /// One aggregate over the given rows of one column. Nulls are
-/// skipped; so is not-a-number. An aggregate over no values is null,
-/// except the counts.
+/// skipped; so is not-a-number, except by the distinct count, where
+/// it is one value. A sum of decimals is exact while it fits. An
+/// aggregate over no values is null, except the counts.
 pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32]) -> Value {
     if function == AggregateFn::Count {
         return Value::Int(rows.len() as i64);
@@ -14,6 +74,20 @@ pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32
     let present = |row: &&u32| !column.is_null(**row as usize);
     if function == AggregateFn::CountValues {
         return Value::Int(rows.iter().filter(present).count() as i64);
+    }
+    if function == AggregateFn::CountDistinct {
+        return Value::Int(distinct(spec.ty, column, rows) as i64);
+    }
+    if function == AggregateFn::Sum
+        && spec.ty == ColumnType::Decimal
+        && let Some(sum) = decimal_sum(rows.iter().filter(present).map(|row| {
+            match column.get(spec.ty, *row as usize) {
+                Value::Decimal(value) => value,
+                _ => Decimal { mantissa: 0, scale: 0 },
+            }
+        }))
+    {
+        return sum;
     }
     if matches!(function, AggregateFn::Min | AggregateFn::Max) {
         let cells = rows.iter().filter(present).map(|row| column.get(spec.ty, *row as usize));
@@ -54,9 +128,7 @@ pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32
     }
     match (function, count, int) {
         (_, 0, _) => Value::Null,
-        (AggregateFn::Sum, _, Some(sum)) if spec.ty == grid_core::ColumnType::Int => {
-            Value::Int(sum)
-        }
+        (AggregateFn::Sum, _, Some(sum)) if spec.ty == ColumnType::Int => Value::Int(sum),
         (AggregateFn::Sum, ..) => Value::Float(float),
         _ => Value::Float(float / count as f64),
     }

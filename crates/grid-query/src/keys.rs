@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use grid_core::{Column, Direction, Table, compare};
+use grid_core::{Column, ColumnType, Direction, Table, compare};
 
 /// A sort key: the class (value, not-a-number, null) and then the
 /// value's rank. Comparing keys compares cells.
@@ -27,10 +27,14 @@ pub fn keys(table: &Table, index: usize, rows: &[u32], direction: Direction) -> 
     };
     let at = |row: &u32| *row as usize;
     match column {
-        Column::Int(data, valid) => rows
-            .iter()
-            .map(|row| if valid[at(row)] { turn((data[at(row)] as u64) ^ (1 << 63)) } else { NULL })
-            .collect(),
+        Column::Int(data, valid) => {
+            // References are unsigned and kept as their bits; every
+            // other type stored here is signed.
+            let flip = if spec.ty == ColumnType::Ref { 0 } else { 1 << 63 };
+            rows.iter()
+                .map(|row| if valid[at(row)] { turn((data[at(row)] as u64) ^ flip) } else { NULL })
+                .collect()
+        }
         Column::Bool(data, valid) => rows
             .iter()
             .map(|row| if valid[at(row)] { turn(u64::from(data[at(row)])) } else { NULL })

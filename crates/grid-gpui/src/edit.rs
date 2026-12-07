@@ -5,8 +5,12 @@
 //! clipboard. Every change goes through the edit log as one step, so
 //! one undo takes back one paste or one cleared range.
 
+use grid_core::limits::{MAX_EXPORT_ROWS, MAX_PASTE_BYTES};
 use grid_core::{ColumnSpec, ColumnType, Edit, RowId, Value};
-use grid_formats::{parse_value, paste_edits, read_delimited, write_delimited};
+use grid_formats::{
+    Export, ExportOptions, export_delimited, parse_value, paste_edits, read_delimited,
+    write_delimited,
+};
 use grid_interact::{Cell, CellRange, LineEdit};
 use grid_query::ViewRow;
 use ui::Context;
@@ -103,7 +107,7 @@ impl GridState {
         if self.editing.is_some() || !editable || self.row_id(cell.row).is_none() {
             return;
         }
-        let text = replace.map_or_else(|| self.cell_text(cell.row, cell.column), str::to_owned);
+        let text = replace.map_or_else(|| self.plain_text(cell.row, cell.column), str::to_owned);
         let line = LineEdit::new(text);
         self.editing = Some(Editing { cell, line, error: None, amend: replace.is_none() });
         cx.notify();
@@ -174,15 +178,47 @@ impl GridState {
 
     /// The last selected range as tab-separated text.
     pub fn copy_text(&mut self) -> String {
-        let Some(range) = self.selection.ranges.last().copied() else { return String::new() };
+        self.copied().text
+    }
+
+    /// The last selected range as tab-separated text, for the
+    /// clipboard: at most the export limit of rows. When rows were left
+    /// out it says so with a [`GridEvent::Notice`].
+    pub fn copy(&mut self, cx: &mut Context<Self>) -> Export {
+        let copied = self.copied();
+        if copied.truncated {
+            let rows = copied.rows;
+            cx.emit(GridEvent::Notice(format!("only the first {rows} rows were copied")));
+        }
+        copied
+    }
+
+    fn copied(&mut self) -> Export {
+        let Some(range) = self.selection.ranges.last().copied() else {
+            return Export { text: String::new(), rows: 0, truncated: false };
+        };
         let ((top, bottom), (left, right)) = (range.rows(), range.columns());
         let bottom = bottom.min(self.row_count().saturating_sub(1));
+        let end = bottom.min(top.saturating_add(MAX_EXPORT_ROWS - 1));
         let mut lines = Vec::new();
-        for row in top..=bottom {
-            lines
-                .push((left..=right).map(|column| self.cell_text(row, column)).collect::<Vec<_>>());
+        for row in top..=end {
+            lines.push(
+                (left..=right).map(|column| self.plain_text(row, column)).collect::<Vec<_>>(),
+            );
         }
-        write_delimited(lines, '\t')
+        let rows = lines.len();
+        Export { text: write_delimited(lines, '\t'), rows, truncated: end < bottom }
+    }
+
+    /// The rows and columns shown, in their order, as delimited text.
+    /// Group rows are left out.
+    pub fn export_text(&mut self, options: ExportOptions) -> Export {
+        let result = self.result();
+        let rows = result.rows.iter().filter_map(|row| match row {
+            ViewRow::Data { row, .. } => Some(*row as usize),
+            ViewRow::Group { .. } => None,
+        });
+        export_delimited(self.source.table(), rows, &self.columns, options)
     }
 
     /// Pastes tab-separated text with its top-left field on the active
@@ -190,6 +226,10 @@ impl GridState {
     /// past the last one shown become new rows. Text a column cannot
     /// hold refuses the whole paste.
     pub fn paste_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        if text.len() > MAX_PASTE_BYTES {
+            cx.emit(GridEvent::Refused("the pasted text is too large".to_owned()));
+            return;
+        }
         let mut fields = read_delimited(text, '\t');
         if fields.last().is_some_and(|line| line.iter().all(String::is_empty)) {
             fields.pop();

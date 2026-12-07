@@ -7,6 +7,8 @@ use grid_core::{
     Column, ColumnId, ColumnType, Compare, Filter, SourceError, Table, Value, compare, fold,
 };
 
+use grid_core::limits::MAX_FILTER_DEPTH;
+
 use crate::Bitmap;
 
 fn holds(ordering: Ordering, test: Compare) -> bool {
@@ -54,18 +56,27 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
         | (Column::Int(data, valid), Value::Duration(_) | Value::Choice(_) | Value::Ref(_))
             if !textual =>
         {
+            // Compared in 128 bits: references, on either side, are
+            // unsigned; every other number keeps its sign.
             let wanted = match value {
-                Value::Int(v) | Value::DateTime(v) | Value::Duration(v) => *v,
-                Value::Date(v) => i64::from(*v),
-                Value::Choice(v) => i64::from(*v),
-                Value::Ref(v) => *v as i64,
+                Value::Int(v) | Value::DateTime(v) | Value::Duration(v) => i128::from(*v),
+                Value::Date(v) => i128::from(*v),
+                Value::Choice(v) => i128::from(*v),
+                Value::Ref(v) => i128::from(*v),
                 _ => 0,
             };
-            Bitmap::from_fn(len, |row| valid[row] && holds(data[row].cmp(&wanted), test))
+            let unsigned = spec.ty == ColumnType::Ref;
+            Bitmap::from_fn(len, |row| {
+                let cell =
+                    if unsigned { i128::from(data[row] as u64) } else { i128::from(data[row]) };
+                valid[row] && holds(cell.cmp(&wanted), test)
+            })
         }
         (Column::Int(data, valid), Value::Float(wanted)) if !textual => {
+            let unsigned = spec.ty == ColumnType::Ref;
             Bitmap::from_fn(len, |row| {
-                valid[row] && (data[row] as f64).partial_cmp(wanted).is_some_and(|o| holds(o, test))
+                let cell = if unsigned { data[row] as u64 as f64 } else { data[row] as f64 };
+                valid[row] && cell.partial_cmp(wanted).is_some_and(|o| holds(o, test))
             })
         }
         (Column::Float(data, valid), _) if !textual && value.as_f64().is_some() => {
@@ -116,26 +127,34 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
     }
 }
 
-/// The rows a filter keeps.
+/// The rows a filter keeps. A filter nested deeper than
+/// `MAX_FILTER_DEPTH` is refused.
 pub fn matching(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
+    if filter.deeper_than(MAX_FILTER_DEPTH) {
+        return Err(SourceError::Limit("filter depth"));
+    }
+    walk(table, filter)
+}
+
+fn walk(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
     let len = table.len();
     Ok(match filter {
         Filter::All(parts) => {
             let mut out = Bitmap::new(len, true);
             for part in parts {
-                out.and(&matching(table, part)?);
+                out.and(&walk(table, part)?);
             }
             out
         }
         Filter::Any(parts) => {
             let mut out = Bitmap::new(len, false);
             for part in parts {
-                out.or(&matching(table, part)?);
+                out.or(&walk(table, part)?);
             }
             out
         }
         Filter::Not(inner) => {
-            let mut out = matching(table, inner)?;
+            let mut out = walk(table, inner)?;
             out.not();
             out
         }

@@ -7,13 +7,14 @@
 //! This crate is headless and never panics on input.
 
 mod column;
+pub mod limits;
 mod query;
 mod source;
 mod table;
 mod text;
 mod value;
 
-pub use column::{Column, ColumnId, ColumnSpec, ColumnType};
+pub use column::{Column, ColumnId, ColumnSpec, ColumnType, Format};
 pub use query::{
     Aggregate, AggregateFn, Compare, Direction, Expansion, Filter, SortKey, ViewQuery,
 };

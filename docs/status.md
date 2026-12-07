@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-12-07: number formats, export, limits and the shared semantics as cases
+
+The headless remainder of the read-only grid (M1 in `docs/spec/plan.md`), and the view showing it.
+
+- **Exact ordering.** Decimals compare by exact value whatever their scales (1.5 equals 1.50, and two amounts a float cannot tell apart differ), in sorting, grouping and filters. Date-times, durations, dates and choices compare as integers. References order as unsigned numbers in `compare`, the sort and the filters; a negative number compared with a reference lies below every reference, a float compared with a reference reads the reference as unsigned, and a reference operand above the largest signed integer lies above every integer in an integer column. This closes #41, #42 and #44.
+- **Limits** (`grid_core::limits`, the table in B19). A filter nested deeper than 16 levels is refused with an error instead of overflowing the stack (#58). The cell size limit counts a multi-choice cell at four bytes a choice (#39). A paste over 64 MiB is refused and changes nothing. A copy or an export carries at most a million rows and says when it left rows out: `Export::truncated`, and for a copy from the view a `GridEvent::Notice`. A cell paints at most 2,000 characters of its text, with an ellipsis; the editor and a copy have all of it.
+- **Formats.** A column declares how its numbers are shown: plain, a fixed count of decimal places with or without thousands separators, a currency symbol, or a percentage. Integers and decimals are rounded exactly, half away from zero; a float is rounded from its binary value with exact ties to the even digit, so 0.125 at two places shows 0.12 (a column that needs decimal rounding holds decimals). `grid_formats::display_value` gives the text shown; `format_value` stays the plain text, which reads back to the same value. The view paints, fits and names group rows with the shown text; the editor starts from, and a copy carries, the plain text.
+- **Export.** `grid_formats::export_delimited` writes rows and columns of a table in a given order as delimited text, with or without a header line, plain or as shown. `GridState::export_text` exports the view: the rows shown in their order, the visible columns in theirs, group rows left out.
+- **Aggregates.** A distinct count joins the row count and the value count; it counts text by dictionary code and numbers as numbers, never comparing strings. The sum of a decimal column is exact, at the finest scale among its values, while it fits 128 bits; past that it falls back to a float.
+- **The shared semantics as cases** (`grid_query::semantics`). Each rule of B21 is stated as a small table, a query and the result it must give: 37 cases over the eleven topics. `semantics::check` runs any executor through them and returns one line per case it gets wrong. The memory executor, the memory source and its paged fetch pass; executors written to break one rule each are caught, in `crates/grid-query/tests/semantics.rs`. What the cases do not state, because it is not built: a view's time zone and week start, a named locale collation, and the exact option of "contains".
+- **Found by the cases and fixed:** a group whose key is not-a-number could not be opened or closed on its own, and a fetch of its rows returned none, because group paths were compared with `==`. Paths are now compared as group keys.
+- Tests: `crates/grid-query/tests/exact.rs` and `semantics.rs`, `crates/grid-formats/tests/display.rs`, `crates/grid-gpui/tests/formats.rs`.
+- Pipeline, one million rows, release build on the Linux machine, this branch against main (one run each): no query 32 ms (31); sort by integer 85 ms (78); sort by two keys 125 ms (117); sort by text 598 ms (554); numeric filter 2.0 ms (2.0); text contains 25 ms (26); search 21 ms (22); group with sum and average 56 ms (54). The sort's inner loops are unchanged; the differences are run-to-run variation. After the integer filter moved to 128-bit comparison: numeric filter 2.3 ms, the rest within run-to-run variation.
+- Still open from the filter tests: #45 and #47 (not-a-number in filters). Not built in M1: grouped headers, density and theming choices, and the locale's number, date and currency formats.
+- Code and specification: the specification already asked for all of this; no text of it changed.
+
 ## 2026-12-06: wording in the specification
 
 - The integration section says where a shared-contract change is requested, in the words of the working rules. The budgets are stated for an Intel Mac. The scope names the grid view by what it is. Two phrases in the status page of 25 November are plainer.
@@ -43,121 +59,4 @@ Newest first.
 - `grid-core` had no tests of its own. Two files now cover the in-memory table directly: `tests/table.rs` (rows pushed, set, removed and restored; IDs never issued twice; positions and IDs kept in step; refused changes leaving the rows, the dictionary and the version alone; the row, column and cell-size limits; every column type refusing every other type's value and returning its own extreme values exactly) and `tests/text.rs` (ranks agreeing with `compare` through edits, removals and restores; strings that fold alike ranking apart; null text against the empty string; the dictionary keeping one entry per string).
 - Tests only; no product code changed. Three defects found on the way are filed and not fixed here: #34 (restoring under the largest ID panics), #35 (the ID counter overflows, and in a release build wraps and reuses IDs), #39 (the cell-size limit skips multi-choice values).
 
-## 2026-11-29: cursors, and the hover and press states of headers and group rows
-
-- The library sets no cursor on its own, so the grid now picks one from what is under the pointer or held by it. A column edge shows the resize cursor, as it did. A header shows the pointing hand, because a click sorts. A group row shows the pointing hand, because a press opens it. A cell being edited shows the I-beam. Any other cell shows the arrow, because a press selects it. A held header shows the closed hand once it starts to move.
-- The header under the pointer, and a group row under it, are painted with the library's hover wash. A held header is painted with the stronger press wash until it moves. Leaving the grid clears the hover.
-- A new test (`tests/cursor.rs`) covers each of these cursors. Both backends, Linux.
-- The component library pin moves to the commit that adds the press tint and the cursor check.
-
-- `frames` (release, Linux, default backend, 2944 cells), main then this branch: three rows a frame mean 3.64 / 3.87 ms, 99th 7.44 / 7.77 ms; a screen a frame mean 4.56 / 4.50 ms, 99th 8.47 / 8.21 ms; back and forth mean 2.87 / 3.18 ms, 99th 3.06 / 3.89 ms. The pointer does not move in the bench, so no tint is painted; the differences are run-to-run noise on a shared machine.
-
-**Not checked:** how the tints look on a real display, or timings on the Mac.
-
-## 2026-11-29: licence stated in the README
-
-- The README now states the licence, GPL-3.0-or-later. LICENSE, every Cargo.toml and every source header already said so. No code changes.
-
-## 2026-11-29: the scrollbars take their width from the theme
-
-- `crates/ui` now pins the component library at `9e466808`, its main later on 29 November. The faster backend's packages stay at 0.1.14, as in the library's own lock file.
-- The band the scrollbars sit in is as wide as the track the theme gives (`Scrollbar::track_width`, public since that revision) instead of the library's built-in default, so a theme with wider or narrower bars no longer leaves the cells under or short of them.
-- G3 is closed and removed from `docs/requests.md`: the layout viewport the grid gives the scrollbars was already documented (`viewport_from_layout`), and the track width is now public.
-- The component library also gained underlines and strikes on text ranges at this revision; the grid does not use them yet.
-- Checked on Linux (four cores, a virtual machine): format, lint and the 53 tests pass on the default backend and on the faster one, and `cargo xtask deps` and `cargo xtask sizes` pass. With the default theme the track width is the same as before, so nothing drawn moves; no frame timings were taken, as the paint path is unchanged.
-
-**Not checked yet:** this revision on the Intel Mac.
-
-## 2026-11-29: requests checked against the component library
-
-- G2 (measuring text without drawing it) is closed: the window's text system shapes a line from an event handler, which is how a double click on a column's edge already fits the column (`fit_column` in `pointer.rs`). No frame is waited for. The request is removed from `docs/requests.md`.
-- G4 is filed as isonomic-org/isonomic-sdk#72.
-- G1 and G3 are being worked on in the component library. For G3, the scrollbar's layout viewport is already documented there (`viewport_from_layout`); the themed track width is the part still to make public.
-
-No code changed.
-
-## 2026-11-29: the component library at its current main
-
-- `crates/ui` now pins the component library at `51d6a592`, its main on 29 November, in place of `834fc6a5`. The faster backend's packages stay at 0.1.14, the version the library's own lock file holds at that revision. No code in this repository had to change.
-- Checked on Linux (four cores, a virtual machine): format, lint and the 53 tests pass on the default backend and on the faster one, and `cargo xtask deps` and `cargo xtask sizes` pass. The screenshot example's three frames (`docs/images/grid.png`, `grid-grouped.png`, `grid-pinned.png`) are identical to the pixel with the old ones.
-
-**Not checked yet:** this revision on the Intel Mac, and timings at it. Whether the library's newer code closes any of the requests in `docs/requests.md` is being checked one request at a time.
-
-## 2026-11-26: measured on the Intel Mac; scrolling is inside the frame budget
-
-macOS 15.7 on a 2.6 GHz six-core Intel laptop, release build.
-
-- All 53 tests pass there, on the default backend and on the faster one.
-- `frames`, 2,496 cells a frame, the grid's share before the renderer. Three runs on a quiet machine (load average under 2), and three more at the latest commit with the machine busier (7 to 11) that agree with them:
-
-| | default backend | faster backend |
-|---|---|---|
-| Scrolling three rows a frame | 5.4 to 5.8 ms (99th percentile 8.5 to 10.9 ms) | 5.2 ms (8.7 to 10.3 ms) |
-| A whole new screen every frame | 7.0 to 7.2 ms | 4.6 ms |
-| A screen a frame, back and forth | 3.5 to 3.8 ms | 4.5 to 4.6 ms |
-
-**What this means.** Milestone 0 asks for a frame under 6 ms at 2,500 visible cells while scrolling, with more than 95% of text from the cache. Scrolling three rows a frame serves 97.6% from the cache and takes 5.4 to 5.8 ms on the default backend and 5.2 ms on the faster one. **That part of the budget is met**, on the code that took 8.4 ms at 1,950 cells yesterday. The margin on the default backend is thin.
-
-**What is over.** A scrollbar drag that shows a whole new screen every frame takes 7.0 to 7.2 ms on the default backend, because shaping the 256 new lines a frame allows costs more on this machine than on Linux. It is 4.6 ms on the faster backend. Lowering the number of new lines a frame would bring it under, at the price of text arriving later after a jump; that has not been done.
-
-**What cannot be claimed yet.** The budget is written for a frame with the semantic shadow on. The shadow is not built, so its cost is not in these numbers.
-
-**Not measured:** the renderer's own time, a real display. Nobody has used the playground by hand on the Mac, where the column menu, the search bar and flipping a yes-or-no cell are new since the last time it was opened there. The frames were not rendered to images there again after the paint change; on Linux they are identical to the pixel.
-
-## 2026-11-26: a space flips a yes-or-no cell
-
-- Space on a cell of a yes-or-no column flips it instead of starting to type: true becomes false, and false or an empty cell becomes true. It is one edit through the source, so undo takes it back. In any other column a space is typed as before. `GridState::toggle_cell` does it without the key.
-- A test flips a false cell twice, fills an empty one and undoes it, and types a space into a text cell. Both backends.
-
-## 2026-11-26: a search bar
-
-- Command-F opens a search bar over the top right of the cells. Typing shows only the rows that hold the text in some text column, ignoring case and accents, and the bar says how many rows that is. Enter goes to the rows found and keeps the search; Escape in the bar closes it and shows every row again (`docs/keys.md`).
-- The search is the query's own `search` text, which the pipeline already ran, so sorting, grouping and pins apply to what is found. `GridState::set_search` sets it without the bar.
-- The bar sits beside the cells in the view, not inside them, so keys typed in it are not also the grid's. A test types in it, presses the grid's own keys there, and checks the rows and that no cell changed, on both backends.
-- Tried in a real window on Linux on the playground's 100,000 rows: "zurich" finds the 14,225 rows in Zürich. Not tried on the Mac.
-
-## 2026-11-26: a menu for columns and cells
-
-- A secondary click on a column title or a cell opens the component library's context menu: sort ascending or descending (the current one is checked), clear the sort, pin the columns up to this one, unpin, fit the column to its text, hide it, show hidden columns, cut, copy and paste. Entries that would do nothing are disabled. A secondary click on a cell outside the selection selects it first; inside the selection it leaves the selection alone.
-- Every entry is an action the view answers, so a host can bind keys to them or use them from its own menus (`docs/keys.md`). `GridState` gained `sort`, `sorted` and `hidden_columns`.
-- Checked in a headless window by a test that opens the menu and runs each action, on both backends, and in a real window on Linux: the menu opens under the pointer and choosing "Sort descending" sorts the column and closes it. Not tried on the Mac.
-
-## 2026-11-26: a frame at the budget's size takes half the time
-
-Three changes to how cells are painted, all in this repository. The entry of 25 November said nothing left in this repository's code would close the gap to the frame budget. **That was wrong:** two of the three things below were this code's own waste.
-
-- **Shaped lines are shared, not copied.** A shaped line is a few kilobytes wide, most of it room for decorations a cell never has. The cache held them by value, so every growth of its table moved megabytes, and it handed out a copy for every cell painted. It now holds and hands out a pointer. This is what the long frames were: the 99th percentile fell from 18 ms to 7 ms.
-- **A band's text goes into one layer.** The library paints each line of text inside a layer of its own, and finding each layer's place among what is already painted was about a third of a frame at 2,500 lines. The cells of a band (the scrolling cells, each pinned band, the titles) do not overlap, so the grid opens one layer for a band and paints its glyphs into it. The plain and grouped frames come out identical to the pixel; in the pinned frame 15 pixels differ by one level in 2.2 million.
-- **A cell drawn again keeps its line.** Lines are also kept by row ID and column for one version of the table's data, so a cell that was on the screen a moment ago is not read, formatted and looked up by its text again. An edit starts a new version; the lines kept by text stay, so nothing is shaped again. A test reads back what each cell was drawn with after an edit, an undo, a redo and a sort.
-
-`frames`, 2,496 cells a frame, the grid's share before the renderer, two-core Linux machine, three runs of 290 frames:
-
-| | default backend, before | default backend, now | faster backend, now |
-|---|---|---|---|
-| Scrolling three rows a frame | 7.8 ms | 3.7 to 3.9 ms | 4.1 to 4.3 ms |
-| A whole new screen every frame | 5.9 ms | 4.6 to 5.1 ms | 4.0 to 4.2 ms |
-| A screen a frame, back and forth | 6.9 ms | 2.8 to 3.0 ms | 3.5 to 3.6 ms |
-| 99th percentile, scrolling | 18 ms | 6.2 to 7.9 ms | 6.2 to 8.6 ms |
-
-The default backend is now as fast as the faster one, because painting glyphs one by one gives up that backend's own way of painting a run, which was most of its lead. The budget is under 6 ms on the Intel Mac, which ran the earlier code about 1.3 times slower than this machine; by that ratio scrolling would be about 5 ms there. **That is an estimate. It has not been measured on the Mac:** a first attempt ran while the machine's load average was between 20 and 100 and its numbers mean nothing.
-
-The fallback named in the plan, rows kept as retained elements, is not built and on these numbers is not needed.
-
-`frames` takes the number of rows and frames as arguments.
-
-## 2026-11-26: builds on the optional faster backend
-
-- `grid-gpui` has a `fast` feature that builds the view on the component library's optional faster backend. It is off by default, and a host turns it on for its whole build or not at all, so the editor has the same feature.
-- All 49 tests pass on both backends. The shared CI job builds with every feature, which is the faster backend; the headless job builds the default one, so every pull request is checked on both.
-- Three tests leaned on every frame being built from scratch, which the faster backend does not do: it draws a view again from its last frame unless the view was told something changed. They now tell the view, as a running window does when it asks for another frame, and move the clock on for the scrollbar, which redraws a drag at most so many times a second.
-- `frames` now draws 2,496 cells, the size the budget is set for (it drew 1,950). On the two-core Linux machine, mean of 290 frames:
-
-| | default backend | faster backend |
-|---|---|---|
-| Scrolling three rows a frame | 7.8 ms | 5.4 ms |
-| A whole new screen every frame | 5.9 ms | 4.3 ms |
-| A screen a frame, back and forth | 6.9 ms | 4.6 ms |
-
-The faster backend takes about 30% off a frame as the grid stood. This is the backend alone, with the grid still painting every visible cell each frame; rows kept as retained elements are not built. Not measured on the Mac.
-
-Earlier entries: [`status-2026-11-25.md`](status-2026-11-25.md).
+Earlier entries: [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-25.md`](status-2026-11-25.md).

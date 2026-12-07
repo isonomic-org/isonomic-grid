@@ -3,10 +3,11 @@
 
 use std::rc::Rc;
 
+use grid_core::limits::MAX_PAINTED_CHARS;
 use grid_core::{
     ColumnId, ColumnSpec, ColumnType, Direction, Expansion, RowId, SortKey, Table, Value, ViewQuery,
 };
-use grid_formats::format_value;
+use grid_formats::{display_value, format_value};
 use grid_interact::{Cell, EditLog, Move, Selection};
 use grid_layout::Pins;
 use grid_query::{MemorySource, ViewResult, ViewRow};
@@ -31,6 +32,9 @@ pub enum GridEvent {
     ColumnsChanged,
     /// A paste or an edit was refused, and why. Nothing was changed.
     Refused(String),
+    /// Something the user should know about an action that went
+    /// ahead, such as rows left out of a copy at the limit.
+    Notice(String),
 }
 
 /// One grid: its data, what it shows of it, and where the user is.
@@ -125,15 +129,36 @@ impl GridState {
         })
     }
 
-    /// The text a cell shows. A group row shows its key and its row
+    /// The text a cell shows: its value in the column's format, cut
+    /// at the painted length. A group row shows its key and its row
     /// count in the first column.
     pub fn cell_text(&mut self, row: usize, column: usize) -> String {
+        let mut text = self.text_as(row, column, display_value);
+        if let Some((cut, _)) = text.char_indices().nth(MAX_PAINTED_CHARS) {
+            text.truncate(cut);
+            text.push('…');
+        }
+        text
+    }
+
+    /// A cell's plain text: what the editor starts from and what a
+    /// copy carries, whole, and it reads back to the same value.
+    pub fn plain_text(&mut self, row: usize, column: usize) -> String {
+        self.text_as(row, column, format_value)
+    }
+
+    fn text_as(
+        &mut self,
+        row: usize,
+        column: usize,
+        write: fn(&Value, &ColumnSpec) -> String,
+    ) -> String {
         let result = self.result();
         match result.rows.get(row) {
             Some(ViewRow::Data { row, .. }) => {
                 let Some(schema) = self.columns.get(column).copied() else { return String::new() };
                 let value = self.table().get(*row as usize, schema);
-                self.spec(column).map(|spec| format_value(&value, spec)).unwrap_or_default()
+                self.spec(column).map(|spec| write(&value, spec)).unwrap_or_default()
             }
             Some(ViewRow::Group { path, count, open, depth, .. }) if column == 0 => {
                 let column =
@@ -141,7 +166,7 @@ impl GridState {
                 let spec = column.and_then(|index| self.table().specs().get(index));
                 let key = match (path.last(), spec) {
                     (Some(Value::Null) | None, _) => "(empty)".to_owned(),
-                    (Some(value), Some(spec)) => format_value(value, spec),
+                    (Some(value), Some(spec)) => write(value, spec),
                     (Some(value), None) => format!("{value:?}"),
                 };
                 let arrow = if *open { "▾" } else { "▸" };
