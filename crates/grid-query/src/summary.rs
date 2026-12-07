@@ -25,6 +25,20 @@ pub struct Summary {
     pub max: Value,
 }
 
+impl Default for Summary {
+    fn default() -> Self {
+        Self {
+            cells: 0,
+            values: 0,
+            numbers: 0,
+            sum: Value::Null,
+            average: Value::Null,
+            min: Value::Null,
+            max: Value::Null,
+        }
+    }
+}
+
 /// A rectangle of the view: rows of the flattened result and
 /// positions among the given columns, both ends included.
 pub type Block = (RangeInclusive<usize>, RangeInclusive<usize>);
@@ -51,15 +65,7 @@ pub fn summarize(
     columns: &[ColumnId],
     blocks: &[Block],
 ) -> Result<Summary, SourceError> {
-    let mut summary = Summary {
-        cells: 0,
-        values: 0,
-        numbers: 0,
-        sum: Value::Null,
-        average: Value::Null,
-        min: Value::Null,
-        max: Value::Null,
-    };
+    let mut summary = Summary::default();
     let (mut float, mut exact) = (0.0f64, Some(Decimal { mantissa: 0, scale: 0 }));
     let mut decimals = false;
     for (at, id) in columns.iter().enumerate() {

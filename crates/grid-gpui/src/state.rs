@@ -5,7 +5,8 @@ use std::rc::Rc;
 
 use grid_core::limits::MAX_PAINTED_CHARS;
 use grid_core::{
-    ColumnId, ColumnSpec, ColumnType, Direction, Expansion, RowId, SortKey, Table, Value, ViewQuery,
+    ColumnFilter, ColumnId, ColumnSpec, ColumnType, Direction, Expansion, Filter, FilterContext,
+    RowId, SortKey, Table, Value, ViewQuery,
 };
 use grid_formats::{display_value, format_value};
 use grid_interact::{Cell, EditLog, Move, Selection};
@@ -40,7 +41,14 @@ pub enum GridEvent {
 /// One grid: its data, what it shows of it, and where the user is.
 pub struct GridState {
     pub(crate) source: MemorySource,
-    query: ViewQuery,
+    pub(crate) query: ViewQuery,
+    /// The conditions set from column menus, one per column at most.
+    pub(crate) column_filters: Vec<ColumnFilter>,
+    /// A filter set as a whole, by a filter builder or a host. The
+    /// query's filter is this and the column filters together.
+    pub(crate) builder: Option<Filter>,
+    /// The day, zone and week start relative dates are measured from.
+    pub(crate) filter_context: FilterContext,
     /// Visible columns, as indices into the source's schema.
     pub(crate) columns: Vec<usize>,
     /// Width of each visible column, in rems.
@@ -65,6 +73,9 @@ impl GridState {
             columns,
             source: MemorySource::new(table),
             query: ViewQuery::default(),
+            column_filters: Vec::new(),
+            builder: None,
+            filter_context: FilterContext { today: 0, utc_offset_minutes: 0, week_start: 0 },
             selection: Selection::at(Cell::default()),
             held: Held::default(),
             editing: None,
@@ -200,8 +211,11 @@ impl GridState {
         cx.notify();
     }
 
-    /// Replaces the view query.
+    /// Replaces the view query. Its filter replaces the column
+    /// filters and the built filter, and becomes the built filter.
     pub fn set_query(&mut self, query: ViewQuery, cx: &mut Context<Self>) {
+        self.builder = query.filter.clone();
+        self.column_filters.clear();
         self.query = query;
         self.changed(cx);
     }

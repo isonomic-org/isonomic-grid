@@ -30,9 +30,8 @@ impl GridState {
     /// ignoring case and accents. Empty text shows them all.
     pub fn set_search(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.search() != text {
-            let mut query = self.query().clone();
-            query.search = text.to_owned();
-            self.set_query(query, cx);
+            self.query.search = text.to_owned();
+            self.changed(cx);
         }
     }
 }
