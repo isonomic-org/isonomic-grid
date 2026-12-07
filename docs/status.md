@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-06: wording in the specification
+
+- The integration section says where a shared-contract change is requested, in the words of the working rules. The budgets are stated for an Intel Mac. The scope names the grid view by what it is. Two phrases in the status page of 25 November are plainer.
+- No code changed, and nothing the grid does changed.
+
 ## 2026-12-06: sort keys tested at their edges
 
 - A new test file (`crates/grid-query/tests/sort_keys.rs`, 20 tests) covers what the sort was not yet tested on: integers, dates, date-times and durations at the ends of their range; floats from infinity to infinity, the smallest subnormals, both zeros as one value and every not-a-number as one value; decimals across scales; choices by option order; choice sets, bytes, custom values, booleans and empty text; later keys ordering the nulls of earlier keys in every mix of directions; a repeated key; empty and one-row tables; ties after rows are put back out of ID order; and the same at 5,000 rows, where the radix path runs, checked against an order computed from the cells themselves. No product code changes, so no pipeline numbers were taken.

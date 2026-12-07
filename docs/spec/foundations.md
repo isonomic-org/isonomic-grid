@@ -2,7 +2,7 @@
 
 ## B1. Scope
 
-**In scope.** A reusable engine: typed data model, in-memory store, query pipeline, layout math, selection and editing, import and export, and a GPUI grid with its chrome (headers, menus, filter UI, tool panels, status bar).
+**In scope.** A reusable engine: typed data model, in-memory store, query pipeline, layout math, selection and editing, import and export, and a grid view with its chrome (headers, menus, filter UI, tool panels, status bar).
 
 **Out of scope.** The Tables app (bases, sharing, board / calendar / gallery views). A formula language (that is the expression engine; the grid consumes it through a trait). Charts (Isonomic UI has them; the grid hands them data). SQL itself (data sources live outside this repository).
 
