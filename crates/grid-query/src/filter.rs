@@ -34,7 +34,7 @@ fn total(cell: f64, wanted: f64) -> Ordering {
 
 /// Whether `hay` contains (or starts with) an already folded needle.
 /// Plain ASCII text is matched in place, with no allocation.
-fn text_matches(hay: &str, needle: &str, prefix: bool) -> bool {
+pub(crate) fn text_matches(hay: &str, needle: &str, prefix: bool) -> bool {
     if needle.is_empty() {
         return true;
     }

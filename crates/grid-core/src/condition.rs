@@ -304,6 +304,20 @@ impl Filter {
         }
     }
 
+    /// Adds the columns the expression tests to `out`, each once, in
+    /// the order they first appear.
+    pub fn columns(&self, out: &mut Vec<ColumnId>) {
+        match self {
+            Self::All(parts) | Self::Any(parts) => parts.iter().for_each(|part| part.columns(out)),
+            Self::Not(inner) => inner.columns(out),
+            Self::Is { column, .. } | Self::OneOf { column, .. } | Self::IsNull { column } => {
+                if !out.contains(column) {
+                    out.push(column.clone());
+                }
+            }
+        }
+    }
+
     /// The expression with the given column's own conditions taken
     /// out: the top-level parts that test only that column. A part
     /// that mixes it with other columns stays. `None` when nothing is

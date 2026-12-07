@@ -184,7 +184,7 @@ fn refused_conditions() {
         try_on("n", Condition::Contains("1".into())),
         Err(SourceError::Unsupported(_))
     ));
-    assert!(matches!(try_on("name", Condition::Within(DatePreset::Today)), Err(_)));
+    assert!(try_on("name", Condition::Within(DatePreset::Today)).is_err());
     assert!(matches!(
         try_on("n", Condition::Equals(Value::text("1"))),
         Err(SourceError::WrongType(_))
