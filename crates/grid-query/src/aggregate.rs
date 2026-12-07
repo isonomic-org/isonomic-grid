@@ -22,6 +22,46 @@ fn decimal_sum(values: impl Iterator<Item = Decimal>) -> Option<Value> {
     Some(sum.map_or(Value::Null, Value::Decimal))
 }
 
+/// The number of distinct non-null values among the rows. Text is
+/// counted by dictionary code, never by comparing strings; every
+/// not-a-number counts as one value, and zero as one whatever its sign.
+fn distinct(ty: ColumnType, column: &Column, rows: &[u32]) -> usize {
+    let present = rows.iter().map(|row| *row as usize).filter(|row| !column.is_null(*row));
+    match column {
+        Column::Text(text) => {
+            let mut seen = vec![false; text.dictionary().len()];
+            let codes = text.codes();
+            present.filter(|row| !std::mem::replace(&mut seen[codes[*row] as usize], true)).count()
+        }
+        Column::Int(data, _) => {
+            let mut cells: Vec<i64> = present.map(|row| data[row]).collect();
+            cells.sort_unstable();
+            cells.dedup();
+            cells.len()
+        }
+        Column::Float(data, _) => {
+            let cells: Vec<f64> = present.map(|row| data[row]).collect();
+            let nan = cells.iter().any(|cell| cell.is_nan());
+            let mut cells: Vec<f64> = cells.into_iter().filter(|cell| !cell.is_nan()).collect();
+            cells.sort_unstable_by(f64::total_cmp);
+            cells.dedup_by(|a, b| a == b);
+            cells.len() + usize::from(nan)
+        }
+        Column::Bool(data, _) => {
+            let mut seen = [false; 2];
+            present
+                .filter(|row| !std::mem::replace(&mut seen[usize::from(data[*row])], true))
+                .count()
+        }
+        Column::Other(_) => {
+            let mut cells: Vec<Value> = present.map(|row| column.get(ty, row)).collect();
+            cells.sort_by(compare);
+            cells.dedup_by(|a, b| compare(a, b).is_eq());
+            cells.len()
+        }
+    }
+}
+
 /// One aggregate over the given rows of one column. Nulls are
 /// skipped; so is not-a-number, except by the distinct count, where
 /// it is one value. A sum of decimals is exact while it fits. An
@@ -36,11 +76,7 @@ pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32
         return Value::Int(rows.iter().filter(present).count() as i64);
     }
     if function == AggregateFn::CountDistinct {
-        let mut cells: Vec<Value> =
-            rows.iter().filter(present).map(|row| column.get(spec.ty, *row as usize)).collect();
-        cells.sort_by(compare);
-        cells.dedup_by(|a, b| compare(a, b).is_eq());
-        return Value::Int(cells.len() as i64);
+        return Value::Int(distinct(spec.ty, column, rows) as i64);
     }
     if function == AggregateFn::Sum
         && spec.ty == ColumnType::Decimal

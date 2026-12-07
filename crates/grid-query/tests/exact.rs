@@ -134,6 +134,25 @@ fn a_reference_filter_keeps_the_sign_of_a_number_operand() {
 }
 
 #[test]
+fn a_reference_filter_reads_references_as_unsigned_against_a_float() {
+    let table = table(ColumnType::Ref, &[Value::Ref(0), Value::Ref(u64::MAX), Value::Null]);
+    assert_eq!(kept(&table, Compare::Gt, Value::Float(0.5)), [1]);
+    assert_eq!(kept(&table, Compare::Lt, Value::Float(0.5)), [0]);
+    assert_eq!(kept(&table, Compare::Ge, Value::Float(-1.0)), [0, 1]);
+    assert_eq!(kept(&table, Compare::Gt, Value::Float(1.8e19)), [1]);
+}
+
+#[test]
+fn a_large_reference_operand_lies_above_every_integer() {
+    let table =
+        table(ColumnType::Int, &[Value::Int(i64::MIN), Value::Int(-1), Value::Int(i64::MAX)]);
+    assert_eq!(kept(&table, Compare::Ge, Value::Ref(u64::MAX)), Vec::<u32>::new());
+    assert_eq!(kept(&table, Compare::Lt, Value::Ref(u64::MAX)), [0, 1, 2]);
+    assert_eq!(kept(&table, Compare::Eq, Value::Ref(i64::MAX as u64)), [2]);
+    assert_eq!(kept(&table, Compare::Lt, Value::Ref(1u64 << 63)), [0, 1, 2]);
+}
+
+#[test]
 fn a_filter_past_the_depth_limit_is_refused() {
     let table = table(ColumnType::Int, &[Value::Int(1), Value::Null]);
     let nested = |depth: usize| {
@@ -167,6 +186,13 @@ fn distinct_count_skips_nulls_and_counts_each_value_once() {
     values.push(Value::Null);
     let table_text = table(ColumnType::Text, &values);
     assert_eq!(total(&table_text, AggregateFn::CountDistinct), Value::Int(5));
+    // Only the given rows count, whatever else the dictionary holds.
+    let some = aggregate(&table_text, 0, AggregateFn::CountDistinct, &[0, 2, 3, 6]);
+    assert_eq!(some, Value::Int(2));
+    let bools = [true, false, true].map(Value::Bool);
+    assert_eq!(total(&table(ColumnType::Bool, &bools), AggregateFn::CountDistinct), Value::Int(2));
+    let ints = [3, -1, 3, i64::MAX].map(Value::Int);
+    assert_eq!(total(&table(ColumnType::Int, &ints), AggregateFn::CountDistinct), Value::Int(3));
 
     let floats = [0.0, -0.0, 1.5, f64::NAN, f64::NAN, f64::INFINITY].map(Value::Float);
     let table_float = table(ColumnType::Float, &floats);

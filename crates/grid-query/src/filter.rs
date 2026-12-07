@@ -56,30 +56,27 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
         | (Column::Int(data, valid), Value::Duration(_) | Value::Choice(_) | Value::Ref(_))
             if !textual =>
         {
+            // Compared in 128 bits: references, on either side, are
+            // unsigned; every other number keeps its sign.
             let wanted = match value {
-                Value::Int(v) | Value::DateTime(v) | Value::Duration(v) => *v,
-                Value::Date(v) => i64::from(*v),
-                Value::Choice(v) => i64::from(*v),
-                Value::Ref(v) => *v as i64,
+                Value::Int(v) | Value::DateTime(v) | Value::Duration(v) => i128::from(*v),
+                Value::Date(v) => i128::from(*v),
+                Value::Choice(v) => i128::from(*v),
+                Value::Ref(v) => i128::from(*v),
                 _ => 0,
             };
-            if spec.ty == ColumnType::Ref {
-                // References are unsigned; a reference operand is read
-                // back as one, any other operand keeps its sign, so a
-                // negative number lies below every reference.
-                let wanted = match value {
-                    Value::Ref(v) => i128::from(*v),
-                    _ => i128::from(wanted),
-                };
-                return Bitmap::from_fn(len, |row| {
-                    valid[row] && holds(i128::from(data[row] as u64).cmp(&wanted), test)
-                });
-            }
-            Bitmap::from_fn(len, |row| valid[row] && holds(data[row].cmp(&wanted), test))
+            let unsigned = spec.ty == ColumnType::Ref;
+            Bitmap::from_fn(len, |row| {
+                let cell =
+                    if unsigned { i128::from(data[row] as u64) } else { i128::from(data[row]) };
+                valid[row] && holds(cell.cmp(&wanted), test)
+            })
         }
         (Column::Int(data, valid), Value::Float(wanted)) if !textual => {
+            let unsigned = spec.ty == ColumnType::Ref;
             Bitmap::from_fn(len, |row| {
-                valid[row] && (data[row] as f64).partial_cmp(wanted).is_some_and(|o| holds(o, test))
+                let cell = if unsigned { data[row] as u64 as f64 } else { data[row] as f64 };
+                valid[row] && cell.partial_cmp(wanted).is_some_and(|o| holds(o, test))
             })
         }
         (Column::Float(data, valid), _) if !textual && value.as_f64().is_some() => {
