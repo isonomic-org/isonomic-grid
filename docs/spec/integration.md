@@ -65,4 +65,5 @@ Data can come from other people and other programs. Each limit is enforced on lo
 | Live view-backed widgets alive at once | 50 |
 | Rows copied or exported from a source in one action | 1 million, streamed, cancelable |
 | Distinct values shown in a set filter | 10,000, then search only |
+| Cells one find collects | 100,000; next and previous step through those |
 | Filter expression depth | 16 |
