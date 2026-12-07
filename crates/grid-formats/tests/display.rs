@@ -67,7 +67,7 @@ fn decimals_round_half_away_from_zero_exactly() {
     assert_eq!(shown(&dec(9995, 3), number(2, true)), "10.00");
     assert_eq!(shown(&dec(999_995, 3), number(2, true)), "1,000.00");
     // Beyond what a float holds.
-    assert_eq!(shown(&dec(9_007_199_254_740_993_5, 1), number(0, true)), "9,007,199,254,740,994");
+    assert_eq!(shown(&dec(90_071_992_547_409_935, 1), number(0, true)), "9,007,199,254,740,994");
     assert_eq!(
         shown(&dec(i128::MAX, 0), number(0, false)),
         "170141183460469231731687303715884105727"
