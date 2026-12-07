@@ -7,6 +7,7 @@
 //! This crate is headless and never panics on input.
 
 mod column;
+mod condition;
 pub mod limits;
 mod query;
 mod source;
@@ -15,6 +16,9 @@ mod text;
 mod value;
 
 pub use column::{Column, ColumnId, ColumnSpec, ColumnType, Format};
+pub use condition::{
+    ColumnFilter, Condition, ConditionKind, DatePreset, FilterContext, conditions_for, span,
+};
 pub use query::{
     Aggregate, AggregateFn, Compare, Direction, Expansion, Filter, SortKey, ViewQuery,
 };
