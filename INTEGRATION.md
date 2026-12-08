@@ -14,7 +14,7 @@ grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", rev = "<com
 # grid-interact (selection types), grid-layout (geometry).
 ```
 
-- **One component library.** `grid-gpui` reaches Isonomic UI through the `ui` crate, pinned at one revision in `crates/ui/Cargo.toml`. The app must build with the same revision, or Cargo links two copies and the grid's elements do not fit the app's windows.
+- **One component library.** `grid-gpui` reaches Isonomic UI through the `ui` crate, pinned at one revision in `crates/ui/Cargo.toml`. The app must build with the same revision, or Cargo builds two copies of it and the grid's types do not match the app's.
 - **Faster backend.** The `fast` feature of `grid-gpui` builds on the component library's optional faster backend. Turn it on for the whole build or not at all.
 - **System packages.** On Linux the view needs the usual windowing, font and Vulkan development packages. The headless crates need none.
 
