@@ -33,7 +33,8 @@ pub enum GridEvent {
     SelectionChanged,
     /// Columns were moved, hidden or shown.
     ColumnsChanged,
-    /// A paste or an edit was refused, and why. Nothing was changed.
+    /// A paste, an edit or a query was refused, and why. Nothing was
+    /// changed.
     Refused(String),
     /// Something the user should know about an action that went
     /// ahead, such as rows left out of a copy at the limit.
@@ -239,8 +240,13 @@ impl GridState {
     }
 
     /// Replaces the view query. Its filter replaces the column
-    /// filters and the built filter, and becomes the built filter.
+    /// filters and the built filter, and becomes the built filter. A
+    /// query the data cannot answer, such as one naming a column the
+    /// table lacks, is refused and the view keeps its query.
     pub fn set_query(&mut self, query: ViewQuery, cx: &mut Context<Self>) {
+        if !self.answerable(&query, cx) {
+            return;
+        }
         self.builder = query.filter.clone().map(FilterTree::Filter);
         self.column_filters.clear();
         self.query = query;
@@ -262,11 +268,27 @@ impl GridState {
     }
 
     /// Groups the rows by these columns, outermost first, with every
-    /// group open. No columns ungroups.
+    /// group open. No columns ungroups. Columns the table lacks are
+    /// refused and the grouping stays as it was.
     pub fn group_by(&mut self, columns: Vec<ColumnId>, cx: &mut Context<Self>) {
-        self.query.group_by = columns;
-        self.query.expanded = Expansion::All;
+        let query = ViewQuery { group_by: columns, expanded: Expansion::All, ..self.query.clone() };
+        if !self.answerable(&query, cx) {
+            return;
+        }
+        self.query = query;
         self.changed(cx);
+    }
+
+    /// Whether the data can answer a query; when it cannot, says why
+    /// with [`GridEvent::Refused`].
+    fn answerable(&mut self, query: &ViewQuery, cx: &mut Context<Self>) -> bool {
+        match self.source.view(query) {
+            Ok(_) => true,
+            Err(error) => {
+                cx.emit(GridEvent::Refused(error.to_string()));
+                false
+            }
+        }
     }
 
     /// Opens or closes the group at a view row.
@@ -274,7 +296,11 @@ impl GridState {
         let result = self.result();
         let Some(ViewRow::Group { path, open, .. }) = result.rows.get(row) else { return };
         let (path, open) = (path.clone(), *open);
-        let without = |list: &[Vec<Value>]| list.iter().filter(|p| **p != path).cloned().collect();
+        // Paths are matched as groups are, so a not-a-number key is
+        // found again though it is not equal to itself.
+        let without = |list: &[Vec<Value>]| {
+            list.iter().filter(|p| !Value::same_path(p, &path)).cloned().collect()
+        };
         let with = |list: &[Vec<Value>]| list.iter().cloned().chain([path.clone()]).collect();
         self.query.expanded = match (&self.query.expanded, open) {
             (Expansion::All, true) => Expansion::AllExcept(vec![path.clone()]),

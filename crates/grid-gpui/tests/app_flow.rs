@@ -271,7 +271,6 @@ fn a_large_selection_copies_deletes_and_undoes(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-#[ignore = "QA-013: a closed group whose key is not-a-number cannot be opened again"]
 fn a_not_a_number_group_opens_again(cx: &mut TestAppContext) {
     let (view, cx) = open_table(cx, big(300));
     with(&view, cx, |state, cx| state.group_by(vec![col("x")], cx));
@@ -287,7 +286,6 @@ fn a_not_a_number_group_opens_again(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-#[ignore = "QA-014: a query naming an unknown column empties the grid and says nothing"]
 fn a_query_on_an_unknown_column_is_refused(cx: &mut TestAppContext) {
     let (view, cx) = open_table(cx, big(10));
     let seen = events(&view, cx);
@@ -299,4 +297,17 @@ fn a_query_on_an_unknown_column_is_refused(cx: &mut TestAppContext) {
     let refused = seen.borrow().iter().any(|event| matches!(event, GridEvent::Refused(_)));
     let rows = with(&view, cx, |state, _| state.row_count());
     assert!(refused || rows == 10, "the rows vanished without a word");
+    assert!(refused, "the query was refused");
+    assert_eq!(rows, 10, "the rows were kept");
+    assert!(with(&view, cx, |state, _| state.query().sort.is_empty()), "the query was kept");
+}
+
+#[ui::test]
+fn grouping_by_an_unknown_column_is_refused(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, big(10));
+    let seen = events(&view, cx);
+    with(&view, cx, |state, cx| state.group_by(vec![col("missing")], cx));
+    assert!(seen.borrow().iter().any(|event| matches!(event, GridEvent::Refused(_))));
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 10);
+    assert!(with(&view, cx, |state, _| state.query().group_by.is_empty()));
 }

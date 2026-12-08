@@ -97,17 +97,19 @@ fn relative_dates_wait_for_the_day_and_follow_it(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn a_refused_day_leaves_the_earlier_one(cx: &mut TestAppContext) {
+fn a_query_the_data_cannot_answer_leaves_the_day_and_the_query(cx: &mut TestAppContext) {
     let (view, cx) = open_table(cx, days());
     assert!(with(&view, cx, |state, cx| state.set_filter_context(on(FRIDAY, 0), cx)));
-    // A query whose filter names a column the table lacks: the view
-    // cannot be made, so a new day is refused and the old one kept.
+    let before = with(&view, cx, |state, _| state.query().clone());
+    // A filter on a column the table lacks: the query is refused
+    // whole, so the view keeps its query and can still move its day.
     let missing =
         Filter::Is { column: ColumnId::new("missing"), compare: Compare::Eq, value: Value::Int(1) };
     let query = ViewQuery { filter: Some(missing), ..ViewQuery::default() };
     with(&view, cx, |state, cx| state.set_query(query, cx));
-    assert!(!with(&view, cx, |state, cx| state.set_filter_context(on(FRIDAY + 1, 0), cx)));
-    assert_eq!(with(&view, cx, |state, _| state.filter_context()), Some(on(FRIDAY, 0)));
+    assert_eq!(with(&view, cx, |state, _| state.query().clone()), before);
+    assert!(with(&view, cx, |state, cx| state.set_filter_context(on(FRIDAY + 1, 0), cx)));
+    assert_eq!(with(&view, cx, |state, _| state.filter_context()), Some(on(FRIDAY + 1, 0)));
 }
 
 #[ui::test]

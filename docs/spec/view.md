@@ -2,7 +2,7 @@
 
 ## B7. Layout
 
-- **Axes.** Rows and columns are each an axis: sizes, order, hidden items, pinned-start and pinned-end counts. Uniform sizes use arithmetic; variable sizes use a prefix-sum tree for O(log n) offset-to-index and index-to-offset.
+- **Axes.** Rows and columns are each an axis: sizes, order, hidden items, pinned-start and pinned-end counts. Uniform sizes use arithmetic; items resized one by one on a uniform axis are kept as exceptions in sorted chunks of at most 512, each chunk with its own running sums, so memory grows with them and not with the axis, a resize writes one chunk and the chunk sums rather than every exception, and offset-to-index and index-to-offset are binary searches; the axis becomes variable once more than an eighth of its items are resized, when the exceptions would take about as much memory as a size per item; variable sizes use a prefix-sum tree for O(log n) offset-to-index and index-to-offset.
 - **Regions.** Pinned columns left and right, pinned rows top and bottom, giving nine regions that scroll together on the correct axis. Multi-level column headers, a filter row, and footer rows for totals sit outside the body.
 - **Viewport.** Given scroll anchor and size, layout returns the visible ranges per region plus overscan. Hit testing is arithmetic over the same model: point to (region, row, column, zone), where zone is cell, resize edge, fill handle, group toggle or header menu.
 - **Spans.** Full-width rows (group headers, detail rows) and merged cells are layout entries, not special cases in the painter.
@@ -58,6 +58,8 @@ The signatures show the shape, not the final API.
 ## B11. View state
 
 `GridViewState` is serializable: column order, widths, visibility and pinning, the `ViewQuery`, density, and optionally selection and scroll anchor. An app saves several per table as named views. State changes emit events so an app can persist them.
+
+A new query is checked against the data before the view takes it. `GridState::set_query` and `GridState::group_by` run the query first; one the data cannot answer (for example, one that sorts, filters or groups by a column the table lacks) is refused with `GridEvent::Refused`, saying why, and the view keeps its earlier query and rows, as it does for a refused filter.
 
 ## B15. Accessibility and languages
 

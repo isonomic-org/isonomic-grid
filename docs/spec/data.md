@@ -17,6 +17,7 @@ pub struct Column { pub id: ColumnId, pub name: SharedText, pub ty: TypeId, pub 
 - **Storage.** The in-memory store holds one typed vector per column with a validity bitmap. An optional `grid-arrow` adapter crate maps standard columnar record batches without copying; it is a feature, so the default build stays light.
 - **Every text column has a dictionary,** built the first time the column is sorted, filtered or grouped: distinct values once, a code per row. Grouping, set filters, search and sorting all run over codes.
 - **Collation.** Text sorts by locale-aware collation, with a natural-order option ("item 2" before "item 10"). The collator ranks the dictionary's distinct values once; rows then sort by rank as integers. The rank is cached until the column's data changes.
+- **Column IDs are unique within a table.** A table built with a column ID an earlier column already has (`Table::new`, `Table::with_limits`) gives the later column the first free ID of `<id> 2`, `<id> 3` and so on, keeping its name and type, so every column can be sorted, filtered, edited and selected by ID. Columns past the table's column limit are dropped before IDs are made unique.
 - **Rows.** `RowId` is a 64-bit ID assigned by the source. Views are index vectors over rows, never copies.
 - **Transactions.** `add`, `update`, `remove` in batches, each producing a change set the pipeline and the view consume incrementally.
 

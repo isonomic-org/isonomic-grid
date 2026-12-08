@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use grid_core::{Direction, Filter, RowId, SourceError, Table, Value, ViewQuery};
+use grid_core::{Direction, Filter, OpenGroups, RowId, SourceError, Table, Value, ViewQuery};
 
 use crate::keys::{Key, keys};
 use crate::{Bitmap, aggregate, matching, search};
@@ -55,7 +55,8 @@ pub struct ViewResult {
 
 struct Plan<'a> {
     table: &'a Table,
-    query: &'a ViewQuery,
+    /// The query's expansion, indexed once for every group.
+    open: OpenGroups<'a>,
     /// Matched rows in final order.
     rows: Vec<u32>,
     /// One key vector per grouping level, in the same order.
@@ -95,7 +96,7 @@ impl Plan<'_> {
                 end += 1;
             }
             path.push(self.table.get(self.rows[start] as usize, self.group_columns[level]));
-            let open = self.query.expanded.is_open(path);
+            let open = self.open.is_open(path);
             out.push(ViewRow::Group {
                 depth: level,
                 path: path.clone(),
@@ -178,7 +179,8 @@ pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceErr
     for spec in &query.aggregates {
         aggregates.push((column(&spec.column)?, spec.function));
     }
-    let plan = Plan { table, query, rows: sorted, group_keys, group_columns, aggregates };
+    let open = OpenGroups::new(&query.expanded);
+    let plan = Plan { table, open, rows: sorted, group_keys, group_columns, aggregates };
     let mut out =
         Vec::with_capacity(if plan.group_columns.is_empty() { plan.rows.len() } else { 64 });
     plan.emit(0, 0, plan.rows.len(), &mut Vec::new(), &mut out);

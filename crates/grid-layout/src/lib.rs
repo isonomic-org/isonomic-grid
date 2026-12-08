@@ -36,8 +36,10 @@
 
 mod axis;
 mod grid;
+mod resized;
 mod scroll;
 
 pub use axis::Axis;
 pub use grid::{Band, GridLayout, Hit, Pins, Rect, Viewport};
+pub use resized::Resized;
 pub use scroll::{ScrollAnchor, ScrollScale};
