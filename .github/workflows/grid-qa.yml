@@ -1,0 +1,230 @@
+# Grid QA: the workspace's tests and the grid's end-to-end run, which drives
+# every feature of the demo through the window's input and records a video
+# of each failure.
+#
+# When it runs
+# - nightly at 03:00 UTC: every scenario;
+# - by hand (Actions > Grid QA > Run workflow), on any branch of this
+#   repository: the scenarios you name, or "all".
+# It does not start on pull requests.
+#
+# Where it runs
+# - On each machine listed in the repository variable ISONOMIC_QA_MACHINES.
+# - On GitHub's own Linux and Windows machines for a system with no machine
+#   listed, or by hand with "hosted" ticked. Never GitHub's macOS machines.
+#
+# Each machine's runs/grid folder (status.md, logs, results.json, failure
+# videos, the frames marked for a look) is a run artifact for 7 days.
+# qa/ci/README.md has the rest.
+name: Grid QA
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: "Scenario names separated by spaces, or all"
+        default: "all"
+      hosted:
+        description: "Also run on GitHub's Linux and Windows machines"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grid-qa-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scenarios: ${{ steps.plan.outputs.scenarios }}
+      hosted: ${{ steps.plan.outputs.hosted }}
+      machines: ${{ steps.plan.outputs.machines }}
+      prefix: ${{ steps.prefix.outputs.prefix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The plan's own tests
+        run: python3 -I qa/ci/test_plan.py
+      - id: plan
+        env:
+          ISONOMIC_QA_EVENT: ${{ github.event_name }}
+          ISONOMIC_QA_SCENARIOS: ${{ inputs.scenarios }}
+          ISONOMIC_QA_HOSTED: ${{ inputs.hosted }}
+          ISONOMIC_QA_MACHINES: ${{ vars.ISONOMIC_QA_MACHINES }}
+        run: qa/ci/plan.sh >> "$GITHUB_OUTPUT"
+      - id: prefix
+        run: echo "prefix=$(date -u +%F)/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+  hosted:
+    name: GitHub ${{ matrix.os }}
+    needs: plan
+    if: needs.plan.outputs.hosted != '[]'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.hosted) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows Python
+        if: runner.os == 'Windows'
+        run: echo "ISONOMIC_QA_PYTHON=python" >> "$GITHUB_ENV"
+      - name: Linux system libraries and the software renderer
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libwayland-dev libxcb1-dev libx11-xcb-dev libasound2-dev \
+            libfontconfig-dev libfreetype-dev libssl-dev ffmpeg
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: grid-qa
+      - uses: ./.github/actions/extra-steps
+        with:
+          repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
+          key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}
+          step: before-run
+      - name: Tests and the end-to-end run
+        env:
+          ISONOMIC_QA_SCENARIOS: ${{ needs.plan.outputs.scenarios }}
+        run: |
+          code=0
+          qa/ci/run.sh runs/grid/github-${RUNNER_OS} || code=$?
+          cat runs/grid/github-${RUNNER_OS}/status.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          exit $code
+      - uses: ./.github/actions/extra-steps
+        if: always()
+        with:
+          repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
+          key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}
+          step: after-run
+          folder: runs/grid/github-${{ runner.os }}
+          name: ${{ needs.plan.outputs.prefix }}/github-${{ runner.os }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grid-qa-github-${{ runner.os }}
+          path: runs/grid/github-${{ runner.os }}
+          retention-days: 7
+          if-no-files-found: ignore
+
+  machines:
+    name: ${{ matrix.machine.name }}
+    needs: plan
+    if: needs.plan.outputs.machines != '[]'
+    runs-on: ${{ matrix.machine.labels }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJSON(needs.plan.outputs.machines) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Build folder outside the checkout, so builds stay warm
+        run: echo "CARGO_TARGET_DIR=$(cd .. && pwd)/grid-qa-target" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          clean: true
+      - name: Windows Python
+        if: runner.os == 'Windows'
+        run: echo "ISONOMIC_QA_PYTHON=python" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/extra-steps
+        with:
+          repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
+          key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}
+          step: before-run
+      - name: Tests and the end-to-end run
+        env:
+          ISONOMIC_QA_SCENARIOS: ${{ needs.plan.outputs.scenarios }}
+          ISONOMIC_QA_MACHINE: ${{ matrix.machine.name }}
+        run: |
+          code=0
+          qa/ci/run.sh "runs/grid/$ISONOMIC_QA_MACHINE" || code=$?
+          cat "runs/grid/$ISONOMIC_QA_MACHINE/status.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          exit $code
+      - uses: ./.github/actions/extra-steps
+        if: always()
+        with:
+          repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
+          key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}
+          step: after-run
+          folder: runs/grid/${{ matrix.machine.name }}
+          name: ${{ needs.plan.outputs.prefix }}/${{ matrix.machine.name }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grid-qa-${{ matrix.machine.name }}
+          path: runs/grid/${{ matrix.machine.name }}
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Remove this run's output
+        if: always()
+        run: rm -rf "runs/grid/$ISONOMIC_QA_MACHINE"
+        env:
+          ISONOMIC_QA_MACHINE: ${{ matrix.machine.name }}
+
+  report:
+    name: Report
+    needs: [plan, hosted, machines]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/actions
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: grid-qa-*
+          path: all
+      - name: One table for the run
+        env:
+          ISONOMIC_QA_SCENARIOS: ${{ needs.plan.outputs.scenarios }}
+        run: |
+          mkdir -p summary
+          {
+            echo "# Grid QA, run $GITHUB_RUN_ID"
+            echo
+            echo "Scenarios: $ISONOMIC_QA_SCENARIOS"
+            for d in all/*/; do
+              [ -f "$d/status.md" ] || continue
+              echo
+              echo "## $(basename "$d")"
+              echo
+              cat "$d/status.md"
+            done
+          } > summary/index.md
+          cat summary/index.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: ./.github/actions/extra-steps
+        with:
+          repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
+          key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}
+          step: after-run
+          folder: summary
+          name: ${{ needs.plan.outputs.prefix }}
