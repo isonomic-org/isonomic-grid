@@ -82,7 +82,9 @@ Some things only an eye can judge: that a menu fits the window, that a
 pinned column reads well. A scenario marks such a frame with a question;
 the checks never depend on it. When `ISONOMIC_QA_REVIEWER` names a program,
 `look.sh` gives it each look (see the script for what it receives) and
-writes its answers to `looks.md`. A "no" is advice for a person to look
+writes its answers to `looks.md`. An answer is "yes" or "no:" and the
+reason, in any case; anything else, or none within ten minutes
+(`ISONOMIC_QA_LOOK_SECONDS`), is "unsure". A "no" is advice for a person to look
 into, not a failed run.
 
 ## What runs when

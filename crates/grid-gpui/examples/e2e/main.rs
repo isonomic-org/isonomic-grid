@@ -25,7 +25,7 @@
 //! reviewer: they never change the verdict.
 //!
 //! Writes `results.json` and `status.md` to the output folder, and exits
-//! non-zero when a scenario fails. `qa/grid/run.sh` runs it on a machine.
+//! non-zero when a scenario fails. `qa/ci/run.sh` runs it on a machine.
 
 extern crate ui as gpui;
 
@@ -148,8 +148,19 @@ fn main() -> ExitCode {
         let mut driver = match Driver::open((scenario.setup)(), &frames, draw) {
             Ok(driver) => driver,
             Err(error) => {
-                eprintln!("{}: {error}", scenario.name);
-                return ExitCode::from(2);
+                // A scenario that cannot start fails alone; the rest still run.
+                let outcome = Outcome::Fail(format!("could not start: {error}"));
+                println!("{:<28} FAIL: could not start: {error}", scenario.name);
+                results.push(Record {
+                    name: scenario.name,
+                    feature: scenario.feature,
+                    outcome,
+                    steps: Vec::new(),
+                    millis: started.elapsed().as_millis(),
+                    video: None,
+                    looks: Vec::new(),
+                });
+                continue;
             }
         };
         renders |= driver.renders;

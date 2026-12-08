@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -132,6 +133,23 @@ class Looks(unittest.TestCase):
         got, said = self.look(["yes", "Yes, it is", "no: the menu runs off | the edge", "maybe", ""])
         self.assertEqual(got, ["yes", "yes", "no: the menu runs off / the edge", "unsure", "unsure"])
         self.assertIn("5 looks, 1 answered no", said)
+
+    def test_answers_ignore_case_but_not_longer_words(self):
+        got, said = self.look(["YES", "yes!", "Yes.", "Yesterday it was", "yess", "NO: cut off", "no", "nope: x"])
+        self.assertEqual(got, ["yes", "yes", "yes", "unsure", "unsure", "NO: cut off", "unsure", "unsure"])
+        self.assertIn("8 looks, 1 answered no", said)
+
+    def test_a_reviewer_that_hangs_is_stopped(self):
+        (self.dir / "looks.jsonl").write_text('{"image": "looks/a-00.png", "question": "q"}\n')
+        reviewer = self.dir / "reviewer.sh"
+        # The child keeps the output open after the reviewer is stopped.
+        reviewer.write_text("#!/usr/bin/env bash\nsleep 30 &\nsleep 30\necho yes\n")
+        reviewer.chmod(0o755)
+        started = time.monotonic()
+        out = bash("look.sh", str(self.dir), env={"ISONOMIC_QA_REVIEWER": str(reviewer), "ISONOMIC_QA_LOOK_SECONDS": "0"})
+        self.assertLess(time.monotonic() - started, 15)
+        self.assertIn("| looks/a-00.png | unsure |", (self.dir / "looks.md").read_text())
+        self.assertIn("1 looks, 0 answered no", out.stdout)
 
     def test_no_reviewer_never_fails(self):
         (self.dir / "looks.jsonl").write_text('{"image": "looks/a-00.png", "question": "q"}\n')
