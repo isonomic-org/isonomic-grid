@@ -46,7 +46,8 @@ fn pages_past_the_end_are_empty_not_errors() {
 #[ignore = "QA-001: a range whose start is past its end panics on the slice"]
 fn a_reversed_range_is_empty() {
     let mut source = source(10);
-    let page = fetch(&mut source, PageRequest::Range(5..2));
+    let (start, end) = (5, 2);
+    let page = fetch(&mut source, PageRequest::Range(start..end));
     assert!(page.map(|page| page.rows.is_empty()).unwrap_or(true));
 }
 
