@@ -45,23 +45,31 @@
 
 #![warn(missing_docs)]
 
+mod clip;
 mod condition;
 mod date;
 mod delimited;
 mod display;
 mod export;
 mod import;
+mod import_with;
 mod invalid;
+mod paste;
 mod picker;
 mod text;
 
+pub use clip::{CLIP_KIND, CLIP_VERSION, Clip, ClipColumn, ClipError, clip_value};
 pub use condition::{condition_operands, operand_count, parse_condition};
 pub use date::{date_from_days, datetime_from_micros, days_from_date, micros_from_datetime};
 pub use delimited::{read_delimited, write_delimited};
 pub use display::display_value;
 pub use export::{Export, ExportOptions, export_delimited};
-pub use import::{import_delimited, infer_type, paste_edits};
+pub use import::{import_delimited, infer_type};
+pub use import_with::{
+    BadField, Field, ImportColumn, ImportError, ImportOptions, import_delimited_with,
+};
 pub use invalid::describe_invalid;
+pub use paste::{Pasted, clip_edits, paste_edits};
 pub use picker::{
     MonthGrid, add_months, choice_needle, edited_day, matching_choices, step_date, weekday,
     with_choice, with_day,
