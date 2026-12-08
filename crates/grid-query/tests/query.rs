@@ -255,7 +255,7 @@ fn edits_are_all_or_nothing_and_reported() {
     let first = source.table().row_id(0).unwrap();
     let good = Edit::SetCell { row: first, column: col("age"), value: Value::Int(32) };
     let bad = Edit::SetCell { row: first, column: col("age"), value: Value::text("old") };
-    let insert = Edit::InsertRow { values: vec![Value::text("new")] };
+    let insert = Edit::insert(vec![Value::text("new")]);
     assert_eq!(
         source.apply(&[good.clone(), insert.clone(), bad]),
         Err(SourceError::WrongType(col("age")))
@@ -269,8 +269,8 @@ fn edits_are_all_or_nothing_and_reported() {
     assert_eq!(source.changes(), changes);
     assert_eq!(source.table().len(), 8);
     assert!(source.table().row_of(first).is_none());
-    let Change::Deleted { row, values } = &changes[2] else { panic!() };
-    source.apply(&[Edit::RestoreRow { row: *row, values: values.clone() }]).unwrap();
+    let Change::Deleted { row, values, .. } = &changes[2] else { panic!() };
+    source.apply(&[Edit::RestoreRow { row: *row, values: values.clone(), before: None }]).unwrap();
     assert_eq!(source.table().get(source.table().row_of(first).unwrap(), 2), Value::Int(32));
     let limits = Limits { rows: 1, ..Limits::default() };
     let mut tiny = Table::with_limits(vec![ColumnSpec::new("a", "A", ColumnType::Int)], limits);

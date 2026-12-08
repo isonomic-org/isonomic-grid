@@ -96,10 +96,7 @@ fn the_edit_log_undoes_and_redoes_against_a_source() {
     log.apply(&mut source, &[Edit::SetCell { row: a, column: n.clone(), value: Value::Int(10) }])
         .unwrap();
     let edited = snapshot(&source);
-    let batch = [
-        Edit::DeleteRow { row: b },
-        Edit::InsertRow { values: vec![Value::text("c"), Value::Int(3)] },
-    ];
+    let batch = [Edit::DeleteRow { row: b }, Edit::insert(vec![Value::text("c"), Value::Int(3)])];
     log.apply(&mut source, &batch).unwrap();
     let end = snapshot(&source);
     assert_eq!(end.len(), 2);

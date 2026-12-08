@@ -73,17 +73,41 @@ pub enum Edit {
         column: ColumnId,
         value: Value,
     },
+    /// A new row, before the row named, or at the end when that is
+    /// `None` or not in the table.
     InsertRow {
         values: Vec<Value>,
+        before: Option<RowId>,
     },
     DeleteRow {
         row: RowId,
     },
-    /// Puts a deleted row back under its ID. Undo uses this.
+    /// Puts a deleted row back under its ID, before the row named or
+    /// at the end. Undo uses this, so a row comes back where it was.
     RestoreRow {
         row: RowId,
         values: Vec<Value>,
+        before: Option<RowId>,
     },
+    /// Moves a row before another, or to the end. The order is the
+    /// table's own, which an unsorted view shows.
+    MoveRow {
+        row: RowId,
+        before: Option<RowId>,
+    },
+}
+
+impl Edit {
+    /// A new row at the end.
+    pub fn insert(values: Vec<Value>) -> Self {
+        Self::InsertRow { values, before: None }
+    }
+
+    /// Whether the edit adds, removes or moves a row, rather than
+    /// changing a cell.
+    pub fn is_structural(&self) -> bool {
+        !matches!(self, Self::SetCell { .. })
+    }
 }
 
 /// What changed in a source, by its own edits or by someone else's.
@@ -98,12 +122,44 @@ pub enum Change {
     Inserted {
         row: RowId,
     },
+    /// A row was removed. `before` is the row that followed it, so
+    /// putting it back can put it where it was.
     Deleted {
         row: RowId,
         values: Vec<Value>,
+        before: Option<RowId>,
+    },
+    /// A row moved: `from` is the row it was before, `to` the row it
+    /// is before now; `None` is the end.
+    Moved {
+        row: RowId,
+        from: Option<RowId>,
+        to: Option<RowId>,
     },
     /// Too much changed to list; fetch again.
     Reset,
+}
+
+impl Change {
+    /// The edit that takes this change back, if there is one.
+    pub fn inverse(&self) -> Option<Edit> {
+        Some(match self {
+            Self::Cell { row, column, old, .. } => {
+                Edit::SetCell { row: *row, column: column.clone(), value: old.clone() }
+            }
+            Self::Inserted { row } => Edit::DeleteRow { row: *row },
+            Self::Deleted { row, values, before } => {
+                Edit::RestoreRow { row: *row, values: values.clone(), before: *before }
+            }
+            Self::Moved { row, from, .. } => Edit::MoveRow { row: *row, before: *from },
+            Self::Reset => return None,
+        })
+    }
+
+    /// The edits that take a batch of changes back, newest first.
+    pub fn undo_all(changes: &[Change]) -> Vec<Edit> {
+        changes.iter().rev().filter_map(Self::inverse).collect()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

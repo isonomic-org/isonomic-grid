@@ -10,6 +10,8 @@ mod column;
 mod condition;
 pub mod limits;
 mod query;
+mod rows;
+mod rule;
 mod source;
 mod table;
 mod text;
@@ -23,6 +25,7 @@ pub use condition::{
 pub use query::{
     Aggregate, AggregateFn, Compare, Direction, Expansion, Filter, SortKey, ViewQuery,
 };
+pub use rule::{Invalid, Rule, validate, validate_edits};
 pub use source::{
     Capabilities, Change, Count, DataSource, Edit, FetchRequest, Page, PageRequest, PageRow,
     SourceError,

@@ -1,6 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use grid_core::limits::MAX_PAINTED_CHARS;
@@ -9,7 +10,7 @@ use grid_core::{
     FilterTree, RowId, SortKey, Table, Value, ViewQuery,
 };
 use grid_formats::{display_value, format_value};
-use grid_interact::{Cell, EditLog, Move, Selection};
+use grid_interact::{Cell, CellMarks, EditLog, Move, Selection};
 use grid_layout::Pins;
 use grid_query::{MemorySource, ViewResult, ViewRow};
 use ui::{Context, EventEmitter};
@@ -62,6 +63,12 @@ pub struct GridState {
     pub(crate) scroll: (f64, f64),
     pub(crate) row_pins: Pins,
     pub(crate) column_pins: Pins,
+    /// Cells the host made read-only, by row ID.
+    pub(crate) locked: HashSet<(RowId, ColumnId)>,
+    /// Flashes of changes from elsewhere, and pending and failed edits.
+    pub(crate) marks: CellMarks,
+    /// The host's clock, in milliseconds, as last given.
+    pub(crate) now: u64,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -84,6 +91,9 @@ impl GridState {
             scroll: (0.0, 0.0),
             row_pins: Pins::default(),
             column_pins: Pins::default(),
+            locked: HashSet::new(),
+            marks: CellMarks::default(),
+            now: 0,
         };
         state.hold_selection();
         state
@@ -340,15 +350,30 @@ impl GridState {
         }
     }
 
+    pub fn can_undo(&self) -> bool {
+        self.log.can_undo()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.log.can_redo()
+    }
+
+    /// Takes back the last step. When the source refuses, as when a
+    /// row it names was deleted elsewhere, it says so with a
+    /// [`GridEvent::Refused`] and the step stays to try again.
     pub fn undo(&mut self, cx: &mut Context<Self>) {
-        if matches!(self.log.undo(&mut self.source), Ok(Some(_))) {
-            self.changed(cx);
+        match self.log.undo(&mut self.source) {
+            Ok(Some(_)) => self.changed(cx),
+            Ok(None) => {}
+            Err(error) => cx.emit(GridEvent::Refused(format!("could not undo: {error}"))),
         }
     }
 
     pub fn redo(&mut self, cx: &mut Context<Self>) {
-        if matches!(self.log.redo(&mut self.source), Ok(Some(_))) {
-            self.changed(cx);
+        match self.log.redo(&mut self.source) {
+            Ok(Some(_)) => self.changed(cx),
+            Ok(None) => {}
+            Err(error) => cx.emit(GridEvent::Refused(format!("could not redo: {error}"))),
         }
     }
 }

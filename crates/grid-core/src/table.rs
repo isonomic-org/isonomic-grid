@@ -30,13 +30,13 @@ impl Default for Limits {
 /// row-ID vector beside them.
 #[derive(Clone, Debug)]
 pub struct Table {
-    specs: Vec<ColumnSpec>,
-    columns: Vec<Column>,
-    ids: Vec<RowId>,
-    index: HashMap<RowId, usize>,
-    next_id: u64,
-    limits: Limits,
-    version: u64,
+    pub(crate) specs: Vec<ColumnSpec>,
+    pub(crate) columns: Vec<Column>,
+    pub(crate) ids: Vec<RowId>,
+    pub(crate) index: HashMap<RowId, usize>,
+    pub(crate) next_id: u64,
+    pub(crate) limits: Limits,
+    pub(crate) version: u64,
 }
 
 impl Table {
@@ -107,7 +107,7 @@ impl Table {
         (0..self.specs.len()).map(|column| self.get(row, column)).collect()
     }
 
-    fn check(&self, column: usize, value: &Value) -> Result<(), SourceError> {
+    pub(crate) fn check(&self, column: usize, value: &Value) -> Result<(), SourceError> {
         let spec = self.specs.get(column).ok_or(SourceError::UnknownColumn)?;
         if !spec.ty.accepts(value) {
             return Err(SourceError::WrongType(spec.id.clone()));

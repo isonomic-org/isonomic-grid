@@ -119,7 +119,7 @@ fn a_step_undoes_its_edits_newest_first() {
                 set(ids[0], 20),
                 set(ids[1], 30),
                 Edit::DeleteRow { row: ids[1] },
-                Edit::InsertRow { values: vec![Value::text("new")] },
+                Edit::insert(vec![Value::text("new")]),
             ],
         )
         .unwrap();
@@ -156,8 +156,8 @@ fn a_failed_undo_or_redo_changes_nothing_and_can_be_tried_again() {
     assert_eq!(log.undo(&mut source), Err(SourceError::UnknownRow(ids[1])));
     assert_eq!(by_id(&source), before);
     assert!(log.can_undo() && !log.can_redo());
-    let Change::Deleted { row, values } = removed[0].clone() else { panic!() };
-    source.apply(&[Edit::RestoreRow { row, values }]).unwrap();
+    let Change::Deleted { row, values, .. } = removed[0].clone() else { panic!() };
+    source.apply(&[Edit::RestoreRow { row, values, before: None }]).unwrap();
     assert!(log.undo(&mut source).unwrap().is_some());
     assert_eq!((n_of(&source, ids[0]), n_of(&source, ids[1])), (Value::Int(0), Value::Int(1)));
 
@@ -167,13 +167,19 @@ fn a_failed_undo_or_redo_changes_nothing_and_can_be_tried_again() {
     assert_eq!(log.redo(&mut source), Err(SourceError::UnknownRow(ids[1])));
     assert_eq!(by_id(&source), before, "the half of the step that could apply was taken back");
     assert!(log.can_redo() && !log.can_undo());
-    source.apply(&[Edit::RestoreRow { row: ids[1], values: vec![Value::text("row 1")] }]).unwrap();
+    source
+        .apply(&[Edit::RestoreRow {
+            row: ids[1],
+            values: vec![Value::text("row 1")],
+            before: None,
+        }])
+        .unwrap();
     assert!(log.redo(&mut source).unwrap().is_some());
     assert_eq!((n_of(&source, ids[0]), n_of(&source, ids[1])), (Value::Int(10), Value::Int(11)));
 
     // Undoing a delete fails while its ID is taken, and stays undoable.
     log.apply(&mut source, &[Edit::DeleteRow { row: ids[1] }]).unwrap();
-    source.apply(&[Edit::RestoreRow { row: ids[1], values: vec![] }]).unwrap();
+    source.apply(&[Edit::RestoreRow { row: ids[1], values: vec![], before: None }]).unwrap();
     assert_eq!(log.undo(&mut source), Err(SourceError::Conflict));
     assert!(log.can_undo());
     assert_eq!(n_of(&source, ids[1]), Value::Null);
@@ -202,7 +208,7 @@ fn random_edit(seq: &mut Seq, live: &[RowId], turn: i64) -> Edit {
         (3, Some(row)) => Edit::DeleteRow { row },
         // Now and then an edit the source refuses.
         (4, _) if seq.next(3) == 0 => set(RowId(u64::MAX / 2), 0),
-        _ => Edit::InsertRow { values: vec![Value::text("in"), Value::Int(turn)] },
+        _ => Edit::insert(vec![Value::text("in"), Value::Int(turn)]),
     }
 }
 
@@ -263,4 +269,60 @@ fn a_long_mixed_history_undoes_and_redoes_to_the_same_states() {
     assert_eq!(by_id(&source), states[0]);
     while log.redo(&mut source).unwrap().is_some() {}
     assert_eq!(&by_id(&source), states.last().unwrap());
+}
+
+/// The rows in the table's own order, by ID.
+fn order(source: &MemorySource) -> Vec<RowId> {
+    source.table().row_ids().to_vec()
+}
+
+#[test]
+fn undo_and_redo_keep_rows_in_their_places() {
+    let mut source = source(5);
+    let ids = order(&source);
+    let mut log = EditLog::new(10);
+    log.apply(&mut source, &[Edit::DeleteRow { row: ids[1] }, Edit::DeleteRow { row: ids[3] }])
+        .unwrap();
+    log.apply(&mut source, &[Edit::MoveRow { row: ids[4], before: Some(ids[0]) }]).unwrap();
+    let inserted = log
+        .apply(
+            &mut source,
+            &[
+                Edit::InsertRow { values: vec![Value::text("new")], before: Some(ids[2]) },
+                set(ids[2], 20),
+            ],
+        )
+        .unwrap();
+    let Change::Inserted { row: new } = inserted[0] else { panic!() };
+    assert_eq!(order(&source), [ids[4], ids[0], new, ids[2]]);
+    for _ in 0..3 {
+        log.undo(&mut source).unwrap();
+    }
+    assert_eq!(order(&source), ids, "every row is back where it was");
+    for _ in 0..3 {
+        log.redo(&mut source).unwrap();
+    }
+    assert_eq!(order(&source), [ids[4], ids[0], new, ids[2]]);
+    assert_eq!(n_of(&source, ids[2]), Value::Int(20));
+}
+
+#[test]
+fn a_refused_mixed_batch_leaves_the_order_as_it_was() {
+    let mut source = source(4);
+    let ids = order(&source);
+    let before = by_id(&source);
+    let mut log = EditLog::new(10);
+    let batch = [
+        set(ids[0], 9),
+        Edit::MoveRow { row: ids[3], before: Some(ids[0]) },
+        Edit::DeleteRow { row: ids[1] },
+        Edit::insert(vec![Value::text("end")]),
+        Edit::InsertRow { values: vec![Value::text("mid")], before: Some(ids[2]) },
+        set(ids[2], 7),
+        set(RowId(999), 0),
+    ];
+    assert_eq!(log.apply(&mut source, &batch), Err(SourceError::UnknownRow(RowId(999))));
+    assert_eq!(order(&source), ids);
+    assert_eq!(by_id(&source), before);
+    assert!(!log.can_undo());
 }

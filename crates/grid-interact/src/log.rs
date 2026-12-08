@@ -3,24 +3,6 @@
 
 use grid_core::{Change, DataSource, Edit, SourceError};
 
-/// The edits that take a batch of changes back, newest first.
-fn invert(changes: &[Change]) -> Vec<Edit> {
-    changes
-        .iter()
-        .rev()
-        .filter_map(|change| match change {
-            Change::Cell { row, column, old, .. } => {
-                Some(Edit::SetCell { row: *row, column: column.clone(), value: old.clone() })
-            }
-            Change::Inserted { row } => Some(Edit::DeleteRow { row: *row }),
-            Change::Deleted { row, values } => {
-                Some(Edit::RestoreRow { row: *row, values: values.clone() })
-            }
-            Change::Reset => None,
-        })
-        .collect()
-}
-
 /// Undo and redo for edits made through one view. Each entry is what
 /// one user action changed; undoing applies the inverse edits to the
 /// source, so it works against any source that accepts edits.
@@ -68,7 +50,7 @@ impl EditLog {
         source: &mut dyn DataSource,
     ) -> Result<Option<Vec<Change>>, SourceError> {
         let Some(batch) = self.done.pop() else { return Ok(None) };
-        match source.apply(&invert(&batch)) {
+        match source.apply(&Change::undo_all(&batch)) {
             Ok(changes) => {
                 self.undone.push(changes.clone());
                 Ok(Some(changes))
@@ -85,7 +67,7 @@ impl EditLog {
         source: &mut dyn DataSource,
     ) -> Result<Option<Vec<Change>>, SourceError> {
         let Some(batch) = self.undone.pop() else { return Ok(None) };
-        match source.apply(&invert(&batch)) {
+        match source.apply(&Change::undo_all(&batch)) {
             Ok(changes) => {
                 self.done.push(changes.clone());
                 Ok(Some(changes))

@@ -14,9 +14,9 @@ use ui::component::menu::PopupMenu;
 use ui::{App, Context, MouseDownEvent, Window};
 
 use crate::actions::{
-    BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, FilterColumn, FitColumn,
-    HideColumn, Paste, PinThroughColumn, ShowAllColumns, SortAscending, SortDescending,
-    UnpinColumns,
+    BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteRows, FillDown,
+    FilterColumn, FitColumn, HideColumn, InsertRowAbove, InsertRowBelow, Paste, PinThroughColumn,
+    ShowAllColumns, SortAscending, SortDescending, UnpinColumns,
 };
 use crate::view::GridView;
 
@@ -100,6 +100,11 @@ impl GridView {
             .menu("Cut", Box::new(Cut))
             .menu("Copy", Box::new(Copy))
             .menu("Paste", Box::new(Paste))
+            .separator()
+            .menu("Insert row above", Box::new(InsertRowAbove))
+            .menu("Insert row below", Box::new(InsertRowBelow))
+            .menu("Delete rows", Box::new(DeleteRows))
+            .menu("Fill down", Box::new(FillDown))
     }
 
     pub(crate) fn sort_column(&mut self, to: Option<Direction>, cx: &mut Context<Self>) {

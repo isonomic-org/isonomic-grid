@@ -47,6 +47,19 @@ pub(crate) fn paint_band(
             2 => window.paint_quad(fill(cell.bounds, brush.colors.pressed)),
             _ => {}
         }
+        match cell.mark {
+            1 => window.paint_quad(fill(cell.bounds, brush.colors.flash)),
+            2 => window.paint_quad(fill(cell.bounds, brush.colors.pending)),
+            3 => {
+                // A refused edit: the rule a refused editor shows.
+                let rule = Bounds::new(
+                    cell.bounds.origin + point(px(0.), cell.bounds.size.height - CARET),
+                    size(cell.bounds.size.width, CARET),
+                );
+                window.paint_quad(fill(rule, brush.colors.error));
+            }
+            _ => {}
+        }
     }
     // Where the text of a cell being edited was put, and its line.
     let mut edited = None;

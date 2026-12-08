@@ -13,6 +13,7 @@ mod delimited;
 mod display;
 mod export;
 mod import;
+mod invalid;
 mod text;
 
 pub use condition::{condition_operands, operand_count, parse_condition};
@@ -21,4 +22,5 @@ pub use delimited::{read_delimited, write_delimited};
 pub use display::display_value;
 pub use export::{Export, ExportOptions, export_delimited};
 pub use import::{import_delimited, infer_type, paste_edits};
+pub use invalid::describe_invalid;
 pub use text::{ParseError, format_value, parse_value};

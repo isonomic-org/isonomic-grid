@@ -7,7 +7,7 @@
 use std::time::Instant;
 
 use grid_core::*;
-use grid_query::{execute, facet, find, summarize};
+use grid_query::{MemorySource, execute, facet, find, summarize};
 
 fn main() {
     let rows: usize = std::env::args().nth(1).and_then(|n| n.parse().ok()).unwrap_or(1_000_000);
@@ -120,4 +120,31 @@ fn main() {
     let started = Instant::now();
     let summary = summarize(&table, &shown, &[col("amount")], &[(0..=rows, 0..=0)]).expect("sum");
     println!("summary of a whole column: {:?} ({} cells)", started.elapsed(), summary.cells);
+
+    // Row edits: each batch lays the columns out once.
+    if rows < 2 {
+        return;
+    }
+    let mut source = MemorySource::new(table);
+    let ids = source.table().row_ids().to_vec();
+    let mut timed = |label: &str, edits: Vec<Edit>| {
+        let started = Instant::now();
+        let changes = source.apply(&edits).expect("row edits");
+        println!("{label}: {:?} ({} changes)", started.elapsed(), changes.len());
+        changes
+    };
+    let one = timed("delete one row", vec![Edit::DeleteRow { row: ids[rows / 2] }]);
+    timed("undo it, in place", Change::undo_all(&one));
+    let many: Vec<Edit> =
+        ids.iter().step_by(100).map(|row| Edit::DeleteRow { row: *row }).collect();
+    let deleted = timed("delete every hundredth row", many);
+    timed("undo it, in place", Change::undo_all(&deleted));
+    timed(
+        "move a row to the top",
+        vec![Edit::MoveRow { row: ids[rows - 1], before: Some(ids[0]) }],
+    );
+    timed(
+        "insert a row in the middle",
+        vec![Edit::InsertRow { values: vec![], before: Some(ids[rows / 2]) }],
+    );
 }

@@ -4,7 +4,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-use crate::fold;
+use crate::rows::Slot;
+use crate::{Value, fold};
 
 /// A text column, dictionary-encoded: each distinct string is kept
 /// once, and a row holds its code.
@@ -106,5 +107,30 @@ impl TextColumn {
     pub(crate) fn remove(&mut self, row: usize) {
         self.codes.remove(row);
         self.valid.remove(row);
+    }
+
+    /// The column with its rows in a new order. The dictionary is
+    /// kept, so codes and ranks stay valid.
+    pub(crate) fn gather(mut self, order: &[Slot], fresh: &[&Value]) -> Self {
+        let codes = std::mem::take(&mut self.codes);
+        let valid = std::mem::take(&mut self.valid);
+        self.codes.reserve(order.len());
+        self.valid.reserve(order.len());
+        for slot in order {
+            match *slot {
+                Slot::Old(row) => {
+                    self.codes.push(codes[row]);
+                    self.valid.push(valid[row]);
+                }
+                Slot::New(at) => {
+                    let row = self.codes.len();
+                    match fresh[at] {
+                        Value::Text(text) => self.put(row, text, true),
+                        _ => self.put(row, &Arc::from(""), false),
+                    }
+                }
+            }
+        }
+        self
     }
 }

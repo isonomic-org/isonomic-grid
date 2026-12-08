@@ -6,10 +6,10 @@
 //! one undo takes back one paste or one cleared range.
 
 use grid_core::limits::{MAX_EXPORT_ROWS, MAX_PASTE_BYTES};
-use grid_core::{ColumnSpec, ColumnType, Edit, RowId, Value};
+use grid_core::{ColumnId, ColumnSpec, ColumnType, Edit, RowId, Value, validate_edits};
 use grid_formats::{
-    Export, ExportOptions, export_delimited, parse_value, paste_edits, read_delimited,
-    write_delimited,
+    Export, ExportOptions, describe_invalid, export_delimited, parse_value, paste_edits,
+    read_delimited, write_delimited,
 };
 use grid_interact::{Cell, CellRange, LineEdit};
 use grid_query::ViewRow;
@@ -18,10 +18,10 @@ use ui::Context;
 use crate::state::{GridEvent, GridState};
 
 /// The most cells one paste or one clear may change.
-const MOST_CELLS: usize = 200_000;
+pub(crate) const MOST_CELLS: usize = 200_000;
 
 /// A cell being edited.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Editing {
     pub cell: Cell,
     pub line: LineEdit,
@@ -31,6 +31,11 @@ pub struct Editing {
     /// keys move the caret; in an edit begun by typing they confirm
     /// and move to the next cell.
     pub amend: bool,
+    /// The cell's value when the edit began, or when the user was last
+    /// told a newer one arrived. A commit over a value that changed
+    /// since is held back once, so the user sees the change and
+    /// chooses.
+    pub(crate) original: Value,
 }
 
 impl Editing {
@@ -44,14 +49,62 @@ impl GridState {
         cx.emit(GridEvent::Refused(reason));
     }
 
-    /// Applies edits as one undo step.
-    fn apply(&mut self, edits: &[Edit], cx: &mut Context<Self>) -> Result<(), String> {
+    /// Applies edits as one undo step, once the columns' rules and the
+    /// read-only cells allow them.
+    pub(crate) fn apply(&mut self, edits: &[Edit], cx: &mut Context<Self>) -> Result<(), String> {
         if edits.is_empty() {
             return Ok(());
         }
+        self.check_edits(edits)?;
         self.log.apply(&mut self.source, edits).map_err(|error| error.to_string())?;
         self.changed(cx);
         Ok(())
+    }
+
+    fn check_edits(&self, edits: &[Edit]) -> Result<(), String> {
+        for edit in edits {
+            if let Edit::SetCell { row, column, .. } = edit
+                && self.locked.contains(&(*row, column.clone()))
+            {
+                return Err("the cell is read-only".to_owned());
+            }
+        }
+        let specs = self.table().specs();
+        validate_edits(specs, edits).map_err(|invalid| {
+            let spec = specs.iter().find(|spec| spec.id == invalid.column);
+            spec.map_or_else(
+                || "a value broke a rule".to_owned(),
+                |spec| describe_invalid(&invalid, spec),
+            )
+        })
+    }
+
+    /// A data cell's value, by view row and visible column.
+    pub(crate) fn cell_value(&mut self, row: usize, column: usize) -> Option<Value> {
+        let result = self.result();
+        let ViewRow::Data { row, .. } = result.rows.get(row)? else { return None };
+        let schema = *self.columns.get(column)?;
+        Some(self.table().get(*row as usize, schema))
+    }
+
+    /// Whether a cell takes edits: its column is editable and the host
+    /// has not made the cell read-only.
+    pub fn is_cell_editable(&mut self, row: usize, column: usize) -> bool {
+        let Some(id) = self.row_id(row) else { return false };
+        match self.spec(column) {
+            Some(spec) => spec.editable && !self.locked.contains(&(id, spec.id.clone())),
+            None => false,
+        }
+    }
+
+    /// Makes one cell read-only, or editable again, by row ID. A
+    /// read-only column stays read-only whatever its cells say.
+    pub fn set_cell_read_only(&mut self, row: RowId, column: &ColumnId, read_only: bool) {
+        if read_only {
+            self.locked.insert((row, column.clone()));
+        } else {
+            self.locked.remove(&(row, column.clone()));
+        }
     }
 
     /// Sets a cell from typed text. An error says why the text is not
@@ -74,9 +127,10 @@ impl GridState {
     /// was one. One step of undo, like any edit.
     pub fn toggle_cell(&mut self, cx: &mut Context<Self>) -> bool {
         let cell = self.selection.active;
-        let Some(spec) = self.spec(cell.column).filter(|spec| spec.editable).cloned() else {
+        if !self.is_cell_editable(cell.row, cell.column) {
             return false;
-        };
+        }
+        let Some(spec) = self.spec(cell.column).cloned() else { return false };
         let (Some(id), Some(schema)) =
             (self.row_id(cell.row), self.columns.get(cell.column).copied())
         else {
@@ -103,13 +157,14 @@ impl GridState {
     /// typed to start; without it the cell's text is kept to amend.
     pub fn begin_edit(&mut self, replace: Option<&str>, cx: &mut Context<Self>) {
         let cell = self.selection.active;
-        let editable = self.spec(cell.column).is_some_and(|spec| spec.editable);
-        if self.editing.is_some() || !editable || self.row_id(cell.row).is_none() {
+        if self.editing.is_some() || !self.is_cell_editable(cell.row, cell.column) {
             return;
         }
         let text = replace.map_or_else(|| self.plain_text(cell.row, cell.column), str::to_owned);
         let line = LineEdit::new(text);
-        self.editing = Some(Editing { cell, line, error: None, amend: replace.is_none() });
+        let original = self.cell_value(cell.row, cell.column).unwrap_or(Value::Null);
+        self.editing =
+            Some(Editing { cell, line, error: None, amend: replace.is_none(), original });
         cx.notify();
     }
 
@@ -133,8 +188,19 @@ impl GridState {
     /// stays open and carries the reason. `true` when nothing is
     /// left being edited.
     pub fn commit_edit(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(editing) = self.editing.take() else { return true };
+        let Some(mut editing) = self.editing.take() else { return true };
         let Cell { row, column } = editing.cell;
+        let now = self.cell_value(row, column).unwrap_or(Value::Null);
+        if !now.same_key(&editing.original) {
+            let shown = self.plain_text(row, column);
+            let shown = if shown.is_empty() { "an empty cell".to_owned() } else { shown };
+            editing.error =
+                Some(format!("a newer value arrived: {shown}. Enter keeps yours, Escape keeps it"));
+            editing.original = now;
+            self.editing = Some(editing);
+            cx.notify();
+            return false;
+        }
         match self.set_cell_text(row, column, editing.text(), cx) {
             Ok(()) => true,
             Err(error) => {
@@ -165,7 +231,10 @@ impl GridState {
         for range in ranges {
             let (rows, columns) = self.targets(range);
             for row in &rows {
-                for spec in columns.iter().filter(|spec| spec.editable) {
+                let open = |spec: &&ColumnSpec| {
+                    spec.editable && !self.locked.contains(&(*row, spec.id.clone()))
+                };
+                for spec in columns.iter().filter(open) {
                     let (row, column) = (*row, spec.id.clone());
                     edits.push(Edit::SetCell { row, column, value: Value::Null });
                 }
