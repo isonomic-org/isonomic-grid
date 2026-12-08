@@ -91,7 +91,7 @@ impl GridView {
     /// tall as the room it has, and scrolls, the checklist first.
     pub(crate) fn filter_menu_panel(
         &mut self,
-        window: &mut Window,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let column = self.filter_menu.as_ref()?.column;
@@ -145,8 +145,8 @@ impl GridView {
                 );
                 let rows = listed.iter().take(CHECKLIST_ROWS).enumerate().map(
                     |(index, (value, count))| {
-                        let checked = menu.checklist.checked(&value);
-                        let label = value_label(&value, &menu.spec);
+                        let checked = menu.checklist.checked(value);
+                        let label = value_label(value, &menu.spec);
                         let toggle = value.clone();
                         keep_focus(div().track_focus(&menu.rows[index]))
                             .flex()
@@ -185,8 +185,6 @@ impl GridView {
                     .min_h_0()
                     .overflow_y_scroll()
                     .children(rows);
-                // With more than a few values the checklist keeps room for
-                // about four rows; with fewer it keeps them all.
                 let few = listed.len() <= FEW_ROWS;
                 shrinks = Some((2 + body.len(), few));
                 body.push(shown.into_any_element());

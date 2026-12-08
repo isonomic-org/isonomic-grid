@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-08: the filter menu and the filter builder inside the window
+
+- **Filter menu** (fixed). Opened from a column near the right edge it ran past the window, and in a short window past the bottom, out of reach. It now hangs under its header and is shifted left where it would pass the right edge; it is never wider than the window less a margin at each side, nor taller than the room below the header less the margin at the bottom, and it scrolls. When there is more room above the header than below, it opens above. In a short window the checklist gives up height first, down to about four rows (all of them when there are four or fewer), before the whole menu scrolls. The margin is the theme small spacing at each edge, as for the context menu; the gap under the header is the theme extra-small spacing, as before.
+- **Keyboard focus.** Each part of the menu and each checklist row reports when it holds the focus; when the focus moves to one, the menu and the checklist scroll it into view. Pressing a part does not take the focus from the field that has it.
+- **Filter builder** (fixed, same cause). It is shifted left and capped the same way; its title and buttons stay in view and its conditions scroll between them.
+- **Placement** (`crates/grid-gpui/src/placement.rs`): one function for both panels, with unit tests for opening below, opening above and a window with no room (zero, never negative).
+- **Tests** in `crates/grid-gpui/tests/filter_placement.rs` (5, in headless windows): the menu of the rightmost column in a narrow window; the menu in a window 240 points high, scrolled to its last of thirty values and to Apply; the focus moving past a hidden part and a hidden row brings each into view; the builder with six conditions in a window 320 by 200, scrolled to the last; and tiny windows (40, 1 and 0 points, and zero in one direction) with the menu and the builder open, which draw without panicking. The first four fail on the code before this change.
+- **Code and specification.** `docs/spec/view.md` does not describe where the menus go, so it is unchanged.
+- Pipeline: no query stage changed, so no new numbers.
+- Not done: the builder does not scroll the part holding the keyboard focus into view as the menu does; its conditions scroll with the wheel.
+
 ## 2026-12-08: the context menu in a short window, grouped counts, saving notes
 
 Polish for v1 from the QA pass's end-to-end findings, and notes on saving edits.

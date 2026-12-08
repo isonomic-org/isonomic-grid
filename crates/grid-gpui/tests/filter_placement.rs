@@ -154,9 +154,11 @@ fn the_builder_stays_inside_narrow_and_short_windows(cx: &mut TestAppContext) {
         next_frames(cx);
     }
     let screen = screen(cx);
+    // Apply sits in the bottom right corner, below the conditions.
+    let apply = bounds(cx, "builder-apply");
+    assert!(inside(apply, screen), "Apply {apply:?} is inside {screen:?}");
     let builder = bounds(cx, "builder");
     assert!(inside(builder, screen), "the builder {builder:?} is inside {screen:?}");
-    let apply = bounds(cx, "builder-apply");
     assert!(inside(apply, builder), "Apply {apply:?} shows in {builder:?}");
 
     // Its conditions scroll to the last one.

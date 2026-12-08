@@ -263,7 +263,7 @@ impl GridView {
     /// conditions scroll between its title and its buttons.
     pub(crate) fn builder_panel(
         &mut self,
-        window: &mut Window,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let builder = self.builder.as_ref()?;
