@@ -5,7 +5,13 @@
 //!
 //! The clipboard carries tab-separated text so any spreadsheet can
 //! read it; a file export is comma-separated. Both use the same
-//! quoting rules.
+//! quoting rules. Beside the text, a copy carries a [`Clip`]: the
+//! values with their columns' types, formats and choices, which a
+//! paste prefers ([`Pasted::read`]) so nothing is read from text again.
+//!
+//! [`import_delimited`] infers every column; [`import_delimited_with`]
+//! makes the columns an [`ImportOptions`] declares, each found by
+//! position or header, and says what is wrong in an [`ImportError`].
 //!
 //! [`parse_value`] and [`format_value`] read and write a value's plain
 //! text form, which round-trips exactly; [`display_value`] gives the

@@ -4,6 +4,9 @@
 
 CSV and TSV import with type inference and a preview; CSV, TSV and JSON export of the current view or selection, with or without headers and formatting. XLSX import and export behind a feature at M6. Print and PDF are left to the host.
 
+- **Import into declared columns (as built).** `import_delimited_with` takes `ImportOptions`: the delimiter, whether there is a header line, the limits, what a field that does not parse does (refuse, the default, or leave the cell empty), and the columns to make. Each `ImportColumn` is a full `ColumnSpec` (ID, type, format, choices, rules, editable; an empty title takes the header's text) and where its fields come from: a position, or a header matched with spaces trimmed and ignoring case and accents. A column may ask for its type to be inferred. Columns not named are left out; short lines are padded with nulls. Errors name the problem: no such header, a header that appears twice, no header line, no field at a position, a repeated or empty ID, more columns than the limit, a field that does not parse (with its data row and column), or a row the table refused. Column rules are not checked on import; they hold users' edits. With no columns given it imports as `import_delimited` does.
+- **The clipboard (as built).** A copy or cut puts tab-separated text on the clipboard and, beside it, a typed payload: a versioned JSON document of the copied columns (ID, title, type, format, choices) and their values, floats and decimals written as their exact text, tied to the text by a fingerprint. A paste reads the payload when it decodes, is of this version, belongs to the text beside it, and is a rectangle of values its columns hold; otherwise it reads the text. A typed value of the target column's type is kept as it is (empty text stays empty text, not null; a duration keeps every microsecond); a choice goes by label, ignoring case and accents; an integer becomes a float or a decimal exactly; anything else is read from its plain text form, as a text paste would be. The payload is left out when the copy holds a group row or a row not loaded yet, and when it would be larger than the paste limit. Either way the paste lands as a text paste does, is checked against read-only cells and column rules, and is applied all or nothing as one step of undo. Whether the payload reaches another program depends on the platform's clipboard; the text always does.
+
 ## B13. Computed columns
 
 A computed column holds an expression and a result type. The grid calls an `ExprEngine` trait to compile and evaluate; Isonomic's expression engine implements it. Until that exists, computed columns accept registered Rust functions. Dependencies between columns are tracked so an edit recomputes only affected cells.
@@ -60,7 +63,7 @@ Data can come from other people and other programs. Each limit is enforced on lo
 | Text painted per cell | 2,000 characters; the rest is reachable in the editor and by copy |
 | Cell value size | 1 MiB |
 | Import file size | 2 GiB, streamed |
-| Paste size | 64 MiB |
+| Paste size | 64 MiB, the text and the typed payload each |
 | Live native widgets alive at once | 200 |
 | Live view-backed widgets alive at once | 50 |
 | Rows copied or exported from a source in one action | 1 million, streamed, cancelable |
