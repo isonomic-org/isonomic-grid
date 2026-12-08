@@ -15,8 +15,13 @@ pub struct RowId(pub u64);
 /// Bounds on an in-memory table.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Limits {
+    /// The most rows; ten million by default.
     pub rows: usize,
+    /// The most columns; 2,000 by default. Columns past it are
+    /// dropped when the table is made.
     pub columns: usize,
+    /// The largest text, JSON or bytes value, in bytes; 1 MiB by
+    /// default.
     pub cell_bytes: usize,
 }
 
@@ -40,10 +45,12 @@ pub struct Table {
 }
 
 impl Table {
+    /// An empty table with the default [`Limits`].
     pub fn new(specs: Vec<ColumnSpec>) -> Self {
         Self::with_limits(specs, Limits::default())
     }
 
+    /// An empty table with the given limits.
     pub fn with_limits(mut specs: Vec<ColumnSpec>, limits: Limits) -> Self {
         specs.truncate(limits.columns);
         let columns = specs.iter().map(|spec| Column::new(spec.ty)).collect();
@@ -58,14 +65,17 @@ impl Table {
         }
     }
 
+    /// The columns' declarations, in order.
     pub fn specs(&self) -> &[ColumnSpec] {
         &self.specs
     }
 
+    /// The number of rows.
     pub fn len(&self) -> usize {
         self.ids.len()
     }
 
+    /// Whether there are no rows.
     pub fn is_empty(&self) -> bool {
         self.ids.is_empty()
     }
@@ -76,26 +86,32 @@ impl Table {
         self.version
     }
 
+    /// The position of a column, by ID.
     pub fn column_index(&self, id: &ColumnId) -> Option<usize> {
         self.specs.iter().position(|spec| spec.id == *id)
     }
 
+    /// A column's declaration and cells, by position.
     pub fn column(&self, index: usize) -> Option<(&ColumnSpec, &Column)> {
         Some((self.specs.get(index)?, self.columns.get(index)?))
     }
 
+    /// The ID of the row at a position in the table's own order.
     pub fn row_id(&self, row: usize) -> Option<RowId> {
         self.ids.get(row).copied()
     }
 
+    /// Every row's ID, in the table's own order.
     pub fn row_ids(&self) -> &[RowId] {
         &self.ids
     }
 
+    /// The position of a row, by ID.
     pub fn row_of(&self, id: RowId) -> Option<usize> {
         self.index.get(&id).copied()
     }
 
+    /// A cell, by positions; null when either is out of range.
     pub fn get(&self, row: usize, column: usize) -> Value {
         match self.column(column) {
             Some((spec, data)) if row < self.len() => data.get(spec.ty, row),
@@ -103,6 +119,7 @@ impl Table {
         }
     }
 
+    /// A row's values, by position, one per column.
     pub fn row(&self, row: usize) -> Vec<Value> {
         (0..self.specs.len()).map(|column| self.get(row, column)).collect()
     }

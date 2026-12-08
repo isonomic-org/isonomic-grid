@@ -4,7 +4,69 @@
 //! Values, typed columns, the columnar table, the view query and the
 //! data source contract.
 //!
-//! This crate is headless and never panics on input.
+//! This crate is headless and never panics on input: a bad value, an
+//! unknown row or a limit reached comes back as a [`SourceError`].
+//!
+//! # The parts
+//!
+//! - [`ColumnSpec`] declares a column: its [`ColumnId`], title,
+//!   [`ColumnType`], display [`Format`], choices and [`Rule`]s.
+//! - [`Table`] holds rows in memory, one typed vector per column. Each
+//!   row has a [`RowId`] that is stable and never reused.
+//! - [`ViewQuery`] is everything a view asks of its data: columns,
+//!   [`Filter`], search, [`SortKey`]s, grouping, [`Aggregate`]s and
+//!   [`Expansion`]. It is plain data and serializes, so a saved view is
+//!   a `ViewQuery`.
+//! - [`DataSource`] is where rows come from. `grid_query::MemorySource`
+//!   is the in-memory one; a remote service implements the same trait.
+//!   [`Edit`]s go in all or nothing and [`Change`]s come out; a
+//!   change's [`Change::inverse`] is the edit that undoes it.
+//! - [`ColumnFilter`] and [`Condition`] are what a column's filter menu
+//!   sets; [`FilterTree`] nests them in "all" and "any" groups.
+//!
+//! # Example
+//!
+//! ```
+//! use grid_core::*;
+//!
+//! let mut table = Table::new(vec![
+//!     ColumnSpec::new("name", "Name", ColumnType::Text),
+//!     ColumnSpec::new("age", "Age", ColumnType::Int).rule(Rule::AtLeast(Value::Int(0))),
+//! ]);
+//! let ada = table.push(&[Value::text("Ada"), Value::Int(36)])?;
+//! table.push(&[Value::text("Grace"), Value::Int(85)])?;
+//!
+//! // Cells are set by row ID, and a value of the wrong type is refused.
+//! table.set(ada, 1, &Value::Int(37))?;
+//! assert_eq!(table.get(0, 1), Value::Int(37));
+//! assert!(table.set(ada, 1, &Value::text("old")).is_err());
+//!
+//! // Rules are checked before an edit reaches a source.
+//! let edit = Edit::SetCell { row: ada, column: ColumnId::new("age"), value: Value::Int(-1) };
+//! assert!(validate_edits(table.specs(), &[edit]).is_err());
+//!
+//! // A view is plain data, and round-trips through JSON.
+//! let query = ViewQuery {
+//!     filter: Some(Filter::Is {
+//!         column: ColumnId::new("age"),
+//!         compare: Compare::Ge,
+//!         value: Value::Int(40),
+//!     }),
+//!     sort: vec![SortKey { column: ColumnId::new("name"), direction: Direction::Ascending }],
+//!     ..Default::default()
+//! };
+//! let saved = serde_json::to_string(&query).unwrap();
+//! assert_eq!(serde_json::from_str::<ViewQuery>(&saved).unwrap(), query);
+//!
+//! // A column menu's condition becomes a filter for the column's type.
+//! let context = FilterContext { today: 20_000, utc_offset_minutes: 0, week_start: 0 };
+//! let filter = ColumnFilter::new("name", Condition::StartsWith("gr".into()))
+//!     .to_filter(&table.specs()[0], &context)?;
+//! assert!(matches!(filter, Filter::Is { compare: Compare::StartsWith, .. }));
+//! # Ok::<(), SourceError>(())
+//! ```
+
+#![warn(missing_docs)]
 
 mod column;
 mod condition;
