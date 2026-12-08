@@ -31,5 +31,10 @@ ui = { path = "../ui", features = ["test-support"] }
 name = "demo"
 test = true
 
+# Its tests cover the run's own bookkeeping and open no window.
+[[example]]
+name = "e2e"
+test = true
+
 [lints]
 workspace = true
