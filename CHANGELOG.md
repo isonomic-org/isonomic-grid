@@ -4,6 +4,7 @@
 
 ### Added
 
+- Dragging rows: a handle beside the active row moves the selected rows to a line drawn between rows, scrolling when held past an edge, as one step of undo; Escape lets go. `GridState::is_read_only`, `row_move_refusal` and `moves_nothing`.
 - Rows that live elsewhere. `grid_core::PagedSource` is the data source contract for a source that answers later: `start` a `SourceRequest` (a fetch or a batch of edits) under a `RequestId`, `poll` the `SourceReply`s. `grid_core::Immediate` makes any `DataSource` one.
 - `grid_query::PagedRows`: the window over a paged source. It fetches the rows shown and a margin in blocks, keeps them up to a budget of rows and bytes (`PagedConfig`), lays out exact, lower-bound and unknown row counts, sends edits all or nothing and puts refused ones back. `grid_query::DelayedSource` answers after a delay on a clock a test moves.
 - `GridState::paged` and `paged_with`: a grid over a `PagedSource`, with `poll_source`, `row_total`, `is_row_loaded`, `is_loading`, `is_paged` and `reload`. Rows not loaded draw as placeholders; sort, filter and search are run by the source; edits are pending until it answers. `INTEGRATION.md` has the steps and `examples/paged.rs` a source of ten million rows.
@@ -15,6 +16,8 @@
 
 ### Changed
 
+- `GridState::move_rows`, and the keys that move rows, refuse on a read-only table and, over a paged source, next to a row not loaded yet; a move that leaves the rows in place is not made and is no step of undo.
+- Escape lets go of a held fill handle without filling.
 - Resizing a column and pinning columns emit `GridEvent::ColumnsChanged`.
 - `ViewQuery` reads with fields missing, each at its default.
 - A value given to `receive` becomes what the store holds for its cell: it clears a failure there, and answers to batches sent before it no longer mark the cell or change what dismissal puts back.
@@ -23,6 +26,7 @@
 
 ### Fixed
 
+- On a paged grid, moved rows went to the end of the source instead of where they were moved to.
 - Inserts are refused with `SourceError::Limit("row IDs")` once row IDs run out, instead of panicking or using an ID twice; restoring `RowId(u64::MAX)` is refused (#34, #35).
 - A page range whose start is past its end is empty, and a page after a row with a very large limit runs to the end; both panicked.
 - A date-time offset longer than two digits, with minutes past 59 or beyond 18:00 is a parse error; a long one panicked (#36).
