@@ -41,8 +41,11 @@ impl Rule {
 /// A value a column's rule refused.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Invalid {
+    /// The column.
     pub column: ColumnId,
+    /// The rule the value broke.
     pub rule: Rule,
+    /// The value refused.
     pub value: Value,
 }
 

@@ -8,24 +8,35 @@ use crate::Axis;
 /// How many items are pinned at each end of an axis.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Pins {
+    /// Items pinned at the start: top rows or left columns.
     pub leading: usize,
+    /// Items pinned at the end: bottom rows or right columns.
     pub trailing: usize,
 }
 
 /// The visible area and how far it is scrolled.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Viewport {
+    /// Width, header included.
     pub width: f32,
+    /// Height, header included.
     pub height: f32,
+    /// Horizontal scroll offset.
     pub scroll_x: f64,
+    /// Vertical scroll offset.
     pub scroll_y: f64,
 }
 
+/// A rectangle in view coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
+    /// Left edge.
     pub x: f32,
+    /// Top edge.
     pub y: f32,
+    /// Width.
     pub width: f32,
+    /// Height.
     pub height: f32,
 }
 
@@ -33,16 +44,30 @@ pub struct Rect {
 /// scrolling, or pinned at the end.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Band {
+    /// The items, by index.
     pub indices: Range<usize>,
     /// Where the first item sits, in view coordinates.
     pub start: f32,
+    /// Whether the band stays put while the rest scrolls.
     pub pinned: bool,
 }
 
+/// What a point in the view falls on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hit {
-    Header { column: usize },
-    Cell { row: usize, column: usize },
+    /// A column's header.
+    Header {
+        /// The column, by index.
+        column: usize,
+    },
+    /// A cell.
+    Cell {
+        /// The row, by index.
+        row: usize,
+        /// The column, by index.
+        column: usize,
+    },
+    /// Nothing: past the last row or column, or outside the view.
     Outside,
 }
 
@@ -166,10 +191,15 @@ impl Track<'_> {
 /// A grid's geometry: two axes, their pins and a header row.
 #[derive(Clone, Debug)]
 pub struct GridLayout {
+    /// Row heights.
     pub rows: Axis,
+    /// Column widths.
     pub columns: Axis,
+    /// Rows pinned at the top and bottom.
     pub row_pins: Pins,
+    /// Columns pinned at the left and right.
     pub column_pins: Pins,
+    /// The header row's height.
     pub header: f32,
 }
 
@@ -197,6 +227,8 @@ impl GridLayout {
         bands
     }
 
+    /// Visible columns as three bands: pinned left, scrolling, pinned
+    /// right.
     pub fn visible_columns(&self, view: &Viewport) -> [Band; 3] {
         self.column_track(view).bands()
     }
@@ -206,6 +238,7 @@ impl GridLayout {
         (self.column_track(view).max_scroll(), self.row_track(view).max_scroll())
     }
 
+    /// What the point `(x, y)` in view coordinates falls on.
     pub fn hit(&self, view: &Viewport, x: f32, y: f32) -> Hit {
         let Some(column) = self.column_track(view).locate(x) else { return Hit::Outside };
         if y >= 0.0 && y < self.header {

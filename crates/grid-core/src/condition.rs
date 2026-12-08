@@ -16,17 +16,29 @@ use crate::{ColumnId, ColumnSpec, ColumnType, Compare, Filter, SourceError, Valu
 /// A span of days relative to the view's today.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DatePreset {
+    /// Today.
     Today,
+    /// The day before today.
     Yesterday,
+    /// The day after today.
     Tomorrow,
+    /// The week holding today, from the context's week start.
     ThisWeek,
+    /// The week before this one.
     LastWeek,
+    /// The week after this one.
     NextWeek,
+    /// The calendar month holding today.
     ThisMonth,
+    /// The month before this one.
     LastMonth,
+    /// The month after this one.
     NextMonth,
+    /// The calendar year holding today.
     ThisYear,
+    /// The year before this one.
     LastYear,
+    /// The year after this one.
     NextYear,
     /// The given number of days up to and including today.
     LastDays(u16),
@@ -39,20 +51,29 @@ pub enum DatePreset {
 /// nothing does not hold the value.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Condition {
+    /// Equal to the value.
     Equals(Value),
+    /// Not equal to the value.
     NotEquals(Value),
+    /// Less than the value.
     Less(Value),
+    /// At most the value.
     AtMost(Value),
+    /// Greater than the value.
     Greater(Value),
+    /// At least the value.
     AtLeast(Value),
     /// Both ends included.
     Between(Value, Value),
     /// Text containing this, ignoring case and accents.
     Contains(String),
+    /// Text not containing this, ignoring case and accents.
     NotContains(String),
+    /// Text starting with this, ignoring case and accents.
     StartsWith(String),
     /// Null, and for text the empty string too.
     IsEmpty,
+    /// Anything `IsEmpty` does not keep.
     IsNotEmpty,
     /// A checklist of values; a null in it selects the empty cells.
     InSet(Vec<Value>),
@@ -67,25 +88,39 @@ pub enum Condition {
 /// A condition without its operands, for listing what a menu offers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ConditionKind {
+    /// [`Condition::Equals`].
     Equals,
+    /// [`Condition::NotEquals`].
     NotEquals,
+    /// [`Condition::Less`].
     Less,
+    /// [`Condition::AtMost`].
     AtMost,
+    /// [`Condition::Greater`].
     Greater,
+    /// [`Condition::AtLeast`].
     AtLeast,
+    /// [`Condition::Between`].
     Between,
+    /// [`Condition::Contains`].
     Contains,
+    /// [`Condition::NotContains`].
     NotContains,
+    /// [`Condition::StartsWith`].
     StartsWith,
+    /// [`Condition::IsEmpty`].
     IsEmpty,
+    /// [`Condition::IsNotEmpty`].
     IsNotEmpty,
     /// A checklist: the values kept (`Condition::InSet`) or the values
     /// left out (`Condition::NotInSet`).
     InSet,
+    /// [`Condition::Within`].
     Within,
 }
 
 impl Condition {
+    /// The condition without its operands.
     pub fn kind(&self) -> ConditionKind {
         match self {
             Self::Equals(_) => ConditionKind::Equals,
@@ -171,11 +206,14 @@ pub struct FilterContext {
 /// A condition on one column, as a column's filter menu sets it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ColumnFilter {
+    /// The column.
     pub column: ColumnId,
+    /// What its cells must meet.
     pub condition: Condition,
 }
 
 impl ColumnFilter {
+    /// A condition on the column named `column`.
     pub fn new(column: &str, condition: Condition) -> Self {
         Self { column: ColumnId::new(column), condition }
     }

@@ -11,7 +11,9 @@ use crate::filter::text_matches;
 /// view, and by its place in the view it was found in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FindMatch {
+    /// The row.
     pub id: RowId,
+    /// The column.
     pub column: ColumnId,
     /// Position among the view's rows, group rows included.
     pub row: usize,
@@ -23,6 +25,7 @@ pub struct FindMatch {
 /// across the columns within a row.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Found {
+    /// The cells, in reading order.
     pub matches: Vec<FindMatch>,
     /// Whether matches were left out past `MAX_FIND_MATCHES`.
     pub truncated: bool,

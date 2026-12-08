@@ -6,6 +6,44 @@
 //! The clipboard carries tab-separated text so any spreadsheet can
 //! read it; a file export is comma-separated. Both use the same
 //! quoting rules.
+//!
+//! [`parse_value`] and [`format_value`] read and write a value's plain
+//! text form, which round-trips exactly; [`display_value`] gives the
+//! form a cell shows under its column's [`grid_core::Format`].
+//!
+//! # Example
+//!
+//! ```
+//! use grid_core::{ColumnType, Format, Limits, Value};
+//! use grid_formats::{
+//!     ExportOptions, display_value, export_delimited, format_value, import_delimited,
+//!     parse_value,
+//! };
+//!
+//! // Import infers each column's type from its fields.
+//! let csv = "name,joined,amount\nAda,2024-03-01,1250.5\nGrace,2023-11-20,\n";
+//! let table = import_delimited(csv, ',', Limits::default())?;
+//! let types: Vec<_> = table.specs().iter().map(|spec| spec.ty).collect();
+//! assert_eq!(types, [ColumnType::Text, ColumnType::Date, ColumnType::Float]);
+//! assert_eq!(table.get(1, 2), Value::Null);
+//!
+//! // Cell text reads as the column's type, and writes back the same.
+//! let joined = &table.specs()[1];
+//! let day = parse_value("2025-01-31", joined).unwrap();
+//! assert_eq!(format_value(&day, joined), "2025-01-31");
+//! assert!(parse_value("not a date", joined).is_err());
+//!
+//! // A column's format changes what is shown, not what is kept.
+//! let amount = table.specs()[2].clone().format(Format::Currency { symbol: "$".into(), decimals: 2 });
+//! assert_eq!(display_value(&table.get(0, 2), &amount), "$1,250.50");
+//!
+//! // Export the rows and columns a view shows, in its order.
+//! let out = export_delimited(&table, [1, 0], &[0, 2], ExportOptions::file());
+//! assert_eq!(out.text, "name,amount\nGrace,\nAda,1250.5\n");
+//! # Ok::<(), grid_core::SourceError>(())
+//! ```
+
+#![warn(missing_docs)]
 
 mod condition;
 mod date;
