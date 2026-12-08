@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-08: a read-only table refuses row changes and fills
+
+A read-only table, one whose source takes no edits or whose every column is read-only (`GridState::is_read_only`), refused moving rows but let rows be added, deleted and filled; it now refuses those too.
+
+- **Refused** (`GridEvent::Refused`, "the table is read-only", the reason moving rows gives): `insert_row`, `delete_rows`, `fill_to`, `fill_down` and `fill_right`, so the keys that add (Command with Enter, with Shift above), delete (Command with Backspace) and fill (Command with D or R). The check comes first, so a fill with no seed or to a cell inside the selection is refused as well, and over a paged source nothing is sent. Pressing the fill handle refuses at once, as pressing the row handle does: the handle is not taken hold of and no cells are outlined.
+- **The menu** shows "Insert row above", "Insert row below", "Delete rows" and "Fill down" disabled on a read-only table, so pressing them does nothing; Cut, Copy and Paste stay as they were.
+- **Fixed.** `set_cell_text` wrote into a read-only column (only read-only cells were checked); every cell edit now refuses one with "the column is read-only". The editor, clearing, pasting, filling and the yes-or-no box already passed over such columns, so nothing a user does changes but a host's direct call.
+- **Unchanged, and now tested.** On a table whose every column is read-only no editor opens by key or by typing, clearing and cutting pass over every cell (cutting still copies) and a paste writes nothing, with no refusal, as for any read-only column. Over a source that takes no edits a paste is refused with the source's reason ("the source does not support edits"), as before.
+- **Tests.** `crates/grid-gpui/tests/read_only.rs` (6, in headless windows): the keys and the state's calls refused on a table of read-only columns, a fill to a cell far past the last row and column included; the fill handle refused when pressed, with nothing outlined; the menu's row and fill entries pressed on a read-only table doing nothing, and "Insert row above" adding a row on an editable one; cell edits, clears, cut and paste changing nothing; and a paged source that takes no edits refusing adding, deleting, filling and moving with nothing sent. All but the editable menu test fail on the code before this change.
+- **Pipeline.** No query stage changed, so no new numbers.
+- **Code and specification.** `docs/spec/view.md` (Editing) and `docs/spec/data.md` (paged edits) now say what a read-only table refuses and that a read-only column takes no cell edit; the code was changed to match.
+
 ## 2026-12-08: the context menu in a short window, grouped counts, saving notes
 
 Polish for v1 from the QA pass's end-to-end findings, and notes on saving edits.

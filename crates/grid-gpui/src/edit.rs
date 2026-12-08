@@ -53,7 +53,7 @@ impl GridState {
     }
 
     /// Applies edits as one undo step, once the columns' rules and the
-    /// read-only cells allow them.
+    /// read-only columns and cells allow them.
     pub(crate) fn apply(&mut self, edits: &[Edit], cx: &mut Context<Self>) -> Result<(), String> {
         if edits.is_empty() {
             return Ok(());
@@ -67,14 +67,16 @@ impl GridState {
     }
 
     fn check_edits(&self, edits: &[Edit]) -> Result<(), String> {
+        let specs = self.table().specs();
         for edit in edits {
-            if let Edit::SetCell { row, column, .. } = edit
-                && self.locked.contains(&(*row, column.clone()))
-            {
+            let Edit::SetCell { row, column, .. } = edit else { continue };
+            if self.locked.contains(&(*row, column.clone())) {
                 return Err("the cell is read-only".to_owned());
             }
+            if specs.iter().any(|spec| spec.id == *column && !spec.editable) {
+                return Err("the column is read-only".to_owned());
+            }
         }
-        let specs = self.table().specs();
         validate_edits(specs, edits).map_err(|invalid| {
             let spec = specs.iter().find(|spec| spec.id == invalid.column);
             spec.map_or_else(
