@@ -49,9 +49,8 @@ impl GridState {
     pub fn sort(&mut self, column: usize, to: Option<Direction>, cx: &mut Context<Self>) {
         let Some(id) = self.spec(column).map(|spec| spec.id.clone()) else { return };
         let sort = to.map(|direction| SortKey { column: id, direction }).into_iter().collect();
-        let mut query = self.query().clone();
-        query.sort = sort;
-        self.set_query(query, cx);
+        self.query.sort = sort;
+        self.changed(cx);
     }
 
     /// Moves a shown column to another place among them.

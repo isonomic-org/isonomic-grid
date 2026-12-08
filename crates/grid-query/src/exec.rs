@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use grid_core::{Direction, RowId, SourceError, Table, Value, ViewQuery};
+use grid_core::{Direction, Filter, RowId, SourceError, Table, Value, ViewQuery};
 
 use crate::keys::{Key, keys};
 use crate::{Bitmap, aggregate, matching, search};
@@ -90,10 +90,15 @@ impl Plan<'_> {
     }
 }
 
-/// Runs a query against a table.
-pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceError> {
+/// The rows a filter and a search keep. The search looks in the
+/// query's columns, or in every column when it names none.
+pub(crate) fn kept(
+    table: &Table,
+    filter: Option<&Filter>,
+    query: &ViewQuery,
+) -> Result<Bitmap, SourceError> {
     let column = |id| table.column_index(id).ok_or(SourceError::UnknownColumn);
-    let mut keep = match &query.filter {
+    let mut keep = match filter {
         Some(filter) => matching(table, filter)?,
         None => Bitmap::new(table.len(), true),
     };
@@ -107,6 +112,13 @@ pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceErr
         }
         keep.and(&search(table, &query.search, &searched));
     }
+    Ok(keep)
+}
+
+/// Runs a query against a table.
+pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceError> {
+    let column = |id| table.column_index(id).ok_or(SourceError::UnknownColumn);
+    let keep = kept(table, query.filter.as_ref(), query)?;
     let rows = keep.ones();
     let mut group_columns = Vec::new();
     for id in &query.group_by {

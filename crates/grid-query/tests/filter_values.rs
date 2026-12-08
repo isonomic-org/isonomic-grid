@@ -125,18 +125,59 @@ fn not_a_number_cells_and_values_in_a_float_column() {
     table.push(&[Value::Null]).unwrap();
     table.push(&[Value::Int(7)]).unwrap();
     let run = |test, x| hits(&table, &is("x", test, Value::Float(x)));
-    assert_eq!(run(Compare::Gt, 0.0), [0, 2, 7], "not-a-number is not greater");
-    assert_eq!(run(Compare::Le, 0.0), [3, 4, 5], "nor less or equal");
+    // Not-a-number lies above every number, infinity included.
+    assert_eq!(run(Compare::Gt, 0.0), [0, 1, 2, 7], "not-a-number is greater");
+    assert_eq!(run(Compare::Le, 0.0), [3, 4, 5]);
     assert_eq!(run(Compare::Ne, 0.0), [0, 1, 2, 3, 7]);
     assert_eq!(run(Compare::Eq, 0.0), [4, 5], "the two zeros are equal");
-    assert_eq!(run(Compare::Ge, f64::INFINITY), [2]);
+    assert_eq!(run(Compare::Ge, f64::INFINITY), [1, 2]);
     assert_eq!(run(Compare::Le, f64::NEG_INFINITY), [3]);
-    for test in [Compare::Lt, Compare::Le, Compare::Gt, Compare::Ge] {
-        assert_eq!(run(test, f64::NAN), Vec::<u32>::new(), "nothing is ordered against {test:?}");
-    }
+    assert_eq!(run(Compare::Eq, f64::NAN), [1], "not-a-number equals itself");
+    assert_eq!(run(Compare::Eq, -f64::NAN), [1], "whatever its sign");
+    assert_eq!(run(Compare::Ne, f64::NAN), [0, 2, 3, 4, 5, 7]);
+    assert_eq!(run(Compare::Lt, f64::NAN), [0, 2, 3, 4, 5, 7]);
+    assert_eq!(run(Compare::Le, f64::NAN), [0, 1, 2, 3, 4, 5, 7]);
+    assert_eq!(run(Compare::Gt, f64::NAN), Vec::<u32>::new());
+    assert_eq!(run(Compare::Ge, f64::NAN), [1]);
+    let set = Filter::OneOf { column: col("x"), values: vec![Value::Float(f64::NAN)] };
+    assert_eq!(hits(&table, &set), [1], "a set filter can pick not-a-number");
     assert_eq!(hits(&table, &is("x", Compare::Eq, Value::Int(7))), [7], "an integer value");
     assert_eq!(hits(&table, &is("x", Compare::Eq, Value::text("1"))), Vec::<u32>::new());
     assert_eq!(hits(&table, &Filter::IsNull { column: col("x") }), [6], "not-a-number is not null");
+}
+
+#[test]
+fn not_a_number_gives_one_answer_whatever_the_column_type() {
+    // Every column holds 1, 2 and a null; none holds not-a-number.
+    let specs = ["int", "float", "decimal", "date"].map(|name| {
+        ColumnSpec::new(
+            name,
+            name,
+            match name {
+                "int" => ColumnType::Int,
+                "float" => ColumnType::Float,
+                "decimal" => ColumnType::Decimal,
+                _ => ColumnType::Date,
+            },
+        )
+    });
+    let mut table = Table::new(specs.to_vec());
+    for n in [1i64, 2] {
+        let decimal = Value::Decimal(Decimal { mantissa: i128::from(n), scale: 0 });
+        table
+            .push(&[Value::Int(n), Value::Float(n as f64), decimal, Value::Date(n as i32)])
+            .unwrap();
+    }
+    table.push(&[]).unwrap();
+    for column in ["int", "float", "decimal", "date"] {
+        let run = |test| hits(&table, &is(column, test, Value::Float(f64::NAN)));
+        assert_eq!(run(Compare::Ne), [0, 1], "{column}: every number differs");
+        assert_eq!(run(Compare::Lt), [0, 1], "{column}: every number is below");
+        assert_eq!(run(Compare::Le), [0, 1], "{column}");
+        assert_eq!(run(Compare::Eq), Vec::<u32>::new(), "{column}");
+        assert_eq!(run(Compare::Gt), Vec::<u32>::new(), "{column}");
+        assert_eq!(run(Compare::Ge), Vec::<u32>::new(), "{column}");
+    }
 }
 
 #[test]

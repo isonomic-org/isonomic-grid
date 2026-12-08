@@ -7,7 +7,7 @@
 use std::time::Instant;
 
 use grid_core::*;
-use grid_query::execute;
+use grid_query::{execute, facet, find, summarize};
 
 fn main() {
     let rows: usize = std::env::args().nth(1).and_then(|n| n.parse().ok()).unwrap_or(1_000_000);
@@ -91,4 +91,33 @@ fn main() {
             result.matched
         );
     }
+
+    let filtered = ViewQuery {
+        filter: Some(Filter::All(vec![
+            is("city", Compare::Eq, Value::text("Rabat")),
+            is("id", Compare::Lt, Value::Int(500_000)),
+        ])),
+        ..Default::default()
+    };
+    let started = Instant::now();
+    let cities = facet(&table, &filtered, &col("city"), "").expect("facet");
+    println!(
+        "facet of text against another filter: {:?} ({} values)",
+        started.elapsed(),
+        cities.values.len()
+    );
+    let started = Instant::now();
+    let ids = facet(&table, &ViewQuery::default(), &col("id"), "").expect("facet");
+    println!(
+        "facet of integers, mostly distinct: {:?} ({} values)",
+        started.elapsed(),
+        ids.values.len()
+    );
+    let shown = execute(&table, &ViewQuery::default()).expect("query").rows;
+    let started = Instant::now();
+    let found = find(&table, &shown, &[col("name"), col("city")], "zurich").expect("find");
+    println!("find in two text columns: {:?} ({} cells)", started.elapsed(), found.matches.len());
+    let started = Instant::now();
+    let summary = summarize(&table, &shown, &[col("amount")], &[(0..=rows, 0..=0)]).expect("sum");
+    println!("summary of a whole column: {:?} ({} cells)", started.elapsed(), summary.cells);
 }

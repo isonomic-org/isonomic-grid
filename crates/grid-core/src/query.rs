@@ -32,7 +32,8 @@ pub enum Compare {
 }
 
 /// A filter expression. A comparison with a null cell is false;
-/// `IsNull` is the only test a null passes.
+/// `IsNull` is the only test a null passes. Comparisons follow the
+/// sort order: not-a-number equals itself and lies above every number.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Filter {
     All(Vec<Filter>),

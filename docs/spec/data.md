@@ -89,7 +89,7 @@ The memory executor and every data source must agree. A source that cannot honor
 | Topic | Rule |
 |---|---|
 | Nulls in sorting | Always last, ascending and descending. Pushed down explicitly, never left to a source's default. |
-| Not-a-number | After every number, before nulls. |
+| Not-a-number | After every number, before nulls. Filters use the same order: not-a-number equals itself, lies above every number and is not null. |
 | Ties | Broken by row ID, so every sort is total and repeatable. |
 | Text comparison | By the view's locale collation. A source that sorts text must use the same named collation, or the engine sorts that column. |
 | Text search and "contains" | Case-insensitive and accent-insensitive by default; exact is an option per filter. |

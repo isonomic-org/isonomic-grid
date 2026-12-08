@@ -178,6 +178,20 @@ pub fn cases() -> Vec<Case> {
             v(DESC),
             rows(vec![4, 1, 3, 0, 2]),
         ),
+        case(
+            "a filter selects not-a-number by equality",
+            Topic::NotANumber,
+            floats(),
+            filter(is(Compare::Eq, Value::Float(f64::NAN))),
+            rows(vec![0]),
+        ),
+        case(
+            "a filter places not-a-number above every number",
+            Topic::NotANumber,
+            floats(),
+            filter(is(Compare::Gt, Value::Float(1.0))),
+            rows(vec![0, 4]),
+        ),
         case("ties by row ID, ascending", Topic::Ties, tied(), v(ASC), rows(vec![1, 3, 0, 2, 4])),
         case("ties by row ID, descending", Topic::Ties, tied(), v(DESC), rows(vec![0, 2, 4, 1, 3])),
         case(

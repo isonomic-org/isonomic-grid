@@ -17,6 +17,7 @@ mod actions;
 mod columns;
 mod edit;
 mod element;
+mod filters;
 mod held;
 mod input;
 mod lines;
@@ -30,6 +31,7 @@ mod view;
 
 pub use actions::*;
 pub use edit::Editing;
+pub use filters::StatusLine;
 pub use state::{GridEvent, GridState};
 pub use view::GridView;
 

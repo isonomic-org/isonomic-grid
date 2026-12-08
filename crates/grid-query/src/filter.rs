@@ -23,9 +23,18 @@ fn holds(ordering: Ordering, test: Compare) -> bool {
     }
 }
 
+/// Two floats in the order every executor shares: not-a-number
+/// equals itself and lies above every number; the two zeros are equal.
+fn total(cell: f64, wanted: f64) -> Ordering {
+    match (cell.is_nan(), wanted.is_nan()) {
+        (false, false) => cell.partial_cmp(&wanted).unwrap_or(Ordering::Equal),
+        (nan, other) => nan.cmp(&other),
+    }
+}
+
 /// Whether `hay` contains (or starts with) an already folded needle.
 /// Plain ASCII text is matched in place, with no allocation.
-fn text_matches(hay: &str, needle: &str, prefix: bool) -> bool {
+pub(crate) fn text_matches(hay: &str, needle: &str, prefix: bool) -> bool {
     if needle.is_empty() {
         return true;
     }
@@ -76,18 +85,12 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
             let unsigned = spec.ty == ColumnType::Ref;
             Bitmap::from_fn(len, |row| {
                 let cell = if unsigned { data[row] as u64 as f64 } else { data[row] as f64 };
-                valid[row] && cell.partial_cmp(wanted).is_some_and(|o| holds(o, test))
+                valid[row] && holds(total(cell, *wanted), test)
             })
         }
         (Column::Float(data, valid), _) if !textual && value.as_f64().is_some() => {
             let wanted = value.as_f64().unwrap_or(f64::NAN);
-            Bitmap::from_fn(len, |row| {
-                valid[row]
-                    && match data[row].partial_cmp(&wanted) {
-                        Some(ordering) => holds(ordering, test),
-                        None => test == Compare::Ne,
-                    }
-            })
+            Bitmap::from_fn(len, |row| valid[row] && holds(total(data[row], wanted), test))
         }
         (Column::Text(text), Value::Text(wanted)) if textual => {
             // Match each distinct string once, then look rows up.
@@ -117,9 +120,6 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
                 let cell = column.get(spec.ty, row);
                 if cell.is_null() || cell.as_f64().is_some() != numeric || textual {
                     return false;
-                }
-                if cell.class() == 1 || value.class() == 1 {
-                    return test == Compare::Ne;
                 }
                 holds(compare(&cell, value), test)
             })
