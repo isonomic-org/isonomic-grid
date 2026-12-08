@@ -182,7 +182,6 @@ fn a_cell_past_the_size_limit_is_refused() {
 }
 
 #[test]
-#[ignore = "QA-007: two columns with one ID are accepted, and the second cannot be named"]
 fn a_schema_with_a_repeated_column_id_is_refused_or_renamed() {
     let table = Table::new(vec![
         ColumnSpec::new("a", "First", ColumnType::Int),
@@ -190,4 +189,83 @@ fn a_schema_with_a_repeated_column_id_is_refused_or_renamed() {
     ]);
     let ids: std::collections::HashSet<_> = table.specs().iter().map(|spec| &spec.id).collect();
     assert_eq!(ids.len(), table.specs().len());
+    assert_eq!(table.specs()[1].id, ColumnId::new("a 2"));
+    assert_eq!(table.column_index(&ColumnId::new("a 2")), Some(1));
+}
+
+#[test]
+fn a_renamed_column_id_misses_every_declared_id() {
+    let table = Table::new(vec![
+        ColumnSpec::new("a", "First", ColumnType::Int),
+        ColumnSpec::new("a", "Second", ColumnType::Text),
+        ColumnSpec::new("a 2", "Third", ColumnType::Text),
+        ColumnSpec::new("a", "Fourth", ColumnType::Text),
+    ]);
+    let ids: Vec<_> = table.specs().iter().map(|spec| spec.id.as_str().to_owned()).collect();
+    assert_eq!(ids, ["a", "a 3", "a 2", "a 4"]);
+}
+
+#[test]
+fn a_repeated_column_id_can_be_sorted_and_filtered_by_its_new_id() {
+    let mut table = Table::new(vec![
+        ColumnSpec::new("a", "First", ColumnType::Int),
+        ColumnSpec::new("a", "Second", ColumnType::Int),
+    ]);
+    for (x, y) in [(1, 30), (2, 10), (3, 20)] {
+        table.push(&[Value::Int(x), Value::Int(y)]).unwrap();
+    }
+    let second = ColumnId::new("a 2");
+    let query = ViewQuery {
+        sort: vec![SortKey { column: second.clone(), direction: Direction::Ascending }],
+        ..ViewQuery::default()
+    };
+    let result = execute(&table, &query).unwrap();
+    let firsts: Vec<_> = result
+        .rows
+        .iter()
+        .filter_map(|row| {
+            if let ViewRow::Data { row, .. } = row {
+                Some(table.get(*row as usize, 0))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(firsts, [Value::Int(2), Value::Int(3), Value::Int(1)]);
+}
+
+#[test]
+fn forty_thousand_listed_groups_open_in_one_query() {
+    let groups = 40_000;
+    let mut table = Table::new(vec![
+        ColumnSpec::new("g", "G", ColumnType::Int),
+        ColumnSpec::new("x", "X", ColumnType::Float),
+    ]);
+    for row in 0..groups * 2 {
+        let x = if row % 1_000 == 0 { f64::NAN } else { (row % 3) as f64 };
+        table.push(&[Value::Int((row % groups) as i64), Value::Float(x)]).unwrap();
+    }
+    // First every group listed open; then every group open but the
+    // not-a-number ones under each tenth.
+    let open: Vec<Vec<Value>> = (0..groups).map(|group| vec![Value::Int(group as i64)]).collect();
+    let closed =
+        (0..groups).step_by(10).map(|g| vec![Value::Int(g as i64), Value::Float(f64::NAN)]);
+    let query = ViewQuery {
+        group_by: vec![col("g")],
+        expanded: Expansion::Only(open),
+        ..ViewQuery::default()
+    };
+    let result = execute(&table, &query).unwrap();
+    assert_eq!(result.rows.len(), groups * 3);
+    let query = ViewQuery {
+        group_by: vec![col("g"), col("x")],
+        expanded: Expansion::AllExcept(closed.collect()),
+        ..ViewQuery::default()
+    };
+    let result = execute(&table, &query).unwrap();
+    let shut = result.rows.iter().filter(|row| matches!(row, ViewRow::Group { open: false, .. }));
+    // Rows 0, 1,000, ... are the not-a-numbers; two by two they fall
+    // in groups 0, 1,000, ..., all of them tenths, each a group of
+    // not-a-numbers that is closed.
+    assert_eq!(shut.count(), groups / 1_000);
 }
