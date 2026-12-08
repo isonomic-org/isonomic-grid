@@ -40,7 +40,7 @@ A cell of a choice column, or of a column of several choices, lists the column's
 
 | Key | Does |
 |---|---|
-| Up, Down, in a choice editor | Move through the list; Up from the top, with nothing typed, leaves no choice marked |
+| Up, Down, in a choice editor | Move through the list; Down at the bottom stays on the last choice, and Up from the top, with nothing typed, leaves no choice marked |
 | Enter, Tab, in a choice editor | Commit the marked choice, or, with something typed, the best match; in a column of several it takes the place of the text after the last `;` |
 | Up, Down, in a date editor | A day earlier or later; a date-time keeps its time of day |
 | Page Up, Page Down, in a date editor | A month earlier or later, the day cut to the end of a shorter month |

@@ -62,18 +62,25 @@ pub fn settle(cx: &mut VisualTestContext) {
 }
 
 /// Draws, then delivers the frames the window asked for and draws
-/// again, a few times over, as a running window's display would. The
-/// layout of one frame is what the next places its overlays by, so a
-/// test that scrolls and looks at an overlay needs more than one frame.
+/// again until it asks for no more, as a running window's display
+/// would. The layout of one frame is what the next places its overlays
+/// by, so a test that scrolls and looks at an overlay needs more than
+/// one frame. Panics if the window still asks for frames after
+/// [`MAX_FRAMES`], so a view that never settles fails here, by name.
+#[track_caller]
 pub fn next_frames(cx: &mut VisualTestContext) {
     settle(cx);
-    for _ in 0..3 {
+    for _ in 0..MAX_FRAMES {
         if cx.update(|window, cx| window.simulate_next_frame(cx)) == 0 {
-            break;
+            return;
         }
         settle(cx);
     }
+    panic!("the window still asks for frames after {MAX_FRAMES}");
 }
+
+/// How many frames [`next_frames`] delivers before it gives up.
+pub const MAX_FRAMES: usize = 8;
 
 /// One more frame of something still moving: a running window asks
 /// for it and is drawn again; here the view is told and drawn.

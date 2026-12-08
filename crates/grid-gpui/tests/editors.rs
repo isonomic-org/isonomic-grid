@@ -72,6 +72,13 @@ fn a_choice_is_typed_narrowed_and_picked_with_keys(cx: &mut TestAppContext) {
     keys(cx, "down down");
     assert_eq!(with(&view, cx, |state, _| state.highlighted_choice()), Some(2));
     assert_eq!(active(&view, cx), Cell { row: 0, column: 0 }, "Down moves in the list");
+    keys(cx, "down down down");
+    assert_eq!(
+        with(&view, cx, |state, _| state.highlighted_choice()),
+        Some(3),
+        "Down at the bottom stays on the last choice"
+    );
+    keys(cx, "up");
     keys(cx, "enter");
     assert_eq!(text(&view, cx, 0, 0), "Closed");
     assert_eq!(active(&view, cx), Cell { row: 1, column: 0 }, "Enter commits and moves down");

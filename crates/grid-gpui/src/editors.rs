@@ -97,7 +97,8 @@ impl GridState {
         }
     }
 
-    /// Moves the choice editor's highlight one place down or up. Up
+    /// Moves the choice editor's highlight one place down or up. Down
+    /// from the last place stays there; the list does not wrap. Up
     /// from the first place, with nothing typed, highlights nothing.
     /// `false` when no choice editor is open.
     pub fn move_choice(&mut self, down: bool, cx: &mut Context<Self>) -> bool {
