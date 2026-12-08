@@ -11,7 +11,9 @@ use crate::date::{date_from_days, datetime_from_micros, days_from_date, micros_f
 /// Cell text that is not a value of the column's type.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParseError {
+    /// The column's type.
     pub expected: ColumnType,
+    /// The text that did not read as one.
     pub text: String,
 }
 

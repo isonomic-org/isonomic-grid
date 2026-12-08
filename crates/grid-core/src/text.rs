@@ -24,14 +24,18 @@ pub struct TextColumn {
 }
 
 impl TextColumn {
+    /// The number of rows.
     pub fn len(&self) -> usize {
         self.codes.len()
     }
 
+    /// Whether there are no rows.
     pub fn is_empty(&self) -> bool {
         self.codes.is_empty()
     }
 
+    /// Whether a row holds text rather than null; a row past the end
+    /// does not.
     pub fn is_valid(&self, row: usize) -> bool {
         self.valid.get(row).copied().unwrap_or(false)
     }
@@ -41,6 +45,7 @@ impl TextColumn {
         &self.codes
     }
 
+    /// Whether each row holds text rather than null.
     pub fn validity(&self) -> &[bool] {
         &self.valid
     }

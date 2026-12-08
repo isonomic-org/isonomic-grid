@@ -28,6 +28,7 @@ pub struct Facet {
     /// The smallest and largest value, for numbers, dates, date-times
     /// and durations; null for other types or when there are none.
     pub min: Value,
+    /// See `min`.
     pub max: Value,
 }
 

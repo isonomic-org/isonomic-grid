@@ -19,6 +19,19 @@ The view half of M3 in `docs/spec/plan.md`, on the headless half's calls. With i
 - Code and specification: the specification said the editor mounts a library input, select, date picker or checkbox over the cell. `docs/spec/view.md` now says what is built: the cell's line in place, the type's picker under it made of library parts, and yes-or-no cells painted as boxes and flipped in place. `docs/keys.md` has the new keys and gestures, and a row of its editing table that had fallen outside it is back in.
 - Not built: dragging rows with the pointer; scrolling while the fill handle is held past an edge; days outside the month set clearly apart from those in it; a picker for durations or references; the typed clipboard payload.
 
+## 2026-12-08: ready to integrate (1.0.0)
+
+The crates are 1.0.0, the version apps integrate against. `INTEGRATION.md` says how to put a grid in an app, drive it and save what the user changed.
+
+- **Documented API.** Every public item of the six crates is documented, and the crates refuse undocumented public items (`missing_docs`). Each crate's front page has an example that runs as a doctest: a table, rules and a saved view in `grid-core`; filter, sort, edit, undo and grouped fetch in `grid-query`; bands and hits in `grid-layout`; selection, undo and fills in `grid-interact`; import, parsing, display formats and export in `grid-formats`; an app's start-up in `grid-gpui`, compiled but not run.
+- **Changes for the host.** `GridState::take_changes` hands over what the view changed since the last call, oldest first: edits, pastes, fills, clears, rows added, deleted and moved, and undo and redo. Changes given to `receive` are left out, since they came from elsewhere. Before, the source kept them and nothing took them, so the list only grew.
+- **Demo.** `cargo run -p grid-gpui --example demo` loads orders from delimited text, sorts by amount, filters to one region, selects three amounts (with the status figures), renames a customer through the cell editor, has a typed amount refused and another taken, undoes it, clears the filter with the edited row still active, takes the changes and exports the view. It prints the grid after each step; `-- --window` opens it afterwards. `cargo test` runs the steps (`test = true`).
+- **Cargo.** Version 1.0.0; the repository, readme, keywords, categories and the oldest toolchain checked (Rust 1.98, which builds the whole workspace) are declared once and taken by every crate. The earlier `rust-version` of 1.90 was declared but taken by no crate. `publish = false` stays: the crates are taken from git, as the component library is. `CHANGELOG.md` starts at 1.0.0.
+- Tests: `crates/grid-gpui/tests/changes.rs` (edits, undo and redo, pastes, fills, clears, rows added, deleted and moved, changes from elsewhere left out, and the view's own changes kept when the source refuses a change from elsewhere), the six crate examples and the demo's steps.
+- Pipeline: no query stage changed, so no new numbers.
+- Code and specification: no disagreement found; `docs/spec/integration.md` is unchanged.
+- Not built: the items under "Not in v1" in `INTEGRATION.md`. Import with given column IDs and formats is not offered: `import_delimited` names columns by position.
+
 ## 2026-12-08: editing, headless half and the grid's state (M3)
 
 The data and state side of M3 in `docs/spec/plan.md`: rows added, deleted and moved, fills, the columns' rules, read-only cells, changes from elsewhere with flashes, and marks for pending and failed edits. Drawn so far: the marks; the editors by type are not.

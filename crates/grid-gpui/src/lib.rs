@@ -8,6 +8,55 @@
 //! one element: no element per cell, no layout pass per row. A grid
 //! of a million rows paints the same few hundred cells as a grid of
 //! fifty.
+//!
+//! # Using it
+//!
+//! Call [`init`] once at start-up to bind the grid's keys. Make a
+//! [`GridState`] entity over a [`grid_core::Table`] and a [`GridView`]
+//! over it, and put the view where the grid should be. The host talks
+//! to the state: it sets the query, sorts, filters, selects and edits
+//! through it, listens for [`GridEvent`]s, and takes what the user
+//! changed with [`GridState::take_changes`] to save it.
+//!
+//! ```no_run
+//! extern crate ui as gpui;
+//!
+//! use grid_core::{ColumnSpec, ColumnType, Table, Value};
+//! use grid_gpui::{GridEvent, GridState, GridView};
+//! use ui::{AppContext as _, Focusable as _, WindowOptions};
+//!
+//! fn main() {
+//!     ui::application().run(|cx| {
+//!         ui::init(cx);
+//!         grid_gpui::init(cx);
+//!         let mut table = Table::new(vec![
+//!             ColumnSpec::new("name", "Name", ColumnType::Text),
+//!             ColumnSpec::new("score", "Score", ColumnType::Int),
+//!         ]);
+//!         let _ = table.push(&[Value::text("Ada"), Value::Int(9)]);
+//!         let _ = ui::open_window(WindowOptions::default(), cx, |window, cx| {
+//!             let state = cx.new(|cx| GridState::new(table, cx));
+//!             cx.subscribe(&state, |state, event: &GridEvent, cx| {
+//!                 if *event == GridEvent::Changed {
+//!                     let changes = state.update(cx, |state, _| state.take_changes());
+//!                     // Write `changes` to the app's own store here.
+//!                     let _ = changes;
+//!                 }
+//!             })
+//!             .detach();
+//!             let grid = cx.new(|cx| GridView::new(state, cx));
+//!             let focus = grid.read(cx).focus_handle(cx);
+//!             window.focus(&focus, cx);
+//!             grid
+//!         });
+//!     });
+//! }
+//! ```
+//!
+//! `INTEGRATION.md` at the top of the repository walks through the
+//! same steps, and `examples/demo.rs` runs them without a window.
+
+#![warn(missing_docs)]
 
 // Derives and attributes from the component library expand to paths
 // under this name.

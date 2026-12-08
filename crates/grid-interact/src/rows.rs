@@ -12,7 +12,9 @@ use grid_core::RowId;
 /// view, except the rows unticked since.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RowSelection {
+    /// These rows.
     Only(BTreeSet<RowId>),
+    /// Every row the view matches but these.
     AllExcept(BTreeSet<RowId>),
 }
 
@@ -23,6 +25,7 @@ impl Default for RowSelection {
 }
 
 impl RowSelection {
+    /// Whether a row is selected.
     pub fn contains(&self, row: RowId) -> bool {
         match self {
             Self::Only(rows) => rows.contains(&row),
@@ -30,6 +33,7 @@ impl RowSelection {
         }
     }
 
+    /// Selects a row, or leaves it out.
     pub fn set(&mut self, row: RowId, selected: bool) {
         match self {
             Self::Only(rows) if selected => drop(rows.insert(row)),
@@ -39,14 +43,17 @@ impl RowSelection {
         }
     }
 
+    /// Flips whether a row is selected.
     pub fn toggle(&mut self, row: RowId) {
         self.set(row, !self.contains(row));
     }
 
+    /// Selects every row the view matches.
     pub fn select_all(&mut self) {
         *self = Self::AllExcept(BTreeSet::new());
     }
 
+    /// Selects no row.
     pub fn clear(&mut self) {
         *self = Self::default();
     }
@@ -59,6 +66,7 @@ impl RowSelection {
         }
     }
 
+    /// Whether no row is selected, given how many the view matches.
     pub fn is_empty(&self, matched: usize) -> bool {
         self.count(matched) == 0
     }

@@ -21,7 +21,12 @@ use crate::{ColumnFilter, ColumnSpec, Condition, Filter, FilterContext, SourceEr
 pub enum FilterTree {
     /// Rows that pass every part (`any: false`) or some part
     /// (`any: true`). An empty group keeps every row.
-    Group { any: bool, parts: Vec<FilterTree> },
+    Group {
+        /// Whether some part is enough.
+        any: bool,
+        /// The group's nodes.
+        parts: Vec<FilterTree>,
+    },
     /// One column's condition.
     Rule(ColumnFilter),
     /// A filter given whole, as a host sets it.
