@@ -13,6 +13,7 @@ mod query;
 mod source;
 mod table;
 mod text;
+mod tree;
 mod value;
 
 pub use column::{Column, ColumnId, ColumnSpec, ColumnType, Format};
@@ -28,4 +29,5 @@ pub use source::{
 };
 pub use table::{Limits, RowId, Table};
 pub use text::TextColumn;
+pub use tree::FilterTree;
 pub use value::{Decimal, Value, compare, fold};

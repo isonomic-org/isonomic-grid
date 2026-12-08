@@ -8,7 +8,7 @@
 //! Everything here is held in the view query or by row and column
 //! ID, so it survives sorting, grouping and edits.
 
-use grid_core::{ColumnFilter, ColumnId, Condition, Filter, FilterContext};
+use grid_core::{ColumnFilter, ColumnId, Condition, Filter, FilterContext, FilterTree};
 use grid_interact::{Cell, Selection};
 use grid_query::{Block, Facet, RowStatus, Summary, facet_over, find, row_status, summarize};
 use ui::Context;
@@ -35,8 +35,15 @@ impl GridState {
         &self.column_filters
     }
 
-    /// The filter set as a whole, apart from the column conditions.
-    pub fn built_filter(&self) -> Option<&Filter> {
+    /// The filter set as a whole, apart from the column conditions,
+    /// with its relative dates measured from today's context.
+    pub fn built_filter(&self) -> Option<Filter> {
+        let tree = self.builder.as_ref()?;
+        tree.to_filter(self.table().specs(), self.filter_context.as_ref()).ok().flatten()
+    }
+
+    /// The filter builder's tree, as last set.
+    pub fn filter_tree(&self) -> Option<&FilterTree> {
         self.builder.as_ref()
     }
 
@@ -69,7 +76,15 @@ impl GridState {
     /// Sets the filter a filter builder makes, kept beside the column
     /// conditions; `None` clears it.
     pub fn set_built_filter(&mut self, filter: Option<Filter>, cx: &mut Context<Self>) -> bool {
-        self.refilter(self.column_filters.clone(), filter, self.filter_context, cx)
+        self.set_filter_tree(filter.map(FilterTree::Filter), cx)
+    }
+
+    /// Sets the filter builder's tree, kept beside the column
+    /// conditions; `None` clears it. Its relative dates are measured
+    /// again whenever the host sets a new day. A rule the tree cannot
+    /// make is refused as a column condition would be.
+    pub fn set_filter_tree(&mut self, tree: Option<FilterTree>, cx: &mut Context<Self>) -> bool {
+        self.refilter(self.column_filters.clone(), tree, self.filter_context, cx)
     }
 
     /// Clears every condition and the built filter.
@@ -95,23 +110,20 @@ impl GridState {
     fn combined(
         &self,
         filters: &[ColumnFilter],
-        builder: Option<&Filter>,
+        builder: Option<&FilterTree>,
         context: Option<&FilterContext>,
     ) -> Result<Option<Filter>, String> {
-        let mut parts: Vec<Filter> = builder.into_iter().cloned().collect();
+        let specs = self.table().specs();
+        let mut parts: Vec<Filter> = match builder {
+            Some(tree) => tree.to_filter(specs, context).map_err(|e| e.to_string())?,
+            None => None,
+        }
+        .into_iter()
+        .collect();
         for filter in filters {
-            let spec = self.table().column_index(&filter.column).map(|i| &self.table().specs()[i]);
-            let made = match (spec, context) {
-                (None, _) => Err(grid_core::SourceError::UnknownColumn.to_string()),
-                (Some(_), None) if matches!(filter.condition, Condition::Within(_)) => {
-                    Err("relative dates need today's date from the host".to_string())
-                }
-                (Some(spec), context) => {
-                    let unset = FilterContext { today: 0, utc_offset_minutes: 0, week_start: 0 };
-                    filter.to_filter(spec, context.unwrap_or(&unset)).map_err(|e| e.to_string())
-                }
-            };
-            parts.push(made.map_err(|error| format!("{}: {error}", filter.column.as_str()))?);
+            let made = FilterTree::Rule(filter.clone()).to_filter(specs, context);
+            let made = made.map_err(|error| format!("{}: {error}", filter.column.as_str()))?;
+            parts.extend(made);
         }
         Ok(match parts.len() {
             0 => None,
@@ -123,7 +135,7 @@ impl GridState {
     fn refilter(
         &mut self,
         filters: Vec<ColumnFilter>,
-        builder: Option<Filter>,
+        builder: Option<FilterTree>,
         context: Option<FilterContext>,
         cx: &mut Context<Self>,
     ) -> bool {
