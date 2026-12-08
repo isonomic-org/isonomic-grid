@@ -59,6 +59,8 @@ The signatures show the shape, not the final API.
 
 `GridViewState` is serializable: column order, widths, visibility and pinning, the `ViewQuery`, density, and optionally selection and scroll anchor. An app saves several per table as named views. State changes emit events so an app can persist them.
 
+A new query is checked against the data before the view takes it. `GridState::set_query` and `GridState::group_by` run the query first; one the data cannot answer (for example, one that sorts, filters or groups by a column the table lacks) is refused with `GridEvent::Refused`, saying why, and the view keeps its earlier query and rows, as it does for a refused filter.
+
 ## B15. Accessibility and languages
 
 Accessibility in this framework is attached to elements, and a drawn surface has none. So the grid adds a **semantic shadow** built from the UI library's unstyled table parts, which paint nothing:
