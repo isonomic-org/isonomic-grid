@@ -72,6 +72,7 @@ mod actions;
 mod builder;
 mod builder_view;
 mod checkbox;
+mod clipboard;
 mod columns;
 mod edit;
 mod editors;
@@ -104,6 +105,7 @@ mod view_state;
 
 pub use actions::*;
 pub use builder::BUILDER_DEPTH;
+pub use clipboard::Copied;
 pub use edit::Editing;
 pub use editors::{EditorKind, MOST_LISTED};
 pub use filters::StatusLine;

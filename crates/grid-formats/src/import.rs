@@ -1,10 +1,10 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use grid_core::{ColumnSpec, ColumnType, Edit, Limits, RowId, SourceError, Table, Value};
+use grid_core::{ColumnSpec, ColumnType, Limits, SourceError, Table, Value};
 
+use crate::read_delimited;
 use crate::text::parse_value;
-use crate::{ParseError, read_delimited};
 
 /// The narrowest type every non-empty field of a column fits.
 pub fn infer_type<'a>(fields: impl Iterator<Item = &'a str> + Clone) -> ColumnType {
@@ -58,37 +58,4 @@ pub fn import_delimited(text: &str, delimiter: char, limits: Limits) -> Result<T
         table.push(&values)?;
     }
     Ok(table)
-}
-
-/// Turns pasted fields into edits. Fields land on the target rows and
-/// columns starting at the top-left cell; rows past the last target
-/// row become new rows. A field that does not parse stops the paste.
-pub fn paste_edits(
-    fields: &[Vec<String>],
-    rows: &[RowId],
-    columns: &[ColumnSpec],
-    all_columns: &[ColumnSpec],
-) -> Result<Vec<Edit>, ParseError> {
-    let mut edits = Vec::new();
-    for (offset, line) in fields.iter().enumerate() {
-        let cells = line.iter().zip(columns).filter(|(_, spec)| spec.editable);
-        match rows.get(offset) {
-            Some(row) => {
-                for (field, spec) in cells {
-                    let value = parse_value(field, spec)?;
-                    edits.push(Edit::SetCell { row: *row, column: spec.id.clone(), value });
-                }
-            }
-            None => {
-                let mut values = vec![Value::Null; all_columns.len()];
-                for (field, spec) in cells {
-                    if let Some(at) = all_columns.iter().position(|known| known.id == spec.id) {
-                        values[at] = parse_value(field, spec)?;
-                    }
-                }
-                edits.push(Edit::insert(values));
-            }
-        }
-    }
-    Ok(edits)
 }
