@@ -205,7 +205,11 @@ fn a_large_lower_bound_is_grouped(cx: &mut TestAppContext) {
     pump(&source, &view, cx);
     // Scrolling down a little at a time grows the count a block at a time.
     let (mut total, mut y) = (with(&view, cx, |state, _| state.row_total()), 0.0);
-    while matches!(total, Count::AtLeast(n) if n < 1_000) {
+    for step in 0.. {
+        if !matches!(total, Count::AtLeast(n) if n < 1_000) {
+            break;
+        }
+        assert!(step < 200, "the count stopped growing at {total:?}");
         y += 1_000.0;
         with(&view, cx, |state, cx| state.scroll_to(0.0, y, cx));
         pump(&source, &view, cx);

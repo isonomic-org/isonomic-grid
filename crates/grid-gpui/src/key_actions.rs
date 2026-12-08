@@ -111,6 +111,9 @@ impl GridView {
             this.state.update(cx, |state, cx| state.begin_edit(None, cx));
         }))
         .on_action(cx.listener(|this, _: &Cancel, _, cx| {
+            if this.cancel_drag(cx) {
+                return;
+            }
             this.state.update(cx, |state, cx| state.cancel_edit(cx));
         }))
         .on_action(cx.listener(|this, _: &Backspace, _, cx| {

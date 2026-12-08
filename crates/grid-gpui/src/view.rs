@@ -231,7 +231,7 @@ impl Focusable for GridView {
 impl Render for GridView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if std::mem::take(&mut self.autoscroll) {
-            self.drag_select(cx);
+            self.drag_step(cx);
             if self.autoscroll {
                 window.request_animation_frame();
             }
@@ -345,7 +345,9 @@ impl Render for GridView {
             .children(self.builder_panel(cx))
             .children(self.editor_panel(cx))
             .children(self.fill_preview(cx))
-            .children(self.fill_handle(cx));
+            .children(self.fill_handle(cx))
+            .children(self.row_drop(cx))
+            .children(self.row_handle(cx));
         div().flex().flex_col().size_full().child(body).child(self.status_bar(cx))
     }
 }

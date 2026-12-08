@@ -159,13 +159,60 @@ impl GridState {
         self.query.sort.is_empty() && self.query.group_by.is_empty()
     }
 
+    /// Whether the table takes no edits at all: its source takes none,
+    /// or every one of its columns is read-only.
+    pub fn is_read_only(&self) -> bool {
+        let edits = match &self.paged {
+            Some(paged) => paged.rows.capabilities().edit,
+            None => grid_core::DataSource::capabilities(&self.source).edit,
+        };
+        !edits || self.table().specs().iter().all(|spec| !spec.editable)
+    }
+
+    /// Why the rows cannot be moved now, if they cannot: the view is
+    /// sorted or grouped, or the table is read-only.
+    pub fn row_move_refusal(&self) -> Option<&'static str> {
+        if !self.can_move_rows() {
+            return Some("rows can be moved only while the view is not sorted or grouped");
+        }
+        self.is_read_only().then_some("the table is read-only")
+    }
+
+    /// Whether moving the selected rows to just above the view row
+    /// `to` would leave them where they are: they are one run of rows
+    /// and `to` is inside it or just after it.
+    pub fn moves_nothing(&self, to: usize) -> bool {
+        let mut spans: Vec<(usize, usize)> =
+            self.selection.ranges.iter().map(CellRange::rows).collect();
+        if spans.is_empty() {
+            spans.push((self.selection.active.row, self.selection.active.row));
+        }
+        spans.sort_unstable();
+        let (top, mut bottom) = spans[0];
+        for (start, end) in spans.iter().skip(1) {
+            if *start > bottom.saturating_add(1) {
+                return false;
+            }
+            bottom = bottom.max(*end);
+        }
+        (top..=bottom.saturating_add(1)).contains(&to)
+    }
+
     /// Moves the selected rows, in their order, to just above the view
     /// row `to`, or to the end when `to` is past the last row. The
-    /// selection moves with them.
+    /// selection moves with them. A move that leaves the rows where
+    /// they are is not made and is not a step of undo.
+    ///
+    /// Refused ([`GridEvent::Refused`]) while the view is sorted or
+    /// grouped, when the table is read-only, and over a paged source
+    /// when the row the moved rows would go above is not loaded yet,
+    /// rather than sent without a place.
     pub fn move_rows(&mut self, to: usize, cx: &mut Context<Self>) {
-        if !self.can_move_rows() {
-            let why = "rows can be moved only while the view is not sorted or grouped";
+        if let Some(why) = self.row_move_refusal() {
             return cx.emit(GridEvent::Refused(why.to_owned()));
+        }
+        if self.moves_nothing(to) {
+            return;
         }
         let rows = self.selected_rows();
         if rows.len() > MOST_ROWS {
@@ -173,17 +220,51 @@ impl GridState {
             return cx.emit(GridEvent::Refused(format!("{count} rows is too many to move")));
         }
         let moving: HashSet<RowId> = rows.iter().copied().collect();
-        // The first row from `to` on that is not itself moving.
-        let result = self.result();
-        let before = result.rows.iter().skip(to).find_map(|row| match row {
-            ViewRow::Data { id, .. } if !moving.contains(id) => Some(*id),
-            _ => None,
-        });
-        // Past the last row shown is the end of the table.
+        // The first row from `to` on that is not itself moving; past
+        // the last row shown is the end of the table.
+        let before = if self.is_paged() {
+            match self.paged_row_after(to, &moving) {
+                Ok(before) => before,
+                Err(why) => return cx.emit(GridEvent::Refused(why.to_owned())),
+            }
+        } else {
+            let result = self.result();
+            result.rows.iter().skip(to).find_map(|row| match row {
+                ViewRow::Data { id, .. } if !moving.contains(id) => Some(*id),
+                _ => None,
+            })
+        };
         let edits: Vec<Edit> = rows.iter().map(|row| Edit::MoveRow { row: *row, before }).collect();
         if let Err(reason) = self.apply(&edits, cx) {
             cx.emit(GridEvent::Refused(reason));
         }
+    }
+
+    /// The first loaded row from `to` on that is not moving, in a
+    /// paged grid; `None` past the last row. A placeholder met first is
+    /// refused, since the move's place is not known, and so is the end
+    /// while the row count is not exact.
+    fn paged_row_after(
+        &mut self,
+        to: usize,
+        moving: &HashSet<RowId>,
+    ) -> Result<Option<RowId>, &'static str> {
+        let rows = self.row_count();
+        // At most every moving row is stepped over before another.
+        let last = rows.min(to.saturating_add(moving.len()).saturating_add(1));
+        for at in to..last {
+            match self.row_id(at) {
+                Some(id) if moving.contains(&id) => {}
+                Some(id) => return Ok(Some(id)),
+                None => return Err("the row to move next to is not loaded yet"),
+            }
+        }
+        // The end of the source is past rows not seen until the count
+        // is exact.
+        if !matches!(self.row_total(), grid_core::Count::Exact(_)) {
+            return Err("the end of the rows is not known yet");
+        }
+        Ok(None)
     }
 
     /// Fills from the last selected range to a cell outside it, as
