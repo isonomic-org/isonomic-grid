@@ -116,6 +116,13 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     let out = out.canonicalize().unwrap_or(out);
+    // A reused folder keeps nothing from an earlier run.
+    for old in ["frames", "looks", "failures", "videos"] {
+        let _ = std::fs::remove_dir_all(out.join(old));
+    }
+    for old in ["looks.jsonl", "looks.md"] {
+        let _ = std::fs::remove_file(out.join(old));
+    }
     // A panic is a failure of its scenario, reported with the rest.
     let panicked = std::sync::Arc::new(std::sync::Mutex::new(None::<String>));
     let message = panicked.clone();
@@ -147,6 +154,7 @@ fn main() -> ExitCode {
         };
         renders |= driver.renders;
         let ran = catch_unwind(AssertUnwindSafe(|| (scenario.run)(&mut driver)));
+        let clean = ran.is_ok();
         let outcome = match ran {
             Ok(Ok(())) => Outcome::Pass,
             Ok(Err(message)) => Outcome::Fail(message),
@@ -158,7 +166,7 @@ fn main() -> ExitCode {
         let millis = started.elapsed().as_millis();
         let steps = std::mem::take(&mut driver.steps);
         let looks = keep_looks(&out, scenario.name, std::mem::take(&mut driver.looks));
-        if ran_clean(&outcome) {
+        if clean {
             drop(driver);
         } else {
             // The app may be mid-update after a panic; dropping it could
@@ -201,13 +209,6 @@ fn main() -> ExitCode {
         out.display()
     );
     if run.failed() == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
-}
-
-fn ran_clean(outcome: &Outcome) -> bool {
-    match outcome {
-        Outcome::Pass => true,
-        Outcome::Fail(m) => !m.starts_with("panic"),
-    }
 }
 
 /// Moves the frames marked for a look out of the scenario's frames.

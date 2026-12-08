@@ -55,7 +55,7 @@ step() { # name, log file, command...
 
 step "tests" tests.log cargo test --workspace --locked
 step "end-to-end ($scenarios)" e2e.log \
-  cargo run --locked -p grid-gpui --example e2e -- --out "$out/e2e" "${sel[@]}"
+  cargo run --locked -p grid-gpui --example e2e -- --out "$out/e2e" ${sel[@]+"${sel[@]}"}
 step "looks" looks.log bash qa/ci/look.sh "$out/e2e"
 
 {
@@ -63,7 +63,7 @@ step "looks" looks.log bash qa/ci/look.sh "$out/e2e"
   echo
   echo "| Step | Result | Time |"
   echo "| --- | --- | --- |"
-  printf '%s\n' "${rows[@]}"
+  printf '%s\n' ${rows[@]+"${rows[@]}"}
   if [ -f "$out/e2e/status.md" ]; then
     echo
     cat "$out/e2e/status.md"

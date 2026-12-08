@@ -13,6 +13,7 @@ A run that drives every feature of the grid the way a person does, offscreen, an
 - **Found.** Four issues, in `QA_FINDINGS.md` with videos under `docs/images/qa/`: the context menu runs past the bottom of a short window (medium); the search bar covers the first row's last cells; the status bar's row counts are not grouped; imported amounts lose their written decimals (low).
 - **Not driven yet.** The filter menu's checklist and the filter builder's parts are pressed by `cargo test` only (`tests/filter_menus.rs`, `tests/builder.rs`); the run opens and closes the menu by keys and sets conditions as a host does.
 - `cargo xtask sizes` passes over `runs/`.
+- **Sturdier on every machine.** `run.sh` starts the end-to-end step on macOS's bash 3.2 when every scenario is chosen (an empty list stopped it); a test keeps every list in the scripts guarded. A reused output folder starts empty of frames, looks and videos, so an artifact holds only its own run. Whether a scenario panicked comes from the run itself, not from its message. `qa/ci/test_plan.py` now also tests `plan.sh` (GitHub's machines stand in for a system with none listed; by hand, "hosted" adds both) and how `look.sh` reads a reviewer's answers.
 
 ## 2026-12-08: ready to integrate (1.0.0)
 

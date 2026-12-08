@@ -8,7 +8,7 @@ name.
 | --- | --- |
 | `plan.sh` | The workflow's plan: the scenarios and the machines. |
 | `plan.py` | Reads the list of machines and the scenario names; plain names only. |
-| `test_plan.py` | The plan's tests; the Plan job runs them first. |
+| `test_plan.py` | Tests of the plan, `plan.sh` and `look.sh`; the Plan job runs them first. |
 | `run.sh` | One machine's run: `cargo test`, the end-to-end run, the looks. Writes `status.md`. |
 | `look.sh` | Gives the frames marked for a look to a reviewer, when one is set up. |
 | `../../crates/grid-gpui/examples/e2e/` | The end-to-end run itself. |
