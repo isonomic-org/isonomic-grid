@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::cmp::Ordering;
+use std::collections::HashSet;
 
 use grid_core::{
     Column, ColumnId, ColumnType, Compare, Filter, SourceError, Table, Value, compare, fold,
@@ -127,6 +128,84 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
     }
 }
 
+/// A float as a set key with the equality of [`total`]: every
+/// not-a-number is one key and the two zeros are one.
+fn float_key(value: f64) -> u64 {
+    if value.is_nan() {
+        f64::NAN.to_bits()
+    } else if value == 0.0 {
+        0
+    } else {
+        value.to_bits()
+    }
+}
+
+/// The rows equal to any of `values`, in one pass over the rows for
+/// the values a column keeps natively (each looked up once, in the
+/// dictionary or a set); any other value is tested on its own, as
+/// [`leaf`] tests it.
+fn one_of(table: &Table, index: usize, values: &[Value]) -> Bitmap {
+    let len = table.len();
+    let Some((spec, column)) = table.column(index) else { return Bitmap::new(len, false) };
+    let mut rest = Vec::new();
+    let values = values.iter().filter(|value| !value.is_null());
+    let mut out = match column {
+        Column::Text(text) => {
+            let mut hits = vec![false; text.dictionary().len()];
+            for value in values {
+                match value {
+                    Value::Text(wanted) => {
+                        if let Some(code) = text.code_of(wanted) {
+                            hits[code as usize] = true;
+                        }
+                    }
+                    other => rest.push(other),
+                }
+            }
+            let (codes, valid) = (text.codes(), text.validity());
+            Bitmap::from_fn(len, |row| valid[row] && hits[codes[row] as usize])
+        }
+        Column::Int(data, valid) => {
+            let mut wanted = HashSet::new();
+            for value in values {
+                match value {
+                    Value::Int(v) | Value::DateTime(v) | Value::Duration(v) => {
+                        wanted.insert(i128::from(*v));
+                    }
+                    Value::Date(v) => _ = wanted.insert(i128::from(*v)),
+                    Value::Choice(v) => _ = wanted.insert(i128::from(*v)),
+                    Value::Ref(v) => _ = wanted.insert(i128::from(*v)),
+                    other => rest.push(other),
+                }
+            }
+            let unsigned = spec.ty == ColumnType::Ref;
+            Bitmap::from_fn(len, |row| {
+                let cell =
+                    if unsigned { i128::from(data[row] as u64) } else { i128::from(data[row]) };
+                valid[row] && wanted.contains(&cell)
+            })
+        }
+        Column::Float(data, valid) => {
+            let mut wanted = HashSet::new();
+            for value in values {
+                match value.as_f64() {
+                    Some(number) => _ = wanted.insert(float_key(number)),
+                    None => rest.push(value),
+                }
+            }
+            Bitmap::from_fn(len, |row| valid[row] && wanted.contains(&float_key(data[row])))
+        }
+        _ => {
+            rest.extend(values);
+            Bitmap::new(len, false)
+        }
+    };
+    for value in rest {
+        out.or(&leaf(table, index, Compare::Eq, value));
+    }
+    out
+}
+
 /// The rows a filter keeps. A filter nested deeper than
 /// `MAX_FILTER_DEPTH` is refused.
 pub fn matching(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
@@ -161,14 +240,7 @@ fn walk(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
         Filter::Is { column, compare, value } => {
             leaf(table, column_of(table, column)?, *compare, value)
         }
-        Filter::OneOf { column, values } => {
-            let index = column_of(table, column)?;
-            let mut out = Bitmap::new(len, false);
-            for value in values {
-                out.or(&leaf(table, index, Compare::Eq, value));
-            }
-            out
-        }
+        Filter::OneOf { column, values } => one_of(table, column_of(table, column)?, values),
         Filter::IsNull { column } => {
             let index = column_of(table, column)?;
             let (_, data) = table.column(index).ok_or(SourceError::UnknownColumn)?;

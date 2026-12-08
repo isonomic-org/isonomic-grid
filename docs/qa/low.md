@@ -19,6 +19,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** `Ok`, shifted by 100 hours 39 minutes.
 - **Where:** `crates/grid-formats/src/text.rs:62` to `66`.
 - **Test:** `stress_io.rs`, `an_offset_out_of_range_is_refused`.
+- **Status:** fixed. Minutes must be below 60 and the offset at most 18:00 either way; the test runs in CI.
 
 ### QA-010: dates outside the years 0 to 9999 do not read back from plain export
 
