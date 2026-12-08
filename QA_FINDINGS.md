@@ -23,7 +23,7 @@ QA-001, QA-002, QA-003, QA-004, QA-008 and QA-009 are fixed: their tests are no 
 | QA-003 | High | Row IDs | Restoring the largest row ID panics, or in release duplicates IDs (#34, #35) | Fixed |
 | QA-004 | High | Filter performance | A checklist of many values tests every row once per value | Fixed |
 | QA-008 | High | Parsing | A date-time with a long offset overflows and panics (#36) | Fixed |
-| QA-005 | Medium | Grouping performance | Each group searches the whole list of open or closed groups | Open |
+| QA-005 | Medium | Grouping performance | Each group searches the whole list of open or closed groups | Fixed |
 | QA-007 | Medium | Schema | Two columns with the same ID are accepted | Fixed |
 | QA-012 | Medium | Layout memory | Resizing one row turns a uniform axis into per-row state | Fixed |
 | QA-013 | Medium | Grouping in the view | A closed not-a-number group cannot be opened again | Fixed |

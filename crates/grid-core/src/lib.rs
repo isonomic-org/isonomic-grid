@@ -70,6 +70,7 @@
 
 mod column;
 mod condition;
+mod groups;
 pub mod limits;
 mod query;
 mod rows;
@@ -80,6 +81,7 @@ mod text;
 mod tree;
 mod value;
 
+pub use groups::OpenGroups;
 pub use column::{Column, ColumnId, ColumnSpec, ColumnType, Format};
 pub use condition::{
     ColumnFilter, Condition, ConditionKind, DatePreset, FilterContext, conditions_for, span,

@@ -227,3 +227,38 @@ fn a_repeated_column_id_can_be_sorted_and_filtered_by_its_new_id() {
         .collect();
     assert_eq!(firsts, [Value::Int(2), Value::Int(3), Value::Int(1)]);
 }
+
+#[test]
+fn forty_thousand_listed_groups_open_in_one_query() {
+    let groups = 40_000;
+    let mut table = Table::new(vec![
+        ColumnSpec::new("g", "G", ColumnType::Int),
+        ColumnSpec::new("x", "X", ColumnType::Float),
+    ]);
+    for row in 0..groups * 2 {
+        let x = if row % 1_000 == 0 { f64::NAN } else { (row % 3) as f64 };
+        table.push(&[Value::Int((row % groups) as i64), Value::Float(x)]).unwrap();
+    }
+    // First every group listed open; then every group open but the
+    // not-a-number ones under each tenth.
+    let open: Vec<Vec<Value>> = (0..groups).map(|group| vec![Value::Int(group as i64)]).collect();
+    let closed = (0..groups).step_by(10).map(|g| vec![Value::Int(g as i64), Value::Float(f64::NAN)]);
+    let query = ViewQuery {
+        group_by: vec![col("g")],
+        expanded: Expansion::Only(open),
+        ..ViewQuery::default()
+    };
+    let result = execute(&table, &query).unwrap();
+    assert_eq!(result.rows.len(), groups * 3);
+    let query = ViewQuery {
+        group_by: vec![col("g"), col("x")],
+        expanded: Expansion::AllExcept(closed.collect()),
+        ..ViewQuery::default()
+    };
+    let result = execute(&table, &query).unwrap();
+    let shut = result.rows.iter().filter(|row| matches!(row, ViewRow::Group { open: false, .. }));
+    // Rows 0, 1,000, ... are the not-a-numbers; two by two they fall
+    // in groups 0, 1,000, ..., all of them tenths, each a group of
+    // not-a-numbers that is closed.
+    assert_eq!(shut.count(), groups / 1_000);
+}

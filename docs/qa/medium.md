@@ -10,6 +10,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** 1.9 s in release; 5,000 groups took 71 ms.
 - **Where:** `crates/grid-core/src/query.rs:143`, `Expansion::is_open` scans the list for every group emitted by `crates/grid-query/src/exec.rs`.
 - **Measure:** `cargo run --release -p grid-query --example costs`. Tests do not read the clock, and the work done cannot be counted from outside the grouping, so the fix should come with a check on work done.
+- **Fixed:** `execute` indexes the expansion's paths once in `OpenGroups`, hashed so that every not-a-number and both zeros hash alike, as `Value::same_path` matches them; each group is compared only with the paths sharing its hash. `OpenGroups::compared` counts the comparisons, and `crates/grid-core/tests/groups.rs` checks 80,000 lookups among 40,000 paths make at most 80,000, and that every answer is that of `Expansion::is_open`. The repro now takes 26 ms in release.
 
 ### QA-007: two columns with the same ID are accepted
 
