@@ -101,11 +101,10 @@ impl GridState {
 
     /// Why a cell's change was not saved, by view row and visible
     /// column, while its failure shows. Reads the rows as last drawn,
-    /// so it needs no update; `None` before the first draw after a
-    /// change.
+    /// so it needs no update; a filter tried out since does not hide
+    /// it.
     pub fn failure(&self, row: usize, column: usize) -> Option<String> {
-        let shown = self.source.cached(&self.query)?;
-        let Some(ViewRow::Data { id, .. }) = shown.rows.get(row) else { return None };
+        let Some(ViewRow::Data { id, .. }) = self.shown.rows.get(row) else { return None };
         let column = &self.spec(column)?.id;
         match self.marks.mark(*id, column, self.now)? {
             Mark::Failed(why) => Some(why.to_owned()),

@@ -78,6 +78,9 @@ pub struct GridState {
     pub(crate) outbox: Vec<Change>,
     /// Changes handed to the host to save and not answered yet.
     pub(crate) sent: HashMap<Ticket, Vec<Change>>,
+    /// The rows as last drawn, for what is read without an update;
+    /// unlike the source's cache, a trial query does not empty it.
+    pub(crate) shown: Rc<ViewResult>,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -107,6 +110,7 @@ impl GridState {
             now: 0,
             outbox: Vec::new(),
             sent: HashMap::new(),
+            shown: Rc::new(ViewResult { rows: Vec::new(), matched: 0, totals: Vec::new() }),
         };
         state.hold_selection();
         state
@@ -140,9 +144,11 @@ impl GridState {
 
     /// The rows to show, in order. Cached until data or query change.
     pub fn result(&mut self) -> Rc<ViewResult> {
-        self.source.view(&self.query).unwrap_or_else(|_| {
+        let result = self.source.view(&self.query).unwrap_or_else(|_| {
             Rc::new(ViewResult { rows: Vec::new(), matched: 0, totals: Vec::new() })
-        })
+        });
+        self.shown = result.clone();
+        result
     }
 
     /// How many rows are shown, group rows included.

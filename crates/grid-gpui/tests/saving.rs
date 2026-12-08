@@ -257,3 +257,31 @@ fn a_value_that_cannot_be_put_back_is_reported(cx: &mut TestAppContext) {
     );
     assert_eq!(mark(&view, cx, 0, 2), "None");
 }
+
+#[ui::test]
+fn a_filter_tried_out_does_not_hide_a_failure(cx: &mut TestAppContext) {
+    use grid_core::{Compare, Filter};
+    let (view, cx) = open(cx, 3);
+    with(&view, cx, |state, cx| state.set_cell_text(1, 2, "7", cx)).unwrap();
+    let sent = with(&view, cx, |state, cx| state.send_changes(cx)).unwrap();
+    with(&view, cx, |state, cx| state.settle_changes(sent.ticket, Err("locked".into()), cx));
+    with(&view, cx, |state, cx| state.click(Cell { row: 1, column: 2 }, false, false, cx));
+    // Read straight after each try, with no draw in between.
+    let (refused, after_refused, kept, after_kept) = with(&view, cx, |state, cx| {
+        let unknown = Filter::IsNull { column: ColumnId::new("gone") };
+        let refused = state.set_built_filter(Some(unknown), cx);
+        let after_refused = state.active_failure();
+        let team = Filter::Is {
+            column: ColumnId::new("team"),
+            compare: Compare::Ne,
+            value: Value::text("core"),
+        };
+        let kept = state.set_built_filter(Some(team), cx);
+        (refused, after_refused, kept, state.failure(0, 2))
+    });
+    assert!(!refused);
+    assert_eq!(after_refused, Some("locked".into()));
+    assert!(kept);
+    assert_eq!(after_kept, Some("locked".into()), "the row moved up with the filter");
+    assert_eq!(with(&view, cx, |state, _| state.active_failure()), Some("locked".into()));
+}
