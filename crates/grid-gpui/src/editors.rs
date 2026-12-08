@@ -127,28 +127,25 @@ impl GridState {
     }
 
     /// The text a commit writes: in a choice editor, with the
-    /// highlighted choice put in and empty parts dropped.
-    pub(crate) fn resolved_text(&self, editing: &Editing) -> String {
-        let Some(spec) = self.spec(editing.cell.column) else {
-            return editing.text().to_owned();
-        };
+    /// highlighted choice put in and empty parts dropped. `None` when
+    /// nothing is being edited.
+    pub(crate) fn resolved_text(&self) -> Option<String> {
+        let editing = self.editing.as_ref()?;
+        let text = editing.text();
+        let Some(spec) = self.spec(editing.cell.column) else { return Some(text.to_owned()) };
         if EditorKind::of(spec.ty) != EditorKind::Choice {
-            return editing.text().to_owned();
+            return Some(text.to_owned());
         }
-        let listed = matching_choices(spec, editing.text());
-        let place = match editing.chosen {
-            Some(place) => Some(place.min(MOST_LISTED - 1)),
-            None if !choice_needle(spec.ty, editing.text()).is_empty() => Some(0),
-            None => None,
-        };
-        match place.and_then(|place| listed.get(place)) {
-            Some(index) => with_choice(spec, editing.text(), *index),
+        let listed = self.editor_choices();
+        let picked = self.highlighted_choice().and_then(|place| listed.get(place));
+        Some(match picked {
+            Some(&(index, _)) => with_choice(spec, text, index),
             None if spec.ty == ColumnType::Choices => {
-                let parts = editing.text().split(';').map(str::trim);
+                let parts = text.split(';').map(str::trim);
                 parts.filter(|part| !part.is_empty()).collect::<Vec<_>>().join(";")
             }
-            None => editing.text().to_owned(),
-        }
+            None => text.to_owned(),
+        })
     }
 
     /// Moves the date being edited by days and then months, from the

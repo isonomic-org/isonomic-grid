@@ -204,3 +204,33 @@ fn a_line_editor_draws_only_its_refusal(cx: &mut TestAppContext) {
     keys(cx, "enter");
     assert_eq!(text(&view, cx, 0, 4), "50");
 }
+
+#[ui::test]
+fn tab_commits_the_marked_choice_or_day_and_moves_right(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    click(&view, cx, 0, 0, Modifiers::none());
+    cx.simulate_input("o");
+    settle(cx);
+    keys(cx, "down down down");
+    assert_eq!(with(&view, cx, |state, _| state.highlighted_choice()), Some(3));
+    keys(cx, "tab");
+    assert_eq!(text(&view, cx, 0, 0), "Done", "Tab commits the marked choice, not the first");
+    assert_eq!(active(&view, cx), Cell { row: 0, column: 1 }, "Tab commits and moves right");
+    assert!(with(&view, cx, |state, _| state.editing().is_none()));
+
+    // In a column of several choices, Tab puts the marked one after the `;`.
+    with(&view, cx, |state, cx| state.set_cell_text(0, 1, "Red", cx)).unwrap();
+    keys(cx, "enter");
+    cx.simulate_input(";");
+    settle(cx);
+    keys(cx, "down down tab");
+    assert_eq!(text(&view, cx, 0, 1), "Red;Blue");
+    assert_eq!(active(&view, cx), Cell { row: 0, column: 2 });
+
+    // A date stepped with keys is committed by Tab.
+    with(&view, cx, |state, cx| state.set_filter_context(on(day(2026, 12, 8)), cx));
+    keys(cx, "enter pagedown down tab");
+    assert_eq!(text(&view, cx, 0, 2), "2027-01-09");
+    assert_eq!(active(&view, cx), Cell { row: 0, column: 3 });
+    assert!(cx.debug_bounds("editor-panel").is_none(), "the month closes with the editor");
+}

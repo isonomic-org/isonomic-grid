@@ -203,6 +203,9 @@ impl GridState {
     /// stays open and carries the reason. `true` when nothing is
     /// left being edited.
     pub fn commit_edit(&mut self, cx: &mut Context<Self>) -> bool {
+        // A choice editor commits the choice it has on; what is
+        // committed is what the editor then shows.
+        let Some(text) = self.resolved_text() else { return true };
         let Some(mut editing) = self.editing.take() else { return true };
         let Cell { row, column } = editing.cell;
         let now = self.cell_value(row, column).unwrap_or(Value::Null);
@@ -216,9 +219,6 @@ impl GridState {
             cx.notify();
             return false;
         }
-        // A choice editor commits the choice it has on; what is
-        // committed is what the editor then shows.
-        let text = self.resolved_text(&editing);
         if text != editing.text() {
             editing.line = LineEdit::new(text);
             editing.chosen = None;
