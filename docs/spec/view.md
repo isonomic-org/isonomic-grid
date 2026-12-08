@@ -28,7 +28,7 @@ pub trait CellPainter: 'static {
 The signatures show the shape, not the final API.
 
 - **Live widgets.** A column may ask for real components. They are created only for hovered, focused or always-live cells inside the viewport, and are capped. A third-party type's widget is an Isonomic View bound to the cell's value.
-- **Editor overlay.** Editing mounts the column type's editor, an Isonomic UI input, select, date picker or checkbox, exactly over the cell. The cell under it is not painted.
+- **Editor overlay.** Editing draws the cell's line of text in place, with a caret, and the column type's picker under the cell, made of Isonomic UI parts: a list of the choices that match for a choice column, a month of days for a date. A yes-or-no cell is painted as a box and flipped in place, with no editor. The reason a commit was refused is written under the cell. A pick is editor text, parsed and checked like typed text.
 - **Chrome** (header cells, menus, filter popovers, tool panels, status bar, context menus, scrollbars) is ordinary Isonomic UI.
 - **Styling.** Row and cell styles come from rules (`when predicate, apply style token`), which also drive conditional formatting. Density presets map to the design language's control heights.
 - **Change flashes and skeletons** are painter states, honoring reduced motion.

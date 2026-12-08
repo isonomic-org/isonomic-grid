@@ -33,6 +33,7 @@ mod lines;
 mod live;
 mod menu;
 mod paint;
+mod painted;
 mod pointer;
 mod row_actions;
 mod rows;

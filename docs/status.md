@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2026-12-08: editors by type and the fill handle (M3, view half)
+
+The view half of M3 in `docs/spec/plan.md`, on the headless half's calls. With it, M3's exit criterion that a sheet can be filled in with the keyboard alone is met for every built-in type that has an editor: text, numbers, choices, dates and yes-or-no.
+
+- **Choice editor.** Editing a cell of a choice column, or of a column of several choices, lists the column's choices under the cell (`GridState::editor_choices`, at most `MOST_LISTED`, 50): the label typed first, then labels that start with the text, then labels that hold it, ignoring case and accents. Up and Down move the mark (`move_choice`, `highlighted_choice`); Enter or Tab commits the marked choice, or the best match of what was typed; a press on a choice commits it (`pick_choice`). In a column of several choices the list matches the text after the last `;`, leaves out the choices named before it, and a pick takes that text's place, so "Red;bl" and Enter give "Red;Blue".
+- **Date editor.** Editing a date or date-time cell shows its month under it, six weeks from the host's first day of the week, the day the text names marked and the host's day outlined (`editor_month`). Up and Down step a day and Page Up and Page Down a month (`step_edit_date`); a date-time keeps its time of day, and a month step cuts the day to the end of a shorter month. Empty text starts from the host's day (`GridState::today`, from `set_filter_context`). A press on a day commits it (`pick_day`); the arrows by the month's name go a month back or on.
+- **Picks are text.** Both editors write the editor's line, so a pick is parsed and held to the column's rules like typed text and is one step of undo. `EditorKind` says which editor a column opens. Enter now commits and then moves; before, it moved as Down does, which in these editors moves within them.
+- **The reason beside the editor.** A refused commit writes its reason ("N must be at most 100", or why the text is not a value of the type) under the cell, beside the red rule; any change to the text clears it.
+- **Yes-or-no cells as boxes.** A cell of a yes-or-no column is drawn as a box, with a check mark when it holds yes. A press on the box flips it, as Space does; with Shift or Command the press only selects. A read-only cell does not flip.
+- **Fill handle.** A small square on the bottom right corner of the selection. Dragging it outlines the cells a fill would reach, and letting go over a cell fills to it with `fill_to`, down, up, left or right, each line continuing its own series, as one step of undo. It is hidden while a cell is edited and when the corner is off screen.
+- Headless: `grid_formats::{matching_choices, with_choice, choice_needle, step_date, add_months, with_day, edited_day, weekday, MonthGrid}`.
+- Tests: `crates/grid-formats/tests/pickers.rs`, and in `crates/grid-gpui/tests` `editors.rs`, `checkbox.rs` and `fill_handle.rs`, which drive the editors with keys alone and with the pointer in a headless window.
+- The screenshot example has a `date` mode, showing a date cell's month.
+- Pipeline: no stage of the query pipeline changed, so there are no new numbers.
+- Code and specification: the specification said the editor mounts a library input, select, date picker or checkbox over the cell. `docs/spec/view.md` now says what is built: the cell's line in place, the type's picker under it made of library parts, and yes-or-no cells painted as boxes and flipped in place. `docs/keys.md` has the new keys and gestures, and a row of its editing table that had fallen outside it is back in.
+- Not built: dragging rows with the pointer; scrolling while the fill handle is held past an edge; days outside the month set clearly apart from those in it; a picker for durations or references; the typed clipboard payload.
+
 ## 2026-12-08: editing, headless half and the grid's state (M3)
 
 The data and state side of M3 in `docs/spec/plan.md`: rows added, deleted and moved, fills, the columns' rules, read-only cells, changes from elsewhere with flashes, and marks for pending and failed edits. Drawn so far: the marks; the editors by type are not.

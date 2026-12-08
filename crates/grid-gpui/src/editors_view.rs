@@ -9,6 +9,7 @@
 use grid_interact::Move;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::{ActiveTheme as _, Selectable as _, Sizable as _, StyledExt as _};
+use ui::prelude::FluentBuilder as _;
 use ui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -185,16 +186,17 @@ impl GridView {
             for place in 0..7 {
                 let day = month.day(week, place);
                 let (_, _, date) = grid_formats::date_from_days(day);
+                // A day beside the month is written in the muted color.
+                let label = div().when(!month.holds(day), |label| label.text_color(muted));
                 let button = Button::new(("editor-day", week * 7 + place))
                     .xsmall()
-                    .label(date.to_string())
+                    .child(label.child(date.to_string()))
                     .selected(picked == Some(day))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.state.update(cx, |state, cx| state.pick_day(day, cx));
                         this.picked(window, cx);
                     }));
                 let button = if today == Some(day) { button.outline() } else { button.ghost() };
-                let button = if month.holds(day) { button } else { button.text_color(muted) };
                 days.push(
                     div()
                         .flex_1()
