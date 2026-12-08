@@ -24,15 +24,15 @@ pub struct Record {
     pub looks: Vec<(PathBuf, String)>,
 }
 
-/// Turns a failed scenario's frames into `failures/<name>.mp4`, two
+/// Turns a scenario's frames into `<folder>/<name>.mp4`, two
 /// frames a second so each step can be read. Keeps the frames when no
 /// encoder is installed, and says where they are.
-pub fn video(out: &Path, name: &str, frames: &Path) -> Option<PathBuf> {
+pub fn video(out: &Path, folder: &str, name: &str, frames: &Path) -> Option<PathBuf> {
     let count = std::fs::read_dir(frames).ok()?.count();
     if count == 0 {
         return None;
     }
-    let dir = out.join("failures");
+    let dir = out.join(folder);
     std::fs::create_dir_all(&dir).ok()?;
     let file = dir.join(format!("{name}.mp4"));
     let encoded = Command::new("ffmpeg")

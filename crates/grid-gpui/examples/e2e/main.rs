@@ -5,7 +5,7 @@
 //! the window's own input in an offscreen window, one scenario at a time.
 //!
 //! ```sh
-//! cargo run -p grid-gpui --example e2e -- [--out runs/grid/local] [--list] [name ...]
+//! cargo run -p grid-gpui --example e2e -- [--out runs/grid/local] [--list] [--videos] [name ...]
 //! ```
 //!
 //! Each scenario opens the demo's 100,000 rows in a new window and checks
@@ -16,9 +16,10 @@
 //! With the real renderer (macOS, and Linux with a Vulkan driver), a frame
 //! is drawn and saved after every step. A failed scenario's frames become
 //! `failures/<name>.mp4` (frames are kept instead when no encoder is
-//! installed); a passed one's are removed. Frames a scenario marks for a
-//! look by eye are kept under `looks/` and listed in `looks.jsonl`, for a
-//! person or an outside reviewer: they never change the verdict.
+//! installed); a passed one's are removed, or kept as `videos/<name>.mp4`
+//! with `--videos`. Frames a scenario marks for a look by eye are kept
+//! under `looks/` and listed in `looks.jsonl`, for a person or an outside
+//! reviewer: they never change the verdict.
 //!
 //! Writes `results.json` and `status.md` to the output folder, and exits
 //! non-zero when a scenario fails. `qa/grid/run.sh` runs it on a machine.
@@ -75,6 +76,7 @@ fn main() -> ExitCode {
     let mut out = PathBuf::from("runs/grid/local");
     let mut wanted = Vec::new();
     let mut list = false;
+    let mut videos = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -86,6 +88,7 @@ fn main() -> ExitCode {
                 }
             },
             "--list" => list = true,
+            "--videos" => videos = true,
             name => wanted.push(name.to_owned()),
         }
     }
@@ -157,11 +160,12 @@ fn main() -> ExitCode {
             std::mem::forget(driver);
         }
         let video = match &outcome {
+            Outcome::Pass if videos => report::video(&out, "videos", scenario.name, &frames),
             Outcome::Pass => {
                 let _ = std::fs::remove_dir_all(&frames);
                 None
             }
-            Outcome::Fail(_) => report::video(&out, scenario.name, &frames),
+            Outcome::Fail(_) => report::video(&out, "failures", scenario.name, &frames),
         };
         let verdict = match &outcome {
             Outcome::Pass => "pass".to_owned(),
