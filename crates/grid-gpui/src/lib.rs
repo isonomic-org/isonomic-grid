@@ -14,9 +14,13 @@
 extern crate ui as gpui;
 
 mod actions;
+mod builder;
+mod builder_view;
 mod columns;
 mod edit;
 mod element;
+mod filter_menu;
+mod filter_menu_view;
 mod filters;
 mod find_bar;
 mod held;

@@ -67,6 +67,16 @@ impl GridState {
         condition: Option<Condition>,
         cx: &mut Context<Self>,
     ) -> bool {
+        self.try_column_filter(column, condition, cx).is_ok()
+    }
+
+    /// [`GridState::set_column_filter`], saying why when it refuses.
+    pub fn try_column_filter(
+        &mut self,
+        column: &ColumnId,
+        condition: Option<Condition>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
         let mut filters = self.column_filters.clone();
         match (filters.iter().position(|f| f.column == *column), condition) {
             (Some(at), Some(condition)) => filters[at].condition = condition,
@@ -76,7 +86,7 @@ impl GridState {
             (Some(at), None) => {
                 filters.remove(at);
             }
-            (None, None) => return true,
+            (None, None) => return Ok(()),
         }
         self.refilter(filters, self.builder.clone(), self.filter_context, cx)
     }
@@ -92,12 +102,21 @@ impl GridState {
     /// again whenever the host sets a new day. A rule the tree cannot
     /// make is refused as a column condition would be.
     pub fn set_filter_tree(&mut self, tree: Option<FilterTree>, cx: &mut Context<Self>) -> bool {
+        self.try_filter_tree(tree, cx).is_ok()
+    }
+
+    /// [`GridState::set_filter_tree`], saying why when it refuses.
+    pub fn try_filter_tree(
+        &mut self,
+        tree: Option<FilterTree>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
         self.refilter(self.column_filters.clone(), tree, self.filter_context, cx)
     }
 
     /// Clears every condition and the built filter.
     pub fn clear_filters(&mut self, cx: &mut Context<Self>) {
-        self.refilter(Vec::new(), None, self.filter_context, cx);
+        _ = self.refilter(Vec::new(), None, self.filter_context, cx);
     }
 
     /// Sets the day, zone and week start that relative dates use, and
@@ -105,7 +124,7 @@ impl GridState {
     /// passes them; the grid reads no clock. Until it does, relative
     /// dates are refused.
     pub fn set_filter_context(&mut self, context: FilterContext, cx: &mut Context<Self>) -> bool {
-        self.refilter(self.column_filters.clone(), self.builder.clone(), Some(context), cx)
+        self.refilter(self.column_filters.clone(), self.builder.clone(), Some(context), cx).is_ok()
     }
 
     /// What relative dates are measured from, once the host set it.
@@ -146,19 +165,19 @@ impl GridState {
         builder: Option<FilterTree>,
         context: Option<FilterContext>,
         cx: &mut Context<Self>,
-    ) -> bool {
+    ) -> Result<(), String> {
+        let refuse = |why: String, cx: &mut Context<Self>| {
+            cx.emit(GridEvent::Refused(why.clone()));
+            Err(why)
+        };
         let filter = match self.combined(&filters, builder.as_ref(), context.as_ref()) {
             Ok(filter) => filter,
-            Err(why) => {
-                cx.emit(GridEvent::Refused(why));
-                return false;
-            }
+            Err(why) => return refuse(why, cx),
         };
         let mut query = self.query.clone();
         query.filter = filter;
         if let Err(error) = self.source.view(&query) {
-            cx.emit(GridEvent::Refused(error.to_string()));
-            return false;
+            return refuse(error.to_string(), cx);
         }
         self.column_filters = filters;
         self.builder = builder;
@@ -167,7 +186,7 @@ impl GridState {
             self.query = query;
             self.changed(cx);
         }
-        true
+        Ok(())
     }
 
     /// The values a shown column's menu lists, with counts over the

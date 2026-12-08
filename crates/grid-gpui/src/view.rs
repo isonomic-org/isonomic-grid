@@ -39,6 +39,9 @@ pub struct GridView {
     pub(crate) searching: bool,
     /// The find bar, made the first time it opens.
     pub(crate) find: Option<crate::find_bar::FindBar>,
+    /// The open filter menu and filter builder.
+    pub(crate) filter_menu: Option<crate::filter_menu::FilterMenu>,
+    pub(crate) builder: Option<crate::builder::Builder>,
     /// What the status bar last showed.
     pub(crate) status: Option<crate::status_bar::StatusMemo>,
     /// Whether the pointer is over a column edge it could drag, and
@@ -64,6 +67,8 @@ impl GridView {
             searching: false,
             find: None,
             status: None,
+            filter_menu: None,
+            builder: None,
             over_edge: false,
             hovered: Hit::Outside,
             over_group: false,
@@ -396,7 +401,9 @@ impl Render for GridView {
                 let column = this.menu_target(cx);
                 this.fit_column(column, window, cx)
             }))
-            .on_scroll(cx.listener(Self::scroll))
+            .on_scroll(cx.listener(Self::scroll));
+        let grid = self
+            .filter_actions(grid, cx)
             .child(element)
             .child(
                 div()
@@ -430,7 +437,14 @@ impl Render for GridView {
             .gap_2()
             .children(self.search_bar(cx))
             .children(self.find_bar(cx));
-        let body = div().relative().flex_1().min_h_0().child(grid).child(bars);
+        let body = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(grid)
+            .child(bars)
+            .children(self.filter_menu_panel(header, cx))
+            .children(self.builder_panel(cx));
         div().flex().flex_col().size_full().child(body).child(self.status_bar(cx))
     }
 }

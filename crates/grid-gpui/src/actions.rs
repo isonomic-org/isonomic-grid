@@ -9,6 +9,8 @@ pub const CONTEXT: &str = "IsonomicGrid";
 pub const SEARCH_CONTEXT: &str = "IsonomicGridSearch";
 /// The key context of the find bar.
 pub const FIND_CONTEXT: &str = "IsonomicGridFind";
+/// The key context of a column's filter menu and the filter builder.
+pub const FILTER_CONTEXT: &str = "IsonomicGridFilter";
 
 ui::actions!(
     grid,
@@ -62,6 +64,10 @@ ui::actions!(
         Find,
         FindNext,
         FindPrevious,
+        FilterColumn,
+        ClearColumnFilter,
+        ClearFilters,
+        BuildFilter,
     ]
 );
 
@@ -129,11 +135,13 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary!("shift-f"), Find, context),
         KeyBinding::new("f3", FindNext, context),
         KeyBinding::new("shift-f3", FindPrevious, context),
+        KeyBinding::new("alt-down", FilterColumn, context),
     ]);
     let find = Some(FIND_CONTEXT);
     cx.bind_keys([
         KeyBinding::new("escape", Cancel, Some(SEARCH_CONTEXT)),
         KeyBinding::new("escape", Cancel, find),
+        KeyBinding::new("escape", Cancel, Some(FILTER_CONTEXT)),
         KeyBinding::new("f3", FindNext, find),
         KeyBinding::new("shift-f3", FindPrevious, find),
     ]);

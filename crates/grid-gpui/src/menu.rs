@@ -14,8 +14,9 @@ use ui::component::menu::PopupMenu;
 use ui::{App, Context, MouseDownEvent, Window};
 
 use crate::actions::{
-    ClearSort, Copy, Cut, FitColumn, HideColumn, Paste, PinThroughColumn, ShowAllColumns,
-    SortAscending, SortDescending, UnpinColumns,
+    BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, FilterColumn, FitColumn,
+    HideColumn, Paste, PinThroughColumn, ShowAllColumns, SortAscending, SortDescending,
+    UnpinColumns,
 };
 use crate::view::GridView;
 
@@ -60,6 +61,9 @@ impl GridView {
         let sorted = state.sorted(column);
         let (pins, _) = state.pins();
         let hidden = state.hidden_columns().len();
+        let filtered =
+            state.spec(column).is_some_and(|spec| state.column_filter(&spec.id).is_some());
+        let any_filter = !state.column_filters().is_empty() || state.filter_tree().is_some();
         menu.action_context(self.focus.clone())
             .menu_with_check(
                 "Sort ascending",
@@ -72,6 +76,11 @@ impl GridView {
                 Box::new(SortDescending),
             )
             .menu_with_disabled("Clear sort", Box::new(ClearSort), state.query().sort.is_empty())
+            .separator()
+            .menu("Filter column…", Box::new(FilterColumn))
+            .menu_with_disabled("Clear column filter", Box::new(ClearColumnFilter), !filtered)
+            .menu("Filter builder…", Box::new(BuildFilter))
+            .menu_with_disabled("Clear all filters", Box::new(ClearFilters), !any_filter)
             .separator()
             .menu("Pin columns up to here", Box::new(PinThroughColumn))
             .menu_with_disabled(
