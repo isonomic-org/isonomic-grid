@@ -4,6 +4,8 @@ A review and QA pass over `main` as of 8 December 2026 (1.0.0): stress tests at 
 
 Every QA- finding but QA-004, QA-005, QA-006, QA-017, QA-020 and QA-021 has a test that shows it, marked `#[ignore]` with the finding's ID so CI stays green; run one with `cargo test -p <crate> --test <file> -- --ignored`. QA-004, QA-005 and QA-017 are costs, not wrong answers: tests do not read the clock, so they are measured with `cargo run --release -p grid-query --example costs`. Where an open issue already tracks the same defect, it is named. The UI- findings come from the frames of the end-to-end run and have a video instead of a test.
 
+QA-001, QA-002, QA-003, QA-004, QA-008 and QA-009 are fixed: their tests are no longer ignored and run in CI, and QA-004 is also checked by `crates/grid-query/tests/checklist.rs`.
+
 ## Summary
 
 | Severity | Count |
@@ -14,33 +16,33 @@ Every QA- finding but QA-004, QA-005, QA-006, QA-017, QA-020 and QA-021 has a te
 | Low | 14 |
 | **Total** | **25** |
 
-| ID | Severity | Area | Title |
-|---|---|---|---|
-| QA-001 | High | Source contract | A page range whose start is past its end panics |
-| QA-002 | High | Source contract | A page after a row with a limit near `usize::MAX` panics |
-| QA-003 | High | Row IDs | Restoring the largest row ID panics, or in release duplicates IDs (#34, #35) |
-| QA-004 | High | Filter performance | A checklist of many values tests every row once per value |
-| QA-008 | High | Parsing | A date-time with a long offset overflows and panics (#36) |
-| QA-005 | Medium | Grouping performance | Each group searches the whole list of open or closed groups |
-| QA-007 | Medium | Schema | Two columns with the same ID are accepted |
-| QA-012 | Medium | Layout memory | Resizing one row turns a uniform axis into per-row state |
-| QA-013 | Medium | Grouping in the view | A closed not-a-number group cannot be opened again |
-| QA-014 | Medium | View state | A query naming an unknown column empties the grid and says nothing |
-| UI-3 | Medium | Context menu | The context menu runs past the bottom of a short window |
-| QA-006 | Low | Schema | Columns past the column limit are dropped without an error |
-| QA-009 | Low | Parsing | Offsets over a day and minutes past 59 are accepted (#36) |
-| QA-010 | Low | Export | Dates outside the years 0 to 9999 do not read back from plain export (#46) |
-| QA-011 | Low | Display | A percent too large to scale is shown as a plain number |
-| QA-015 | Low | Aggregates | Sum and average of choices, dates and booleans give numbers |
-| QA-016 | Low | Filter semantics | Integers are compared with floats in floating point |
-| QA-017 | Low | Filter performance | Text order tests fold every row's text |
-| QA-018 | Low | Filter semantics | A text test on a choice column matches nothing |
-| QA-019 | Low | Selection | Counting a range over every position overflows |
-| QA-020 | Low | Import | Fields past the header and blank lines are dropped silently |
-| QA-021 | Low | Import | Type inference: integers past 64 bits become floats; "nan" and "inf" make a column numeric |
-| UI-1 | Low | Status bar | Row counts in the status bar are not grouped |
-| UI-2 | Low | Search bar | The search bar covers the first row's last cells |
-| UI-4 | Low | Import | Imported amounts lose the decimals they were written with |
+| ID | Severity | Area | Title | Status |
+|---|---|---|---|---|
+| QA-001 | High | Source contract | A page range whose start is past its end panics | Fixed |
+| QA-002 | High | Source contract | A page after a row with a limit near `usize::MAX` panics | Fixed |
+| QA-003 | High | Row IDs | Restoring the largest row ID panics, or in release duplicates IDs (#34, #35) | Fixed |
+| QA-004 | High | Filter performance | A checklist of many values tests every row once per value | Fixed |
+| QA-008 | High | Parsing | A date-time with a long offset overflows and panics (#36) | Fixed |
+| QA-005 | Medium | Grouping performance | Each group searches the whole list of open or closed groups | Open |
+| QA-007 | Medium | Schema | Two columns with the same ID are accepted | Open |
+| QA-012 | Medium | Layout memory | Resizing one row turns a uniform axis into per-row state | Open |
+| QA-013 | Medium | Grouping in the view | A closed not-a-number group cannot be opened again | Open |
+| QA-014 | Medium | View state | A query naming an unknown column empties the grid and says nothing | Open |
+| UI-3 | Medium | Context menu | The context menu runs past the bottom of a short window | Open |
+| QA-006 | Low | Schema | Columns past the column limit are dropped without an error | Open |
+| QA-009 | Low | Parsing | Offsets over a day and minutes past 59 are accepted (#36) | Fixed |
+| QA-010 | Low | Export | Dates outside the years 0 to 9999 do not read back from plain export (#46) | Open |
+| QA-011 | Low | Display | A percent too large to scale is shown as a plain number | Open |
+| QA-015 | Low | Aggregates | Sum and average of choices, dates and booleans give numbers | Open |
+| QA-016 | Low | Filter semantics | Integers are compared with floats in floating point | Open |
+| QA-017 | Low | Filter performance | Text order tests fold every row's text | Open |
+| QA-018 | Low | Filter semantics | A text test on a choice column matches nothing | Open |
+| QA-019 | Low | Selection | Counting a range over every position overflows | Open |
+| QA-020 | Low | Import | Fields past the header and blank lines are dropped silently | Open |
+| QA-021 | Low | Import | Type inference: integers past 64 bits become floats; "nan" and "inf" make a column numeric | Open |
+| UI-1 | Low | Status bar | Row counts in the status bar are not grouped | Open |
+| UI-2 | Low | Search bar | The search bar covers the first row's last cells | Open |
+| UI-4 | Low | Import | Imported amounts lose the decimals they were written with | Open |
 
 ## Findings
 

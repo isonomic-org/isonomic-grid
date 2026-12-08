@@ -141,10 +141,13 @@ impl DataSource for MemorySource {
                 .position(|row| matches!(row, ViewRow::Data { id: found, .. } if *found == id))
         };
         let range = match &request.page {
-            PageRequest::Range(range) => range.start.min(level.len())..range.end.min(level.len()),
+            PageRequest::Range(range) => {
+                let end = range.end.min(level.len());
+                range.start.min(end)..end
+            }
             PageRequest::After { row, limit } => {
                 let start = at(*row).ok_or(SourceError::UnknownRow(*row))? + 1;
-                start..(start + limit).min(level.len())
+                start..start.saturating_add(*limit).min(level.len())
             }
             PageRequest::Before { row, limit } => {
                 let end = at(*row).ok_or(SourceError::UnknownRow(*row))?;

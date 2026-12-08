@@ -43,7 +43,6 @@ fn pages_past_the_end_are_empty_not_errors() {
 }
 
 #[test]
-#[ignore = "QA-001: a range whose start is past its end panics on the slice"]
 fn a_reversed_range_is_empty() {
     let mut source = source(10);
     let (start, end) = (5, 2);
@@ -52,7 +51,6 @@ fn a_reversed_range_is_empty() {
 }
 
 #[test]
-#[ignore = "QA-002: the page end overflows when the limit is near usize::MAX"]
 fn an_unbounded_page_after_a_row_runs_to_the_end() {
     let mut source = source(10);
     let first = source.table().row_id(0).unwrap();
@@ -79,7 +77,6 @@ fn group_paths_deeper_or_unknown_are_refused_or_empty() {
 }
 
 #[test]
-#[ignore = "QA-003: restoring the largest row ID makes the next insert overflow the ID counter"]
 fn the_largest_row_id_does_not_break_inserts() {
     let mut source = source(3);
     let restored = Edit::RestoreRow { row: RowId(u64::MAX), values: vec![], before: None };
@@ -91,7 +88,6 @@ fn the_largest_row_id_does_not_break_inserts() {
 }
 
 #[test]
-#[ignore = "QA-003: Table::restore of the largest row ID overflows"]
 fn restoring_the_largest_row_id_on_a_table_does_not_panic() {
     let mut table = Table::new(vec![ColumnSpec::new("n", "N", ColumnType::Int)]);
     let _ = table.restore(RowId(u64::MAX), &[]);

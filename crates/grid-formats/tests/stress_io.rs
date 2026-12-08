@@ -193,7 +193,6 @@ fn every_parser_takes_hostile_text_without_panic() {
 }
 
 #[test]
-#[ignore = "QA-008: a time-zone offset with many digits overflows while it is read"]
 fn a_huge_time_zone_offset_is_refused() {
     let datetime = spec(ColumnType::DateTime);
     for text in [
@@ -206,7 +205,6 @@ fn a_huge_time_zone_offset_is_refused() {
 }
 
 #[test]
-#[ignore = "QA-009: an offset of more than a day, or minutes past 59, is accepted"]
 fn an_offset_out_of_range_is_refused() {
     assert!(parse_value("2020-01-01T00:00+99:99", &spec(ColumnType::DateTime)).is_err());
 }

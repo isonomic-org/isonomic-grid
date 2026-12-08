@@ -229,3 +229,30 @@ fn offsets_move_a_moment_across_midnight_and_new_year() {
     let leap = parse(ty, "2024-03-01T00:30+01:00").unwrap();
     assert_eq!(format(ty, &leap), "2024-02-29T23:30:00Z");
 }
+
+#[test]
+fn offsets_too_long_or_out_of_range_are_refused() {
+    let ty = ColumnType::DateTime;
+    for text in [
+        "2020-01-01T00:00+999999999999999999:00",
+        "2020-01-01T00:00-1000000000000:00",
+        "2020-01-01T00:00+0:999999999999999999",
+        "2020-01-01T00:00+99:99",
+        "2020-01-01T00:00+18:01",
+        "2020-01-01T00:00-19:00",
+        "2020-01-01T00:00+05:60",
+        "2020-01-01T00:00++5:00",
+        "2020-01-01T00:00+-5:00",
+        "2020-01-01T00:00+005:00",
+        "2020-01-01T00:00+05:",
+    ] {
+        assert!(parse(ty, text).is_err(), "{text}");
+    }
+    let far = [("+18:00", "2019-12-31T06:00:00Z"), ("-18:00", "2020-01-01T18:00:00Z")];
+    for (offset, utc) in far {
+        let value = parse(ty, &format!("2020-01-01T00:00{offset}")).unwrap();
+        assert_eq!(format(ty, &value), utc, "{offset}");
+    }
+    let short = parse(ty, "2020-01-01T00:00+5:30").unwrap();
+    assert_eq!(format(ty, &short), "2019-12-31T18:30:00Z");
+}
