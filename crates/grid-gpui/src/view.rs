@@ -402,8 +402,7 @@ impl Render for GridView {
                 this.fit_column(column, window, cx)
             }))
             .on_scroll(cx.listener(Self::scroll));
-        let grid = self
-            .filter_actions(grid, cx)
+        let grid = grid
             .child(element)
             .child(
                 div()
@@ -437,7 +436,8 @@ impl Render for GridView {
             .gap_2()
             .children(self.search_bar(cx))
             .children(self.find_bar(cx));
-        let body = div()
+        let body = self
+            .filter_actions(div(), cx)
             .relative()
             .flex_1()
             .min_h_0()

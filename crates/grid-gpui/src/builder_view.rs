@@ -28,8 +28,14 @@ fn key(path: &[usize]) -> String {
     if parts.is_empty() { "root".into() } else { parts.join("-") }
 }
 
+/// A small quiet button, found in tests by its id.
 fn small(id: String, label: impl Into<ui::SharedString>) -> Button {
-    Button::new(ui::ElementId::Name(id.into())).xsmall().ghost().label(label)
+    let selector = id.clone();
+    Button::new(ui::ElementId::Name(id.into()))
+        .debug_selector(move || selector)
+        .xsmall()
+        .ghost()
+        .label(label)
 }
 
 impl GridView {
@@ -122,8 +128,10 @@ impl GridView {
                 }
             }
         }
+        let selector = format!("builder-remove-{at}");
         row.child(
             Button::new(ui::ElementId::Name(format!("builder-remove-{at}").into()))
+                .debug_selector(move || selector)
                 .xsmall()
                 .ghost()
                 .icon(IconName::Close)
@@ -139,19 +147,24 @@ impl GridView {
         let theme = cx.theme().clone();
         match draft {
             Draft::Rule(rule) => self.rule_row(rule, path, cx),
-            Draft::Fixed(_) => {
+            Draft::Kept(_) => {
                 let remove = path.clone();
                 div()
                     .flex()
                     .items_center()
                     .gap_1()
                     .text_xs()
-                    .child("A filter set by the app")
-                    .child(small(format!("builder-remove-{}", key(&path)), "Remove").on_click(
-                        cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.builder_remove(&remove, cx)
-                        }),
-                    ))
+                    .child("A filter kept as it was set")
+                    .child(
+                        small(format!("builder-remove-{}", key(&path)), "Remove")
+                            .debug_selector({
+                                let selector = format!("builder-remove-{}", key(&path));
+                                move || selector
+                            })
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.builder_remove(&remove, cx)
+                            })),
+                    )
                     .into_any_element()
             }
             Draft::Group { any, parts } => {
@@ -246,7 +259,7 @@ impl GridView {
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let builder = self.builder.as_ref()?;
-        let error = builder.error.clone();
+        let (error, focus) = (builder.error.clone(), builder.focus.clone());
         // The draft is drawn from a copy of its shape, not a borrow of
         // the view, since each part's handlers change the view.
         let root = std::mem::replace(
@@ -283,6 +296,7 @@ impl GridView {
                 .shadow_lg()
                 .occlude()
                 .key_context(FILTER_CONTEXT)
+                .track_focus(&focus)
                 .on_action(
                     cx.listener(|this, _: &Cancel, window, cx| this.close_builder(window, cx)),
                 )

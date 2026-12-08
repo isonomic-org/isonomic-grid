@@ -10,17 +10,21 @@
 //! in [`FilterTree`]. Every edit names one and does nothing when the
 //! path leads nowhere.
 
-use grid_core::limits::MAX_FILTER_DEPTH;
 use grid_core::{
-    ColumnFilter, ColumnId, ColumnSpec, Condition, ConditionKind, DatePreset, Filter, FilterTree,
+    ColumnFilter, ColumnId, ColumnSpec, Condition, ConditionKind, DatePreset, FilterTree,
     conditions_for,
 };
 use grid_formats::{condition_operands, parse_condition};
 use ui::base::input::{InputEvent, InputState};
-use ui::{AppContext as _, Context, Entity, Window};
+use ui::{AppContext as _, Context, Entity, FocusHandle, Window};
 
 use crate::filter_menu::kind_label;
 use crate::view::GridView;
+
+/// How many levels of groups the builder draws, the outer one
+/// included: deep enough for any filter a person builds by hand, well
+/// inside the filter depth limit, and shallow enough to lay out.
+pub const BUILDER_DEPTH: usize = 4;
 
 /// One condition being drafted.
 pub(crate) struct RuleDraft {
@@ -39,8 +43,10 @@ pub(crate) enum Draft {
         parts: Vec<Draft>,
     },
     Rule(RuleDraft),
-    /// A filter a host set whole: kept, or removed, not edited.
-    Fixed(Filter),
+    /// A part kept as it was, or removed, not edited: a filter a host
+    /// set whole, groups nested deeper than the builder draws, or a
+    /// rule on a column the table no longer has.
+    Kept(FilterTree),
 }
 
 impl Draft {
@@ -64,6 +70,8 @@ pub(crate) fn rule_kinds(spec: &ColumnSpec) -> Vec<ConditionKind> {
 /// The open builder.
 pub(crate) struct Builder {
     pub(crate) root: Draft,
+    /// Held while the builder has the keyboard, so Escape closes it.
+    pub(crate) focus: FocusHandle,
     pub(crate) error: Option<String>,
 }
 
@@ -79,7 +87,7 @@ impl Builder {
                         .map(|part| walk(part, specs, cx))
                         .collect::<Result<_, _>>()?,
                 },
-                Draft::Fixed(filter) => FilterTree::Filter(filter.clone()),
+                Draft::Kept(tree) => tree.clone(),
                 Draft::Rule(rule) => {
                     let spec = specs.iter().find(|spec| spec.id == rule.column);
                     let spec = spec.ok_or_else(|| "a condition's column is gone".to_owned())?;
@@ -117,14 +125,10 @@ impl GridView {
             input.set_value(text, window, cx);
             input
         });
-        cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| match event {
-            InputEvent::PressEnter { .. } => this.apply_builder(window, cx),
-            InputEvent::Change => {
-                if let Some(builder) = &mut this.builder {
-                    builder.error = None;
-                }
+        cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| {
+            if let InputEvent::PressEnter { .. } = event {
+                this.apply_builder(window, cx)
             }
-            _ => {}
         })
         .detach();
         input
@@ -160,18 +164,27 @@ impl GridView {
         })
     }
 
-    fn draft_of(&self, tree: &FilterTree, window: &mut Window, cx: &mut Context<Self>) -> Draft {
+    /// The draft of a node whose group lies `level` levels down.
+    fn draft_of(
+        &self,
+        tree: &FilterTree,
+        level: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Draft {
         match tree {
-            FilterTree::Group { any, parts } => Draft::Group {
+            FilterTree::Group { any, parts } if level <= BUILDER_DEPTH => Draft::Group {
                 any: *any,
-                parts: parts.iter().map(|part| self.draft_of(part, window, cx)).collect(),
+                parts: parts
+                    .iter()
+                    .map(|part| self.draft_of(part, level + 1, window, cx))
+                    .collect(),
             },
-            FilterTree::Filter(filter) => Draft::Fixed(filter.clone()),
             FilterTree::Rule(rule) => match self.rule_draft(Some(rule), window, cx) {
                 Some(draft) => Draft::Rule(draft),
-                // A rule on a column no longer there stays as it was.
-                None => Draft::Fixed(Filter::All(Vec::new())),
+                None => Draft::Kept(tree.clone()),
             },
+            _ => Draft::Kept(tree.clone()),
         }
     }
 
@@ -183,13 +196,15 @@ impl GridView {
         self.filter_menu = None;
         let tree = self.state.read(cx).filter_tree().cloned();
         let root = match tree {
-            Some(tree @ FilterTree::Group { .. }) => self.draft_of(&tree, window, cx),
+            Some(tree @ FilterTree::Group { .. }) => self.draft_of(&tree, 1, window, cx),
             Some(tree) => {
-                Draft::Group { any: false, parts: vec![self.draft_of(&tree, window, cx)] }
+                Draft::Group { any: false, parts: vec![self.draft_of(&tree, 2, window, cx)] }
             }
             None => Draft::Group { any: false, parts: Vec::new() },
         };
-        self.builder = Some(Builder { root, error: None });
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        self.builder = Some(Builder { root, focus, error: None });
         cx.notify();
     }
 
@@ -236,7 +251,8 @@ impl GridView {
     }
 
     /// Adds a condition, or with `group` an empty group, at the end of
-    /// the group at `path`. A group past the nesting limit is not added.
+    /// the group at `path`. A group deeper than [`BUILDER_DEPTH`] is
+    /// not added.
     pub fn builder_add(
         &mut self,
         path: &[usize],
@@ -245,7 +261,7 @@ impl GridView {
         cx: &mut Context<Self>,
     ) {
         let node = match group {
-            true if path.len() + 2 >= MAX_FILTER_DEPTH => return,
+            true if path.len() + 2 > BUILDER_DEPTH => return,
             true => Draft::Group { any: false, parts: Vec::new() },
             false => match self.rule_draft(None, window, cx) {
                 Some(rule) => Draft::Rule(rule),

@@ -66,9 +66,9 @@ impl GridView {
                 body.push(field(&menu.needle, "filter-needle").into_any_element());
                 body.push(
                     div()
-                        .debug_selector(|| "filter-all".into())
                         .child(
                             Checkbox::new("filter-all")
+                                .debug_selector(|| "filter-all".into())
                                 .label("Select all")
                                 .checked(all)
                                 .indeterminate(menu.chosen.as_ref().is_some_and(|c| !c.is_empty()))
@@ -86,12 +86,12 @@ impl GridView {
                         let label = value_label(&value, &menu.spec);
                         let toggle = value.clone();
                         div()
-                            .debug_selector(move || format!("filter-value-{index}"))
                             .flex()
                             .justify_between()
                             .gap_2()
                             .child(
                                 Checkbox::new(("filter-value", index))
+                                    .debug_selector(move || format!("filter-value-{index}"))
                                     .label(label)
                                     .checked(checked)
                                     .on_click(cx.listener(move |this, _: &bool, _, cx| {

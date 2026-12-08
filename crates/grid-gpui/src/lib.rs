@@ -36,6 +36,7 @@ mod status_bar;
 mod view;
 
 pub use actions::*;
+pub use builder::BUILDER_DEPTH;
 pub use edit::Editing;
 pub use filters::StatusLine;
 pub use state::{GridEvent, GridState};

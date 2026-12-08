@@ -14,10 +14,7 @@ use grid_core::{ColumnId, ColumnSpec, Condition, ConditionKind, DatePreset, Valu
 use grid_formats::{condition_operands, display_value, parse_condition};
 use grid_query::Facet;
 use ui::base::input::{InputEvent, InputState};
-use ui::{
-    AppContext as _, Context, Div, Entity, Focusable as _, InteractiveElement as _, Stateful,
-    Window,
-};
+use ui::{AppContext as _, Context, Entity, Focusable as _, InteractiveElement, Window};
 
 use crate::actions::{BuildFilter, ClearColumnFilter, ClearFilters, FilterColumn};
 
@@ -116,6 +113,8 @@ pub(crate) struct FilterMenu {
     /// The values listed under the needle, with the rows each keeps.
     pub(crate) facet: Option<Facet>,
     pub(crate) error: Option<String>,
+    /// The fields' text when the error was given.
+    pub(crate) refused: Option<String>,
 }
 
 impl FilterMenu {
@@ -143,6 +142,10 @@ impl FilterMenu {
             out.push((Value::Null, facet.nulls));
         }
         out
+    }
+
+    fn typed(&self, cx: &ui::App) -> String {
+        format!("{}\n{}", self.first.read(cx).value(), self.second.read(cx).value())
     }
 
     /// The condition the draft stands for, `None` for none, or why it
@@ -211,6 +214,7 @@ impl GridView {
             every: Vec::new(),
             facet: every,
             error: None,
+            refused: None,
             spec,
         };
         menu.every = menu.listed().into_iter().map(|(value, _)| value).collect();
@@ -241,8 +245,10 @@ impl GridView {
         match applied {
             Ok(()) => self.close_filter_menu(window, cx),
             Err(why) => {
+                let typed = self.filter_menu.as_ref().map(|menu| menu.typed(cx));
                 if let Some(menu) = &mut self.filter_menu {
                     menu.error = Some(why);
+                    menu.refused = typed;
                 }
                 cx.notify();
             }
@@ -265,6 +271,7 @@ impl GridView {
         if let Some(menu) = &mut self.filter_menu {
             f(menu);
             menu.error = None;
+            menu.refused = None;
             cx.notify();
         }
     }
@@ -284,17 +291,26 @@ impl GridView {
                 let facet = self.state.read(cx).facet(menu.column, &needle);
                 self.with_filter_menu(cx, |menu| menu.facet = facet);
             }
-            InputEvent::Change => self.with_filter_menu(cx, |_| {}),
+            // Typing clears a refusal, once the text is not what was
+            // refused.
+            InputEvent::Change => {
+                let typed = menu.typed(cx);
+                if menu.refused.as_ref().is_some_and(|refused| *refused != typed) {
+                    self.with_filter_menu(cx, |_| {});
+                }
+            }
             _ => {}
         }
     }
 
     /// Answers the filter actions on the grid.
-    pub(crate) fn filter_actions(
+    /// Answers them on the grid's body, so that they reach the view
+    /// from the cells and from the menus and builder beside them.
+    pub(crate) fn filter_actions<E: InteractiveElement>(
         &self,
-        grid: Stateful<Div>,
+        grid: E,
         cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
+    ) -> E {
         grid.on_action(cx.listener(|this, _: &FilterColumn, window, cx| {
             let column = this.menu_target(cx);
             this.open_filter_menu(column, window, cx)
