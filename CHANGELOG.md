@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Inserts are refused with `SourceError::Limit("row IDs")` once row IDs run out, instead of panicking or using an ID twice; restoring `RowId(u64::MAX)` is refused (#34, #35).
+- A page range whose start is past its end is empty, and a page after a row with a very large limit runs to the end; both panicked.
+- A date-time offset longer than two digits, with minutes past 59 or beyond 18:00 is a parse error; a long one panicked (#36).
+- A checklist filter (`Filter::OneOf`) tests each row once, however many values it holds.
+
 ## 1.0.0
 
 The first version apps integrate against. See `INTEGRATION.md`.

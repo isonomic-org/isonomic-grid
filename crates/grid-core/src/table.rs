@@ -139,6 +139,13 @@ impl Table {
 
     /// Appends a row. Missing trailing values are null.
     pub fn push(&mut self, values: &[Value]) -> Result<RowId, SourceError> {
+        self.check_row(values)?;
+        let id = take_id(&mut self.next_id)?;
+        self.append(id, values);
+        Ok(id)
+    }
+
+    fn check_row(&self, values: &[Value]) -> Result<(), SourceError> {
         if self.len() >= self.limits.rows {
             return Err(SourceError::Limit("rows"));
         }
@@ -148,16 +155,17 @@ impl Table {
         for (column, value) in values.iter().enumerate() {
             self.check(column, value)?;
         }
+        Ok(())
+    }
+
+    fn append(&mut self, id: RowId, values: &[Value]) {
         let row = self.len();
         for (column, data) in self.columns.iter_mut().enumerate() {
             data.put(row, values.get(column).unwrap_or(&Value::Null));
         }
-        let id = RowId(self.next_id);
-        self.next_id += 1;
         self.ids.push(id);
         self.index.insert(id, row);
         self.version += 1;
-        Ok(id)
     }
 
     /// Sets one cell and returns the value it replaced.
@@ -186,17 +194,33 @@ impl Table {
         Ok(values)
     }
 
-    /// Puts back a removed row under its old ID, at the end.
+    /// Puts back a removed row under its old ID, at the end. The largest
+    /// ID is never handed out, so it is refused here.
     pub fn restore(&mut self, id: RowId, values: &[Value]) -> Result<(), SourceError> {
+        check_restored(id)?;
         if self.index.contains_key(&id) {
             return Err(SourceError::Conflict);
         }
-        let fresh = self.push(values)?;
-        let row = self.len() - 1;
-        self.ids[row] = id;
-        self.index.remove(&fresh);
-        self.index.insert(id, row);
+        self.check_row(values)?;
+        self.append(id, values);
+        // `id.0 < u64::MAX`, checked above.
         self.next_id = self.next_id.max(id.0 + 1);
         Ok(())
     }
+}
+
+/// Hands out the next row ID. IDs run from 1 to `u64::MAX - 1`; when they
+/// run out, inserts are refused rather than an ID used twice.
+pub(crate) fn take_id(next: &mut u64) -> Result<RowId, SourceError> {
+    if *next == u64::MAX {
+        return Err(SourceError::Limit("row IDs"));
+    }
+    let id = RowId(*next);
+    *next += 1;
+    Ok(id)
+}
+
+/// Refuses a restored ID that no insert can have handed out.
+pub(crate) fn check_restored(id: RowId) -> Result<(), SourceError> {
+    if id.0 == u64::MAX { Err(SourceError::Limit("row IDs")) } else { Ok(()) }
 }

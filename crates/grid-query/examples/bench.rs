@@ -67,6 +67,26 @@ fn main() {
                 ..Default::default()
             },
         ),
+        (
+            "checklist of 10,000 names",
+            ViewQuery {
+                filter: Some(Filter::OneOf {
+                    column: col("name"),
+                    values: (0..10_000).map(|n| Value::text(&format!("Customer {n:07}"))).collect(),
+                }),
+                ..Default::default()
+            },
+        ),
+        (
+            "checklist of 10,000 integers",
+            ViewQuery {
+                filter: Some(Filter::OneOf {
+                    column: col("id"),
+                    values: (0..10_000).map(Value::Int).collect(),
+                }),
+                ..Default::default()
+            },
+        ),
         ("search all columns", ViewQuery { search: "zurich".into(), ..Default::default() }),
         (
             "group by city, sum and average, collapsed",

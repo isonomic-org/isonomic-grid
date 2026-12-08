@@ -10,6 +10,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** panics with "slice index starts at 5 but ends at 2", in debug and release builds.
 - **Where:** `crates/grid-query/src/memory.rs:144` clamps both ends to the length but not the start to the end; `memory.rs:158` slices.
 - **Test:** `crates/grid-query/tests/robustness.rs`, `a_reversed_range_is_empty`.
+- **Status:** fixed. A reversed range is an empty page; the test runs in CI.
 
 ### QA-002: a page after a row with a limit near usize::MAX panics
 
@@ -19,6 +20,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** "attempt to add with overflow" in debug; in release the sum wraps, the range ends before it starts and the slice panics.
 - **Where:** `crates/grid-query/src/memory.rs:147`, `start + limit`; `saturating_add` would do.
 - **Test:** `robustness.rs`, `an_unbounded_page_after_a_row_runs_to_the_end`.
+- **Status:** fixed. The page end saturates and runs to the last row; the test runs in CI.
 
 ### QA-003: restoring the largest row ID panics, or in release duplicates IDs
 
@@ -28,6 +30,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** debug: overflow panic in `push`. Release: the batch path saturates `next_id` at `u64::MAX`, the next insert takes `RowId(u64::MAX)` again, and the table holds two rows with one ID (5 unique IDs among 6 rows in the test). A change received from another party can carry such an ID.
 - **Where:** `crates/grid-core/src/rows.rs:161` (saturating bump), `rows.rs:153` and `crates/grid-core/src/table.rs:156` (`next_id += 1`), `table.rs:199` (`id.0 + 1`).
 - **Tests:** `robustness.rs`, `the_largest_row_id_does_not_break_inserts` and `restoring_the_largest_row_id_on_a_table_does_not_panic`.
+- **Status:** fixed. Row IDs run from 1 to `u64::MAX - 1`; restoring `RowId(u64::MAX)` and inserting once IDs run out are refused with `SourceError::Limit("row IDs")`. Both tests run in CI.
 
 ### QA-004: a checklist of many values tests every row once per value
 
@@ -37,6 +40,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** 2.8 s in a release build; it grows with values times rows, so a million rows takes about 14 s. 2,000 values over 200,000 rows took 0.53 s.
 - **Where:** `crates/grid-query/src/filter.rs:164`, `Filter::OneOf` calls `leaf` once per value, and each builds a bitmap over every row.
 - **Measure:** `cargo run --release -p grid-query --example costs`. Tests do not read the clock, and the work done cannot be counted from outside the filter, so the fix should come with a check on work done.
+- **Status:** fixed. `Filter::OneOf` looks its values up once and tests each row once. `crates/grid-query/tests/checklist.rs` checks that it keeps what one equality per value keeps, and the bench has two checklist cases.
 
 ### QA-008: a date-time with a long offset overflows and panics
 
@@ -46,3 +50,4 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** "attempt to multiply with overflow" in debug; in release a wrong date-time.
 - **Where:** `crates/grid-formats/src/text.rs:65` (`hours * 60`, and the shift times 60,000,000 after it).
 - **Test:** `crates/grid-formats/tests/stress_io.rs`, `a_huge_time_zone_offset_is_refused`.
+- **Status:** fixed. An offset is one or two digits of hours and of minutes; longer offsets are a parse error. The test runs in CI.

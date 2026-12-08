@@ -61,11 +61,24 @@ fn parse_datetime(text: &str) -> Option<i64> {
         "" | "Z" | "z" => 0,
         other => {
             let sign = if other.starts_with('-') { -1 } else { 1 };
-            let (hours, minutes) = other[1..].split_once(':')?;
-            sign * (hours.parse::<i64>().ok()? * 60 + minutes.parse::<i64>().ok()?)
+            sign * offset_minutes(&other[1..])?
         }
     };
-    Some(micros_from_datetime(days, hour, minute, second, micros)? - shift * 60_000_000)
+    micros_from_datetime(days, hour, minute, second, micros)?.checked_sub(shift * 60_000_000)
+}
+
+/// Reads a time-zone offset as `hh:mm`, in minutes. Offsets run to 18
+/// hours either way and minutes to 59; anything else is not an offset.
+fn offset_minutes(text: &str) -> Option<i64> {
+    let (hours, minutes) = text.split_once(':')?;
+    let digits =
+        |part: &str| (1..=2).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit());
+    if !digits(hours) || !digits(minutes) {
+        return None;
+    }
+    let (hours, minutes) = (hours.parse::<i64>().ok()?, minutes.parse::<i64>().ok()?);
+    let total = hours * 60 + minutes;
+    (minutes < 60 && total <= 18 * 60).then_some(total)
 }
 
 fn parse_decimal(text: &str) -> Option<Decimal> {
