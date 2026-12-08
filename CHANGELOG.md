@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- Rows that live elsewhere. `grid_core::PagedSource` is the data source contract for a source that answers later: `start` a `SourceRequest` (a fetch or a batch of edits) under a `RequestId`, `poll` the `SourceReply`s. `grid_core::Immediate` makes any `DataSource` one.
+- `grid_query::PagedRows`: the window over a paged source. It fetches the rows shown and a margin in blocks, keeps them up to a budget of rows and bytes (`PagedConfig`), lays out exact, lower-bound and unknown row counts, sends edits all or nothing and puts refused ones back. `grid_query::DelayedSource` answers after a delay on a clock a test moves.
+- `GridState::paged` and `paged_with`: a grid over a `PagedSource`, with `poll_source`, `row_total`, `is_row_loaded`, `is_loading`, `is_paged` and `reload`. Rows not loaded draw as placeholders; sort, filter and search are run by the source; edits are pending until it answers. `INTEGRATION.md` has the steps and `examples/paged.rs` a source of ten million rows.
+
 ### Fixed
 
 - Inserts are refused with `SourceError::Limit("row IDs")` once row IDs run out, instead of panicking or using an ID twice; restoring `RowId(u64::MAX)` is refused (#34, #35).

@@ -102,7 +102,7 @@ pub struct ViewQuery {
 
 ## B20. Edits against a source, and schema operations
 
-- **Optimistic edits.** An edit shows at once and is sent to the source. The cell is *pending* until the source answers. A rejection puts the cell in a *failed* state with the source's message and restores the old value on dismissal.
+- **Optimistic edits.** An edit shows at once and is sent to the source. The cell is *pending* until the source answers. A rejection puts the cell in a *failed* state with the source's message and restores the old value on dismissal. As built for paged sources, a rejection restores the old values at once and reports the source's message; the failed state that waits to be dismissed is not built there.
 - **Conflicts.** If a live update changes a cell that has a pending local edit, the source's answer decides; the cell flashes and the status bar says a newer value arrived. An open editor is never overwritten: the user sees the change on commit and chooses.
 - **Undo** against a source sends the inverse edit; it can fail like any edit and says so.
 - **Schema operations** (the Tables app needs them): add, rename, reorder, retype and delete a column; add and delete rows; all through `DataSource`, each with a preview. Retyping shows how many values convert and how many would be lost before it runs.

@@ -59,9 +59,28 @@ Subscribe to the state's `GridEvent`s:
 
 Changes made by someone else go in with `receive(&edits, now_ms, cx)`. They are not steps of this view's undo, they are not handed back by `take_changes`, and the cells they change flash. The grid keeps no clock: pass the host's time in milliseconds, and call `tick(now_ms, cx)` until it returns `false` (`next_expiry` says when). `set_flash_ms(0, cx)` turns the flash off for reduced motion.
 
+## Rows that live elsewhere
+
+When the rows are in a database or behind a service, the app implements `grid_core::PagedSource` and the grid fetches what it shows:
+
+```rust
+let state = cx.new(|cx| GridState::paged(Box::new(source), cx));   // or paged_with(source, PagedConfig { … }, cx)
+// When the source has an answer, and while poll_source returns true:
+state.update(cx, |state, cx| state.poll_source(now_ms, cx));
+```
+
+- **The source.** `schema` and `capabilities` describe it. `start(id, request)` takes a `Fetch` (a `ViewQuery` and a range of rows) or an `Apply` (a batch of edits) and returns at once; the app runs it however it likes. `poll` hands back the answers that are in, each under its `id`. `cancel(id)` says an answer is no longer wanted. `changes` lists what other parties changed, or `Change::Reset`.
+- **Nothing waits.** Each frame the grid asks for the rows on screen and a margin, in blocks, a few requests at a time. Rows not yet loaded draw as placeholders and have no ID (`is_row_loaded`, `is_loading`). Blocks are kept up to `PagedConfig`'s budget of rows and bytes.
+- **Counts.** A page says `Count::Exact`, `AtLeast` or `Unknown`; `row_total()` gives what is known. Without an exact count the grid grows as pages arrive and takes a page shorter than asked as the end.
+- **The query.** Sort, filter and search work as above and are run by the source, which must follow the semantics under "What holds". A stage its capabilities leave out is refused with `GridEvent::Refused`.
+- **Edits.** A batch is one `Apply`, which the source takes all or nothing and answers with the `Change`s. Cells show the new value at once and are marked pending; a refusal puts them back, clears undo and emits `Refused("not saved: …")`. Undo and redo send the inverse edits the same way. Only loaded rows can be edited. Row inserts and deletes show once the source confirms them and are not steps of undo. `take_changes` stays empty: the source is the store.
+- **Not for paged sources yet.** Grouping and aggregates, find, the filter menus' checklists, `export_text`, `receive` (use the source's `changes`), and pinned rows scrolled far from the rows shown.
+
+`grid_core::Immediate` turns any `DataSource` into a `PagedSource`, and `grid_query::DelayedSource` puts one behind a delay on a clock a test moves, so an app's tests need no timer. `crates/grid-gpui/examples/paged.rs` is a source of ten million rows written out in full.
+
 ## Without a window
 
-For servers, agents and tests, the headless crates answer the same `ViewQuery`: `grid_query::MemorySource` runs it over a table (`view`, or the `DataSource` trait's `fetch` for one window and one group at a time) and takes `Edit`s all or nothing. `grid_interact::EditLog` gives undo over any `DataSource`. `ViewQuery` and everything in it serialize, so a saved view, an agent's request and a remote fetch are the same data.
+For servers, agents and tests, the headless crates answer the same `ViewQuery`: `grid_query::MemorySource` runs it over a table (`view`, or the `DataSource` trait's `fetch` for one window and one group at a time) and takes `Edit`s all or nothing. `grid_interact::EditLog` gives undo over any `DataSource`. `grid_query::PagedRows` is the window over a `PagedSource` that the view uses: `show` the rows wanted, `poll` when the source has answers, `send` edits. `ViewQuery` and everything in it serialize, so a saved view, an agent's request and a remote fetch are the same data.
 
 ## What holds
 
@@ -72,4 +91,4 @@ For servers, agents and tests, the headless crates answer the same `ViewQuery`: 
 
 ## Not in v1
 
-The grid's data lives in memory: `GridState` holds a `MemorySource`, and sources that page from elsewhere are not built yet. Editors by type (choice list, date picker, checkbox), dragging rows and the fill handle with the pointer, grouped headers, density and theming are not built. `docs/status.md` has where things stand.
+For a paged source: group paths, aggregates and paging by key, and the items listed under "Rows that live elsewhere". Editors by type (choice list, date picker, checkbox), dragging rows and the fill handle with the pointer, grouped headers, density and theming are not built. `docs/status.md` has where things stand.

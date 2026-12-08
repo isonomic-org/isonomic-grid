@@ -88,6 +88,38 @@ struct Fetching {
 /// and a margin are asked of the source in blocks. The host calls
 /// [`poll`](Self::poll) when the source has answers. Between the two,
 /// a row that is not loaded is `None`: a placeholder.
+///
+/// ```
+/// use grid_core::*;
+/// use grid_query::{MemorySource, PagedConfig, PagedRows};
+///
+/// let mut table = Table::new(vec![ColumnSpec::new("n", "N", ColumnType::Int)]);
+/// for n in 0..1_000 {
+///     table.push(&[Value::Int(n)])?;
+/// }
+/// // Any source that answers at once stands in for one that does not.
+/// let source = Immediate::new(MemorySource::new(table));
+/// let mut rows = PagedRows::new(Box::new(source), PagedConfig::default());
+///
+/// // The view shows rows 0 to 30: asked for, and not there yet.
+/// rows.show(0..30, 0);
+/// assert!(rows.row(0).is_none());
+/// // The host polls when the source has answered.
+/// assert!(rows.poll(0).loaded);
+/// assert_eq!(rows.count(), Count::Exact(1_000));
+/// assert_eq!(rows.value(7, 0), Some(&Value::Int(7)));
+/// // Rows far from the ones shown are placeholders.
+/// assert!(rows.row(900).is_none());
+///
+/// // An edit shows at once and is settled by a later poll.
+/// let row = rows.row_id(7).unwrap();
+/// let edit = Edit::SetCell { row, column: ColumnId::new("n"), value: Value::Int(70) };
+/// let (id, _) = rows.send(&[edit])?;
+/// assert_eq!(rows.value(7, 0), Some(&Value::Int(70)));
+/// let settled = rows.poll(0).settled;
+/// assert!(settled[0].id == id && settled[0].outcome.is_ok());
+/// # Ok::<(), SourceError>(())
+/// ```
 pub struct PagedRows {
     source: Box<dyn PagedSource>,
     config: PagedConfig,

@@ -9,8 +9,8 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use grid_core::{
-    Capabilities, Change, ColumnSpec, Count, DataSource, Edit, FetchRequest, Page, PagedSource,
-    RequestId, RowId, SourceError, Table, Value,
+    Capabilities, Change, ColumnSpec, Count, DataSource, Edit, FetchRequest, FilterTree, Page,
+    PagedSource, RequestId, RowId, SourceError, Table, Value,
 };
 use grid_interact::{CellMarks, EditLog, Ticket};
 use grid_query::{PagedConfig, PagedRows};
@@ -205,7 +205,13 @@ impl GridState {
     pub(crate) fn sync_paged(&mut self, cx: &mut Context<Self>) {
         let Some(paged) = &mut self.paged else { return };
         if let Err(error) = paged.rows.set_query(self.query.clone()) {
-            self.query = paged.rows.query().clone();
+            let kept = paged.rows.query().clone();
+            if kept.filter != self.query.filter {
+                // The menus show the filter the view still has.
+                self.builder = kept.filter.clone().map(FilterTree::Filter);
+                self.column_filters.clear();
+            }
+            self.query = kept;
             cx.emit(GridEvent::Refused(error.to_string()));
         }
     }

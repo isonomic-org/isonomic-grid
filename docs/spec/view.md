@@ -31,7 +31,7 @@ The signatures show the shape, not the final API.
 - **Editor overlay.** Editing mounts the column type's editor, an Isonomic UI input, select, date picker or checkbox, exactly over the cell. The cell under it is not painted.
 - **Chrome** (header cells, menus, filter popovers, tool panels, status bar, context menus, scrollbars) is ordinary Isonomic UI.
 - **Styling.** Row and cell styles come from rules (`when predicate, apply style token`), which also drive conditional formatting. Density presets map to the design language's control heights.
-- **Change flashes and skeletons** are painter states, honoring reduced motion.
+- **Change flashes and skeletons** are painter states, honoring reduced motion. As built, a row of a paged source that is not loaded paints a still bar in each cell, with no motion.
 
 ## B9. Interaction
 

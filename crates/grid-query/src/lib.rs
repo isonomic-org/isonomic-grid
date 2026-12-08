@@ -16,6 +16,9 @@
 //! takes edits all or nothing. [`MemorySource::view`] gives the whole
 //! result, cached until the table or the query changes; the
 //! [`grid_core::DataSource`] calls give one window at a time.
+//! [`PagedRows`] is the window a view keeps over a source that
+//! answers later (a [`grid_core::PagedSource`]): the rows shown are
+//! fetched in blocks and kept within a budget.
 //!
 //! ```
 //! use grid_core::*;
