@@ -42,13 +42,6 @@ impl MemorySource {
         Ok(result)
     }
 
-    /// The result [`view`](Self::view) last gave for a query, while
-    /// the table has not changed since; reads nothing new.
-    pub fn cached(&self, query: &ViewQuery) -> Option<&Rc<ViewResult>> {
-        let (version, cached, result) = self.cache.as_ref()?;
-        (*version == self.table.version() && cached == query).then_some(result)
-    }
-
     /// Applies edits in order. Runs of row edits go to the table as
     /// one batch. On an error, the changes made before it.
     fn run(&mut self, edits: &[Edit]) -> Result<Vec<Change>, (SourceError, Vec<Change>)> {

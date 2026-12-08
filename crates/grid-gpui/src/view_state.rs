@@ -118,6 +118,8 @@ impl GridState {
         let mut filters = Vec::new();
         for filter in &saved.column_filters {
             if filters.iter().any(|kept: &grid_core::ColumnFilter| kept.column == filter.column) {
+                let why = "a column has one filter; the first is kept".to_owned();
+                skipped.push(Skipped::ColumnFilter(filter.column.clone(), why));
                 continue;
             }
             match self.combined(std::slice::from_ref(filter), None, context.as_ref()) {

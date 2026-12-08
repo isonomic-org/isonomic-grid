@@ -295,3 +295,19 @@ fn a_filter_that_does_not_run_is_said_part_by_part(cx: &mut TestAppContext) {
     assert_eq!(state.query, ViewQuery::default());
     assert_eq!(with(&view, cx, |state, _| state.row_count()), 6);
 }
+
+#[ui::test]
+fn a_second_filter_on_a_column_is_said(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 6);
+    let saved = GridViewState {
+        column_filters: vec![
+            ColumnFilter::new("n", Condition::AtLeast(Value::Int(3))),
+            ColumnFilter::new("n", Condition::AtLeast(Value::Int(5))),
+        ],
+        ..GridViewState::default()
+    };
+    let skipped = with(&view, cx, |state, cx| state.set_view_state(&saved, cx));
+    assert!(matches!(skipped.as_slice(), [Skipped::ColumnFilter(c, _)] if *c == id("n")));
+    let kept = with(&view, cx, |state, _| state.view_state()).column_filters;
+    assert_eq!(kept, [ColumnFilter::new("n", Condition::AtLeast(Value::Int(3)))]);
+}
