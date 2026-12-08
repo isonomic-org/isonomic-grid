@@ -254,6 +254,8 @@ impl Render for GridView {
             error: theme.danger,
             hover,
             pressed,
+            flash: theme.accent,
+            pending: theme.muted,
         };
         let element = GridElement {
             view: cx.entity(),

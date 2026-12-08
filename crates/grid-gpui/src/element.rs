@@ -7,7 +7,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use grid_interact::Cell;
+use grid_interact::{Cell, Mark};
 use grid_layout::{Axis, Band, GridLayout, Viewport};
 use ui::{
     App, Bounds, ContentMask, CursorStyle, DispatchPhase, Element, ElementId, Entity,
@@ -62,6 +62,10 @@ pub struct Colors {
     /// Under the pointer, and held by it, on a header or group row.
     pub hover: Hsla,
     pub pressed: Hsla,
+    /// Behind a cell changed elsewhere a moment ago.
+    pub flash: Hsla,
+    /// Behind a cell whose edit the source has not answered.
+    pub pending: Hsla,
 }
 
 /// What the pointer rests on or holds, which those cells answer with
@@ -97,6 +101,8 @@ pub struct Painted {
     pub(crate) tint: u8,
     /// The cell the keyboard acts on.
     pub(crate) active: bool,
+    /// 1 flashing, 2 pending, 3 failed: see [`grid_interact::Mark`].
+    pub(crate) mark: u8,
     /// Being edited: where the caret is, what is being composed, and
     /// whether the last commit was refused.
     pub(crate) editing: Option<EditPaint>,
@@ -236,6 +242,7 @@ impl Element for GridElement {
             };
             // Read once what every cell would otherwise ask for again.
             let editing = state.editing().cloned();
+            let marked = !state.marks.is_empty();
             let selection = state.selection().clone();
             let numeric: Vec<bool> =
                 columns.iter().map(|(column, ..)| state.is_numeric(*column)).collect();
@@ -273,7 +280,20 @@ impl Element for GridElement {
                         if text.contains(['\n', '\r']) {
                             text = text.replace(['\n', '\r'], " ");
                         }
+                        let mark = match (marked, id, state.columns.get(*column)) {
+                            (true, Some(id), Some(schema)) => {
+                                let spec = &state.table().specs()[*schema];
+                                match state.marks.mark(*id, &spec.id, state.now) {
+                                    Some(Mark::Flash) => 1,
+                                    Some(Mark::Pending) => 2,
+                                    Some(Mark::Failed(_)) => 3,
+                                    None => 0,
+                                }
+                            }
+                            _ => 0,
+                        };
                         cells.push(Painted {
+                            mark,
                             editing: editing.map(|editing| EditPaint {
                                 caret: editing.line.caret(),
                                 marked: editing.line.marked(),
@@ -338,6 +358,7 @@ impl Element for GridElement {
                             _ => 0,
                         },
                         active: false,
+                        mark: 0,
                         editing: None,
                     });
                 }

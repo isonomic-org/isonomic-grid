@@ -173,7 +173,7 @@ fn a_deleted_row_comes_back_under_its_id_and_a_row_limit_holds() {
     let a = table.push(&[Value::text("a")]).unwrap();
     let b = table.push(&[Value::text("b")]).unwrap();
     let full = Edit::InsertRow { values: vec![], before: Some(a) };
-    assert_eq!(table.restructure(&[full.clone()]), Err(SourceError::Limit("rows")));
+    assert_eq!(table.restructure(std::slice::from_ref(&full)), Err(SourceError::Limit("rows")));
     // Delete then restore under the same ID in one batch, then a
     // delete that makes room for an insert.
     let changes = table

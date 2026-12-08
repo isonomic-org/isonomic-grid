@@ -47,11 +47,13 @@ pub struct Invalid {
 }
 
 /// Checks a value against a column's rules, in their order.
-pub fn validate(spec: &ColumnSpec, value: &Value) -> Result<(), Invalid> {
+pub fn validate(spec: &ColumnSpec, value: &Value) -> Result<(), Box<Invalid>> {
     match spec.rules.iter().find(|rule| !rule.allows(value)) {
-        Some(rule) => {
-            Err(Invalid { column: spec.id.clone(), rule: rule.clone(), value: value.clone() })
-        }
+        Some(rule) => Err(Box::new(Invalid {
+            column: spec.id.clone(),
+            rule: rule.clone(),
+            value: value.clone(),
+        })),
         None => Ok(()),
     }
 }
@@ -61,7 +63,7 @@ pub fn validate(spec: &ColumnSpec, value: &Value) -> Result<(), Invalid> {
 /// with empty cells, so its values are checked against every rule but
 /// [`Rule::Required`]. Rows put back and moved are not checked: undo
 /// restores what was there.
-pub fn validate_edits(specs: &[ColumnSpec], edits: &[Edit]) -> Result<(), Invalid> {
+pub fn validate_edits(specs: &[ColumnSpec], edits: &[Edit]) -> Result<(), Box<Invalid>> {
     for edit in edits {
         match edit {
             Edit::SetCell { column, value, .. } => {

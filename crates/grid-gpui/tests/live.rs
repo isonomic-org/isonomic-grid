@@ -69,7 +69,7 @@ fn a_change_from_elsewhere_shows_and_flashes_until_the_clock_passes(cx: &mut Tes
 
     // A row added elsewhere flashes whole; less motion turns it off.
     let new = Edit::InsertRow { values: vec![Value::text("theirs")], before: Some(id) };
-    with(&view, cx, |state, cx| state.receive(&[new.clone()], 3_000, cx));
+    with(&view, cx, |state, cx| state.receive(std::slice::from_ref(&new), 3_000, cx));
     assert_eq!(text(&view, cx, 1, 0), "theirs");
     assert_eq!(mark(&view, cx, 1, 2).as_deref(), Some("Flash"));
     with(&view, cx, |state, cx| state.set_flash_ms(0, cx));
