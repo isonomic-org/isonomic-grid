@@ -78,6 +78,7 @@ mod filters;
 mod find_bar;
 mod held;
 mod input;
+mod key_actions;
 mod lines;
 mod live;
 mod menu;
