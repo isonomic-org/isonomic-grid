@@ -11,6 +11,19 @@ Polish for v1 from the QA pass's end-to-end findings, and notes on saving edits.
 - **Saving notes.** `INTEGRATION.md` says that typing over a failed cell clears its failure until that edit is sent, and that `take_changes` drops the pending and failed marks of the cells it hands over; `CHANGELOG.md` lists the latter under Changed. Both match the code (`CellMarks::edited` and `CellMarks::replaced`) and its tests in `crates/grid-gpui/tests/saving.rs`.
 - Pipeline: no query stage changed, so no new numbers.
 - Not done: UI-2 (the search bar over the first row) and UI-4 (amounts lose their written decimals) stay open.
+## 2026-12-08: the typed clipboard and import into declared columns
+
+The last two v1 gaps in editing and formats.
+
+- **The payload.** `grid_formats::Clip` is copied cells as values, with each column's ID, title, type, format and choices. `Clip::encode(text)` writes it as versioned JSON tied to the text copied with it by a fingerprint; floats and decimals travel as their exact text, so not-a-number, infinities, `0.1 + 0.2` and 28-place decimals survive. `Clip::decode(payload, text)` refuses a payload that is too large, of another kind or version, made for other text, not a rectangle, or holding a value its column cannot (a wrong type, a choice index the column lacks).
+- **Fitting values.** `clip_value` keeps a value of the target column's type as it is, maps choices by label ignoring case and accents, makes integers floats or decimals exactly, and reads anything else from its plain text form, failing as a text paste would.
+- **Pasting.** `grid_formats::Pasted::read(text, payload)` takes the payload when it belongs to the text and the text otherwise; text past the paste limit is refused. `Pasted` lays out its edits as text pastes always have (read-only columns stepped over, lines past the end become rows, one value fills a larger selection). In the view, copy and cut write the payload beside the text as the clipboard entry's metadata and paste reads it back; `GridState::copy_cells`, `paste` and `paste_clip` do the same for a host's own clipboard. Read-only cells and column rules are checked on the whole paste, which is all or nothing and one step of undo. Copy and paste moved from `edit.rs` to `clipboard.rs`.
+- **Import.** `import_delimited_with(text, &ImportOptions)` makes the columns given (full `ColumnSpec`s), each from a position or a header (trimmed, ignoring case and accents), types inferred where asked, with or without a header line. Errors: `NoHeader`, `SameHeader`, `NoHeaderLine`, `NoField`, `SameId`, `EmptyId`, `TooManyColumns`, `BadField` (row, column, text) and `Row` (the table refused it). With no columns given it matches `import_delimited`.
+- **Tests.** `crates/grid-formats/tests/clip.rs` (8: every value kind round-trips exactly, a not-a-number as not-a-number, payloads beside other text and a dozen malformed ones fall back to the text, fitting, choices by label, layout equal to a text paste, fills) and `import_with.rs` (6, including hostile input), and `crates/grid-gpui/tests/clipboard.rs` (4: keys copy and paste a duration, a `;` label and empty text exactly where the text alone is refused; cut; a paste into another grid with other types and choice order; read-only cells, rules and fills).
+- **Code and specification.** B12 now describes the payload and import with declared columns as built, and B19 says the paste limit holds for the text and the payload each.
+- **Pipeline.** No query stage changed.
+- **Not built.** A payload for a copy holding group rows or rows not loaded (it carries the text only). A preview of an import. Whether the payload reaches other programs depends on the platform clipboard; the text always does. Dragging rows with the pointer.
+- Next: dragging rows with the pointer; group paths and aggregates against a paged source.
 
 ## 2026-12-08: sources that page from elsewhere
 

@@ -26,7 +26,20 @@ let state = cx.new(|cx| GridState::new(table, cx));    // the data and the view 
 let grid = cx.new(|cx| GridView::new(state.clone(), cx)); // the element that draws it
 ```
 
-The table comes from `grid_core::Table::new` with `ColumnSpec`s and `push`, or from `grid_formats::import_delimited`, which infers the types and names the columns `c0`, `c1`, … with the header line as their titles. `ColumnSpec` carries the type, the display `Format`, the choices, `editable`, and `Rule`s (required, at least, at most, most characters) that every edit, paste and fill is checked against.
+The table comes from `grid_core::Table::new` with `ColumnSpec`s and `push`, or from `grid_formats::import_delimited`, which infers the types and names the columns `c0`, `c1`, … with the header line as their titles. To keep the app's own column IDs, types and formats, use `import_delimited_with`:
+
+```rust
+use grid_formats::{ImportColumn, ImportOptions, import_delimited_with};
+let options = ImportOptions::new(',').columns(vec![
+    ImportColumn::named("Amount", ColumnSpec::new("amount", "", ColumnType::Decimal)
+        .format(Format::Currency { symbol: "$".into(), decimals: 2 })),
+    ImportColumn::at(0, ColumnSpec::new("name", "Name", ColumnType::Text)),
+    ImportColumn::named("Joined", ColumnSpec::new("joined", "", ColumnType::Text)).inferred(),
+]);
+let table = import_delimited_with(&csv, &options)?;   // Err(ImportError) says what is wrong
+```
+
+Columns are found by header (trimmed, ignoring case and accents) or by position; columns not named are left out. A field that does not parse refuses the import with its row and column, or with `bad_fields: BadField::Null` leaves the cell empty. Set `headers: false` for text with no header line. `ColumnSpec` carries the type, the display `Format`, the choices, `editable`, and `Rule`s (required, at least, at most, most characters) that every edit, paste and fill is checked against.
 
 ## Drive it
 
@@ -46,6 +59,7 @@ Everything goes through `GridState`, inside `state.update(cx, |state, cx| …)`.
 | Undo | `undo(cx)`, `redo(cx)` |
 | Read | `row_count()`, `cell_text(row, column)`, `row_id(row)`, `table()`, `status_text()` |
 | Export | `export_text(ExportOptions::file())` |
+| Copy and paste | The keys and the cell menu do it. A host's own clipboard: `copy_cells(cx)` gives a `Copied` with the text (`export.text`) and the typed payload (`payload()`); `paste(&text, payload, cx)` prefers the payload when it was copied with that text, and `paste_text`, `paste_clip` take one or the other |
 
 Relative date filters ("this week") need the host's day: call `set_filter_context(FilterContext { today, utc_offset_minutes, week_start }, cx)` at start-up and when the day changes.
 
