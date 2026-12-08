@@ -9,6 +9,74 @@
 //! directions; not-a-number sorts after numbers and before nulls;
 //! ties break by row ID; text search ignores case and accents;
 //! aggregates skip nulls.
+//!
+//! # Example
+//!
+//! [`MemorySource`] answers a [`grid_core::ViewQuery`] over a table and
+//! takes edits all or nothing. [`MemorySource::view`] gives the whole
+//! result, cached until the table or the query changes; the
+//! [`grid_core::DataSource`] calls give one window at a time.
+//!
+//! ```
+//! use grid_core::*;
+//! use grid_query::{MemorySource, ViewRow};
+//!
+//! let mut table = Table::new(vec![
+//!     ColumnSpec::new("name", "Name", ColumnType::Text),
+//!     ColumnSpec::new("team", "Team", ColumnType::Text),
+//!     ColumnSpec::new("score", "Score", ColumnType::Int),
+//! ]);
+//! for (name, team, score) in [("Ada", "core", 9), ("Bo", "web", 4), ("Cy", "core", 7)] {
+//!     table.push(&[Value::text(name), Value::text(team), Value::Int(score)])?;
+//! }
+//! let mut source = MemorySource::new(table);
+//!
+//! // Filter, then sort: the rows shown, by ID.
+//! let query = ViewQuery {
+//!     filter: Some(Filter::Is {
+//!         column: ColumnId::new("score"),
+//!         compare: Compare::Gt,
+//!         value: Value::Int(5),
+//!     }),
+//!     sort: vec![SortKey { column: ColumnId::new("score"), direction: Direction::Descending }],
+//!     ..Default::default()
+//! };
+//! let view = source.view(&query)?;
+//! assert_eq!(view.matched, 2);
+//! let first = match &view.rows[0] {
+//!     ViewRow::Data { id, .. } => *id,
+//!     ViewRow::Group { .. } => unreachable!(),
+//! };
+//!
+//! // Edit by row ID; the change says how to undo it.
+//! let changes = source.apply(&[Edit::SetCell {
+//!     row: first,
+//!     column: ColumnId::new("score"),
+//!     value: Value::Int(1),
+//! }])?;
+//! assert_eq!(source.view(&query)?.matched, 1);
+//! source.apply(&Change::undo_all(&changes))?;
+//! assert_eq!(source.view(&query)?.matched, 2);
+//!
+//! // Group with a sum per group, fetched one level at a time.
+//! let grouped = ViewQuery {
+//!     group_by: vec![ColumnId::new("team")],
+//!     aggregates: vec![Aggregate { column: ColumnId::new("score"), function: AggregateFn::Sum }],
+//!     ..Default::default()
+//! };
+//! let page = source.fetch(&FetchRequest {
+//!     query: grouped,
+//!     group_path: Vec::new(),
+//!     page: PageRequest::Range(0..10),
+//! })?;
+//! assert_eq!(
+//!     page.rows[0],
+//!     PageRow::Group { key: Value::text("core"), count: 2, aggregates: vec![Value::Int(16)] },
+//! );
+//! # Ok::<(), SourceError>(())
+//! ```
+
+#![warn(missing_docs)]
 
 mod aggregate;
 mod bitmap;

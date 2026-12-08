@@ -5,25 +5,40 @@ use serde::{Deserialize, Serialize};
 
 use crate::{ColumnId, Value};
 
+/// Which way a sort runs. Nulls come last either way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Direction {
+    /// Smallest first.
     Ascending,
+    /// Largest first.
     Descending,
 }
 
+/// One key of a sort. Later keys break ties of earlier ones; the row
+/// ID breaks what ties remain.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SortKey {
+    /// The column sorted on.
     pub column: ColumnId,
+    /// Which way.
     pub direction: Direction,
 }
 
+/// How [`Filter::Is`] compares a cell with its value, in the order
+/// [`crate::compare`] gives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Compare {
+    /// Equal.
     Eq,
+    /// Not equal.
     Ne,
+    /// Less than.
     Lt,
+    /// Less than or equal.
     Le,
+    /// Greater than.
     Gt,
+    /// Greater than or equal.
     Ge,
     /// Text contains, ignoring case and accents.
     Contains,
@@ -36,12 +51,33 @@ pub enum Compare {
 /// sort order: not-a-number equals itself and lies above every number.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Filter {
+    /// Rows every part keeps. No parts keeps every row.
     All(Vec<Filter>),
+    /// Rows some part keeps. No parts keeps none.
     Any(Vec<Filter>),
+    /// Rows the inner filter drops.
     Not(Box<Filter>),
-    Is { column: ColumnId, compare: Compare, value: Value },
-    OneOf { column: ColumnId, values: Vec<Value> },
-    IsNull { column: ColumnId },
+    /// Rows whose cell compares with `value` as `compare` says.
+    Is {
+        /// The column tested.
+        column: ColumnId,
+        /// How the cell is compared.
+        compare: Compare,
+        /// What the cell is compared with.
+        value: Value,
+    },
+    /// Rows whose cell equals one of `values`.
+    OneOf {
+        /// The column tested.
+        column: ColumnId,
+        /// The values kept.
+        values: Vec<Value>,
+    },
+    /// Rows whose cell is null.
+    IsNull {
+        /// The column tested.
+        column: ColumnId,
+    },
 }
 
 impl Filter {
@@ -59,6 +95,8 @@ impl Filter {
     }
 }
 
+/// What an [`Aggregate`] works out over a group's cells. Nulls are
+/// skipped except by `Count`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AggregateFn {
     /// Rows, nulls included.
@@ -67,29 +105,41 @@ pub enum AggregateFn {
     CountValues,
     /// Distinct non-null values.
     CountDistinct,
+    /// The sum of the numbers.
     Sum,
+    /// The mean of the numbers.
     Average,
+    /// The smallest value, in sort order.
     Min,
+    /// The largest value, in sort order.
     Max,
 }
 
+/// A figure worked out for every group and for all rows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Aggregate {
+    /// The column it reads.
     pub column: ColumnId,
+    /// What it works out.
     pub function: AggregateFn,
 }
 
 /// Which groups are open. Paths are group keys from the top level.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 pub enum Expansion {
+    /// Every group is open.
     #[default]
     All,
+    /// Every group is closed.
     None,
+    /// Only these groups are open.
     Only(Vec<Vec<Value>>),
+    /// Every group but these is open.
     AllExcept(Vec<Vec<Value>>),
 }
 
 impl Expansion {
+    /// Whether the group at `path` is open.
     pub fn is_open(&self, path: &[Value]) -> bool {
         match self {
             Self::All => true,
@@ -106,11 +156,17 @@ impl Expansion {
 pub struct ViewQuery {
     /// The columns to return, in order. Empty means all.
     pub columns: Vec<ColumnId>,
+    /// Which rows to keep. `None` keeps every row.
     pub filter: Option<Filter>,
     /// Text every returned row must contain in some text column.
     pub search: String,
+    /// The order of rows, first key first. Empty keeps the source's
+    /// order.
     pub sort: Vec<SortKey>,
+    /// The columns rows are grouped by, outermost first.
     pub group_by: Vec<ColumnId>,
+    /// Figures worked out per group and over all rows.
     pub aggregates: Vec<Aggregate>,
+    /// Which groups are open.
     pub expanded: Expansion,
 }

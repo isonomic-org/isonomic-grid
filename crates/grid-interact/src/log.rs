@@ -14,6 +14,7 @@ pub struct EditLog {
 }
 
 impl EditLog {
+    /// A log that keeps at most `limit` actions to undo (one or more).
     pub fn new(limit: usize) -> Self {
         Self { done: Vec::new(), undone: Vec::new(), limit: limit.max(1) }
     }
@@ -35,10 +36,12 @@ impl EditLog {
         Ok(changes)
     }
 
+    /// Whether there is an action to undo.
     pub fn can_undo(&self) -> bool {
         !self.done.is_empty()
     }
 
+    /// Whether there is an action to redo.
     pub fn can_redo(&self) -> bool {
         !self.undone.is_empty()
     }
@@ -62,6 +65,9 @@ impl EditLog {
         }
     }
 
+    /// Redoes the last undone action. `Ok(None)` when there is none.
+    /// On an error the action stays redoable. A new action clears
+    /// what could be redone.
     pub fn redo(
         &mut self,
         source: &mut dyn DataSource,

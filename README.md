@@ -46,11 +46,16 @@ let page = source.fetch(&FetchRequest {   // or one window of one group
 })?;
 ```
 
+Putting the grid in an app, driving it and saving what the user changed is in [`INTEGRATION.md`](INTEGRATION.md).
+
 ## Try it
 
 ```sh
+cargo run -p grid-gpui --example demo      # load, sort, filter, select, edit, undo, save
 cargo run -p grid-gpui --example playground
 ```
+
+The demo prints the grid after each step and needs no window; `-- --window` opens it afterwards.
 
 Opens the grid in a window. `cargo run --release -p grid-gpui --example frames` times the grid's share of a frame while it scrolls. Both need the component library's system dependencies; on Linux those are the usual windowing, font and Vulkan development packages.
 

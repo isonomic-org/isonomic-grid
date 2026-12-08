@@ -3025,7 +3025,7 @@ dependencies = [
 
 [[package]]
 name = "grid-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3033,7 +3033,7 @@ dependencies = [
 
 [[package]]
 name = "grid-formats"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "grid-core",
  "grid-query",
@@ -3042,7 +3042,7 @@ dependencies = [
 
 [[package]]
 name = "grid-gpui"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "grid-core",
  "grid-formats",
@@ -3054,7 +3054,7 @@ dependencies = [
 
 [[package]]
 name = "grid-interact"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "grid-core",
  "grid-query",
@@ -3062,11 +3062,11 @@ dependencies = [
 
 [[package]]
 name = "grid-layout"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "grid-query"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "grid-core",
  "serde_json",
@@ -7341,7 +7341,7 @@ dependencies = [
 
 [[package]]
 name = "ui"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "isonomic-ui",
 ]
@@ -8784,7 +8784,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde_json",
 ]

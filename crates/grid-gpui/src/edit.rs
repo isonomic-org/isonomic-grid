@@ -23,7 +23,9 @@ pub(crate) const MOST_CELLS: usize = 200_000;
 /// A cell being edited.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Editing {
+    /// The cell, by view position; it follows its row when rows move.
     pub cell: Cell,
+    /// The text and caret.
     pub line: LineEdit,
     /// Why the last attempt to commit was refused.
     pub error: Option<String>,
@@ -39,6 +41,7 @@ pub struct Editing {
 }
 
 impl Editing {
+    /// The text as edited so far.
     pub fn text(&self) -> &str {
         self.line.text()
     }
@@ -149,6 +152,7 @@ impl GridState {
         self.apply(&[edit], cx).is_ok()
     }
 
+    /// The cell being edited, if any.
     pub fn editing(&self) -> Option<&Editing> {
         self.editing.as_ref()
     }
@@ -178,6 +182,7 @@ impl GridState {
         }
     }
 
+    /// Closes the editor and keeps the cell as it was.
     pub fn cancel_edit(&mut self, cx: &mut Context<Self>) {
         if self.editing.take().is_some() {
             cx.notify();

@@ -20,8 +20,11 @@ pub struct Summary {
     /// Exact while every number is an integer or a decimal and the
     /// sum fits; a float otherwise. Null with no numbers.
     pub sum: Value,
+    /// The mean of the numbers, as a float; null with none.
     pub average: Value,
+    /// The smallest number; null with none.
     pub min: Value,
+    /// The largest number; null with none.
     pub max: Value,
 }
 

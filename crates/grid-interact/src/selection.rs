@@ -5,18 +5,23 @@
 /// column among the visible columns.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Cell {
+    /// Row in the flattened result, group rows included.
     pub row: usize,
+    /// Column among the visible columns.
     pub column: usize,
 }
 
 /// A rectangle of cells between an anchor and a moving end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CellRange {
+    /// Where the range started.
     pub anchor: Cell,
+    /// The end that moves as the range is extended.
     pub head: Cell,
 }
 
 impl CellRange {
+    /// A range of one cell.
     pub fn single(cell: Cell) -> Self {
         Self { anchor: cell, head: cell }
     }
@@ -31,11 +36,13 @@ impl CellRange {
         (self.anchor.column.min(self.head.column), self.anchor.column.max(self.head.column))
     }
 
+    /// Whether the range holds a cell.
     pub fn contains(&self, cell: Cell) -> bool {
         let ((top, bottom), (left, right)) = (self.rows(), self.columns());
         (top..=bottom).contains(&cell.row) && (left..=right).contains(&cell.column)
     }
 
+    /// How many cells the range holds.
     pub fn cell_count(&self) -> usize {
         let ((top, bottom), (left, right)) = (self.rows(), self.columns());
         (bottom - top + 1).saturating_mul(right - left + 1)
@@ -45,17 +52,25 @@ impl CellRange {
 /// A keyboard movement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Move {
+    /// One row up.
     Up,
+    /// One row down.
     Down,
+    /// One column left.
     Left,
+    /// One column right.
     Right,
+    /// One page of rows up.
     PageUp,
+    /// One page of rows down.
     PageDown,
     /// The first column of the row.
     Home,
     /// The last column of the row.
     End,
+    /// The first cell of the first row.
     FirstCell,
+    /// The last cell of the last row.
     LastCell,
     /// The first row of the column.
     Top,
@@ -71,15 +86,19 @@ pub enum Move {
 /// one the keyboard extends.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selection {
+    /// The cell the keyboard acts on and an edit opens in.
     pub active: Cell,
+    /// The selected ranges, oldest first.
     pub ranges: Vec<CellRange>,
 }
 
 impl Selection {
+    /// One cell, active and selected.
     pub fn at(cell: Cell) -> Self {
         Self { active: cell, ranges: vec![CellRange::single(cell)] }
     }
 
+    /// Whether any range holds a cell.
     pub fn contains(&self, cell: Cell) -> bool {
         self.ranges.iter().any(|range| range.contains(cell))
     }

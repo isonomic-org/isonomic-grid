@@ -5,6 +5,11 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [features]
 # Builds the view on the component library's optional faster backend.
@@ -21,6 +26,10 @@ ui = { path = "../ui" }
 
 [dev-dependencies]
 ui = { path = "../ui", features = ["test-support"] }
+
+[[example]]
+name = "demo"
+test = true
 
 [lints]
 workspace = true

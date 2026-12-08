@@ -47,6 +47,7 @@ pub enum Topic {
 }
 
 impl Topic {
+    /// Every topic, in the order the specification gives them.
     pub const ALL: [Self; 11] = [
         Self::NullsInSorting,
         Self::NotANumber,
@@ -77,10 +78,15 @@ pub enum Expect {
 /// One rule as a table, a query and the result it must give.
 #[derive(Clone, Debug)]
 pub struct Case {
+    /// A short name, unique among the cases.
     pub name: &'static str,
+    /// The rule it shows.
     pub topic: Topic,
+    /// The rows it runs on.
     pub table: Table,
+    /// What it asks.
     pub query: ViewQuery,
+    /// The answer it must get.
     pub expect: Expect,
 }
 
