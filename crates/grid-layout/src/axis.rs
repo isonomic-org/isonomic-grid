@@ -172,7 +172,9 @@ impl Axis {
     }
 
     /// Resizes one item. A uniform axis keeps the item as an
-    /// exception, and becomes variable only once most items are.
+    /// exception, and becomes variable once more than an eighth of its
+    /// items are, when the exceptions would take about as much memory
+    /// as a size per item.
     pub fn set_size(&mut self, index: usize, size: f32) {
         let size = size.max(0.0);
         if index >= self.count() {
@@ -180,7 +182,7 @@ impl Axis {
         }
         if let Self::Uniform { count, size: base, resized } = self {
             resized.set(index, size, *base);
-            if resized.len() <= *count / 2 {
+            if resized.len() <= *count / 8 {
                 return;
             }
             let mut sizes = vec![*base; *count];

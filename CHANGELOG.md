@@ -15,7 +15,7 @@
 
 ### Changed
 
-- Resizing an item of a uniform `Axis` keeps it uniform, with the item as an exception (`grid_layout::Resized`); the axis becomes variable once most items are resized. `Axis::Uniform` gains a `resized` field: build the variant with `Axis::uniform`.
+- Resizing an item of a uniform `Axis` keeps it uniform, with the item as an exception (`grid_layout::Resized`); the axis becomes variable once more than an eighth of its items are resized. `Axis::Uniform` gains a `resized` field: build the variant with `Axis::uniform`.
 
 ## 1.0.0
 
