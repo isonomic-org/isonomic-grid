@@ -56,8 +56,10 @@ impl FilterTree {
         }
     }
 
-    /// How many levels the tree nests, a lone rule being one, counted
-    /// no further than one past the limit.
+    /// How many levels the filter built from the tree can nest at
+    /// most, counted no further than one past the limit. A rule counts
+    /// as deep as its condition can build (`Condition::depth`), so a
+    /// lone `Equals` is one level and a lone `Between` two.
     pub fn depth(&self) -> usize {
         self.depth_within(MAX_FILTER_DEPTH + 1)
     }
@@ -68,7 +70,7 @@ impl FilterTree {
             Self::Group { parts, .. } => {
                 1 + parts.iter().map(|part| part.depth_within(cap - 1)).max().unwrap_or(0)
             }
-            Self::Rule(_) => 1,
+            Self::Rule(rule) => rule.condition.depth().min(cap),
             Self::Filter(filter) => {
                 (1..=cap).find(|levels| !filter.deeper_than(*levels)).unwrap_or(cap)
             }

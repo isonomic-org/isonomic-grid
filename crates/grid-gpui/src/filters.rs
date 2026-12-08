@@ -8,7 +8,9 @@
 //! Everything here is held in the view query or by row and column
 //! ID, so it survives sorting, grouping and edits.
 
-use grid_core::{ColumnFilter, ColumnId, Condition, Filter, FilterContext, FilterTree};
+use grid_core::{
+    ColumnFilter, ColumnId, Condition, Filter, FilterContext, FilterTree, SourceError,
+};
 use grid_interact::{Cell, Selection};
 use grid_query::{Block, Facet, RowStatus, Summary, facet_over, find, row_status, summarize};
 use ui::Context;
@@ -44,10 +46,16 @@ impl GridState {
     }
 
     /// The filter set as a whole, apart from the column conditions,
-    /// with its relative dates measured from today's context.
-    pub fn built_filter(&self) -> Option<Filter> {
-        let tree = self.builder.as_ref()?;
-        tree.to_filter(self.table().specs(), self.filter_context.as_ref()).ok().flatten()
+    /// with its relative dates measured from today's context. `Ok(None)`
+    /// when there is none or it keeps every row. An error says why the
+    /// tree does not build over the table as it is now; the setters
+    /// refuse such a tree, so it is not expected, but it is never taken
+    /// for a filter that keeps every row.
+    pub fn built_filter(&self) -> Result<Option<Filter>, SourceError> {
+        match &self.builder {
+            Some(tree) => tree.to_filter(self.table().specs(), self.filter_context.as_ref()),
+            None => Ok(None),
+        }
     }
 
     /// The filter builder's tree, as last set.

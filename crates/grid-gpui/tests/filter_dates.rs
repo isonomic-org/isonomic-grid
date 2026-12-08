@@ -132,5 +132,5 @@ fn a_built_tree_measures_its_relative_dates_again(cx: &mut TestAppContext) {
     assert!(with(&view, cx, |state, cx| state.set_filter_context(on(FRIDAY + 3, 0), cx)));
     assert_eq!(shown(&view, cx), today(FRIDAY + 3));
     assert_eq!(with(&view, cx, |state, _| state.filter_tree().cloned()), Some(tree));
-    assert!(with(&view, cx, |state, _| state.built_filter()).is_some());
+    assert!(matches!(with(&view, cx, |state, _| state.built_filter()), Ok(Some(_))));
 }

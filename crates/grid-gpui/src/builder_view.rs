@@ -107,11 +107,14 @@ impl GridView {
                 );
             }
             ConditionKind::InSet => {
-                let count = match &rule.kept {
-                    Some(grid_core::Condition::InSet(values)) => values.len(),
-                    _ => 0,
+                let label = match &rule.kept {
+                    Some(grid_core::Condition::InSet(values)) => format!("{} chosen", values.len()),
+                    Some(grid_core::Condition::NotInSet(values)) => {
+                        format!("All but {}", values.len())
+                    }
+                    _ => "0 chosen".to_owned(),
                 };
-                row = row.child(div().text_xs().child(format!("{count} chosen")));
+                row = row.child(div().text_xs().child(label));
             }
             kind => {
                 let field = |input: &Entity<_>, which: &'static str| {

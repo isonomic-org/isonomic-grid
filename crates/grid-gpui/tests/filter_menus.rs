@@ -64,17 +64,15 @@ fn the_checklist_filters_by_value(cx: &mut TestAppContext) {
         [entry("apps", 4, true), entry("core", 4, true), entry("infra", 4, true)]
     );
 
-    // Unchecking one value and applying keeps the others.
+    // Unchecking one value and applying keeps the others: every value
+    // but the one left out.
     press(cx, "filter-value-0");
     assert_eq!(values(&view, cx)[0], entry("apps", 4, false));
     assert_eq!(rows(&view, cx), 12, "nothing changes before the menu is applied");
     press(cx, "filter-apply");
     assert_eq!(menu(&view, cx), None);
     assert_eq!(rows(&view, cx), 8);
-    assert_eq!(
-        condition(&view, cx, "team"),
-        Some(Condition::InSet(vec![Value::text("core"), Value::text("infra")]))
-    );
+    assert_eq!(condition(&view, cx, "team"), Some(Condition::NotInSet(vec![Value::text("apps")])));
 
     // Opened again, the menu starts from the condition; Escape leaves
     // it as it was.
@@ -228,8 +226,38 @@ fn unchecking_keeps_values_other_filters_hide(cx: &mut TestAppContext) {
     // With the name filter gone, the teams not unchecked show.
     with(&view, cx, |state, cx| state.set_column_filter(&ColumnId::new("name"), None, cx));
     assert_eq!(rows(&view, cx), 8);
-    assert_eq!(
-        condition(&view, cx, "team"),
-        Some(Condition::InSet(vec![Value::text("apps"), Value::text("infra")]))
-    );
+    assert_eq!(condition(&view, cx, "team"), Some(Condition::NotInSet(vec![Value::text("core")])));
+}
+
+#[ui::test]
+fn unchecking_keeps_values_past_the_listed_ones(cx: &mut TestAppContext) {
+    // More names than the menu lists: the facet stops short of them.
+    let total = grid_core::limits::MAX_FACET_VALUES + 50;
+    let (view, cx) = open(cx, total);
+    click(&view, cx, 0, 0, Modifiers::default());
+    keys(cx, "alt-down");
+    let first = values(&view, cx)[0].0.clone();
+    assert!(values(&view, cx).iter().all(|(_, _, checked)| *checked));
+    press(cx, "filter-value-0");
+    press(cx, "filter-apply");
+    // Only the one unchecked is hidden, not the names left unlisted.
+    assert_eq!(rows(&view, cx), total - 1);
+    assert_eq!(condition(&view, cx, "name"), Some(Condition::NotInSet(vec![Value::text(&first)])));
+
+    // Checked again, it is no condition at all.
+    keys(cx, "alt-down");
+    assert_eq!(values(&view, cx)[0], entry(&first, 1, false));
+    press(cx, "filter-value-0");
+    press(cx, "filter-apply");
+    assert_eq!(condition(&view, cx, "name"), None);
+    assert_eq!(rows(&view, cx), total);
+
+    // Starting from none checked keeps only the values checked.
+    keys(cx, "alt-down");
+    press(cx, "filter-all");
+    assert!(values(&view, cx).iter().all(|(_, _, checked)| !*checked));
+    press(cx, "filter-value-0");
+    press(cx, "filter-apply");
+    assert_eq!(condition(&view, cx, "name"), Some(Condition::InSet(vec![Value::text(&first)])));
+    assert_eq!(rows(&view, cx), 1);
 }

@@ -15,7 +15,9 @@ use ui::{
 };
 
 use crate::actions::{Cancel, FILTER_CONTEXT};
-use crate::filter_menu::{CHECKLIST_ROWS, PRESETS, kind_label, preset_label, value_label};
+use crate::filter_menu::{
+    CHECKLIST_ROWS, Checklist, PRESETS, kind_label, preset_label, value_label,
+};
 use crate::view::GridView;
 
 /// A small button that is filled while it is the one chosen.
@@ -59,7 +61,7 @@ impl GridView {
         };
         match menu.kind {
             ConditionKind::InSet => {
-                let all = menu.chosen.is_none();
+                let all = menu.checklist.is_all();
                 let listed = menu.listed();
                 let more = listed.len() > CHECKLIST_ROWS
                     || menu.facet.as_ref().is_some_and(|facet| facet.truncated);
@@ -71,10 +73,11 @@ impl GridView {
                                 .debug_selector(|| "filter-all".into())
                                 .label("Select all")
                                 .checked(all)
-                                .indeterminate(menu.chosen.as_ref().is_some_and(|c| !c.is_empty()))
+                                .indeterminate(!all && !menu.checklist.is_none())
                                 .on_click(cx.listener(move |this, _: &bool, _, cx| {
                                     this.with_filter_menu(cx, |menu| {
-                                        menu.chosen = if all { Some(Vec::new()) } else { None }
+                                        menu.checklist =
+                                            if all { Checklist::none() } else { Checklist::all() }
                                     })
                                 })),
                         )
@@ -82,7 +85,7 @@ impl GridView {
                 );
                 let rows = listed.into_iter().take(CHECKLIST_ROWS).enumerate().map(
                     |(index, (value, count))| {
-                        let checked = menu.checked(&value);
+                        let checked = menu.checklist.checked(&value);
                         let label = value_label(&value, &menu.spec);
                         let toggle = value.clone();
                         div()
@@ -96,7 +99,9 @@ impl GridView {
                                     .checked(checked)
                                     .on_click(cx.listener(move |this, _: &bool, _, cx| {
                                         let value: &Value = &toggle;
-                                        this.with_filter_menu(cx, |menu| menu.toggle(value))
+                                        this.with_filter_menu(cx, |menu| {
+                                            menu.checklist.toggle(value)
+                                        })
                                     })),
                             )
                             .child(

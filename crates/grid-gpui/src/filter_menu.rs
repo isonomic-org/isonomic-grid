@@ -10,11 +10,9 @@
 use std::cmp::Ordering;
 
 use grid_core::conditions_for;
-use grid_core::{
-    ColumnId, ColumnSpec, Condition, ConditionKind, DatePreset, Value, ViewQuery, compare,
-};
+use grid_core::{ColumnId, ColumnSpec, Condition, ConditionKind, DatePreset, Value, compare};
 use grid_formats::{condition_operands, display_value, parse_condition};
-use grid_query::{Facet, facet_over};
+use grid_query::Facet;
 use ui::base::input::{InputEvent, InputState};
 use ui::{AppContext as _, Context, Entity, Focusable as _, InteractiveElement, Window};
 
@@ -97,6 +95,66 @@ fn same(a: &Value, b: &Value) -> bool {
     compare(a, b) == Ordering::Equal
 }
 
+/// What a column's checklist keeps: only the values named, or every
+/// value but those. Unchecking one value out of all of them names only
+/// that one, so the column's values need not all be known, however
+/// many there are, and a value added later is kept.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Checklist {
+    /// Whether `values` are the ones left out rather than kept.
+    pub(crate) except: bool,
+    pub(crate) values: Vec<Value>,
+}
+
+impl Checklist {
+    /// Every value checked: no condition.
+    pub(crate) fn all() -> Self {
+        Self { except: true, values: Vec::new() }
+    }
+
+    pub(crate) fn none() -> Self {
+        Self { except: false, values: Vec::new() }
+    }
+
+    pub(crate) fn is_all(&self) -> bool {
+        self.except && self.values.is_empty()
+    }
+
+    pub(crate) fn is_none(&self) -> bool {
+        !self.except && self.values.is_empty()
+    }
+
+    pub(crate) fn checked(&self, value: &Value) -> bool {
+        self.except != self.values.iter().any(|v| same(v, value))
+    }
+
+    /// Checks or unchecks one value.
+    pub(crate) fn toggle(&mut self, value: &Value) {
+        match self.values.iter().position(|v| same(v, value)) {
+            Some(at) => _ = self.values.remove(at),
+            None => self.values.push(value.clone()),
+        }
+    }
+
+    fn from_condition(condition: Option<&Condition>) -> Self {
+        match condition {
+            Some(Condition::InSet(values)) => Self { except: false, values: values.clone() },
+            Some(Condition::NotInSet(values)) => Self { except: true, values: values.clone() },
+            _ => Self::all(),
+        }
+    }
+
+    /// The condition the checklist stands for, `None` when it keeps
+    /// every value.
+    pub(crate) fn condition(&self) -> Option<Condition> {
+        match self.except {
+            _ if self.is_all() => None,
+            true => Some(Condition::NotInSet(self.values.clone())),
+            false => Some(Condition::InSet(self.values.clone())),
+        }
+    }
+}
+
 /// An open filter menu.
 pub(crate) struct FilterMenu {
     pub(crate) column: usize,
@@ -108,10 +166,7 @@ pub(crate) struct FilterMenu {
     pub(crate) second: Entity<InputState>,
     pub(crate) needle: Entity<InputState>,
     pub(crate) preset: DatePreset,
-    /// The values checked, or `None` for all of them: no condition.
-    pub(crate) chosen: Option<Vec<Value>>,
-    /// Every value, nulls last, for unchecking one out of all.
-    pub(crate) every: Vec<Value>,
+    pub(crate) checklist: Checklist,
     /// The values listed under the needle, with the rows each keeps.
     pub(crate) facet: Option<Facet>,
     pub(crate) error: Option<String>,
@@ -120,22 +175,6 @@ pub(crate) struct FilterMenu {
 }
 
 impl FilterMenu {
-    pub(crate) fn checked(&self, value: &Value) -> bool {
-        self.chosen.as_ref().is_none_or(|chosen| chosen.iter().any(|c| same(c, value)))
-    }
-
-    /// Checks or unchecks one value.
-    pub(crate) fn toggle(&mut self, value: &Value) {
-        let mut chosen = self.chosen.take().unwrap_or_else(|| self.every.clone());
-        match chosen.iter().position(|c| same(c, value)) {
-            Some(at) => _ = chosen.remove(at),
-            None => chosen.push(value.clone()),
-        }
-        let all = chosen.len() == self.every.len()
-            && self.every.iter().all(|v| chosen.iter().any(|c| same(c, v)));
-        self.chosen = (!all).then_some(chosen);
-    }
-
     /// The listed values with their counts, the empty cells last.
     pub(crate) fn listed(&self) -> Vec<(Value, usize)> {
         let Some(facet) = &self.facet else { return Vec::new() };
@@ -154,7 +193,7 @@ impl FilterMenu {
     /// cannot be read.
     fn condition(&self, cx: &ui::App) -> Result<Option<Condition>, String> {
         match self.kind {
-            ConditionKind::InSet => Ok(self.chosen.clone().map(Condition::InSet)),
+            ConditionKind::InSet => Ok(self.checklist.condition()),
             ConditionKind::Within => Ok(Some(Condition::Within(self.preset))),
             kind => {
                 let first = self.first.read(cx).value().to_string();
@@ -198,16 +237,6 @@ impl GridView {
         let second = field(second_text, "Value", window, cx);
         let needle = field(String::new(), "Search values", window, cx);
         let facet = self.state.read(cx).facet(column, "");
-        // Every value of the column, whatever the other filters keep,
-        // so that unchecking one keeps the rest even where another
-        // filter hides them now.
-        let every =
-            facet_over(self.state.read(cx).table(), &ViewQuery::default(), None, &spec.id, "")
-                .map(|all| {
-                    let nulls = (all.nulls > 0).then_some(Value::Null);
-                    all.values.into_iter().map(|(value, _)| value).chain(nulls).collect()
-                })
-                .unwrap_or_default();
         let menu = FilterMenu {
             column,
             id: spec.id.clone(),
@@ -220,11 +249,7 @@ impl GridView {
                 Some(Condition::Within(preset)) => preset,
                 _ => DatePreset::Today,
             },
-            chosen: match &current {
-                Some(Condition::InSet(values)) => Some(values.clone()),
-                _ => None,
-            },
-            every,
+            checklist: Checklist::from_condition(current.as_ref()),
             facet,
             error: None,
             refused: None,
@@ -358,7 +383,9 @@ impl GridView {
         let Some(menu) = &self.filter_menu else { return Vec::new() };
         let listed = menu.listed().into_iter().take(CHECKLIST_ROWS);
         listed
-            .map(|(value, count)| (value_label(&value, &menu.spec), count, menu.checked(&value)))
+            .map(|(value, count)| {
+                (value_label(&value, &menu.spec), count, menu.checklist.checked(&value))
+            })
             .collect()
     }
 }

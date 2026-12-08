@@ -142,7 +142,7 @@ fn nesting_stops_at_the_limit() {
     assert_eq!(tree.push(&path, rule("n", Condition::IsEmpty)), None);
     path.pop();
     assert!(!tree.replace(&path, group(false, vec![group(false, vec![group(false, vec![])])])));
-    assert!(tree.push(&path, rule("n", Condition::IsEmpty)).is_some());
+    assert!(tree.push(&path, rule("n", Condition::Equals(Value::Int(1)))).is_some());
     assert_eq!(tree.depth(), MAX_FILTER_DEPTH);
     assert!(tree.to_filter(&specs(), None).is_ok());
 
@@ -154,6 +154,85 @@ fn nesting_stops_at_the_limit() {
     assert_eq!(deep.to_filter(&specs(), None), Err(SourceError::Limit("filter depth")));
     let given = FilterTree::Filter(Filter::Not(Box::new(n_is(Compare::Eq, 1))));
     assert_eq!(given.depth(), 2);
+}
+
+/// One condition of each shape, on columns of each type it suits.
+fn every_shape() -> Vec<(&'static str, Condition)> {
+    let text = Value::text;
+    vec![
+        ("n", Condition::Equals(Value::Int(1))),
+        ("n", Condition::NotEquals(Value::Int(1))),
+        ("n", Condition::Less(Value::Int(1))),
+        ("n", Condition::Between(Value::Int(1), Value::Int(2))),
+        ("name", Condition::Contains("a".into())),
+        ("name", Condition::NotContains("a".into())),
+        ("name", Condition::StartsWith("a".into())),
+        ("name", Condition::IsEmpty),
+        ("name", Condition::IsNotEmpty),
+        ("n", Condition::IsNotEmpty),
+        ("name", Condition::InSet(vec![text("a"), Value::Null])),
+        ("name", Condition::NotInSet(vec![text("a"), Value::Null])),
+        ("n", Condition::NotInSet(vec![Value::Int(1)])),
+        ("day", Condition::Within(DatePreset::ThisWeek)),
+    ]
+}
+
+#[test]
+fn a_rule_counts_as_deep_as_the_filter_it_builds() {
+    let context = FilterContext { today: 0, utc_offset_minutes: 0, week_start: 0 };
+    for (column, condition) in every_shape() {
+        let built = ColumnFilter::new(column, condition.clone());
+        let spec = specs().into_iter().find(|spec| spec.id.as_str() == column).unwrap();
+        let filter = built.to_filter(&spec, &context).unwrap();
+        assert!(!filter.deeper_than(condition.depth()), "{condition:?} builds {filter:?}");
+        assert_eq!(rule(column, condition.clone()).depth(), condition.depth());
+    }
+
+    // Groups fill the tree until one more level is left. A plain test
+    // goes in there; a condition that builds deeper does not, so the
+    // tree never holds what the executor would refuse.
+    let mut tree = FilterTree::default();
+    let mut path = Vec::new();
+    for _ in 0..MAX_FILTER_DEPTH - 2 {
+        path = tree.push(&path, FilterTree::default()).expect("within the limit");
+    }
+    assert!(
+        tree.push(&path, rule("n", Condition::Between(Value::Int(1), Value::Int(2)))).is_none()
+    );
+    assert!(tree.push(&path, rule("name", Condition::NotInSet(vec![Value::Null]))).is_none());
+    assert!(!tree.replace(&path, rule("name", Condition::IsNotEmpty)));
+    assert!(tree.push(&path, rule("n", Condition::Equals(Value::Int(1)))).is_some());
+    assert_eq!(tree.depth(), MAX_FILTER_DEPTH);
+    let filter = tree.to_filter(&specs(), None).unwrap().unwrap();
+    assert!(!filter.deeper_than(MAX_FILTER_DEPTH));
+
+    // At each condition's deepest place, what the tree builds is
+    // within the limit.
+    for (column, condition) in every_shape() {
+        let mut tree = FilterTree::default();
+        let mut path = Vec::new();
+        while let Some(next) = tree.push(&path, FilterTree::default()) {
+            if next.len() + 1 + condition.depth() > MAX_FILTER_DEPTH {
+                break;
+            }
+            path = next;
+        }
+        assert!(tree.push(&path, rule(column, condition.clone())).is_some(), "{condition:?}");
+        let built = tree.to_filter(&specs(), Some(&context)).unwrap().unwrap();
+        assert!(!built.deeper_than(MAX_FILTER_DEPTH), "{condition:?}");
+    }
+}
+
+#[test]
+fn not_in_set_keeps_all_but_the_values_named() {
+    let context = FilterContext { today: 0, utc_offset_minutes: 0, week_start: 0 };
+    let spec = ColumnSpec::new("name", "Name", ColumnType::Text);
+    let left_out =
+        |values| ColumnFilter::new("name", Condition::NotInSet(values)).to_filter(&spec, &context);
+    let set = Filter::OneOf { column: ColumnId::new("name"), values: vec![Value::text("a")] };
+    assert_eq!(left_out(vec![Value::text("a")]), Ok(Filter::Not(Box::new(set))));
+    assert_eq!(left_out(vec![Value::Int(1)]), Err(SourceError::WrongType(ColumnId::new("name"))));
+    assert_eq!(Condition::NotInSet(Vec::new()).kind(), grid_core::ConditionKind::InSet);
 }
 
 #[test]

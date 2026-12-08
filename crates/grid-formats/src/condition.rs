@@ -76,8 +76,10 @@ pub fn condition_operands(condition: &Condition, spec: &ColumnSpec) -> (String, 
         Condition::Contains(needle)
         | Condition::NotContains(needle)
         | Condition::StartsWith(needle) => (needle.clone(), String::new()),
-        Condition::IsEmpty | Condition::IsNotEmpty | Condition::InSet(_) | Condition::Within(_) => {
-            (String::new(), String::new())
-        }
+        Condition::IsEmpty
+        | Condition::IsNotEmpty
+        | Condition::InSet(_)
+        | Condition::NotInSet(_)
+        | Condition::Within(_) => (String::new(), String::new()),
     }
 }
