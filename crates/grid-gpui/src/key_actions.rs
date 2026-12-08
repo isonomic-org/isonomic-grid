@@ -5,10 +5,28 @@
 //! actions on cells: clipboard, undo, and editing.
 
 use grid_interact::Move;
-use ui::{ClipboardItem, Context, InteractiveElement};
+use ui::{ClipboardEntry, ClipboardItem, Context, InteractiveElement};
 
 use crate::actions::*;
+use crate::clipboard::Copied;
 use crate::view::GridView;
+
+/// The clipboard item for a copy: the text, with the typed payload
+/// beside it when there is one.
+fn clipboard_item(copied: Copied) -> ClipboardItem {
+    match copied.payload() {
+        Some(payload) => ClipboardItem::new_string_with_metadata(copied.export.text, payload),
+        None => ClipboardItem::new_string(copied.export.text),
+    }
+}
+
+/// The typed payload a clipboard item carries beside its text, if any.
+fn payload(item: &ClipboardItem) -> Option<String> {
+    item.entries.iter().find_map(|entry| match entry {
+        ClipboardEntry::String(string) => string.metadata.clone(),
+        _ => None,
+    })
+}
 
 impl GridView {
     /// Selects the active cell's row or column, unless a cell is being
@@ -73,8 +91,8 @@ impl GridView {
             this.state.update(cx, |state, cx| state.select_all(cx));
         }))
         .on_action(cx.listener(|this, _: &Copy, _, cx| {
-            let text = this.state.update(cx, |state, cx| state.copy(cx).text);
-            cx.write_to_clipboard(ClipboardItem::new_string(text));
+            let copied = this.state.update(cx, |state, cx| state.copy_cells(cx));
+            cx.write_to_clipboard(clipboard_item(copied));
         }))
         .on_action(
             cx.listener(|this, _: &Undo, _, cx| this.state.update(cx, |state, cx| state.undo(cx))),
@@ -114,21 +132,21 @@ impl GridView {
             if this.state.read(cx).editing().is_some() {
                 return;
             }
-            let text = this.state.update(cx, |state, cx| state.copy(cx).text);
-            cx.write_to_clipboard(ClipboardItem::new_string(text));
+            let copied = this.state.update(cx, |state, cx| state.copy_cells(cx));
+            cx.write_to_clipboard(clipboard_item(copied));
             this.state.update(cx, |state, cx| state.clear_selection(cx));
         }))
         .on_action(cx.listener(|this, _: &Paste, _, cx| {
-            let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
-                return;
-            };
+            let Some(item) = cx.read_from_clipboard() else { return };
+            let Some(text) = item.text() else { return };
+            let payload = payload(&item);
             this.state.update(cx, |state, cx| match state.editing() {
                 // Into a cell being edited goes the first line only.
                 Some(_) => {
                     let line = text.lines().next().unwrap_or_default().replace('\t', " ");
                     state.edit_line(|edit| edit.insert(&line), cx);
                 }
-                None => state.paste_text(&text, cx),
+                None => state.paste(&text, payload.as_deref(), cx),
             });
         }))
     }

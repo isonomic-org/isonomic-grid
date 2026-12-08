@@ -93,7 +93,7 @@ When a cell being edited changes elsewhere, the editor keeps what was typed. The
 | Click a yes-or-no cell's box | Flip it, as Space does; with Shift or Command the click only selects |
 | Click a choice or a day under an editor | Commit it; the arrows by the month's name go a month back or on |
 | Drag the square on the selection's corner | Fill: down, up, left or right to the cell let go over, each column or row continuing its own series. The cells it would reach are outlined while it is held; one step of undo. Hidden while a cell is edited |
-| Drag the bar on the active row's left edge | Move the rows the selection touches: a line between two rows shows where they would go, and letting go moves them there, in their order, as one step of undo. Held past the top or bottom, scroll that way. Over the rows held, nothing moves; Escape lets go. Refused while the view is sorted or grouped and on a read-only table. Hidden while a cell is edited |
+| Drag the bar on the active row's left edge | Move the rows the selection touches: a line between two rows shows where they would go, and letting go moves them there, in their order, as one step of undo. Held past the top or bottom, scroll that way. Over the rows held, nothing moves; Escape lets go. Refused while the view is sorted or grouped, on a read-only table, and over a paged source next to a row not loaded yet or past the last row while the count is not known. Hidden while a cell is edited |
 | Click a group row | Open or close the group |
 | Click a column title | Sort by it: ascending, descending, then not at all |
 | Drag a column title | Move the column |

@@ -5,7 +5,13 @@
 //!
 //! The clipboard carries tab-separated text so any spreadsheet can
 //! read it; a file export is comma-separated. Both use the same
-//! quoting rules.
+//! quoting rules. Beside the text, a copy carries a [`Clip`]: the
+//! values with their columns' types, formats and choices, which a
+//! paste prefers ([`Pasted::read`]) so nothing is read from text again.
+//!
+//! [`import_delimited`] infers every column; [`import_delimited_with`]
+//! makes the columns an [`ImportOptions`] declares, each found by
+//! position or header, and says what is wrong in an [`ImportError`].
 //!
 //! [`parse_value`] and [`format_value`] read and write a value's plain
 //! text form, which round-trips exactly; [`display_value`] gives the
@@ -45,23 +51,31 @@
 
 #![warn(missing_docs)]
 
+mod clip;
 mod condition;
 mod date;
 mod delimited;
 mod display;
 mod export;
 mod import;
+mod import_with;
 mod invalid;
+mod paste;
 mod picker;
 mod text;
 
+pub use clip::{CLIP_KIND, CLIP_VERSION, Clip, ClipColumn, ClipError, clip_value};
 pub use condition::{condition_operands, operand_count, parse_condition};
 pub use date::{date_from_days, datetime_from_micros, days_from_date, micros_from_datetime};
 pub use delimited::{read_delimited, write_delimited};
 pub use display::display_value;
 pub use export::{Export, ExportOptions, export_delimited};
-pub use import::{import_delimited, infer_type, paste_edits};
+pub use import::{import_delimited, infer_type};
+pub use import_with::{
+    BadField, Field, ImportColumn, ImportError, ImportOptions, import_delimited_with,
+};
 pub use invalid::describe_invalid;
+pub use paste::{Pasted, clip_edits, paste_edits};
 pub use picker::{
     MonthGrid, add_months, choice_needle, edited_day, matching_choices, step_date, weekday,
     with_choice, with_day,

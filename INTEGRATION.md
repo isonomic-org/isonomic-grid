@@ -26,7 +26,20 @@ let state = cx.new(|cx| GridState::new(table, cx));    // the data and the view 
 let grid = cx.new(|cx| GridView::new(state.clone(), cx)); // the element that draws it
 ```
 
-The table comes from `grid_core::Table::new` with `ColumnSpec`s and `push`, or from `grid_formats::import_delimited`, which infers the types and names the columns `c0`, `c1`, … with the header line as their titles. `ColumnSpec` carries the type, the display `Format`, the choices, `editable`, and `Rule`s (required, at least, at most, most characters) that every edit, paste and fill is checked against.
+The table comes from `grid_core::Table::new` with `ColumnSpec`s and `push`, or from `grid_formats::import_delimited`, which infers the types and names the columns `c0`, `c1`, … with the header line as their titles. To keep the app's own column IDs, types and formats, use `import_delimited_with`:
+
+```rust
+use grid_formats::{ImportColumn, ImportOptions, import_delimited_with};
+let options = ImportOptions::new(',').columns(vec![
+    ImportColumn::named("Amount", ColumnSpec::new("amount", "", ColumnType::Decimal)
+        .format(Format::Currency { symbol: "$".into(), decimals: 2 })),
+    ImportColumn::at(0, ColumnSpec::new("name", "Name", ColumnType::Text)),
+    ImportColumn::named("Joined", ColumnSpec::new("joined", "", ColumnType::Text)).inferred(),
+]);
+let table = import_delimited_with(&csv, &options)?;   // Err(ImportError) says what is wrong
+```
+
+Columns are found by header (trimmed, ignoring case and accents) or by position; columns not named are left out. A field that does not parse refuses the import with its row and column, or with `bad_fields: BadField::Null` leaves the cell empty. Set `headers: false` for text with no header line. `ColumnSpec` carries the type, the display `Format`, the choices, `editable`, and `Rule`s (required, at least, at most, most characters) that every edit, paste and fill is checked against.
 
 ## Drive it
 
@@ -46,6 +59,7 @@ Everything goes through `GridState`, inside `state.update(cx, |state, cx| …)`.
 | Undo | `undo(cx)`, `redo(cx)` |
 | Read | `row_count()`, `cell_text(row, column)`, `row_id(row)`, `table()`, `status_text()` |
 | Export | `export_text(ExportOptions::file())` |
+| Copy and paste | The keys and the cell menu do it. A host's own clipboard: `copy_cells(cx)` gives a `Copied` with the text (`export.text`) and the typed payload (`payload()`); `paste(&text, payload, cx)` prefers the payload when it was copied with that text, and `paste_text`, `paste_clip` take one or the other |
 
 Relative date filters ("this week") need the host's day: call `set_filter_context(FilterContext { today, utc_offset_minutes, week_start }, cx)` at start-up and when the day changes.
 
@@ -80,7 +94,7 @@ state.update(cx, |state, cx| state.poll_source(now_ms, cx));
 - **Nothing waits.** Each frame the grid asks for the rows on screen, the pinned rows and a margin, in blocks, a few requests at a time. Rows not yet loaded draw as placeholders and have no ID (`is_row_loaded`, `is_loading`). Rows pinned at the bottom are fetched once the end is known; until then they are placeholders too. Blocks are kept up to `PagedConfig`'s budget of rows and bytes.
 - **Counts.** A page says `Count::Exact`, `AtLeast` or `Unknown`; `row_total()` gives what is known. Without an exact count the grid grows as pages arrive and takes a page shorter than asked as the end.
 - **The query.** Sort, filter and search work as above and are run by the source, which must follow the semantics under "What holds". A stage its capabilities leave out is refused with `GridEvent::Refused`.
-- **Edits.** A batch is one `Apply`, which the source takes all or nothing and answers with the `Change`s. Cells show the new value at once and are marked pending; a refusal puts them back, clears undo and emits `Refused("not saved: …")`. Undo and redo send the inverse edits the same way. Only loaded rows can be edited, and a row is added, or rows moved, only next to a loaded row (otherwise the insert or move is refused). Row inserts, deletes and moves show once the source confirms them; they are not steps of undo, and sending one clears undo, so undo never reaches past a row change to an older edit. A cell someone else changed while an edit to it waits ends as the source has it. `take_changes` and `send_changes` hand back nothing: the source is the store.
+- **Edits.** A batch is one `Apply`, which the source takes all or nothing and answers with the `Change`s. Cells show the new value at once and are marked pending; a refusal puts them back, clears undo and emits `Refused("not saved: …")`. Undo and redo send the inverse edits the same way. Only loaded rows can be edited, and a row is added, or rows moved, only next to a loaded row (otherwise the insert or move is refused); rows are moved to the end only once the count is exact. Row inserts, deletes and moves show once the source confirms them; they are not steps of undo, and sending one clears undo, so undo never reaches past a row change to an older edit. A cell someone else changed while an edit to it waits ends as the source has it. `take_changes` and `send_changes` hand back nothing: the source is the store.
 - **Not for paged sources yet.** Grouping and aggregates, find, the filter menus' checklists, `export_text`, and `receive` (use the source's `changes`).
 
 `grid_core::Immediate` turns any `DataSource` into a `PagedSource`, and `grid_query::DelayedSource` puts one behind a delay on a clock a test moves, so an app's tests need no timer. `crates/grid-gpui/examples/paged.rs` is a source of ten million rows written out in full.
