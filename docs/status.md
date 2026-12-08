@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-08: five panics and a slow checklist fixed
+
+Five defects found by stress and hostile-input tests, each with a regression test.
+
+- **Row IDs at the top of their range** (#34, #35). IDs run from 1 to `u64::MAX - 1`. Once they run out, `Table::push` and inserts in a batch are refused with `SourceError::Limit("row IDs")` instead of overflowing or handing out an ID twice; restoring `RowId(u64::MAX)`, which no insert hands out, is refused the same way. `Table::restore` no longer spends a fresh ID, so restoring a row when IDs have run out still works.
+- **Pages.** A `PageRequest::Range` whose start is past its end is an empty page, and `PageRequest::After` with a limit near `usize::MAX` runs to the end; both panicked.
+- **Date-time offsets** (#36). An offset is one or two digits of hours and of minutes, minutes below 60 and at most 18:00 either way; anything else is a parse error. A long offset overflowed, and `+99:99` was taken.
+- **Checklists.** `Filter::OneOf` looks its values up once (text in the dictionary, integers and floats in a set) and tests each row once; before, it made a pass over every row for each value.
+- Tests: `crates/grid-core/tests/ids.rs`, `crates/grid-query/tests/hostile_pages.rs`, `crates/grid-query/tests/checklist.rs` (a checklist keeps what one equality per value keeps, on every column type, and a long checklist over many rows), and a case in `crates/grid-formats/tests/dates.rs`.
+- Pipeline: the filter stage changed. One million rows, release build on the Linux machine, one run: two new bench cases, a checklist of 10,000 names 2.3 ms (7.2 s before) and of 10,000 integers 16 ms (15.5 s before). The other cases are within run-to-run variation of the last entry: no query 22 ms; sort by integer 57 ms; sort by two keys 86 ms; sort by text 408 ms; numeric filter 1.6 ms; text contains 22 ms; search 19 ms; group with sum and average 42 ms; text facet 13 ms; integer facet 75 ms; find 22 ms; summary 13 ms.
+- Code and specification: no disagreement found; the specification does not bound row IDs or offsets, and these limits are stated in the code's documentation.
+
 ## 2026-12-08: ready to integrate (1.0.0)
 
 The crates are 1.0.0, the version apps integrate against. `INTEGRATION.md` says how to put a grid in an app, drive it and save what the user changed.
