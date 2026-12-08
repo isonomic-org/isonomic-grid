@@ -175,6 +175,16 @@ impl CellMarks {
         Some(Edit::SetCell { row, column: column.clone(), value: old })
     }
 
+    /// The cells marked failed, in no set order.
+    pub fn failed_cells(&self) -> Vec<(RowId, ColumnId)> {
+        self.failed.keys().cloned().collect()
+    }
+
+    /// How many tickets the source has not answered yet.
+    pub fn unanswered(&self) -> usize {
+        self.sent.len()
+    }
+
     /// The mark a cell shows at a time: a failure first, then a
     /// pending edit, then a flash of the cell or its row.
     pub fn mark(&self, row: RowId, column: &ColumnId, now: u64) -> Option<Mark<'_>> {

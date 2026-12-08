@@ -1,0 +1,69 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A saved view is plain data: it round-trips through JSON, reads with
+//! fields missing, and ignores fields it does not know.
+
+use grid_core::{
+    CellRef, ColumnFilter, ColumnId, ColumnLayout, Compare, Condition, Direction, Expansion,
+    Filter, FilterTree, GridViewState, RowId, Skipped, SortKey, Value, ViewQuery,
+};
+
+fn full() -> GridViewState {
+    GridViewState {
+        columns: vec![
+            ColumnLayout { column: ColumnId::new("n"), width: 6.5 },
+            ColumnLayout { column: ColumnId::new("name"), width: 12.0 },
+        ],
+        pinned_left: 1,
+        pinned_right: 0,
+        query: ViewQuery {
+            search: "ro".into(),
+            sort: vec![SortKey { column: ColumnId::new("n"), direction: Direction::Descending }],
+            group_by: vec![ColumnId::new("team")],
+            expanded: Expansion::AllExcept(vec![vec![Value::text("core")]]),
+            ..ViewQuery::default()
+        },
+        column_filters: vec![ColumnFilter::new("n", Condition::AtLeast(Value::Int(2)))],
+        filter_tree: Some(FilterTree::Filter(Filter::Is {
+            column: ColumnId::new("name"),
+            compare: Compare::StartsWith,
+            value: Value::text("row"),
+        })),
+        active: Some(CellRef { row: RowId(7), column: ColumnId::new("n") }),
+    }
+}
+
+#[test]
+fn a_view_round_trips_through_json() {
+    let state = full();
+    let text = serde_json::to_string(&state).unwrap();
+    assert_eq!(serde_json::from_str::<GridViewState>(&text).unwrap(), state);
+}
+
+#[test]
+fn missing_fields_take_their_defaults_and_unknown_ones_are_ignored() {
+    assert_eq!(serde_json::from_str::<GridViewState>("{}").unwrap(), GridViewState::default());
+    let text = r#"{"pinned_left": 2, "density": "compact", "query": {"search": "x"}}"#;
+    let state: GridViewState = serde_json::from_str(text).unwrap();
+    assert_eq!(state.pinned_left, 2);
+    assert_eq!(state.query.search, "x");
+    assert!(state.columns.is_empty() && state.active.is_none());
+}
+
+#[test]
+fn malformed_text_is_an_error_not_a_panic() {
+    for text in ["", r#"{"columns": 3}"#, r#"{"pinned_left": -1}"#, "{\"columns\": [{}]}"] {
+        assert!(serde_json::from_str::<GridViewState>(text).is_err(), "{text}");
+    }
+}
+
+#[test]
+fn what_a_restore_left_out_reads_plainly() {
+    assert_eq!(Skipped::Column(ColumnId::new("team")).to_string(), "no column team");
+    assert_eq!(
+        Skipped::ColumnFilter(ColumnId::new("n"), "wrong type".into()).to_string(),
+        "filter on n: wrong type"
+    );
+    assert_eq!(Skipped::Active.to_string(), "the active cell is not there");
+}

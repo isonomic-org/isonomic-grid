@@ -6,7 +6,8 @@
 use ui::{Context, InteractiveElement};
 
 use crate::actions::{
-    DeleteRows, FillDown, FillRight, InsertRowAbove, InsertRowBelow, MoveRowsDown, MoveRowsUp,
+    DeleteRows, DismissFailure, FillDown, FillRight, InsertRowAbove, InsertRowBelow, MoveRowsDown,
+    MoveRowsUp,
 };
 use crate::view::GridView;
 
@@ -35,6 +36,12 @@ impl GridView {
         }))
         .on_action(cx.listener(|this, _: &MoveRowsDown, _, cx| {
             this.after_commit(cx, |state, cx| state.move_rows_by(true, cx));
+        }))
+        .on_action(cx.listener(|this, _: &DismissFailure, _, cx| {
+            this.state.update(cx, |state, cx| {
+                let active = state.selection().active;
+                state.dismiss_failure(active.row, active.column, cx);
+            });
         }))
     }
 

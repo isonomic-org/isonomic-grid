@@ -1,0 +1,197 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The grid's view saved and restored: [`GridViewState`].
+
+use std::collections::HashSet;
+
+use grid_core::{CellRef, ColumnId, ColumnLayout, FilterTree, GridViewState, Skipped, ViewQuery};
+use grid_interact::{Cell, Selection};
+use grid_layout::Pins;
+use grid_query::ViewRow;
+use ui::Context;
+
+use crate::state::{COLUMN_REMS, GridEvent, GridState, MIN_COLUMN_REMS};
+
+impl GridState {
+    /// The view as it is now, to save: the columns shown with their
+    /// widths, the pinned columns, the query, the filters and the
+    /// active cell. The query's filter is the one the column filters
+    /// and the filter tree make together.
+    pub fn view_state(&mut self) -> GridViewState {
+        let specs = self.table().specs();
+        let columns = self
+            .columns
+            .iter()
+            .zip(&self.widths)
+            .filter_map(|(index, width)| {
+                Some(ColumnLayout { column: specs.get(*index)?.id.clone(), width: *width })
+            })
+            .collect();
+        let active = self.selection.active;
+        let column = self.spec(active.column).map(|spec| spec.id.clone());
+        let active = match (self.row_id(active.row), column) {
+            (Some(row), Some(column)) => Some(CellRef { row, column }),
+            _ => None,
+        };
+        GridViewState {
+            columns,
+            pinned_left: self.column_pins.leading,
+            pinned_right: self.column_pins.trailing,
+            query: self.query.clone(),
+            column_filters: self.column_filters.clone(),
+            filter_tree: self.builder.clone(),
+            active,
+        }
+    }
+
+    /// Shows a saved view over the table as it is now, and says what
+    /// it left out. Columns the table no longer has are dropped from
+    /// the layout, the sort, the grouping and the aggregates; a filter
+    /// that no longer fits its column is dropped on its own; a query
+    /// the table cannot run falls back to its filter alone. With no
+    /// known column left every column is shown. The open editor
+    /// closes, the selection goes to the saved active cell or the
+    /// first cell, and the undo history is kept. Never refuses.
+    pub fn set_view_state(
+        &mut self,
+        saved: &GridViewState,
+        cx: &mut Context<Self>,
+    ) -> Vec<Skipped> {
+        let mut skipped = Vec::new();
+        let specs = self.table().specs().to_vec();
+        let known = |id: &ColumnId| specs.iter().any(|spec| spec.id == *id);
+        let unknown = |id: &ColumnId, skipped: &mut Vec<Skipped>| {
+            let gone = Skipped::Column(id.clone());
+            if !skipped.contains(&gone) {
+                skipped.push(gone);
+            }
+        };
+
+        // Columns and widths.
+        let mut columns = Vec::new();
+        let mut widths = Vec::new();
+        let mut seen = HashSet::new();
+        for layout in &saved.columns {
+            let Some(index) = specs.iter().position(|spec| spec.id == layout.column) else {
+                unknown(&layout.column, &mut skipped);
+                continue;
+            };
+            if seen.insert(index) {
+                columns.push(index);
+                let width = layout.width;
+                widths.push(if width.is_finite() {
+                    width.max(MIN_COLUMN_REMS)
+                } else {
+                    COLUMN_REMS
+                });
+            }
+        }
+        if columns.is_empty() {
+            columns = (0..specs.len()).collect();
+            widths = vec![COLUMN_REMS; columns.len()];
+        }
+        let leading = saved.pinned_left.min(columns.len());
+        let trailing = saved.pinned_right.min(columns.len() - leading);
+
+        // The query, without what names a column the table lacks.
+        let mut query = ViewQuery { filter: None, ..saved.query.clone() };
+        for id in saved.query.sort.iter().map(|key| &key.column).chain(&saved.query.group_by) {
+            if !known(id) {
+                unknown(id, &mut skipped);
+            }
+        }
+        for id in saved.query.aggregates.iter().map(|a| &a.column).chain(&saved.query.columns) {
+            if !known(id) {
+                unknown(id, &mut skipped);
+            }
+        }
+        query.sort.retain(|key| known(&key.column));
+        query.group_by.retain(|id| known(id));
+        query.aggregates.retain(|aggregate| known(&aggregate.column));
+        query.columns.retain(|id| known(id));
+
+        // The filters, each on its own.
+        let context = self.filter_context;
+        let mut filters = Vec::new();
+        for filter in &saved.column_filters {
+            if filters.iter().any(|kept: &grid_core::ColumnFilter| kept.column == filter.column) {
+                continue;
+            }
+            match self.combined(std::slice::from_ref(filter), None, context.as_ref()) {
+                Ok(_) => filters.push(filter.clone()),
+                Err(why) => skipped.push(Skipped::ColumnFilter(filter.column.clone(), why)),
+            }
+        }
+        let tree = match (&saved.filter_tree, &saved.query.filter) {
+            (Some(tree), _) => Some(tree.clone()),
+            (None, Some(filter)) if saved.column_filters.is_empty() => {
+                Some(FilterTree::Filter(filter.clone()))
+            }
+            _ => None,
+        };
+        let tree = tree.and_then(|tree| match self.combined(&[], Some(&tree), context.as_ref()) {
+            Ok(_) => Some(tree),
+            Err(why) => {
+                skipped.push(Skipped::FilterTree(why));
+                None
+            }
+        });
+        // Each part builds alone; together they stay within the depth
+        // limit or the tree goes.
+        let (mut tree, filter) = match self.combined(&filters, tree.as_ref(), context.as_ref()) {
+            Ok(filter) => (tree, filter),
+            Err(why) => {
+                if tree.is_some() {
+                    skipped.push(Skipped::FilterTree(why));
+                }
+                (None, self.combined(&filters, None, context.as_ref()).unwrap_or(None))
+            }
+        };
+        query.filter = filter;
+        if let Err(error) = self.source.view(&query) {
+            skipped.push(Skipped::Query(error.to_string()));
+            query = ViewQuery { filter: query.filter, ..ViewQuery::default() };
+            if self.source.view(&query).is_err() {
+                query = ViewQuery::default();
+                filters.clear();
+                tree = None;
+            }
+        }
+
+        self.editing = None;
+        self.columns = columns;
+        self.widths = widths;
+        self.column_pins = Pins { leading, trailing };
+        self.column_filters = filters;
+        self.builder = tree;
+        self.query = query;
+        self.selection = Selection::at(Cell::default());
+        if let Some(active) = &saved.active {
+            match self.find_cell(active) {
+                Some(cell) => self.selection = Selection::at(cell),
+                None => skipped.push(Skipped::Active),
+            }
+        }
+        self.hold_selection();
+        cx.emit(GridEvent::ColumnsChanged);
+        self.changed(cx);
+        cx.emit(GridEvent::SelectionChanged);
+        skipped
+    }
+
+    /// Where a cell held by ID is shown now, if it is.
+    fn find_cell(&mut self, cell: &CellRef) -> Option<Cell> {
+        let specs = self.table().specs();
+        let column = self
+            .columns
+            .iter()
+            .position(|index| specs.get(*index).is_some_and(|spec| spec.id == cell.column))?;
+        let result = self.result();
+        let row = result
+            .rows
+            .iter()
+            .position(|row| matches!(row, ViewRow::Data { id, .. } if *id == cell.row))?;
+        Some(Cell { row, column })
+    }
+}

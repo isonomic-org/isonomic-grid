@@ -1,0 +1,158 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Edits the host saves elsewhere and answers later. An edit shows at
+//! once; its cells are pending until the host says whether the save
+//! went through, and failed, with the reason, if it did not.
+
+use std::collections::HashMap;
+
+use grid_core::{Change, ColumnId, DataSource, Edit, RowId, SourceError, Value};
+use grid_interact::{Mark, Ticket};
+use ui::Context;
+
+use crate::state::{GridEvent, GridState};
+
+/// What this view changed, handed to the host to save. The host
+/// answers with [`GridState::settle_changes`] and the ticket.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Outgoing {
+    /// What the host answers with.
+    pub ticket: Ticket,
+    /// The changes, oldest first, as [`GridState::take_changes`] gives
+    /// them.
+    pub changes: Vec<Change>,
+}
+
+impl GridState {
+    /// Takes what this view changed since the last call, as
+    /// [`take_changes`](Self::take_changes) does, and marks the cells
+    /// it set as pending until the host answers with
+    /// [`settle_changes`](Self::settle_changes). `None` when nothing
+    /// changed. A host that saves to a store that answers later calls
+    /// this on [`GridEvent::Changed`] instead of `take_changes`.
+    pub fn send_changes(&mut self, cx: &mut Context<Self>) -> Option<Outgoing> {
+        let changes = self.take_changes();
+        if changes.is_empty() {
+            return None;
+        }
+        // A cell set twice in one batch goes back to its first value.
+        let mut old: HashMap<(RowId, ColumnId), Value> = HashMap::new();
+        let mut edits = Vec::new();
+        for change in &changes {
+            if let Change::Cell { row, column, old: was, new } = change {
+                old.entry((*row, column.clone())).or_insert_with(|| was.clone());
+                edits.push(Edit::SetCell { row: *row, column: column.clone(), value: new.clone() });
+            }
+        }
+        let ticket = self.marks.send(&edits, |row, column| {
+            old.get(&(row, column.clone())).cloned().unwrap_or(Value::Null)
+        });
+        self.sent.insert(ticket, changes.clone());
+        cx.notify();
+        Some(Outgoing { ticket, changes })
+    }
+
+    /// The host's answer for changes it was sent. `Ok` clears their
+    /// pending marks. `Err` with the store's reason marks the cells
+    /// they set as failed: they keep the refused value until the user
+    /// or the host dismisses the failure, which puts the old value
+    /// back. Rows the changes added, deleted or moved are put back at
+    /// once, since no cell can carry their failure. A
+    /// [`GridEvent::Refused`] gives the reason. An unknown or already
+    /// answered ticket is ignored.
+    pub fn settle_changes(
+        &mut self,
+        ticket: Ticket,
+        outcome: Result<(), String>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(changes) = self.sent.remove(&ticket) else { return };
+        self.marks.settle(ticket, outcome.clone());
+        let Err(why) = outcome else {
+            cx.notify();
+            return;
+        };
+        let rows: Vec<Change> =
+            changes.into_iter().filter(|change| !matches!(change, Change::Cell { .. })).collect();
+        let back = Change::undo_all(&rows);
+        if !back.is_empty() {
+            match self.apply_outside(&back) {
+                Ok(done) => self.forget_deleted(&done),
+                Err(error) => {
+                    cx.emit(GridEvent::Refused(format!("could not put rows back: {error}")))
+                }
+            }
+        }
+        cx.emit(GridEvent::Refused(format!("not saved: {why}")));
+        self.changed(cx);
+    }
+
+    /// How many batches of changes the host has not answered yet, for
+    /// a "saving" indicator.
+    pub fn unsaved(&self) -> usize {
+        self.sent.len()
+    }
+
+    /// Why a cell's change was not saved, by view row and visible
+    /// column, while its failure shows.
+    pub fn failure(&mut self, row: usize, column: usize) -> Option<String> {
+        match self.cell_mark(row, column)? {
+            Mark::Failed(why) => Some(why.to_owned()),
+            _ => None,
+        }
+    }
+
+    /// Why the active cell's change was not saved, while it shows.
+    pub fn active_failure(&mut self) -> Option<String> {
+        let active = self.selection.active;
+        self.failure(active.row, active.column)
+    }
+
+    /// Dismisses a cell's failure, by view row and visible column, and
+    /// puts back the value the store still holds. It is not a step of
+    /// undo and is not handed to the host, which never took the
+    /// refused value. `false` when the cell shows no failure.
+    pub fn dismiss_failure(&mut self, row: usize, column: usize, cx: &mut Context<Self>) -> bool {
+        let Some(id) = self.row_id(row) else { return false };
+        let Some(column) = self.spec(column).map(|spec| spec.id.clone()) else { return false };
+        let Some(edit) = self.marks.dismiss(id, &column) else { return false };
+        // A row deleted since has nothing to put back.
+        _ = self.apply_outside(&[edit]);
+        self.changed(cx);
+        true
+    }
+
+    /// Dismisses every failure, as [`dismiss_failure`](Self::dismiss_failure)
+    /// does for one, and says how many there were.
+    pub fn dismiss_failures(&mut self, cx: &mut Context<Self>) -> usize {
+        let cells = self.marks.failed_cells();
+        for (row, column) in &cells {
+            if let Some(edit) = self.marks.dismiss(*row, column) {
+                _ = self.apply_outside(&[edit]);
+            }
+        }
+        if !cells.is_empty() {
+            self.changed(cx);
+        }
+        cells.len()
+    }
+
+    /// Applies edits outside this view's undo and outside what is
+    /// handed to the host, keeping the view's own changes for it.
+    pub(crate) fn apply_outside(&mut self, edits: &[Edit]) -> Result<Vec<Change>, SourceError> {
+        self.outbox.extend(DataSource::changes(&mut self.source));
+        let changes = DataSource::apply(&mut self.source, edits)?;
+        drop(DataSource::changes(&mut self.source));
+        Ok(changes)
+    }
+
+    /// Drops the marks of rows these changes deleted.
+    pub(crate) fn forget_deleted(&mut self, changes: &[Change]) {
+        for change in changes {
+            if let Change::Deleted { row, .. } = change {
+                self.marks.forget(*row);
+            }
+        }
+    }
+}

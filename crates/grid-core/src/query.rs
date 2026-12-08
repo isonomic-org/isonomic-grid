@@ -153,6 +153,7 @@ impl Expansion {
 /// Everything a view asks of its data, as plain serializable data: a
 /// saved view, an agent's request and a remote fetch are all this.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct ViewQuery {
     /// The columns to return, in order. Empty means all.
     pub columns: Vec<ColumnId>,

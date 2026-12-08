@@ -23,6 +23,9 @@
 //!   change's [`Change::inverse`] is the edit that undoes it.
 //! - [`ColumnFilter`] and [`Condition`] are what a column's filter menu
 //!   sets; [`FilterTree`] nests them in "all" and "any" groups.
+//! - [`GridViewState`] is a grid's whole view saved: the columns shown
+//!   with their widths and pins, the query, the filters and the active
+//!   cell.
 //!
 //! # Example
 //!
@@ -79,6 +82,7 @@ mod table;
 mod text;
 mod tree;
 mod value;
+mod view_state;
 
 pub use column::{Column, ColumnId, ColumnSpec, ColumnType, Format};
 pub use condition::{
@@ -96,3 +100,4 @@ pub use table::{Limits, RowId, Table};
 pub use text::TextColumn;
 pub use tree::FilterTree;
 pub use value::{Decimal, Value, compare, fold};
+pub use view_state::{CellRef, ColumnLayout, GridViewState, Skipped};

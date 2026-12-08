@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use grid_core::limits::MAX_PAINTED_CHARS;
@@ -10,7 +10,7 @@ use grid_core::{
     FilterTree, RowId, SortKey, Table, Value, ViewQuery,
 };
 use grid_formats::{display_value, format_value};
-use grid_interact::{Cell, CellMarks, EditLog, Move, Selection};
+use grid_interact::{Cell, CellMarks, EditLog, Move, Selection, Ticket};
 use grid_layout::Pins;
 use grid_query::{MemorySource, ViewResult, ViewRow};
 use ui::{Context, EventEmitter};
@@ -21,7 +21,7 @@ use crate::held::Held;
 /// A column's starting width, in rems.
 pub(crate) const COLUMN_REMS: f32 = 10.0;
 /// The narrowest a column can be dragged, in rems.
-const MIN_COLUMN_REMS: f32 = 2.0;
+pub(crate) const MIN_COLUMN_REMS: f32 = 2.0;
 const UNDO_STEPS: usize = 200;
 
 /// What a [`GridState`] tells its observers.
@@ -31,7 +31,9 @@ pub enum GridEvent {
     Changed,
     /// The active cell or the selected ranges changed.
     SelectionChanged,
-    /// Columns were moved, hidden or shown.
+    /// Columns were moved, hidden, shown, resized or pinned, or a saved
+    /// view was restored: what [`GridState::view_state`] saves outside
+    /// the query changed.
     ColumnsChanged,
     /// A paste or an edit was refused, and why. Nothing was changed.
     Refused(String),
@@ -72,6 +74,8 @@ pub struct GridState {
     pub(crate) now: u64,
     /// This view's changes the host has not taken yet.
     pub(crate) outbox: Vec<Change>,
+    /// Changes handed to the host to save and not answered yet.
+    pub(crate) sent: HashMap<Ticket, Vec<Change>>,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -100,6 +104,7 @@ impl GridState {
             marks: CellMarks::default(),
             now: 0,
             outbox: Vec::new(),
+            sent: HashMap::new(),
         };
         state.hold_selection();
         state
@@ -359,6 +364,7 @@ impl GridState {
         let rems = rems.max(MIN_COLUMN_REMS);
         if *width != rems {
             *width = rems;
+            cx.emit(GridEvent::ColumnsChanged);
             cx.notify();
         }
     }
