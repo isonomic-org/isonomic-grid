@@ -72,7 +72,7 @@ of `cargo test` (`tests/filter_menus.rs` and `tests/builder.rs` press them).
 | `e2e/looks.md` | the reviewer's answers, when one is set up |
 
 The video needs the offscreen renderer (macOS; Linux with a Vulkan driver,
-such as Mesa's software one) and `ffmpeg`. Without `ffmpeg` the frames are
+such as a software one) and `ffmpeg`. Without `ffmpeg` the frames are
 kept as PNG files instead. Windows has no offscreen renderer: the scenarios
 run and decide the same way, without frames.
 
