@@ -151,3 +151,23 @@ fn the_outline_is_cut_to_the_rows_drawn(cx: &mut TestAppContext) {
     let header = view.read_with(cx, |view, _| view.header_point(2)).unwrap();
     assert!(outline.origin.y > header.y, "the header is left clear");
 }
+
+#[ui::test]
+fn the_handle_is_offered_on_the_last_row_and_column(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 200);
+    click(&view, cx, 0, 0, Modifiers::none());
+    keys(cx, "secondary-down end");
+    let (corner, grid) = view.read_with(cx, |view, cx| {
+        let at = view.state().read(cx).selection().active;
+        (view.cell_bounds(at.row, at.column).unwrap().bottom_right(), view.bounds())
+    });
+    let last = view.read_with(cx, |view, cx| view.state().read(cx).selection().active);
+    assert_eq!(last.row, 199, "the last row is active");
+    let edge = grid.bottom_right();
+    assert!(
+        (corner.y - edge.y).abs() < px(1.) || (corner.x - edge.x).abs() < px(1.),
+        "the corner {corner:?} lies on the grid's edge {edge:?}"
+    );
+    let at = handle(cx).expect("a corner on the grid's edge is still offered");
+    near(at, corner);
+}
