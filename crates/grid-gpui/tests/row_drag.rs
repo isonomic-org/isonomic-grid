@@ -350,3 +350,95 @@ fn a_paged_move_next_to_a_row_not_loaded_is_refused(cx: &mut TestAppContext) {
     let expected: Vec<Value> = rows(&[1, 2, 0]).iter().map(|name| Value::text(name)).collect();
     assert_eq!(stored, expected);
 }
+
+#[ui::test]
+fn a_paged_move_to_an_end_not_known_is_refused(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        ui::init(cx);
+        grid_gpui::init(cx);
+    });
+    let source = DelayedSource::new(MemorySource::new(table(1_000)), LATENCY);
+    source.hide_count(true);
+    let boxed: Box<dyn grid_core::PagedSource> = Box::new(source.clone());
+    let config = PagedConfig { block_rows: 100, overscan_rows: 100, ..PagedConfig::default() };
+    let (view, cx) = cx.add_window_view(move |window, cx| {
+        let state = cx.new(|cx| GridState::paged_with(boxed, config, cx));
+        let view = GridView::new(state, cx);
+        let focus = view.focus_handle(cx);
+        window.focus(&focus, cx);
+        view
+    });
+    settle(cx);
+    pump(&source, &view, cx);
+    let refused = refusals(&view, cx);
+    let (total, laid) = with(&view, cx, |state, _| (state.row_total(), state.row_count()));
+    assert!(!matches!(total, grid_core::Count::Exact(_)), "the count is not known: {total:?}");
+    let sent = source.started().len();
+    with(&view, cx, |state, cx| state.move_rows(laid, cx));
+    assert_eq!(*refused.borrow(), ["the end of the rows is not known yet".to_owned()]);
+    let edits = source.started().into_iter().skip(sent);
+    assert_eq!(edits.filter(|(_, request)| matches!(request, SourceRequest::Apply(_))).count(), 0);
+}
+
+#[ui::test]
+fn beside_rows_pinned_at_the_top_the_line_is_where_the_rows_land(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 200);
+    with(&view, cx, |state, cx| state.pin_rows(2, 0, cx));
+    let height = view.read_with(cx, |view, _| view.cell_bounds(0, 1)).unwrap().size.height;
+    view.update(cx, |view, cx| {
+        let y = f64::from(f32::from(height)) * 54.0;
+        view.state().update(cx, |state, cx| state.scroll_to(0.0, y, cx));
+    });
+    next_frames(cx);
+    assert!(view.read_with(cx, |view, _| view.visible_rows().start) > 2, "row 2 is out of sight");
+    click(&view, cx, 0, 1, Modifiers::none());
+    let from = handle(cx).expect("the handle is beside the pinned row");
+    press(cx, from);
+    let at = below(&view, cx, 1);
+    move_to(cx, at);
+    let edge = view.read_with(cx, |view, _| view.cell_bounds(1, 1)).unwrap().bottom();
+    let y = line_y(cx).expect("a line is drawn");
+    assert!((y - edge).abs() < px(2.), "the line {y:?} is under pinned row 1 at {edge:?}");
+    release(cx, at);
+    assert_eq!(names(&view, cx)[..4], rows(&[1, 0, 2, 3])[..]);
+}
+
+#[ui::test]
+fn beside_rows_pinned_at_the_bottom_the_line_is_where_the_rows_land(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 200);
+    with(&view, cx, |state, cx| state.pin_rows(0, 2, cx));
+    next_frames(cx);
+    click(&view, cx, 3, 1, Modifiers::none());
+    let from = handle(cx).unwrap();
+    press(cx, from);
+    let at = above(&view, cx, 198);
+    move_to(cx, at);
+    let edge = view.read_with(cx, |view, _| view.cell_bounds(198, 1)).unwrap().origin.y;
+    let y = line_y(cx).expect("a line is drawn");
+    assert!((y - edge).abs() < px(2.), "the line {y:?} is over pinned row 198 at {edge:?}");
+    release(cx, at);
+    let names = names(&view, cx);
+    assert_eq!(names[196..], rows(&[197, 3, 198, 199])[..]);
+}
+
+#[ui::test]
+fn rows_that_change_while_held_do_not_send_the_rows_to_an_old_place(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 10);
+    // Rows 1, 4 and 7 are on the team "apps".
+    click(&view, cx, 7, 1, Modifiers::none());
+    let from = handle(cx).unwrap();
+    press(cx, from);
+    let at = below(&view, cx, 3);
+    move_to(cx, at);
+    assert!(line_y(cx).is_some(), "between rows 3 and 4");
+    // Now only three rows show; the pointer is past the last, just
+    // after the held row, so letting go moves nothing. The place
+    // noted at the last move, before view row 4, is the end now.
+    with(&view, cx, |state, cx| state.set_search("apps", cx));
+    assert_eq!(names(&view, cx), rows(&[1, 4, 7]));
+    release(cx, at);
+    assert_eq!(names(&view, cx), rows(&[1, 4, 7]));
+    with(&view, cx, |state, cx| state.set_search("", cx));
+    assert_eq!(names(&view, cx), rows(&(0..10).collect::<Vec<_>>()));
+    assert!(!with(&view, cx, |state, _| state.can_undo()));
+}

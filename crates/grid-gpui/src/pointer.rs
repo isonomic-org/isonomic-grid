@@ -45,9 +45,10 @@ pub(crate) enum Drag {
     /// Dragging the fill handle; the cell under the pointer, if any.
     Fill { to: Option<Cell> },
     /// Dragging the selected rows by their handle; the pointer was
-    /// last at `at`, and they would go just above the view row `to`.
+    /// last at `at`, over the view row `over.0`, in its lower half if
+    /// `over.1`: the rows would go just below it, or else just above.
     /// `None` is nowhere they would move to.
-    Rows { at: Point<Pixels>, to: Option<usize> },
+    Rows { at: Point<Pixels>, over: Option<(usize, bool)> },
 }
 
 /// Where a drag held at a point lands: see [`GridView::held_at`].
@@ -109,8 +110,8 @@ impl GridView {
                 self.drag_select(cx);
             }
             Some(Drag::Fill { .. }) => self.fill_drag(event.position, cx),
-            Some(Drag::Rows { to, .. }) => {
-                self.drag = Some(Drag::Rows { at: event.position, to });
+            Some(Drag::Rows { over, .. }) => {
+                self.drag = Some(Drag::Rows { at: event.position, over });
                 self.row_drag(cx);
             }
             Some(Drag::Column { column, from, moved }) => {
@@ -132,7 +133,7 @@ impl GridView {
     /// faster the further out it is, for as long as the drag is held.
     pub(crate) fn drag_select(&mut self, cx: &mut Context<Self>) {
         let Some(Drag::Select { at }) = self.drag else { return };
-        let Some(held) = self.held_at(at, true) else { return };
+        let Some(held) = self.held_at(at, true, true) else { return };
         self.state.update(cx, |state, cx| {
             state.scroll_to(held.scroll.0, held.scroll.1, cx);
             if let Hit::Cell { row, column } = held.hit
@@ -157,8 +158,9 @@ impl GridView {
     /// What a drag held at `at` points to: the cell under the pointer,
     /// or with the pointer past an edge, the nearest cell inside, and
     /// the scroll that takes one step that way. Sideways only when
-    /// `across`.
-    pub(crate) fn held_at(&self, at: Point<Pixels>, across: bool) -> Option<HeldAt> {
+    /// `across`; not at all unless `step`, which points into the cells
+    /// as they are drawn now.
+    pub(crate) fn held_at(&self, at: Point<Pixels>, across: bool, step: bool) -> Option<HeldAt> {
         let frame = self.frame.borrow();
         let (Some(layout), Some(view)) = (&frame.layout, &frame.viewport) else { return None };
         let local = at - frame.origin;
@@ -177,9 +179,9 @@ impl GridView {
         };
         let row = layout.rows.size(0).max(1.0);
         let most = row * MOST_ROWS_A_FRAME;
-        let down = past(y, top, view.height);
+        let down = if step { past(y, top, view.height) } else { 0.0 };
         let rows = if down == 0.0 { 0.0 } else { down.signum() * row + down };
-        let sideways = if across { past(x, left, view.width) } else { 0.0 };
+        let sideways = if across && step { past(x, left, view.width) } else { 0.0 };
         let step = (sideways.clamp(-most, most), rows.clamp(-most, most));
         let (max_x, max_y) = layout.max_scroll(view);
         let scroll = (

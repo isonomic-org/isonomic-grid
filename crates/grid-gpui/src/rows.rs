@@ -242,7 +242,8 @@ impl GridState {
 
     /// The first loaded row from `to` on that is not moving, in a
     /// paged grid; `None` past the last row. A placeholder met first is
-    /// refused, since the move's place is not known.
+    /// refused, since the move's place is not known, and so is the end
+    /// while the row count is not exact.
     fn paged_row_after(
         &mut self,
         to: usize,
@@ -257,6 +258,11 @@ impl GridState {
                 Some(id) => return Ok(Some(id)),
                 None => return Err("the row to move next to is not loaded yet"),
             }
+        }
+        // The end of the source is past rows not seen until the count
+        // is exact.
+        if !matches!(self.row_total(), grid_core::Count::Exact(_)) {
+            return Err("the end of the rows is not known yet");
         }
         Ok(None)
     }

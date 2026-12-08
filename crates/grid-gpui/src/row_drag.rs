@@ -15,7 +15,7 @@ use ui::{
     MouseDownEvent, Pixels, Point, Styled as _, div,
 };
 
-use crate::pointer::Drag;
+use crate::pointer::{Drag, HeldAt};
 use crate::state::GridEvent;
 use crate::view::GridView;
 
@@ -82,7 +82,7 @@ impl GridView {
             why
         });
         if refusal.is_none() {
-            self.drag = Some(Drag::Rows { at, to: None });
+            self.drag = Some(Drag::Rows { at, over: None });
         }
         cx.notify();
     }
@@ -91,26 +91,37 @@ impl GridView {
     /// it, between two rows, is where they would go. Past the top or
     /// bottom of the cells, scrolls that way, as a range drag does.
     pub(crate) fn row_drag(&mut self, cx: &mut Context<Self>) {
-        let Some(Drag::Rows { at, to: before }) = self.drag else { return };
-        let Some(held) = self.held_at(at, false) else { return };
-        let to = self.state.update(cx, |state, cx| {
-            state.scroll_to(held.scroll.0, held.scroll.1, cx);
-            let Hit::Cell { row, .. } = held.hit else { return None };
-            let to = (row + usize::from(held.lower)).min(state.row_count());
-            (!state.moves_nothing(to)).then_some(to)
-        });
-        self.drag = Some(Drag::Rows { at, to });
-        if to != before {
+        let Some(Drag::Rows { at, over: before }) = self.drag else { return };
+        let Some(held) = self.held_at(at, false, true) else { return };
+        self.state.update(cx, |state, cx| state.scroll_to(held.scroll.0, held.scroll.1, cx));
+        let over = self.rows_over(&held, cx);
+        self.drag = Some(Drag::Rows { at, over });
+        if over != before {
             cx.notify();
         }
         // The change redraws the grid, and drawing it takes the next step.
         self.autoscroll = held.moved;
     }
 
-    /// Lets go of the rows: moves them to the gap shown, if any.
+    /// The row a held pointer is over and whether in its lower half,
+    /// when dropping there would move the rows.
+    fn rows_over(&mut self, held: &HeldAt, cx: &mut Context<Self>) -> Option<(usize, bool)> {
+        let Hit::Cell { row, .. } = held.hit else { return None };
+        self.state.update(cx, |state, _| {
+            let to = gap(row, held.lower).min(state.row_count());
+            (!state.moves_nothing(to)).then_some((row, held.lower))
+        })
+    }
+
+    /// Lets go of the rows. While a line was shown they go to the gap
+    /// under the pointer, found again on the rows as they are now, so
+    /// rows that came, went or moved since the pointer last moved do
+    /// not send them to a place it no longer points at.
     pub(crate) fn rows_release(&mut self, cx: &mut Context<Self>) {
-        if let Some(Drag::Rows { to: Some(to), .. }) = self.drag {
-            self.state.update(cx, |state, cx| state.move_rows(to, cx));
+        let Some(Drag::Rows { at, over: Some(_) }) = self.drag else { return };
+        let Some(held) = self.held_at(at, false, false) else { return };
+        if let Some((row, lower)) = self.rows_over(&held, cx) {
+            self.state.update(cx, |state, cx| state.move_rows(gap(row, lower), cx));
         }
     }
 
@@ -128,13 +139,12 @@ impl GridView {
 
     /// The line between two rows that shows where held rows would go.
     pub(crate) fn row_drop(&mut self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        let Some(Drag::Rows { to: Some(to), .. }) = self.drag else { return None };
-        let rows = self.state.update(cx, |state, _| state.row_count());
-        let y = if to < rows {
-            self.cell_bounds(to, 0)?.origin.y
-        } else {
-            self.cell_bounds(to.checked_sub(1)?, 0)?.bottom()
-        };
+        let Some(Drag::Rows { over: Some((row, lower)), .. }) = self.drag else { return None };
+        // On the edge of the row the pointer is over, where it is drawn,
+        // so a gap beside a pinned row is drawn by that row, not where
+        // the row after it would be under the pinned band.
+        let bounds = self.cell_bounds(row, 0)?;
+        let y = if lower { bounds.bottom() } else { bounds.origin.y };
         // A gap out of sight, as one is while the grid scrolls under
         // a held pointer, is drawn on the edge it lies past.
         let cells = self.cell_area()?;
@@ -153,4 +163,9 @@ impl GridView {
                 .bg(theme.caret),
         )
     }
+}
+
+/// The view row rows dropped beside `row` go just above.
+fn gap(row: usize, lower: bool) -> usize {
+    row.saturating_add(usize::from(lower))
 }
