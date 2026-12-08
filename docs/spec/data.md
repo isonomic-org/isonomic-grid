@@ -121,6 +121,7 @@ The memory executor and every data source must agree. A source that cannot honor
 | Text search and "contains" | Case-insensitive and accent-insensitive by default; exact is an option per filter. |
 | Empty text and null | Different values. "Is empty" matches both; "is null" matches only null. |
 | Numbers | Integers and decimals are exact; floats compare by total order. Sum of decimals is exact. |
+| Imported numbers | Import infers the narrowest type (integer, float, yes-or-no, date, date-time, else text). A float column whose fields write decimal places in plain notation (`1250.50`, not `1.25e3`) gets a fixed-places format, ungrouped, with as many places as the field that writes the most (at most 28), so `1250.50` beside `89.9` shows `1250.50` and `89.90`. The format changes only what is shown: values stay floats, so order, filters, aggregates and plain export are those of the numbers, never of the text shown. A declared column with a format of its own keeps it. |
 | Dates and times | A date has no zone. A date-time is stored in UTC and shown, filtered and grouped in the view's time zone. Relative filters ("this week") use the view's zone and week start. |
 | Aggregates | Skip nulls. Count has three forms: rows, values (non-null), distinct. Average of no values is null. |
 | Choices | Sort by the option order defined on the column, not by label. |

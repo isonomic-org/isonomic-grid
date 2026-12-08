@@ -169,6 +169,7 @@ impl GridView {
                 .bg(theme.popover)
                 .shadow_md()
                 .occlude()
+                .debug_selector(|| "find-bar".into())
                 .key_context(FIND_CONTEXT)
                 .on_action(cx.listener(|this, _: &Cancel, window, cx| this.close_find(window, cx)))
                 .on_action(cx.listener(|this, _: &FindNext, _, cx| this.find_move(false, cx)))

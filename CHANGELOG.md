@@ -29,6 +29,8 @@
 
 ### Fixed
 
+- The search and find bars open in a strip above the header, and the cells start below it, so no cell, the first row's last ones included, is hidden under a bar.
+- Imported amounts show the decimal places they were written with: a float column whose fields write places gets a fixed-places format with as many as the field that writes the most (`1250.50`, `89.90`). The values, their order and their plain export are unchanged. `grid_formats::infer_format`.
 - The menu a secondary click opens stays inside the window: in a window shorter than the menu it is as tall as the window allows and scrolls, so every entry can be reached.
 - Row counts in the status bar are grouped by thousands: "14,225 of 100,000 rows".
 - On a paged grid, moved rows went to the end of the source instead of where they were moved to.

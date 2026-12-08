@@ -6,7 +6,7 @@ Every QA- finding but QA-004, QA-005, QA-006, QA-017, QA-020 and QA-021 has a te
 
 QA-001, QA-002, QA-003, QA-004, QA-005, QA-007, QA-008, QA-009, QA-012, QA-013 and QA-014 are fixed: their tests are no longer ignored and run in CI. QA-004 is also checked by `crates/grid-query/tests/checklist.rs`, and QA-005 by `crates/grid-core/tests/groups.rs`, which counts the work done.
 
-UI-1 and UI-3 are fixed, with tests in a headless window: `crates/grid-gpui/tests/bars.rs` (`the_status_bar_groups_large_counts`) and `crates/grid-gpui/tests/columns.rs` (`the_menu_stays_inside_a_short_window`).
+Every UI- finding is fixed. UI-1, UI-2 and UI-3 have tests in a headless window: `crates/grid-gpui/tests/bars.rs` (`the_status_bar_groups_large_counts`, `the_search_and_find_bars_cover_no_cell`) and `crates/grid-gpui/tests/columns.rs` (`the_menu_stays_inside_a_short_window`); UI-4 has `imported_amounts_show_the_places_they_were_written_with` in `crates/grid-formats/tests/delimited_edges.rs`. The end-to-end run checks UI-2 in its `search` scenario and UI-4 in its `demo` scenario.
 
 ## Summary
 
@@ -43,8 +43,8 @@ UI-1 and UI-3 are fixed, with tests in a headless window: `crates/grid-gpui/test
 | QA-020 | Low | Import | Fields past the header and blank lines are dropped silently | Open |
 | QA-021 | Low | Import | Type inference: integers past 64 bits become floats; "nan" and "inf" make a column numeric | Open |
 | UI-1 | Low | Status bar | Row counts in the status bar are not grouped | Fixed |
-| UI-2 | Low | Search bar | The search bar covers the first row's last cells | Open |
-| UI-4 | Low | Import | Imported amounts lose the decimals they were written with | Open |
+| UI-2 | Low | Search bar | The search bar covers the first row's last cells | Fixed |
+| UI-4 | Low | Import | Imported amounts lose the decimals they were written with | Fixed |
 
 ## Findings
 

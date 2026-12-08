@@ -1,17 +1,18 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The status bar and the find bar on a grid in a headless window.
+//! The status bar, the search bar and the find bar on a grid in a
+//! headless window.
 
 extern crate ui as gpui;
 
 mod common;
 
-use common::{active, click, keys, open, settle};
-use grid_core::{ColumnId, Condition, Value};
+use common::{active, click, keys, open, open_table, settle};
+use grid_core::{ColumnId, ColumnSpec, ColumnType, Condition, Table, Value};
 use grid_gpui::{GridState, GridView, StatusText};
 use grid_interact::Cell;
-use ui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use ui::{Bounds, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext};
 
 fn with<R>(
     view: &Entity<GridView>,
@@ -175,4 +176,79 @@ fn a_find_begins_at_the_active_cell(cx: &mut TestAppContext) {
     assert_eq!(label(&view, cx).as_deref(), Some("No matches"));
     // Nothing typed into the bar reached a cell.
     assert_eq!(common::text(&view, cx, 5, 1), "infra");
+}
+
+/// Rows of many columns, wider together than the window, so that the
+/// first row runs under wherever a bar could float.
+fn wide(rows: usize) -> Table {
+    let specs = (0..16)
+        .map(|at| ColumnSpec::new(&format!("c{at}"), &format!("C{at}"), ColumnType::Text))
+        .collect();
+    let mut table = Table::new(specs);
+    for row in 0..rows {
+        let values: Vec<Value> =
+            (0..16).map(|at| Value::text(&format!("r{row} c{at} zurich"))).collect();
+        table.push(&values).unwrap();
+    }
+    table
+}
+
+fn overlap(a: Bounds<Pixels>, b: Bounds<Pixels>) -> bool {
+    a.left() < b.right() && b.left() < a.right() && a.top() < b.bottom() && b.top() < a.bottom()
+}
+
+/// No cell of the rows shown, and no title, lies under the bar.
+fn uncovered(view: &Entity<GridView>, cx: &mut VisualTestContext, bar: &'static str) {
+    let bar = cx.debug_bounds(bar).unwrap_or_else(|| panic!("the {bar} is drawn"));
+    let (grid, rows) = view.read_with(cx, |view, _| (view.bounds(), view.visible_rows()));
+    assert!(bar.bottom() <= grid.top(), "the bar {bar:?} reaches into the cells {grid:?}");
+    for row in rows {
+        for column in 0..16 {
+            let cell = view.read_with(cx, |view, _| view.cell_bounds(row, column));
+            if let Some(cell) = cell {
+                assert!(!overlap(bar, cell), "cell {row}, {column} at {cell:?} is under {bar:?}");
+            }
+        }
+    }
+}
+
+#[ui::test]
+fn the_search_and_find_bars_cover_no_cell(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, wide(200));
+    let before = view.read_with(cx, |view, _| view.cell_bounds(0, 15)).unwrap();
+    keys(cx, "secondary-f");
+    cx.simulate_input("zurich");
+    settle(cx);
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 200);
+    uncovered(&view, cx, "search-bar");
+    // The cells moved down to make room, and are drawn whole.
+    let after = view.read_with(cx, |view, _| view.cell_bounds(0, 15)).unwrap();
+    assert!(after.top() > before.top(), "the first row stayed at {after:?}");
+
+    // Back to the cells; keys that go to the first row show its cells
+    // below the bar, the last column too.
+    click(&view, cx, 3, 0, Modifiers::default());
+    keys(cx, "pagedown pagedown pagedown");
+    assert!(view.read_with(cx, |view, _| !view.visible_rows().contains(&0)));
+    keys(cx, "secondary-up secondary-right");
+    assert_eq!(active(&view, cx), at(0, 15));
+    uncovered(&view, cx, "search-bar");
+    let cell = view.read_with(cx, |view, _| view.cell_bounds(0, 15)).unwrap();
+    let grid = view.read_with(cx, |view, _| view.bounds());
+    assert!(cell.top() >= grid.top() && cell.right() <= grid.right(), "{cell:?} in {grid:?}");
+
+    // The find bar takes the same strip, beside the search bar.
+    keys(cx, "secondary-shift-f");
+    cx.simulate_input("r0 ");
+    settle(cx);
+    uncovered(&view, cx, "search-bar");
+    uncovered(&view, cx, "find-bar");
+    keys(cx, "escape");
+    // With both closed the cells take the strip back.
+    click(&view, cx, 0, 0, Modifiers::default());
+    keys(cx, "secondary-f");
+    keys(cx, "secondary-a backspace escape");
+    assert!(cx.debug_bounds("search-bar").is_none());
+    let back = view.read_with(cx, |view, _| view.cell_bounds(0, 15)).unwrap();
+    assert_eq!(back.top(), before.top());
 }

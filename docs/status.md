@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-08: bars that cover no cell, amounts with their written places
+
+The last two findings of the end-to-end run.
+
+- **Search and find bars** (UI-2, fixed). An open search or find bar takes a strip above the header, at its right end, with the two side by side; the header and cells start below the strip, so no cell lies under a bar and keys that reach the first row show its cells whole. Closing both gives the cells the strip back. The bars stay outside the grid's focus, so keys typed in them are still not the grid's. `GridView::bounds` is the cells' area less the strip. Test: `the_search_and_find_bars_cover_no_cell` in `crates/grid-gpui/tests/bars.rs` (a headless window, sixteen columns wider than it: no shown cell meets either bar, with the search open, after Command-Up and Command-Right to the first row's last cell from three pages down, and with the find bar beside it). It fails on the previous code, where the bars floated over the first row.
+- **Imported amounts** (UI-4, fixed). Inference made `1250.50` a float with no format, so it showed `1250.5`. `grid_formats::infer_format` now gives a float column whose fields write decimal places in plain notation a fixed-places format, ungrouped, with as many places as the field that writes the most (at most 28); `import_delimited` uses it, and `import_delimited_with` does for inferred columns whose format is plain. The values stay floats, so order, filters, sums and plain export are those of the numbers (B21 is unchanged; the rule is a new "Imported numbers" row there). Test: `imported_amounts_show_the_places_they_were_written_with` in `crates/grid-formats/tests/delimited_edges.rs` (shown text, plain export, order by number, exponent and integer columns, the 28-place cap, a declared format kept). The existing import tests pass unchanged.
+- **End-to-end run.** The `search` scenario checks that the cells start below the open bar and that the first row's last cell, reached by keys, is in view below it; the `demo` scenario reads every amount with two places. Both pass (run with `--no-frames`).
+- **Code and specification.** `docs/spec/view.md` B9's filtering UI says where the bars sit; `docs/spec/data.md` B21 states the imported-numbers rule.
+- Pipeline: no query stage changed, so no new numbers.
+
 ## 2026-12-08: the context menu in a short window, grouped counts, saving notes
 
 Polish for v1 from the QA pass's end-to-end findings, and notes on saving edits.
