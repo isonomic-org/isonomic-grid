@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::rows::Slot;
-use crate::{TextColumn, Value};
+use crate::{Rule, TextColumn, Value};
 
 /// A column's stable name within its table.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -96,6 +96,10 @@ pub struct ColumnSpec {
     /// How numbers in the column are shown.
     #[serde(default)]
     pub format: Format,
+    /// What the column accepts beyond its type, checked when a user
+    /// sets a cell.
+    #[serde(default)]
+    pub rules: Vec<Rule>,
 }
 
 impl ColumnSpec {
@@ -107,7 +111,20 @@ impl ColumnSpec {
             choices: Vec::new(),
             editable: true,
             format: Format::Plain,
+            rules: Vec::new(),
         }
+    }
+
+    /// Adds a rule on the column's values.
+    pub fn rule(mut self, rule: Rule) -> Self {
+        self.rules.push(rule);
+        self
+    }
+
+    /// Makes the column read-only, or editable again.
+    pub fn read_only(mut self, read_only: bool) -> Self {
+        self.editable = !read_only;
+        self
     }
 
     pub fn format(mut self, format: Format) -> Self {
