@@ -30,9 +30,8 @@ fn unique(source: &MemorySource) -> bool {
 #[test]
 fn a_reversed_range_is_an_empty_page() {
     let mut source = source(10);
-    let (start, end) = (5, 2);
-    for range in [start..end, 20..3, 12..11] {
-        let page = fetch(&mut source, PageRequest::Range(range)).unwrap();
+    for (start, end) in [(5, 2), (20, 3), (12, 11)] {
+        let page = fetch(&mut source, PageRequest::Range(start..end)).unwrap();
         assert!(page.rows.is_empty());
         assert_eq!(page.count, Count::Exact(10));
     }
