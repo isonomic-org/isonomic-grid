@@ -241,3 +241,76 @@ fn tab_commits_the_marked_choice_or_day_and_moves_right(cx: &mut TestAppContext)
     assert_eq!(active(&view, cx), Cell { row: 0, column: 3 });
     assert!(cx.debug_bounds("editor-panel").is_none(), "the month closes with the editor");
 }
+
+#[ui::test]
+fn empty_parts_are_dropped_when_nothing_is_marked(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    let marked = |view: &Entity<GridView>, cx: &mut VisualTestContext| {
+        with(view, cx, |state, _| state.highlighted_choice())
+    };
+    // A trailing `;` names nothing more: Enter keeps the named choice.
+    click(&view, cx, 0, 1, Modifiers::none());
+    cx.simulate_input("Red;");
+    settle(cx);
+    assert_eq!(marked(&view, cx), None, "nothing is typed after the `;`");
+    keys(cx, "enter");
+    assert_eq!(text(&view, cx, 0, 1), "Red");
+    assert_eq!(active(&view, cx), Cell { row: 1, column: 1 });
+
+    // An empty part between two named choices goes; both stay.
+    cx.simulate_input("Red;;Blue;");
+    settle(cx);
+    assert_eq!(marked(&view, cx), None);
+    keys(cx, "enter");
+    assert_eq!(text(&view, cx, 1, 1), "Red;Blue");
+    assert!(with(&view, cx, |state, _| state.editing().is_none()));
+}
+
+fn ruled() -> Table {
+    let specs = vec![
+        ColumnSpec::new("status", "Status", ColumnType::Choice)
+            .choices(&["Open", "Reopened", "Closed", "Done"])
+            .rule(Rule::AtMost(Value::Choice(1))),
+        ColumnSpec::new("due", "Due", ColumnType::Date)
+            .rule(Rule::AtMost(Value::Date(day(2026, 12, 10)))),
+    ];
+    let mut table = Table::new(specs);
+    table.push(&[Value::Null, Value::Null]).unwrap();
+    table
+}
+
+#[ui::test]
+fn a_pick_a_rule_refuses_keeps_the_editor_open_with_its_reason(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, ruled());
+    let reason = |view: &Entity<GridView>, cx: &mut VisualTestContext| {
+        with(view, cx, |state, _| state.editing().and_then(|e| e.error.clone()))
+    };
+    click(&view, cx, 0, 0, Modifiers::none());
+    keys(cx, "enter");
+    let listed = with(&view, cx, |state, _| state.editor_choices());
+    let done = listed.iter().position(|(_, label)| label == "Done").unwrap();
+    assert!(!with(&view, cx, |state, cx| state.pick_choice(done, cx)), "Done is past the rule");
+    assert!(with(&view, cx, |state, _| state.editing().is_some()), "the editor stays open");
+    assert!(reason(&view, cx).is_some_and(|reason| reason.contains("at most")));
+    assert!(cx.debug_bounds("editor-error").is_some(), "the reason is drawn");
+    assert_eq!(text(&view, cx, 0, 0), "", "nothing is written");
+    // Begun again, a pick the rule allows commits.
+    keys(cx, "escape enter");
+    let listed = with(&view, cx, |state, _| state.editor_choices());
+    let open = listed.iter().position(|(_, label)| label == "Open").unwrap();
+    assert!(with(&view, cx, |state, cx| state.pick_choice(open, cx)));
+    assert_eq!(text(&view, cx, 0, 0), "Open");
+
+    // A day past the rule, picked from the month.
+    with(&view, cx, |state, cx| state.set_filter_context(on(day(2026, 12, 8)), cx));
+    click(&view, cx, 0, 1, Modifiers::none());
+    keys(cx, "enter");
+    let late = day(2026, 12, 20);
+    assert!(!with(&view, cx, |state, cx| state.pick_day(late, cx)), "the 20th is refused");
+    assert!(with(&view, cx, |state, _| state.editing().is_some()), "the month stays open");
+    assert!(reason(&view, cx).is_some_and(|reason| reason.contains("at most")));
+    assert!(cx.debug_bounds("editor-error").is_some());
+    assert_eq!(text(&view, cx, 0, 1), "");
+    assert!(with(&view, cx, |state, cx| state.pick_day(day(2026, 12, 9), cx)));
+    assert_eq!(text(&view, cx, 0, 1), "2026-12-09");
+}
