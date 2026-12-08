@@ -34,6 +34,21 @@
 Text a column cannot hold is refused: the cell stays open, marked, until the text is fixed or the edit is cancelled. A paste with such a field changes nothing.
 | Space, on a yes-or-no cell | Flip it: true becomes false; false or empty becomes true |
 
+## Rows and fills
+
+| Key | Does |
+|---|---|
+| Command with Enter | Add an empty row below the active row and go to it |
+| Command with Shift and Enter | Add an empty row above the active row |
+| Command with Backspace | Delete the rows the selection touches |
+| Command with Alt and Up or Down | Move the selected rows up or down one row; only while the view is not sorted or grouped |
+| Command with D | Fill down: copy the selection's top row into the rest, or, with one row selected, copy the row above |
+| Command with R | Fill right: the same from the first column, or the column before |
+
+Each is one step of undo, and undo puts deleted and moved rows back where they were. A value a column's rules refuse (it may not be empty, it must be at least or at most a value, it takes so many characters) refuses the edit, paste, fill or clear with the rule's reason; in the editor the cell stays open with it. A cell the host made read-only takes no edit, a clear passes over it, and its row is not deleted.
+
+When a cell being edited changes elsewhere, the editor keeps what was typed. The first Enter shows the value that arrived; Enter again keeps the typed value, Escape keeps the one that arrived.
+
 ## Search
 
 | Key | What it does |
@@ -69,7 +84,7 @@ Text a column cannot hold is refused: the cell stays open, marked, until the tex
 | Drag a column's right edge | Resize it |
 | Double click a column's right edge | Fit it to the text it shows |
 | Wheel, scrollbars | Scroll |
-| Secondary click on a column title or a cell | Open the menu: sort ascending or descending, clear the sort, filter the column, clear its filter, open the filter builder, clear all filters, pin the columns up to this one, unpin, fit the column, hide it, show hidden columns, cut, copy, paste. A cell outside the selection becomes the selection first |
+| Secondary click on a column title or a cell | Open the menu: sort ascending or descending, clear the sort, filter the column, clear its filter, open the filter builder, clear all filters, pin the columns up to this one, unpin, fit the column, hide it, show hidden columns, cut, copy, paste, insert a row above or below, delete rows, fill down. A cell outside the selection becomes the selection first |
 | In a filter menu | Choose a condition, check or uncheck values (each with the rows it keeps), Select all, Clear, Apply. A press outside closes it |
 | In the filter builder | Switch a group between All and Any, add a condition or a group, choose a condition's column and kind, remove parts, Apply |
 | Clear filters, in the status bar | Clear every column condition and the built filter |
