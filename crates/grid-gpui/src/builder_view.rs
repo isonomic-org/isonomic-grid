@@ -13,13 +13,14 @@ use ui::component::menu::DropdownMenu as _;
 use ui::component::menu::PopupMenuItem;
 use ui::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _};
 use ui::{
-    AnyElement, App, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Styled as _, div,
+    AnyElement, App, Bounds, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, point, px, size,
 };
 
 use crate::actions::{Cancel, FILTER_CONTEXT};
 use crate::builder::{Draft, RuleDraft, rule_kinds};
 use crate::filter_menu::{PRESETS, kind_label, preset_label};
+use crate::placement::place;
 use crate::view::GridView;
 
 /// A selector for a path, for tests to find a part by: `0`, `1-0`.
@@ -256,11 +257,15 @@ impl GridView {
         }
     }
 
-    /// The open builder, beside the cells.
+    /// The open builder, over the top left corner of the cells. It
+    /// stays inside the window: it is shifted left where it would pass
+    /// the right edge, is at most as tall as the room below it, and its
+    /// conditions scroll between its title and its buttons.
     pub(crate) fn builder_panel(
         &mut self,
+        window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<impl IntoElement + use<>> {
+    ) -> Option<AnyElement> {
         let builder = self.builder.as_ref()?;
         let (error, focus) = (builder.error.clone(), builder.focus.clone());
         // The draft is drawn from a copy of its shape, not a borrow of
@@ -274,46 +279,63 @@ impl GridView {
             builder.root = root;
         }
         let theme = cx.theme();
+        let spacing = theme.semantic_tokens().spacing;
+        let origin = self.frame.borrow().bounds.origin;
+        let corner = Bounds::new(origin + point(spacing.xl, px(0.)), size(px(0.), px(0.)));
+        let placement = place(corner, window.viewport_size(), spacing.sm, spacing.sm);
         let cancel = Button::new("builder-cancel").xsmall().ghost().label("Cancel").on_click(
             cx.listener(|this, _: &ClickEvent, window, cx| this.close_builder(window, cx)),
         );
         let apply = Button::new("builder-apply").xsmall().primary().label("Apply").on_click(
             cx.listener(|this, _: &ClickEvent, window, cx| this.apply_builder(window, cx)),
         );
-        Some(
-            div()
-                .absolute()
-                .top_2()
-                .left_6()
-                .w_96()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .p_3()
-                .rounded(theme.radius)
-                .border_1()
-                .border_color(theme.border)
-                .bg(theme.popover)
-                .text_color(theme.popover_foreground)
-                .text_sm()
-                .shadow_lg()
-                .occlude()
-                .key_context(FILTER_CONTEXT)
-                .track_focus(&focus)
-                .on_action(
-                    cx.listener(|this, _: &Cancel, window, cx| this.close_builder(window, cx)),
-                )
-                .child(div().font_semibold().child("Filter builder"))
-                .child(tree)
-                .children(error.map(|error| div().text_xs().text_color(theme.danger).child(error)))
-                .child(
-                    div()
-                        .flex()
-                        .justify_end()
-                        .gap_1()
-                        .child(div().debug_selector(|| "builder-cancel".into()).child(cancel))
-                        .child(div().debug_selector(|| "builder-apply".into()).child(apply)),
-                ),
-        )
+        let panel = div()
+            .id("builder")
+            .debug_selector(|| "builder".into())
+            .overflow_y_scroll()
+            .w_96()
+            .max_w(placement.max_width)
+            .max_h(placement.max_height)
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_3()
+            .rounded(theme.radius)
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.popover)
+            .text_color(theme.popover_foreground)
+            .text_sm()
+            .shadow_lg()
+            .occlude()
+            .key_context(FILTER_CONTEXT)
+            .track_focus(&focus)
+            .on_action(cx.listener(|this, _: &Cancel, window, cx| this.close_builder(window, cx)))
+            .child(div().flex_shrink_0().font_semibold().child("Filter builder"))
+            // The conditions give up height first, before the whole
+            // builder scrolls.
+            .child(
+                div()
+                    .id("builder-tree")
+                    .debug_selector(|| "builder-tree".into())
+                    .overflow_y_scroll()
+                    .min_h_0()
+                    .child(tree),
+            )
+            .children(
+                error.map(|error| {
+                    div().flex_shrink_0().text_xs().text_color(theme.danger).child(error)
+                }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .justify_end()
+                    .gap_1()
+                    .child(div().debug_selector(|| "builder-cancel".into()).child(cancel))
+                    .child(div().debug_selector(|| "builder-apply".into()).child(apply)),
+            );
+        Some(placement.hang(panel))
     }
 }
