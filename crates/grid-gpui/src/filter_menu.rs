@@ -10,9 +10,11 @@
 use std::cmp::Ordering;
 
 use grid_core::conditions_for;
-use grid_core::{ColumnId, ColumnSpec, Condition, ConditionKind, DatePreset, Value, compare};
+use grid_core::{
+    ColumnId, ColumnSpec, Condition, ConditionKind, DatePreset, Value, ViewQuery, compare,
+};
 use grid_formats::{condition_operands, display_value, parse_condition};
-use grid_query::Facet;
+use grid_query::{Facet, facet_over};
 use ui::base::input::{InputEvent, InputState};
 use ui::{AppContext as _, Context, Entity, Focusable as _, InteractiveElement, Window};
 
@@ -171,6 +173,7 @@ impl GridView {
             return;
         }
         let Some(spec) = self.state.read(cx).spec(column).cloned() else { return };
+        self.builder = None;
         let kinds = conditions_for(spec.ty);
         let Some(&default) = kinds.iter().find(|k| **k == ConditionKind::InSet).or(kinds.first())
         else {
@@ -194,8 +197,18 @@ impl GridView {
         let first = field(first_text, "Value", window, cx);
         let second = field(second_text, "Value", window, cx);
         let needle = field(String::new(), "Search values", window, cx);
-        let every = self.state.read(cx).facet(column, "");
-        let mut menu = FilterMenu {
+        let facet = self.state.read(cx).facet(column, "");
+        // Every value of the column, whatever the other filters keep,
+        // so that unchecking one keeps the rest even where another
+        // filter hides them now.
+        let every =
+            facet_over(self.state.read(cx).table(), &ViewQuery::default(), None, &spec.id, "")
+                .map(|all| {
+                    let nulls = (all.nulls > 0).then_some(Value::Null);
+                    all.values.into_iter().map(|(value, _)| value).chain(nulls).collect()
+                })
+                .unwrap_or_default();
+        let menu = FilterMenu {
             column,
             id: spec.id.clone(),
             kinds,
@@ -211,13 +224,12 @@ impl GridView {
                 Some(Condition::InSet(values)) => Some(values.clone()),
                 _ => None,
             },
-            every: Vec::new(),
-            facet: every,
+            every,
+            facet,
             error: None,
             refused: None,
             spec,
         };
-        menu.every = menu.listed().into_iter().map(|(value, _)| value).collect();
         let focus = match menu.kind {
             ConditionKind::InSet => menu.needle.clone(),
             _ => menu.first.clone(),

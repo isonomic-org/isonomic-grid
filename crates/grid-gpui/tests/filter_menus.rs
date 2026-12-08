@@ -212,3 +212,24 @@ fn date_spans_wait_for_the_day(cx: &mut TestAppContext) {
     assert_eq!(rows(&view, cx), 1);
     assert_eq!(text(&view, cx, 0, 0), "1970-04-16");
 }
+
+#[ui::test]
+fn unchecking_keeps_values_other_filters_hide(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 12);
+    // Only row 0, of team core, has this name.
+    let name = Condition::Contains("000000".into());
+    with(&view, cx, |state, cx| state.set_column_filter(&ColumnId::new("name"), Some(name), cx));
+    click(&view, cx, 0, 1, Modifiers::default());
+    keys(cx, "alt-down");
+    assert_eq!(values(&view, cx), [entry("core", 1, true)]);
+    press(cx, "filter-value-0");
+    press(cx, "filter-apply");
+    assert_eq!(rows(&view, cx), 0);
+    // With the name filter gone, the teams not unchecked show.
+    with(&view, cx, |state, cx| state.set_column_filter(&ColumnId::new("name"), None, cx));
+    assert_eq!(rows(&view, cx), 8);
+    assert_eq!(
+        condition(&view, cx, "team"),
+        Some(Condition::InSet(vec![Value::text("apps"), Value::text("infra")]))
+    );
+}
