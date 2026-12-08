@@ -129,7 +129,10 @@ pub fn menu(d: &mut Driver) -> Outcome {
     let cell = d.cell_point(5, 3)?;
     d.right_click(cell, "secondary click cell 5,3");
     same!(d.active(), grid_interact::Cell { row: 5, column: 3 }, "the cell becomes the selection");
-    d.look("A menu is open at a Revenue cell with cut, copy, paste, rows and fill down.");
+    d.look(
+        "A menu is open at a Revenue cell, wholly inside the window; where the window is \
+         shorter than the menu, it scrolls to cut, copy, paste, rows and fill down.",
+    );
     d.key("escape");
     Ok(())
 }

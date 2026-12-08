@@ -11,7 +11,7 @@ use grid_core::{ColumnId, Direction};
 use grid_interact::Cell;
 use grid_layout::Hit;
 use ui::component::menu::PopupMenu;
-use ui::{App, Context, Entity, MouseDownEvent, Window};
+use ui::{App, Context, Entity, MouseDownEvent, Pixels, Window, px};
 
 use crate::actions::{
     BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteRows, DismissFailure,
@@ -19,6 +19,10 @@ use crate::actions::{
     PinThroughColumn, ShowAllColumns, SortAscending, SortDescending, UnpinColumns,
 };
 use crate::view::GridView;
+
+/// What the menu leaves free above and below it: the gap the menu
+/// library keeps between a menu and each edge of the window.
+const WINDOW_INSET: Pixels = px(16.);
 
 impl GridView {
     /// A press of the secondary button: remembers the column under it
@@ -55,10 +59,20 @@ impl GridView {
     }
 
     /// Fills the menu for the column and cells it was opened over.
-    pub(crate) fn build_menu(view: &Entity<Self>, menu: PopupMenu, cx: &mut App) -> PopupMenu {
+    ///
+    /// The menu is shifted to stay inside the window on every edge; in
+    /// a window shorter than the menu it is as tall as the window allows
+    /// and scrolls, so that every entry can be reached.
+    pub(crate) fn build_menu(
+        view: &Entity<Self>,
+        menu: PopupMenu,
+        window: &Window,
+        cx: &mut App,
+    ) -> PopupMenu {
         let state = view.read(cx).state.clone();
         let failed = state.read(cx).active_failure().is_some();
-        let menu = view.read(cx).column_menu(menu, cx);
+        let height = (window.viewport_size().height - WINDOW_INSET).max(px(0.));
+        let menu = view.read(cx).column_menu(menu.scrollable(true).max_h(height), cx);
         match failed {
             true => menu.separator().menu("Put back the saved value", Box::new(DismissFailure)),
             false => menu,

@@ -117,7 +117,7 @@ fn rows_are_placeholders_until_the_source_answers(cx: &mut TestAppContext) {
     assert_eq!(source.waiting(), 1);
     pump(&source, &view, cx);
     assert_eq!(with(&view, cx, |state, _| state.row_total()), Count::Exact(100_000));
-    assert_eq!(rows_text(&view, cx), "100000 rows");
+    assert_eq!(rows_text(&view, cx), "100,000 rows");
     assert_eq!(text(&view, cx, 0, 0), "row 000000");
     assert_eq!(
         view.update(cx, |view, cx| view.drawn_text(0, 0, cx)).as_deref(),
@@ -171,7 +171,7 @@ fn the_source_sorts_filters_and_searches(cx: &mut TestAppContext) {
     let team = Condition::Equals(Value::text("apps"));
     with(&view, cx, |state, cx| state.set_column_filter(&ColumnId::new("team"), Some(team), cx));
     pump(&source, &view, cx);
-    assert_eq!(rows_text(&view, cx), "1667 rows");
+    assert_eq!(rows_text(&view, cx), "1,667 rows");
     assert_eq!(text(&view, cx, 0, 1), "apps");
     with(&view, cx, |state, cx| state.set_search("ROW 00012", cx));
     pump(&source, &view, cx);

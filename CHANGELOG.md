@@ -20,9 +20,12 @@
 - A value given to `receive` becomes what the store holds for its cell: it clears a failure there, and answers to batches sent before it no longer mark the cell or change what dismissal puts back.
 - `CellMarks::settle` leaves no failure on a cell a later ticket also set, and the value dismissal puts back is the one the source holds, in any order of answers. A failure dismissed while earlier batches over the cell are unanswered leaves the cell pending, and `settle` returns the edits that give it the value of one of them saved later.
 - Column widths set or restored are at most 500 rems.
+- `GridState::take_changes` drops the pending and failed marks of the cells it hands over: the host saves them without a ticket, so answers to batches sent before them no longer mark or change those cells.
 
 ### Fixed
 
+- The menu a secondary click opens stays inside the window: in a window shorter than the menu it is as tall as the window allows and scrolls, so every entry can be reached.
+- Row counts in the status bar are grouped by thousands: "14,225 of 100,000 rows".
 - Inserts are refused with `SourceError::Limit("row IDs")` once row IDs run out, instead of panicking or using an ID twice; restoring `RowId(u64::MAX)` is refused (#34, #35).
 - A page range whose start is past its end is empty, and a page after a row with a very large limit runs to the end; both panicked.
 - A date-time offset longer than two digits, with minutes past 59 or beyond 18:00 is a parse error; a long one panicked (#36).

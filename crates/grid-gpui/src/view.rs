@@ -320,7 +320,7 @@ impl Render for GridView {
                     .h(bar)
                     .child(Scrollbar::horizontal(&self.scroll).viewport_from_layout()),
             )
-            .context_menu(move |menu, _, cx| GridView::build_menu(&view, menu, cx));
+            .context_menu(move |menu, window, cx| GridView::build_menu(&view, menu, window, cx));
         // The bars sit beside the cells, not inside them, so that keys
         // typed in them are not also the grid's.
         let bars = div()
