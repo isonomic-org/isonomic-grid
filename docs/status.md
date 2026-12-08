@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-08: review and QA of 1.0.0
+
+A review and QA pass over `main`, with stress and end-to-end tests added as test code. `QA_FINDINGS.md` logs 21 findings (none critical, 5 high, 5 medium, 11 low), with one file per severity under `docs/qa/`. Wrong answers and panics have a test marked `#[ignore]` with the finding's ID, so CI stays green and each runs with `-- --ignored`. No test reads the clock: the three costs (QA-004, QA-005, QA-017) are measured by the new `costs` example (`cargo run --release -p grid-query --example costs`).
+
+- **High.** A page request whose range is reversed, or whose limit is near `usize::MAX`, panics `MemorySource::fetch`. Restoring `RowId(u64::MAX)` panics, and in a release build makes the next insert reuse that ID (#34, #35). A checklist of 10,000 values over 200,000 rows filters in 2.8 s, since a set filter tests every row once per value. A date-time with a long offset panics the parser (#36).
+- **Medium.** Many open groups flatten in time that grows with their square; two columns may share an ID; resizing one row of a uniform axis makes per-row state; a closed not-a-number group cannot be opened again; a query on an unknown column empties the grid without a refusal.
+- **Tests.** `crates/grid-query/tests` `stress.rs` (every type sorted both ways on the radix path, deep and wide filters, wide tables, many groups, every pipeline stage at 200,000 and, ignored as heavy, two million rows), `robustness.rs` (hostile pages, IDs, queries and edits) and `qa_semantics.rs`; `crates/grid-interact/tests/sequences.rs` (seeded histories of edits, refused batches, undo and redo checked against every state they went through); `crates/grid-formats/tests/stress_io.rs` (large and hostile import, paste, parsing and export); `crates/grid-layout/tests/stress_layout.rs` (a trillion rows); `crates/grid-gpui/tests/app_flow.rs` (the grid driven end to end, and in rapid sequences on 100,000 rows).
+- Passing as well: the histories confirm that undo and refused batches put rows back in place (#51 is fixed on `main`).
+- Pipeline: no code changed. The `costs` example in release: a 10,000-value checklist over 200,000 rows 2.8 s, 40,000 open groups 1.9 s, a text "less than" 34 ms against 0.29 ms for "equal to".
+
 ## 2026-12-08: ready to integrate (1.0.0)
 
 The crates are 1.0.0, the version apps integrate against. `INTEGRATION.md` says how to put a grid in an app, drive it and save what the user changed.
