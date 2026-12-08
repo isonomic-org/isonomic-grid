@@ -29,6 +29,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** the axis becomes `Axis::Variable` with a size and a sum per row: about 120 MB for ten million rows (the table's row limit), and a pass over all of them, for one resize.
 - **Where:** `crates/grid-layout/src/axis.rs:168`, `set_size`.
 - **Test:** `crates/grid-layout/tests/stress_layout.rs`, `resizing_one_row_of_a_huge_axis_keeps_memory_flat`.
+- **Fixed:** `Axis::Uniform` keeps resized items as a sorted list of exceptions (`Resized`); offsets and hit tests are a binary search over them. The axis becomes variable only once more than half its items are resized. `crates/grid-layout/tests/resized.rs` checks every answer against a variable axis of the same sizes.
 
 ### QA-013: a closed not-a-number group cannot be opened again
 

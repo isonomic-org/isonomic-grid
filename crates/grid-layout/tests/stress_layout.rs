@@ -127,7 +127,6 @@ fn many_resizes_keep_offsets_equal_to_the_sum_of_sizes() {
 }
 
 #[test]
-#[ignore = "QA-012: resizing one row turns a uniform axis into per-row state"]
 fn resizing_one_row_of_a_huge_axis_keeps_memory_flat() {
     let mut axis = Axis::uniform(10_000_000, 24.0);
     axis.set_size(5, 48.0);
