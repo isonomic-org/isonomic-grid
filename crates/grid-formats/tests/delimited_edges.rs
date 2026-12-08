@@ -172,8 +172,8 @@ fn paste_clips_to_the_target_columns_and_grows_rows() {
         [
             Edit::SetCell { row: rows[0], column: all[1].id.clone(), value: Value::text("x") },
             Edit::SetCell { row: rows[0], column: all[2].id.clone(), value: Value::Bool(true) },
-            Edit::InsertRow { values: vec![Value::Null, Value::text("y"), Value::Null] },
-            Edit::InsertRow { values: vec![Value::Null, Value::text("z"), Value::Bool(false)] },
+            Edit::insert(vec![Value::Null, Value::text("y"), Value::Null]),
+            Edit::insert(vec![Value::Null, Value::text("z"), Value::Bool(false)]),
         ]
     );
     source.apply(&edits).unwrap();
@@ -188,8 +188,8 @@ fn paste_clips_to_the_target_columns_and_grows_rows() {
     assert_eq!(
         edits,
         [
-            Edit::InsertRow { values: vec![Value::Int(5), Value::Null, Value::Null] },
-            Edit::InsertRow { values: vec![Value::Null; 3] },
+            Edit::insert(vec![Value::Int(5), Value::Null, Value::Null]),
+            Edit::insert(vec![Value::Null; 3]),
         ]
     );
 }

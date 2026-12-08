@@ -10,6 +10,7 @@ mod column;
 mod condition;
 pub mod limits;
 mod query;
+mod rows;
 mod source;
 mod table;
 mod text;

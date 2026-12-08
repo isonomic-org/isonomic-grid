@@ -86,7 +86,7 @@ pub fn paste_edits(
                         values[at] = parse_value(field, spec)?;
                     }
                 }
-                edits.push(Edit::InsertRow { values });
+                edits.push(Edit::insert(values));
             }
         }
     }

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use crate::rows::Slot;
 use crate::{TextColumn, Value};
 
 /// A column's stable name within its table.
@@ -264,6 +265,64 @@ impl Column {
             Self::Other(values) => {
                 values.remove(row);
             }
+        }
+    }
+}
+
+/// The cells of `data` and `valid` in a new order, with added rows'
+/// cells made by `new`.
+fn pick<T: Copy>(
+    data: &[T],
+    valid: &[bool],
+    order: &[Slot],
+    fresh: &[&Value],
+    new: impl Fn(&Value) -> T,
+) -> (Vec<T>, Vec<bool>) {
+    let mut out = (Vec::with_capacity(order.len()), Vec::with_capacity(order.len()));
+    for slot in order {
+        match *slot {
+            Slot::Old(row) => {
+                out.0.push(data[row]);
+                out.1.push(valid[row]);
+            }
+            Slot::New(at) => {
+                out.0.push(new(fresh[at]));
+                out.1.push(!fresh[at].is_null());
+            }
+        }
+    }
+    out
+}
+
+impl Column {
+    /// The column with its rows in a new order: old rows by position,
+    /// added rows from `fresh`, whose values the caller has checked.
+    pub(crate) fn gather(self, order: &[Slot], fresh: &[&Value]) -> Self {
+        match self {
+            Self::Bool(data, valid) => {
+                let (data, valid) =
+                    pick(&data, &valid, order, fresh, |v| matches!(v, Value::Bool(true)));
+                Self::Bool(data, valid)
+            }
+            Self::Int(data, valid) => {
+                let (data, valid) = pick(&data, &valid, order, fresh, Self::slot);
+                Self::Int(data, valid)
+            }
+            Self::Float(data, valid) => {
+                let (data, valid) =
+                    pick(&data, &valid, order, fresh, |v| v.as_f64().unwrap_or(0.0));
+                Self::Float(data, valid)
+            }
+            Self::Text(text) => Self::Text(text.gather(order, fresh)),
+            Self::Other(values) => Self::Other(
+                order
+                    .iter()
+                    .map(|slot| match *slot {
+                        Slot::Old(row) => values[row].clone(),
+                        Slot::New(at) => fresh[at].clone(),
+                    })
+                    .collect(),
+            ),
         }
     }
 }

@@ -37,7 +37,7 @@ fn set(row: RowId, n: i64) -> Edit {
 }
 
 fn insert(name: &str) -> Edit {
-    Edit::InsertRow { values: vec![Value::text(name)] }
+    Edit::insert(vec![Value::text(name)])
 }
 
 #[test]
@@ -68,8 +68,8 @@ fn a_refused_batch_takes_back_every_kind_of_edit() {
             Edit::SetCell { row: ids[2], column: col("n"), value: Value::text("x") },
             SourceError::WrongType(col("n")),
         ),
-        (Edit::InsertRow { values: vec![Value::Null; 3] }, SourceError::UnknownColumn),
-        (Edit::RestoreRow { row: ids[2], values: vec![] }, SourceError::Conflict),
+        (Edit::insert(vec![Value::Null; 3]), SourceError::UnknownColumn),
+        (Edit::RestoreRow { row: ids[2], values: vec![], before: None }, SourceError::Conflict),
     ];
     for (bad, error) in endings {
         let batch = [
@@ -78,7 +78,7 @@ fn a_refused_batch_takes_back_every_kind_of_edit() {
             Edit::DeleteRow { row: ids[1] },
             insert("d"),
             Edit::SetCell { row: ids[2], column: col("name"), value: Value::text("zz") },
-            Edit::RestoreRow { row: ids[1], values: vec![Value::text("other")] },
+            Edit::RestoreRow { row: ids[1], values: vec![Value::text("other")], before: None },
             Edit::DeleteRow { row: ids[0] },
             bad,
         ];
@@ -114,7 +114,9 @@ fn a_refused_batch_never_hands_its_row_ids_out_again() {
         panic!()
     };
     assert!(later > next);
-    source.apply(&[Edit::RestoreRow { row: next, values: vec![Value::text("g")] }]).unwrap();
+    source
+        .apply(&[Edit::RestoreRow { row: next, values: vec![Value::text("g")], before: None }])
+        .unwrap();
     assert_eq!(source.table().get(source.table().row_of(next).unwrap(), 0), Value::text("g"));
     assert_eq!(source.table().get(source.table().row_of(later).unwrap(), 0), Value::text("h"));
 }
@@ -145,7 +147,7 @@ fn restoring_a_row_checks_it_like_an_insert() {
     let mut source = MemorySource::new(table(limits));
     let ids: Vec<RowId> = source.table().row_ids().to_vec();
     let before = by_id(&source);
-    let restore = |row, values: Vec<Value>| Edit::RestoreRow { row, values };
+    let restore = |row, values: Vec<Value>| Edit::RestoreRow { row, values, before: None };
     assert_eq!(source.apply(&[restore(RowId(50), vec![])]), Err(SourceError::Limit("rows")));
     source.apply(&[Edit::DeleteRow { row: ids[1] }]).unwrap();
     assert_eq!(

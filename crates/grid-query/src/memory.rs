@@ -40,36 +40,52 @@ impl MemorySource {
         Ok(result)
     }
 
-    fn apply_one(&mut self, edit: &Edit) -> Result<Change, SourceError> {
-        match edit {
-            Edit::SetCell { row, column, value } => {
-                let index = self.table.column_index(column).ok_or(SourceError::UnknownColumn)?;
-                let old = self.table.set(*row, index, value)?;
-                Ok(Change::Cell { row: *row, column: column.clone(), old, new: value.clone() })
-            }
-            Edit::InsertRow { values } => Ok(Change::Inserted { row: self.table.push(values)? }),
-            Edit::DeleteRow { row } => {
-                Ok(Change::Deleted { row: *row, values: self.table.remove(*row)? })
-            }
-            Edit::RestoreRow { row, values } => {
-                self.table.restore(*row, values)?;
-                Ok(Change::Inserted { row: *row })
+    /// Applies edits in order. Runs of row edits go to the table as
+    /// one batch. On an error, the changes made before it.
+    fn run(&mut self, edits: &[Edit]) -> Result<Vec<Change>, (SourceError, Vec<Change>)> {
+        let mut changes = Vec::with_capacity(edits.len());
+        let mut at = 0;
+        while at < edits.len() {
+            let edit = &edits[at];
+            let done = match edit {
+                Edit::SetCell { row, column, value } => {
+                    at += 1;
+                    self.table
+                        .column_index(column)
+                        .ok_or(SourceError::UnknownColumn)
+                        .and_then(|index| self.table.set(*row, index, value))
+                        .map(|old| {
+                            vec![Change::Cell {
+                                row: *row,
+                                column: column.clone(),
+                                old,
+                                new: value.clone(),
+                            }]
+                        })
+                }
+                Edit::InsertRow { values, before: None } => {
+                    at += 1;
+                    self.table.push(values).map(|row| vec![Change::Inserted { row }])
+                }
+                _ => {
+                    let end = edits[at..]
+                        .iter()
+                        .position(|edit| {
+                            !edit.is_structural()
+                                || matches!(edit, Edit::InsertRow { before: None, .. })
+                        })
+                        .map_or(edits.len(), |run| at + run);
+                    let run = &edits[at..end];
+                    at = end;
+                    self.table.restructure(run)
+                }
+            };
+            match done {
+                Ok(done) => changes.extend(done),
+                Err(error) => return Err((error, changes)),
             }
         }
-    }
-
-    fn revert(&mut self, change: &Change) {
-        let undo = match change {
-            Change::Cell { row, column, old, .. } => {
-                Edit::SetCell { row: *row, column: column.clone(), value: old.clone() }
-            }
-            Change::Inserted { row } => Edit::DeleteRow { row: *row },
-            Change::Deleted { row, values } => {
-                Edit::RestoreRow { row: *row, values: values.clone() }
-            }
-            Change::Reset => return,
-        };
-        let _ = self.apply_one(&undo);
+        Ok(changes)
     }
 }
 
@@ -160,20 +176,18 @@ impl DataSource for MemorySource {
     }
 
     fn apply(&mut self, edits: &[Edit]) -> Result<Vec<Change>, SourceError> {
-        let mut changes = Vec::with_capacity(edits.len());
-        for edit in edits {
-            match self.apply_one(edit) {
-                Ok(change) => changes.push(change),
-                Err(error) => {
-                    for change in changes.iter().rev() {
-                        self.revert(change);
-                    }
-                    return Err(error);
-                }
+        match self.run(edits) {
+            Ok(changes) => {
+                self.pending.extend(changes.iter().cloned());
+                Ok(changes)
+            }
+            Err((error, done)) => {
+                // Taking back what this batch did cannot fail: every
+                // inverse puts back a state the table was just in.
+                let _ = self.run(&Change::undo_all(&done));
+                Err(error)
             }
         }
-        self.pending.extend(changes.iter().cloned());
-        Ok(changes)
     }
 
     fn changes(&mut self) -> Vec<Change> {
