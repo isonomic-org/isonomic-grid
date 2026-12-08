@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 
+use crate::table::{check_restored, take_id};
 use crate::{Change, Column, Edit, RowId, SourceError, Table, Value};
 
 const NONE: usize = usize::MAX;
@@ -149,16 +150,16 @@ impl Batch<'_> {
             Edit::SetCell { .. } => return Err(SourceError::Unsupported("a cell edit here")),
             Edit::InsertRow { values, before } => {
                 let values = self.checked(values)?;
-                let id = RowId(self.next_id);
-                self.next_id += 1;
+                let id = take_id(&mut self.next_id)?;
                 self.add(id, values, *before)
             }
             Edit::RestoreRow { row, values, before } => {
+                check_restored(*row)?;
                 if self.find(*row).is_some() {
                     return Err(SourceError::Conflict);
                 }
                 let values = self.checked(values)?;
-                self.next_id = self.next_id.max(row.0.saturating_add(1));
+                self.next_id = self.next_id.max(row.0 + 1);
                 self.add(*row, values, *before)
             }
             Edit::DeleteRow { row } => {
