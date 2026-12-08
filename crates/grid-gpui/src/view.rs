@@ -437,7 +437,7 @@ impl Render for GridView {
             .children(self.search_bar(cx))
             .children(self.find_bar(cx));
         let body = self
-            .filter_actions(div(), cx)
+            .row_actions(self.filter_actions(div(), cx), cx)
             .relative()
             .flex_1()
             .min_h_0()

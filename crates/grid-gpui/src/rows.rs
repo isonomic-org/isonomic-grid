@@ -1,0 +1,304 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Adding, deleting and moving rows, and filling cells from the ones
+//! selected. Each is one step of undo.
+
+use std::collections::HashSet;
+
+use grid_core::{Edit, RowId, Value};
+use grid_interact::{Cell, CellRange, continue_series};
+use grid_query::ViewRow;
+use ui::Context;
+
+use crate::edit::MOST_CELLS;
+use crate::state::{GridEvent, GridState};
+
+/// The most rows one delete or one move may take.
+pub const MOST_ROWS: usize = 100_000;
+
+impl GridState {
+    /// The data rows the selection touches, in view order, by ID.
+    pub fn selected_rows(&mut self) -> Vec<RowId> {
+        let result = self.result();
+        let mut seen = HashSet::new();
+        let mut rows = Vec::new();
+        let mut spans: Vec<(usize, usize)> =
+            self.selection.ranges.iter().map(CellRange::rows).collect();
+        if spans.is_empty() {
+            spans.push((self.selection.active.row, self.selection.active.row));
+        }
+        spans.sort_unstable();
+        for (top, bottom) in spans {
+            let end = bottom.min(result.rows.len().saturating_sub(1));
+            for row in result.rows.get(top..=end).into_iter().flatten() {
+                if let ViewRow::Data { id, .. } = row
+                    && seen.insert(*id)
+                {
+                    rows.push(*id);
+                }
+            }
+        }
+        rows
+    }
+
+    /// The row after one in the table's own order.
+    fn next_in_table(&self, id: RowId) -> Option<RowId> {
+        let at = self.table().row_of(id)?;
+        self.table().row_id(at + 1)
+    }
+
+    /// Adds an empty row above or below the active row, in the table's
+    /// order, and makes it active. A sorted view shows it where the
+    /// sort puts it. In an empty view the row goes at the end.
+    pub fn insert_row(&mut self, below: bool, cx: &mut Context<Self>) -> Option<RowId> {
+        let active = self.selection.active;
+        let before = match self.row_id(active.row) {
+            Some(id) if below => self.next_in_table(id),
+            Some(id) => Some(id),
+            None => None,
+        };
+        let edit = Edit::InsertRow { values: Vec::new(), before };
+        let id = match self.log.apply(&mut self.source, &[edit]) {
+            Ok(changes) => changes.iter().find_map(|change| match change {
+                grid_core::Change::Inserted { row } => Some(*row),
+                _ => None,
+            }),
+            Err(error) => {
+                cx.emit(GridEvent::Refused(error.to_string()));
+                return None;
+            }
+        };
+        self.changed(cx);
+        if let Some(id) = id {
+            self.go_to_row(id, cx);
+        }
+        id
+    }
+
+    /// Makes a row's cell in the active column active, if the row is
+    /// shown.
+    fn go_to_row(&mut self, id: RowId, cx: &mut Context<Self>) {
+        let result = self.result();
+        let found = result
+            .rows
+            .iter()
+            .position(|row| matches!(row, ViewRow::Data { id: shown, .. } if *shown == id));
+        if let Some(row) = found {
+            let column = self.selection.active.column;
+            self.click(Cell { row, column }, false, false, cx);
+        }
+    }
+
+    /// Deletes every data row the selection touches, as one step.
+    /// Says how many went.
+    pub fn delete_rows(&mut self, cx: &mut Context<Self>) -> usize {
+        let rows = self.selected_rows();
+        if rows.len() > MOST_ROWS {
+            let count = rows.len();
+            cx.emit(GridEvent::Refused(format!("{count} rows is too many to delete at once")));
+            return 0;
+        }
+        if rows.iter().any(|row| self.row_locked(*row)) {
+            cx.emit(GridEvent::Refused("a row with read-only cells cannot be deleted".into()));
+            return 0;
+        }
+        let edits: Vec<Edit> = rows.iter().map(|row| Edit::DeleteRow { row: *row }).collect();
+        match self.apply(&edits, cx) {
+            Ok(()) => {
+                for row in &rows {
+                    self.marks.forget(*row);
+                }
+                rows.len()
+            }
+            Err(reason) => {
+                cx.emit(GridEvent::Refused(reason));
+                0
+            }
+        }
+    }
+
+    fn row_locked(&self, row: RowId) -> bool {
+        self.locked.iter().any(|(locked, _)| *locked == row)
+    }
+
+    /// Whether rows can be moved: only in the table's own order, so
+    /// not while the view is sorted or grouped.
+    pub fn can_move_rows(&self) -> bool {
+        self.query.sort.is_empty() && self.query.group_by.is_empty()
+    }
+
+    /// Moves the selected rows, in their order, to just above the view
+    /// row `to`, or to the end when `to` is past the last row. The
+    /// selection moves with them.
+    pub fn move_rows(&mut self, to: usize, cx: &mut Context<Self>) {
+        if !self.can_move_rows() {
+            let why = "rows can be moved only while the view is not sorted or grouped";
+            return cx.emit(GridEvent::Refused(why.to_owned()));
+        }
+        let rows = self.selected_rows();
+        if rows.len() > MOST_ROWS {
+            let count = rows.len();
+            return cx.emit(GridEvent::Refused(format!("{count} rows is too many to move")));
+        }
+        let moving: HashSet<RowId> = rows.iter().copied().collect();
+        // The first row from `to` on that is not itself moving.
+        let result = self.result();
+        let before = result.rows.iter().skip(to).find_map(|row| match row {
+            ViewRow::Data { id, .. } if !moving.contains(id) => Some(*id),
+            _ => None,
+        });
+        // Past the last row shown is the end of the table.
+        let edits: Vec<Edit> = rows.iter().map(|row| Edit::MoveRow { row: *row, before }).collect();
+        if let Err(reason) = self.apply(&edits, cx) {
+            cx.emit(GridEvent::Refused(reason));
+        }
+    }
+
+    /// Fills from the last selected range to a cell outside it, as
+    /// dragging the fill handle does: down or up when the cell is above
+    /// or below the range, else left or right. Each column, or each
+    /// row, continues its own series (see [`continue_series`]). The
+    /// selection grows to cover the cells filled. Says whether it
+    /// filled.
+    pub fn fill_to(&mut self, to: Cell, cx: &mut Context<Self>) -> bool {
+        let Some(range) = self.selection.ranges.last().copied() else { return false };
+        let ((top, bottom), (left, right)) = (range.rows(), range.columns());
+        let last_row = self.row_count().saturating_sub(1);
+        let last_column = self.column_count().saturating_sub(1);
+        let to = Cell { row: to.row.min(last_row), column: to.column.min(last_column) };
+        let down = to.row > bottom;
+        let vertical = down || to.row < top;
+        let (rows, columns) = if vertical {
+            ((top.min(to.row), bottom.max(to.row)), (left, right))
+        } else if to.column > right || to.column < left {
+            ((top, bottom), (left.min(to.column), right.max(to.column)))
+        } else {
+            return false;
+        };
+        let cells = (rows.1 - rows.0 + 1).saturating_mul(columns.1 - columns.0 + 1);
+        if cells > MOST_CELLS {
+            cx.emit(GridEvent::Refused(format!("{cells} cells is too many to fill")));
+            return false;
+        }
+        // Lines of cells along the fill, each from its seed outward.
+        let mut lines: Vec<Vec<Cell>> = Vec::new();
+        if vertical {
+            for column in columns.0..=columns.1 {
+                let mut line: Vec<Cell> =
+                    (rows.0..=rows.1).map(|row| Cell { row, column }).collect();
+                if !down {
+                    line.reverse();
+                }
+                lines.push(line);
+            }
+        } else {
+            let right_ward = to.column > right;
+            for row in rows.0..=rows.1 {
+                let mut line: Vec<Cell> =
+                    (columns.0..=columns.1).map(|column| Cell { row, column }).collect();
+                if !right_ward {
+                    line.reverse();
+                }
+                lines.push(line);
+            }
+        }
+        let seed_len = if vertical { bottom - top + 1 } else { right - left + 1 };
+        let mut edits = Vec::new();
+        for line in lines {
+            let (seed, rest) = line.split_at(seed_len.min(line.len()));
+            // Group rows are stepped over, in the seed and in the fill.
+            let seed: Vec<Value> =
+                seed.iter().filter_map(|cell| self.cell_value(cell.row, cell.column)).collect();
+            let targets: Vec<Cell> =
+                rest.iter().copied().filter(|cell| self.row_id(cell.row).is_some()).collect();
+            let values = continue_series(&seed, targets.len());
+            for (cell, value) in targets.iter().zip(values) {
+                let (Some(id), Some(spec)) = (self.row_id(cell.row), self.spec(cell.column)) else {
+                    continue;
+                };
+                let locked = self.locked.contains(&(id, spec.id.clone()));
+                if spec.editable && !locked && spec.ty.accepts(&value) {
+                    edits.push(Edit::SetCell { row: id, column: spec.id.clone(), value });
+                }
+            }
+        }
+        match self.apply(&edits, cx) {
+            Ok(()) => {
+                let anchor = Cell { row: rows.0, column: columns.0 };
+                let head = Cell { row: rows.1, column: columns.1 };
+                self.selection.click(anchor, false, false);
+                self.selection.click(head, true, false);
+                self.hold_selection();
+                cx.emit(GridEvent::SelectionChanged);
+                cx.notify();
+                true
+            }
+            Err(reason) => {
+                cx.emit(GridEvent::Refused(reason));
+                false
+            }
+        }
+    }
+
+    /// Fills the selection from its top row, or, when one row is
+    /// selected, from the row above it. The seed is copied.
+    pub fn fill_down(&mut self, cx: &mut Context<Self>) {
+        self.fill_along(true, cx);
+    }
+
+    /// Fills the selection from its first column, or, when one column
+    /// is selected, from the column before it.
+    pub fn fill_right(&mut self, cx: &mut Context<Self>) {
+        self.fill_along(false, cx);
+    }
+
+    fn fill_along(&mut self, down: bool, cx: &mut Context<Self>) {
+        let Some(range) = self.selection.ranges.last().copied() else { return };
+        let ((top, bottom), (left, right)) = (range.rows(), range.columns());
+        let (anchor, head, to) = if down {
+            let from = if top == bottom { top.checked_sub(1) } else { Some(top) };
+            let Some(from) = from else { return };
+            (
+                Cell { row: from, column: left },
+                Cell { row: from, column: right },
+                Cell { row: bottom, column: left },
+            )
+        } else {
+            let from = if left == right { left.checked_sub(1) } else { Some(left) };
+            let Some(from) = from else { return };
+            (
+                Cell { row: top, column: from },
+                Cell { row: bottom, column: from },
+                Cell { row: top, column: right },
+            )
+        };
+        let selection = self.selection.clone();
+        self.selection.click(anchor, false, false);
+        self.selection.click(head, true, false);
+        if !self.fill_to(to, cx) {
+            self.selection = selection;
+            self.hold_selection();
+        }
+    }
+
+    /// Moves the selected rows up or down past one row, with the
+    /// keyboard.
+    pub fn move_rows_by(&mut self, down: bool, cx: &mut Context<Self>) {
+        let spans: Vec<(usize, usize)> =
+            self.selection.ranges.iter().map(CellRange::rows).collect();
+        let top = spans.iter().map(|span| span.0).min().unwrap_or(self.selection.active.row);
+        let bottom = spans.iter().map(|span| span.1).max().unwrap_or(self.selection.active.row);
+        let to = if down {
+            bottom.saturating_add(2)
+        } else if let Some(above) = top.checked_sub(1) {
+            above
+        } else {
+            return;
+        };
+        if down && bottom + 1 >= self.row_count() {
+            return;
+        }
+        self.move_rows(to, cx);
+    }
+}

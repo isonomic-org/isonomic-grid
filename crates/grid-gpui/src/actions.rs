@@ -68,6 +68,13 @@ ui::actions!(
         ClearColumnFilter,
         ClearFilters,
         BuildFilter,
+        InsertRowAbove,
+        InsertRowBelow,
+        DeleteRows,
+        MoveRowsUp,
+        MoveRowsDown,
+        FillDown,
+        FillRight,
     ]
 );
 
@@ -136,6 +143,13 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("f3", FindNext, context),
         KeyBinding::new("shift-f3", FindPrevious, context),
         KeyBinding::new("alt-down", FilterColumn, context),
+        KeyBinding::new(secondary!("enter"), InsertRowBelow, context),
+        KeyBinding::new(secondary!("shift-enter"), InsertRowAbove, context),
+        KeyBinding::new(secondary!("backspace"), DeleteRows, context),
+        KeyBinding::new(secondary!("alt-up"), MoveRowsUp, context),
+        KeyBinding::new(secondary!("alt-down"), MoveRowsDown, context),
+        KeyBinding::new(secondary!("d"), FillDown, context),
+        KeyBinding::new(secondary!("r"), FillRight, context),
     ]);
     let find = Some(FIND_CONTEXT);
     cx.bind_keys([
