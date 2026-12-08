@@ -239,8 +239,9 @@ impl Clip {
 
 /// A copied value, as a value of the column it is pasted into. A value
 /// of the same type is kept as it is; choices are matched by label,
-/// ignoring case and accents; integers become floats and decimals
-/// exactly. Anything else is read from its plain text form, as a paste
+/// ignoring case and accents; integers become decimals exactly and
+/// floats as `as f64` rounds them (exact up to 2^53, as a text paste
+/// would read them). Anything else is read from its plain text form, as a paste
 /// of text would be, and fails the same way.
 pub fn clip_value(value: &Value, from: &ClipColumn, to: &ColumnSpec) -> Result<Value, ParseError> {
     let refuse = || ParseError { expected: to.ty, text: format_value(value, &from.spec()) };
