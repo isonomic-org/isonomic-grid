@@ -1,103 +1,54 @@
 # QA findings
 
-Bugs and issues found by QA, newest first within each section. Each entry has
-an id, a title, a severity (critical, high, medium, low), the area, the
-platform it was seen on, exact repro steps, what was expected and what
-happened, the file and line, and a video or frame where there is one.
+A review and QA pass over `main` as of 8 December 2026 (1.0.0): stress tests at large row and column counts, long seeded sequences of edits and undo, deep and wide filters, large and hostile imports and pastes, layout at a trillion rows, and the grid driven end to end as an app would drive it.
+
+Every QA- finding but QA-004, QA-005, QA-006, QA-017, QA-020 and QA-021 has a test that shows it, marked `#[ignore]` with the finding's ID so CI stays green; run one with `cargo test -p <crate> --test <file> -- --ignored`. QA-004, QA-005 and QA-017 are costs, not wrong answers: tests do not read the clock, so they are measured with `cargo run --release -p grid-query --example costs`. Where an open issue already tracks the same defect, it is named. The UI- findings come from the frames of the end-to-end run and have a video instead of a test.
 
 ## Summary
 
-| Severity | Open |
-| --- | --- |
-| critical | 0 |
-| high | 0 |
-| medium | 1 |
-| low | 3 |
+| Severity | Count |
+|---|---|
+| Critical | 0 |
+| High | 5 |
+| Medium | 6 |
+| Low | 14 |
+| **Total** | **25** |
 
-## End-to-end runs
+| ID | Severity | Area | Title |
+|---|---|---|---|
+| QA-001 | High | Source contract | A page range whose start is past its end panics |
+| QA-002 | High | Source contract | A page after a row with a limit near `usize::MAX` panics |
+| QA-003 | High | Row IDs | Restoring the largest row ID panics, or in release duplicates IDs (#34, #35) |
+| QA-004 | High | Filter performance | A checklist of many values tests every row once per value |
+| QA-008 | High | Parsing | A date-time with a long offset overflows and panics (#36) |
+| QA-005 | Medium | Grouping performance | Each group searches the whole list of open or closed groups |
+| QA-007 | Medium | Schema | Two columns with the same ID are accepted |
+| QA-012 | Medium | Layout memory | Resizing one row turns a uniform axis into per-row state |
+| QA-013 | Medium | Grouping in the view | A closed not-a-number group cannot be opened again |
+| QA-014 | Medium | View state | A query naming an unknown column empties the grid and says nothing |
+| UI-3 | Medium | Context menu | The context menu runs past the bottom of a short window |
+| QA-006 | Low | Schema | Columns past the column limit are dropped without an error |
+| QA-009 | Low | Parsing | Offsets over a day and minutes past 59 are accepted (#36) |
+| QA-010 | Low | Export | Dates outside the years 0 to 9999 do not read back from plain export (#46) |
+| QA-011 | Low | Display | A percent too large to scale is shown as a plain number |
+| QA-015 | Low | Aggregates | Sum and average of choices, dates and booleans give numbers |
+| QA-016 | Low | Filter semantics | Integers are compared with floats in floating point |
+| QA-017 | Low | Filter performance | Text order tests fold every row's text |
+| QA-018 | Low | Filter semantics | A text test on a choice column matches nothing |
+| QA-019 | Low | Selection | Counting a range over every position overflows |
+| QA-020 | Low | Import | Fields past the header and blank lines are dropped silently |
+| QA-021 | Low | Import | Type inference: integers past 64 bits become floats; "nan" and "inf" make a column numeric |
+| UI-1 | Low | Status bar | Row counts in the status bar are not grouped |
+| UI-2 | Low | Search bar | The search bar covers the first row's last cells |
+| UI-4 | Low | Import | Imported amounts lose the decimals they were written with |
 
-Found by the grid's end-to-end run (`cargo run -p grid-gpui --example e2e`,
-`qa/ci/README.md`). Its 21 scenarios cover the demo's own steps, load, scrolling and
-virtualization, sort, search, column filters, find, grouping, selection,
-range drags, keyboard navigation, editing, undo, the clipboard, rows and
-fills, column resize, reorder, pinning, hiding, the context menu and the
-selection held by row. On Linux arm64 with the real renderer every scenario
-passes: the findings below come from the frames the run marks for a look by
-eye. The run's window is 980 by 560 points, the size of the screenshot
-example.
+## Findings
 
-### UI-4: imported amounts lose the decimals they were written with
+One file per severity, so that no file outgrows the size limit:
 
-- **Severity:** low
-- **Area:** formats, import
-- **Platform:** Linux arm64; every platform, as import is headless
-- **Repro:**
-  1. `cargo run -p grid-gpui --example e2e -- --videos demo`, or
-     `cargo run -p grid-gpui --example demo -- --window`.
-  2. Read the amount column.
-- **Expected:** amounts written `1250.50`, `2400.00` and `320.00` read the
-  way they were written, or at least alike, with two places.
-- **Actual:** `1250.5`, `2400`, `320`, `89.9` beside `610.25`: the column is
-  inferred as a float with no format, so each value shows its shortest form.
-  Inference tries integer, float, yes-or-no and dates, never decimal, which
-  would keep the places.
-- **File:** `crates/grid-formats/src/import.rs:10` (`infer_type`).
-- **Video:** [`docs/images/qa/demo-amounts-lose-places.mp4`](docs/images/qa/demo-amounts-lose-places.mp4)
-  (the amount column throughout).
+- [High](docs/qa/high.md): QA-001 to QA-004 and QA-008.
+- [Medium](docs/qa/medium.md): QA-005, QA-007, QA-012, QA-013 and QA-014.
+- [Low](docs/qa/low.md): QA-006, QA-009 to QA-011 and QA-015 to QA-021.
+- [The end-to-end run](docs/qa/e2e.md): UI-1 to UI-4, seen in the frames of `cargo run -p grid-gpui --example e2e` (`qa/ci/README.md`), with videos.
 
-### UI-3: the context menu runs past the bottom of a short window
-
-- **Severity:** medium
-- **Area:** view, context menu
-- **Platform:** Linux arm64 (offscreen renderer); not yet seen on macOS or Windows
-- **Repro:**
-  1. `cargo run -p grid-gpui --example e2e -- --videos menu`, or open the
-     playground in a window 560 points high, or the demo
-     (`cargo run -p grid-gpui --example demo -- --window`, 420 points high).
-  2. Secondary click the Orders title, or any cell.
-- **Expected:** every entry of the menu can be reached: the menu fits the
-  window, scrolls, or opens upward.
-- **Actual:** the menu is taller than the window. It is moved up to the
-  window's top, and its last entries, "Insert row below", "Delete rows" and
-  "Fill down", lie below the window's bottom edge and cannot be pressed
-  ("Insert row above" is cut through). The same happens from a cell.
-- **File:** `crates/grid-gpui/src/menu.rs:58` (`build_menu`: 21 entries in
-  one list, with no limit on its height).
-- **Video:** [`docs/images/qa/menu-past-the-window.mp4`](docs/images/qa/menu-past-the-window.mp4)
-  (two frames a second; the title's menu from 0:00.5, the cell's from 0:03).
-
-### UI-2: the search bar covers the first row's last cells
-
-- **Severity:** low
-- **Area:** view, search bar
-- **Platform:** Linux arm64 (offscreen renderer)
-- **Repro:**
-  1. `cargo run -p grid-gpui --example e2e -- --videos search`, or in the
-     playground press Command-F (Control-F off macOS) and type `zurich`.
-- **Expected:** the rows found can all be read while the bar is open: the
-  bar sits outside the cells, or the cells start below it.
-- **Actual:** the bar floats over the top right of the cells: the first
-  row's Since and Active cells, and part of the Since and Active titles, are
-  hidden under it until the bar closes.
-- **File:** `crates/grid-gpui/src/view.rs:430` (the bars are placed
-  absolutely just under the header, over the cells).
-- **Video:** [`docs/images/qa/search-bar-over-the-first-row.mp4`](docs/images/qa/search-bar-over-the-first-row.mp4)
-  (two frames a second; the bar is open from 0:00.5 to 0:02).
-
-### UI-1: row counts in the status bar are not grouped
-
-- **Severity:** low
-- **Area:** view, status bar
-- **Platform:** Linux arm64 (offscreen renderer); every platform, as the text
-  is built the same way
-- **Repro:**
-  1. `cargo run -p grid-gpui --example e2e -- load search`, or open the
-     playground.
-  2. Read the status bar; then search for `zurich`.
-- **Expected:** counts this large read at a glance: "100,000 rows",
-  "14,225 of 100,000 rows".
-- **Actual:** "100000 rows" and "14225 of 100000 rows".
-- **File:** `crates/grid-gpui/src/status_bar.rs:52` and `:84` (the counts
-  are printed as plain integers).
-- **Video:** [`docs/images/qa/search-bar-over-the-first-row.mp4`](docs/images/qa/search-bar-over-the-first-row.mp4)
-  (bottom left, throughout).
+What was checked and found sound is in [docs/qa/passes.md](docs/qa/passes.md).
