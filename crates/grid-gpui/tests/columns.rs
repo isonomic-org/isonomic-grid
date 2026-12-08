@@ -8,7 +8,7 @@ extern crate ui as gpui;
 
 mod common;
 
-use common::{active, click, keys, open, settle, text};
+use common::{active, click, keys, next_frames, open, settle, text};
 use grid_core::{ColumnId, Direction};
 use grid_gpui::{
     ClearSort, FitColumn, GridView, HideColumn, PinThroughColumn, ShowAllColumns, SortAscending,
@@ -18,8 +18,8 @@ use grid_interact::Cell;
 use ui::test::{TestQueryExt as _, TestWindowExt as _};
 use ui::{
     Action, Bounds, Entity, Focusable as _, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Role, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point,
-    px, size,
+    MouseUpEvent, Pixels, Point, Role, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
+    point, px, size,
 };
 
 fn shown(view: &Entity<GridView>, cx: &mut VisualTestContext) -> Vec<String> {
@@ -287,13 +287,14 @@ fn the_menu_acts_on_the_column_under_the_pointer(cx: &mut TestAppContext) {
     assert_eq!(active(&view, cx), Cell { row: 3, column: 1 });
 }
 
-/// The bounds of the open menu and of its last entry.
-fn menu_bounds(cx: &mut VisualTestContext) -> (Bounds<Pixels>, Bounds<Pixels>) {
+/// The bounds of the open menu, its first entry and its last.
+fn menu_bounds(cx: &mut VisualTestContext) -> [Bounds<Pixels>; 3] {
     cx.update(|window, _| {
         let menu = window.try_find("popup-menu").expect("the menu is open");
         // Entries come in order from the top.
         let items = window.find_all_by_role(Role::MenuItem);
-        (menu.bounds(), items.last().expect("the menu has entries").bounds())
+        let first = items.first().expect("the menu has entries").bounds();
+        [menu.bounds(), first, items.last().expect("the menu has entries").bounds()]
     })
 }
 
@@ -302,6 +303,20 @@ fn inside(inner: Bounds<Pixels>, outer: Bounds<Pixels>) -> bool {
         && inner.left() >= outer.left()
         && inner.bottom() <= outer.bottom()
         && inner.right() <= outer.right()
+}
+
+/// Opens the menu with a secondary click, and delivers the frames it
+/// asks for as it opens.
+fn open_menu(cx: &mut VisualTestContext, position: Point<Pixels>) {
+    cx.simulate_event(MouseDownEvent {
+        position,
+        button: MouseButton::Right,
+        click_count: 1,
+        ..Default::default()
+    });
+    cx.simulate_event(MouseUpEvent { position, button: MouseButton::Right, ..Default::default() });
+    settle(cx);
+    next_frames(cx);
 }
 
 #[ui::test]
@@ -319,21 +334,10 @@ fn the_menu_stays_inside_a_short_window(cx: &mut TestAppContext) {
     });
     let corner = corner.expect("a cell of the last column is on screen");
     for position in [title, corner.center()] {
-        cx.simulate_event(MouseDownEvent {
-            position,
-            button: MouseButton::Right,
-            click_count: 1,
-            ..Default::default()
-        });
-        cx.simulate_event(MouseUpEvent {
-            position,
-            button: MouseButton::Right,
-            ..Default::default()
-        });
-        settle(cx);
-        settle(cx);
-        let (menu, _) = menu_bounds(cx);
+        open_menu(cx, position);
+        let [menu, first, _] = menu_bounds(cx);
         assert!(inside(menu, screen), "the menu {menu:?} is inside the window {screen:?}");
+        assert!(inside(first, menu), "the first entry {first:?} shows in {menu:?}");
 
         // The menu scrolls to its last entry, which then lies inside it.
         cx.simulate_event(ScrollEvent {
@@ -342,9 +346,26 @@ fn the_menu_stays_inside_a_short_window(cx: &mut TestAppContext) {
             ..Default::default()
         });
         settle(cx);
-        let (menu, last) = menu_bounds(cx);
+        let [menu, _, last] = menu_bounds(cx);
         assert!(inside(last, menu), "the last entry {last:?} can be reached in {menu:?}");
         keys(cx, "escape");
         settle(cx);
     }
+}
+
+#[ui::test]
+fn the_menu_opens_at_its_first_entry_on_a_sorted_column(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 30);
+    let state = view.read_with(cx, |view, _| view.state().clone());
+    state.update(cx, |state, cx| state.sort(2, Some(Direction::Descending), cx));
+    cx.simulate_resize(size(px(480.), px(240.)));
+    settle(cx);
+    let title = view.read_with(cx, |view, _| view.header_point(2)).unwrap();
+    open_menu(cx, title);
+    let [menu, first, _] = menu_bounds(cx);
+    // "Sort ascending", above the checked "Sort descending", is in view.
+    assert!(inside(first, menu), "the first entry {first:?} shows in {menu:?}");
+    let top = cx
+        .update(|window, _| window.find_all_by_role(Role::MenuItem)[0].label().map(str::to_owned));
+    assert_eq!(top.as_deref(), Some("Sort ascending"));
 }

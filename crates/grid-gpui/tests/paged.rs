@@ -199,6 +199,23 @@ fn an_unknown_count_grows_until_the_end_is_found(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn a_large_lower_bound_is_grouped(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx, 5_000);
+    source.hide_count(true);
+    pump(&source, &view, cx);
+    // Scrolling down a little at a time grows the count a block at a time.
+    let (mut total, mut y) = (with(&view, cx, |state, _| state.row_total()), 0.0);
+    while matches!(total, Count::AtLeast(n) if n < 1_000) {
+        y += 1_000.0;
+        with(&view, cx, |state, cx| state.scroll_to(0.0, y, cx));
+        pump(&source, &view, cx);
+        total = with(&view, cx, |state, _| state.row_total());
+    }
+    let Count::AtLeast(n) = total else { panic!("the end was found early: {total:?}") };
+    assert_eq!(rows_text(&view, cx), format!("{},{:03}+ rows", n / 1_000, n % 1_000));
+}
+
+#[ui::test]
 fn an_edit_is_pending_until_the_source_takes_it_and_undo_goes_the_same_way(
     cx: &mut TestAppContext,
 ) {

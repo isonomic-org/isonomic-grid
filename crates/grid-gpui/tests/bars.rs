@@ -98,6 +98,9 @@ fn the_status_bar_groups_large_counts(cx: &mut TestAppContext) {
     // One row in three is on the infra team.
     with(&view, cx, |state, cx| state.set_search("infra", cx));
     assert_eq!(status(&view, cx).rows, "4,115 of 12,345 rows");
+    // The selection's count too: every cell of the rows found.
+    with(&view, cx, |state, cx| state.select_all(cx));
+    assert_eq!(figures(&view, cx)[0], "Count 12,345");
 }
 
 #[ui::test]
