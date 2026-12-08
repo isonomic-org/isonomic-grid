@@ -9,6 +9,7 @@ use crate::{display_value, format_value, write_delimited};
 /// How a view is written out as delimited text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExportOptions {
+    /// The field separator: `,` for a file, a tab for the clipboard.
     pub delimiter: char,
     /// Whether the first line holds the column titles.
     pub headers: bool,
@@ -27,6 +28,7 @@ impl ExportOptions {
 /// Exported text, and how much of the view it holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Export {
+    /// The delimited text.
     pub text: String,
     /// Data rows written, the header line not counted.
     pub rows: usize,
