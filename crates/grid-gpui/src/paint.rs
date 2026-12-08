@@ -10,10 +10,11 @@
 //! overlap, so their text goes into one layer, glyph by glyph.
 
 use ui::{
-    Bounds, ContentMask, Font, Hsla, Pixels, Point, ShapedLine, TextRun, Window, fill, point, px,
-    size,
+    BorderStyle, Bounds, ContentMask, Font, Hsla, Pixels, Point, ShapedLine, TextRun, Window, fill,
+    outline, point, px, size,
 };
 
+use crate::checkbox::check_box;
 use crate::element::{CARET, Colors, HAIRLINE, Painted};
 use crate::lines::{Line, LineCache};
 
@@ -70,6 +71,10 @@ pub(crate) fn paint_band(
             }
             _ => {}
         }
+        if cell.check.is_some() {
+            let square = check_box(cell.bounds, brush.padding, brush.line_height);
+            window.paint_quad(outline(square, brush.colors.muted, BorderStyle::Solid));
+        }
     }
     // Where the text of a cell being edited was put, and its line.
     let mut edited = None;
@@ -86,6 +91,9 @@ pub(crate) fn paint_band(
                 edited = Some((origin, line.clone()));
             } else if cell.right {
                 origin.x += inner - line.width;
+            } else if cell.check.is_some() {
+                // The mark sits in the middle of its box.
+                origin.x += ((brush.line_height - line.width) / 2.).max(px(0.));
             }
             let color = if cell.header { brush.colors.muted } else { brush.colors.foreground };
             if line.width > inner || cell.editing.is_some() {

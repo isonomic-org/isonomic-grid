@@ -11,12 +11,12 @@ use grid_interact::{Cell, Mark};
 use grid_layout::{Axis, Band, GridLayout, Viewport};
 use ui::{
     App, Bounds, ContentMask, CursorStyle, DispatchPhase, Element, ElementId, Entity,
-    GlobalElementId, Hitbox, HitboxBehavior, Hsla, InspectorElementId, IntoElement, LayoutId,
+    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId,
     MouseMoveEvent, MouseUpEvent, Pixels, Point, Style, Window, fill, point, px, quad, relative,
     size,
 };
 
-use crate::lines::{CellKey, Face, Line, LineCache};
+use crate::lines::{Face, LineCache};
 use crate::paint::{Brush, paint_band};
 use crate::state::GridState;
 
@@ -50,70 +50,7 @@ pub struct Frame {
 
 pub type SharedFrame = Rc<RefCell<Frame>>;
 
-#[derive(Clone, Copy)]
-pub struct Colors {
-    pub background: Hsla,
-    pub foreground: Hsla,
-    pub muted: Hsla,
-    pub border: Hsla,
-    pub selection: Hsla,
-    pub caret: Hsla,
-    pub error: Hsla,
-    /// Under the pointer, and held by it, on a header or group row.
-    pub hover: Hsla,
-    pub pressed: Hsla,
-    /// Behind a cell changed elsewhere a moment ago.
-    pub flash: Hsla,
-    /// Behind a cell whose edit the source has not answered.
-    pub pending: Hsla,
-}
-
-/// What the pointer rests on or holds, which those cells answer with
-/// a tint: a header column, whether it is held, and a group row.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Tint {
-    pub header: Option<usize>,
-    pub pressed: bool,
-    pub group: Option<usize>,
-}
-
-pub struct Painted {
-    pub(crate) bounds: Bounds<Pixels>,
-    /// Empty when `line` already holds the cell's shaped text.
-    pub(crate) text: String,
-    pub(crate) line: Option<Line>,
-    /// The row and column a data cell shows, to keep its line by.
-    pub(crate) key: Option<CellKey>,
-    pub(crate) right: bool,
-    /// Cells that share a number do not overlap and are painted
-    /// together; a higher number is painted over a lower one.
-    pub(crate) band: u8,
-    /// A column title: drawn in the muted color.
-    pub(crate) header: bool,
-    /// In a pinned row or column, or the header: drawn over whatever
-    /// scrolls beneath it, on its own background.
-    pub(crate) opaque: bool,
-    /// What the cell's outline may be drawn within, so that an active
-    /// cell scrolled partly under a pinned band is cut off by it.
-    pub(crate) within: Bounds<Pixels>,
-    pub(crate) selected: bool,
-    /// 1 under the pointer, 2 held by it.
-    pub(crate) tint: u8,
-    /// The cell the keyboard acts on.
-    pub(crate) active: bool,
-    /// 1 flashing, 2 pending, 3 failed: see [`grid_interact::Mark`].
-    /// 4 is a row not loaded yet.
-    pub(crate) mark: u8,
-    /// Being edited: where the caret is, what is being composed, and
-    /// whether the last commit was refused.
-    pub(crate) editing: Option<EditPaint>,
-}
-
-pub(crate) struct EditPaint {
-    pub(crate) caret: usize,
-    pub(crate) marked: Option<std::ops::Range<usize>>,
-    pub(crate) refused: bool,
-}
+pub(crate) use crate::painted::{Colors, EditPaint, Painted, Tint};
 
 pub struct GridElement {
     pub view: Entity<crate::view::GridView>,
@@ -247,6 +184,8 @@ impl Element for GridElement {
             let selection = state.selection().clone();
             let numeric: Vec<bool> =
                 columns.iter().map(|(column, ..)| state.is_numeric(*column)).collect();
+            let checks: Vec<bool> =
+                columns.iter().map(|(column, ..)| state.is_check(*column)).collect();
             let groups: Vec<bool> = rows.iter().map(|(row, ..)| state.is_group(*row)).collect();
             let ids: Vec<_> = rows.iter().map(|(row, ..)| state.row_id(*row)).collect();
             lines.use_data(state.data_version());
@@ -267,14 +206,19 @@ impl Element for GridElement {
                         let width = if *group { right_edge - x } else { *width };
                         let cell = Cell { row: *row, column: *column };
                         let editing = editing.as_ref().filter(|editing| editing.cell == cell);
+                        let check = (checks[position] && !*group && editing.is_none())
+                            .then(|| state.is_checked(*row, *column));
                         // A cell drawn a moment ago still has its line;
                         // its text is not even read again.
                         let key = match (editing, id, state.columns.get(*column)) {
-                            (None, Some(id), Some(schema)) => Some((*id, *schema)),
+                            (None, Some(id), Some(schema)) if check.is_none() => {
+                                Some((*id, *schema))
+                            }
                             _ => None,
                         };
                         let line = key.and_then(|key| lines.cell(key));
                         let mut text = match (editing, &line) {
+                            _ if check.is_some() => crate::checkbox::mark(check),
                             (Some(editing), _) => editing.text().to_owned(),
                             (None, Some(_)) => String::new(),
                             (None, None) => state.cell_text(*row, *column),
@@ -297,6 +241,7 @@ impl Element for GridElement {
                         };
                         cells.push(Painted {
                             mark,
+                            check,
                             editing: editing.map(|editing| EditPaint {
                                 caret: editing.line.caret(),
                                 marked: editing.line.marked(),
@@ -362,6 +307,7 @@ impl Element for GridElement {
                         },
                         active: false,
                         mark: 0,
+                        check: None,
                         editing: None,
                     });
                 }
