@@ -15,6 +15,14 @@ use ui::Context;
 
 use crate::state::{GridEvent, GridState};
 
+/// Which match a find moves to.
+enum Step {
+    Next,
+    Previous,
+    /// The first at or after the active cell.
+    Here,
+}
+
 /// What the status bar shows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StatusLine {
@@ -193,11 +201,47 @@ impl GridState {
         backward: bool,
         cx: &mut Context<Self>,
     ) -> Option<(Cell, usize, usize)> {
+        self.find_move(text, if backward { Step::Previous } else { Step::Next }, cx)
+    }
+
+    /// Like [`GridState::find_step`] forward, but a match in the
+    /// active cell itself counts: where a find begins.
+    pub fn find_first(
+        &mut self,
+        text: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<(Cell, usize, usize)> {
+        self.find_move(text, Step::Here, cx)
+    }
+
+    /// How many cells of the shown rows and columns hold `text`, and
+    /// whether there were more than one find collects.
+    pub fn find_count(&mut self, text: &str) -> (usize, bool) {
+        let result = self.result();
+        match find(self.table(), &result.rows, &self.shown_ids(), text) {
+            Ok(found) => (found.matches.len(), found.truncated),
+            Err(_) => (0, false),
+        }
+    }
+
+    fn find_move(
+        &mut self,
+        text: &str,
+        step: Step,
+        cx: &mut Context<Self>,
+    ) -> Option<(Cell, usize, usize)> {
         let result = self.result();
         let found = find(self.table(), &result.rows, &self.shown_ids(), text).ok()?;
-        let from = self.selection.active;
-        let from = Some((from.row, from.column));
-        let hit = if backward { found.previous(from) } else { found.next(from) }?.clone();
+        let at = (self.selection.active.row, self.selection.active.column);
+        let hit = match step {
+            Step::Next => found.next(Some(at)),
+            Step::Previous => found.previous(Some(at)),
+            Step::Here => {
+                let here = found.matches.partition_point(|m| (m.row, m.column_at) < at);
+                found.matches.get(here).or_else(|| found.matches.first())
+            }
+        }?
+        .clone();
         let cell = Cell { row: hit.row, column: hit.column_at };
         self.selection = Selection::at(cell);
         self.hold_selection();

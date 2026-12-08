@@ -36,6 +36,8 @@ pub struct Frame {
     pub layout: Option<GridLayout>,
     pub viewport: Option<Viewport>,
     pub origin: Point<Pixels>,
+    /// Where the grid was drawn in the window, header included.
+    pub bounds: Bounds<Pixels>,
     /// Cells painted, header included.
     pub painted: usize,
     /// Rows in the scrolling band.
@@ -351,6 +353,7 @@ impl Element for GridElement {
         frame.rules = rules;
         frame.page = page;
         frame.origin = bounds.origin;
+        frame.bounds = bounds;
         frame.layout = Some(layout);
         frame.viewport = Some(viewport);
         (cells, window.insert_hitbox(bounds, HitboxBehavior::Normal))

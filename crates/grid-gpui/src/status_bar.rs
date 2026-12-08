@@ -1,0 +1,183 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The status bar under the cells: how many rows show of how many,
+//! which columns are filtered, and the count, sum, average, minimum
+//! and maximum of the selected cells.
+
+use std::rc::Rc;
+
+use grid_core::{ColumnSpec, ColumnType, Format, Value};
+use grid_formats::{display_value, format_value};
+use grid_interact::Selection;
+use grid_query::ViewResult;
+use ui::component::ActiveTheme as _;
+use ui::component::Sizable as _;
+use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::status_bar::StatusBar;
+use ui::{ClickEvent, Context, IntoElement, ParentElement as _, Styled as _, div};
+
+use crate::filters::StatusLine;
+use crate::state::GridState;
+use crate::view::GridView;
+
+/// The status bar's text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatusText {
+    /// "30 rows", or "10 of 30 rows" while a filter or search narrows
+    /// them.
+    pub rows: String,
+    /// "Filtered by Team, N" while a filter tests columns.
+    pub filter: Option<String>,
+    /// Figures over the selected cells while more than one is
+    /// selected: the count of values, then, with numbers among them,
+    /// their sum, average, minimum and maximum.
+    pub figures: Vec<(&'static str, String)>,
+}
+
+/// What the status bar was last worked out from, so that a frame that
+/// changes none of it does not count the selection again.
+pub(crate) struct StatusMemo {
+    result: Rc<ViewResult>,
+    version: u64,
+    selection: Selection,
+    columns: Vec<usize>,
+    text: StatusText,
+}
+
+fn rows(count: usize) -> String {
+    match count {
+        0 => "No rows".to_owned(),
+        1 => "1 row".to_owned(),
+        count => format!("{count} rows"),
+    }
+}
+
+/// A figure in the format of the one column the numbers came from,
+/// else plainly, with a float rounded to six places.
+fn figure(value: &Value, column: Option<&ColumnSpec>) -> String {
+    if let Some(spec) = column.filter(|spec| spec.format != Format::Plain) {
+        return display_value(value, spec);
+    }
+    let ty = match value {
+        Value::Int(_) => ColumnType::Int,
+        Value::Decimal(_) => ColumnType::Decimal,
+        Value::Float(_) => {
+            let rounded = ColumnSpec::new("", "", ColumnType::Float)
+                .format(Format::Number { decimals: 6, grouped: false });
+            let text = display_value(value, &rounded);
+            return match text.contains('.') {
+                true => text.trim_end_matches('0').trim_end_matches('.').to_owned(),
+                false => text,
+            };
+        }
+        _ => ColumnType::Text,
+    };
+    format_value(value, &ColumnSpec::new("", "", ty))
+}
+
+impl GridState {
+    /// The status bar's text.
+    pub fn status_text(&mut self) -> StatusText {
+        let StatusLine { rows: status, selection } = self.status();
+        let rows = match status.filtered {
+            true => format!("{} of {}", status.matched, rows(status.total)),
+            false => rows(status.total),
+        };
+        let specs = self.table().specs();
+        let titles: Vec<&str> = status
+            .filtered_columns
+            .iter()
+            .filter_map(|id| {
+                specs.iter().find(|spec| spec.id == *id).map(|spec| spec.title.as_str())
+            })
+            .collect();
+        let filter = (!titles.is_empty()).then(|| format!("Filtered by {}", titles.join(", ")));
+        let mut figures = Vec::new();
+        if selection.cells > 1 {
+            figures.push(("Count", selection.values.to_string()));
+        }
+        if selection.cells > 1 && selection.numbers > 0 {
+            // One column's numbers are shown in its format.
+            let ranges = &self.selection.ranges;
+            let one = ranges.iter().all(|range| {
+                range.columns() == (self.selection.active.column, self.selection.active.column)
+            });
+            let column = one.then(|| self.spec(self.selection.active.column)).flatten();
+            for (name, value) in [
+                ("Sum", &selection.sum),
+                ("Average", &selection.average),
+                ("Min", &selection.min),
+                ("Max", &selection.max),
+            ] {
+                figures.push((name, figure(value, column)));
+            }
+        }
+        StatusText { rows, filter, figures }
+    }
+}
+
+impl GridView {
+    /// The status bar's text, worked out again only when the rows, the
+    /// data or the selection changed.
+    pub fn status_text(&mut self, cx: &mut Context<Self>) -> StatusText {
+        let memo = self.status.take();
+        let (text, memo) = self.state.update(cx, |state, _| {
+            let result = state.result();
+            let version = state.table().version();
+            let same = memo.as_ref().is_some_and(|memo| {
+                Rc::ptr_eq(&memo.result, &result)
+                    && memo.version == version
+                    && memo.selection == state.selection
+                    && memo.columns == state.columns
+            });
+            if let (true, Some(memo)) = (same, memo) {
+                return (memo.text.clone(), memo);
+            }
+            let text = state.status_text();
+            let memo = StatusMemo {
+                result,
+                version,
+                selection: state.selection.clone(),
+                columns: state.columns.clone(),
+                text: text.clone(),
+            };
+            (text, memo)
+        });
+        self.status = Some(memo);
+        text
+    }
+
+    /// The bar under the cells.
+    pub(crate) fn status_bar(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let text = self.status_text(cx);
+        let theme = cx.theme();
+        let mut left = div().flex().items_center().gap_3().child(text.rows);
+        if let Some(filter) = text.filter {
+            left = left.child(filter).child(
+                Button::new("status-clear-filters")
+                    .ghost()
+                    .xsmall()
+                    .label("Clear filters")
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.state.update(cx, |state, cx| state.clear_filters(cx));
+                    })),
+            );
+        }
+        let right = div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .children(text.figures.into_iter().map(|(name, value)| format!("{name}: {value}")));
+        StatusBar::new()
+            .left(left)
+            .right(right)
+            .px_3()
+            .py_1()
+            .text_sm()
+            .text_color(theme.muted_foreground)
+            .border_t_1()
+            .border_color(theme.border)
+            .bg(theme.background)
+    }
+}

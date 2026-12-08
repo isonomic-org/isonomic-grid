@@ -18,6 +18,7 @@ mod columns;
 mod edit;
 mod element;
 mod filters;
+mod find_bar;
 mod held;
 mod input;
 mod lines;
@@ -27,12 +28,14 @@ mod pointer;
 mod scroll;
 mod search;
 mod state;
+mod status_bar;
 mod view;
 
 pub use actions::*;
 pub use edit::Editing;
 pub use filters::StatusLine;
 pub use state::{GridEvent, GridState};
+pub use status_bar::StatusText;
 pub use view::GridView;
 
 /// Registers the grid's key bindings. Call once at start-up.
