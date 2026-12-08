@@ -29,6 +29,8 @@ struct Failure {
     message: String,
     /// The value to put back when the mark is dismissed.
     old: Value,
+    /// The ticket that was refused.
+    ticket: u64,
 }
 
 type Key = (RowId, ColumnId);
@@ -49,6 +51,8 @@ pub struct CellMarks {
     sent: HashMap<Ticket, Vec<(Key, Value)>>,
     /// How many unanswered tickets cover each cell.
     pending: HashMap<Key, usize>,
+    /// The newest ticket that set each pending cell.
+    latest: HashMap<Key, u64>,
     failed: HashMap<Key, Failure>,
     next: u64,
 }
@@ -69,6 +73,7 @@ impl CellMarks {
             rows: HashMap::new(),
             sent: HashMap::new(),
             pending: HashMap::new(),
+            latest: HashMap::new(),
             failed: HashMap::new(),
             next: 0,
         }
@@ -131,7 +136,8 @@ impl CellMarks {
     /// Remembers that edits were sent: the cells they set are pending
     /// until [`CellMarks::settle`]. `old` gives each cell's value
     /// before the edit, to put back if it is refused. Sending a cell
-    /// again clears its failure.
+    /// again clears its failure; the value to put back stays the one
+    /// the source still holds.
     pub fn send(&mut self, edits: &[Edit], old: impl Fn(RowId, &ColumnId) -> Value) -> Ticket {
         let ticket = Ticket(self.next);
         self.next += 1;
@@ -142,9 +148,13 @@ impl CellMarks {
                 if cells.iter().any(|(sent, _)| *sent == key) {
                     continue;
                 }
-                self.failed.remove(&key);
+                let was = match self.failed.remove(&key) {
+                    Some(failure) => failure.old,
+                    None => old(*row, column),
+                };
                 *self.pending.entry(key.clone()).or_default() += 1;
-                cells.push((key, old(*row, column)));
+                self.latest.insert(key.clone(), ticket.0);
+                cells.push((key, was));
             }
         }
         self.sent.insert(ticket, cells);
@@ -152,20 +162,48 @@ impl CellMarks {
     }
 
     /// The source answered. On a refusal every cell the ticket set is
-    /// marked failed with the message. An unknown ticket is ignored.
+    /// marked failed with the message, unless a later ticket set the
+    /// cell too: then the store holds that ticket's value if it was
+    /// saved, and if it is unanswered or was refused, it puts back
+    /// this ticket's old value instead of its own. An unknown ticket
+    /// is ignored.
     pub fn settle(&mut self, ticket: Ticket, outcome: Result<(), String>) {
         let Some(cells) = self.sent.remove(&ticket) else { return };
         for (key, old) in cells {
+            let later = self.latest.get(&key).is_some_and(|newest| *newest > ticket.0);
             if let Some(count) = self.pending.get_mut(&key) {
                 *count -= 1;
                 if *count == 0 {
                     self.pending.remove(&key);
+                    self.latest.remove(&key);
                 }
             }
-            if let Err(message) = &outcome {
-                self.failed.insert(key, Failure { message: message.clone(), old });
+            let Err(message) = &outcome else { continue };
+            if !later {
+                let failure = Failure { message: message.clone(), old, ticket: ticket.0 };
+                self.failed.insert(key, failure);
+            } else if let Some(next) = self.next_sent(ticket, &key) {
+                *next = old;
+            } else if let Some(failure) = self.failed.get_mut(&key)
+                && failure.ticket > ticket.0
+            {
+                failure.old = old;
             }
         }
+    }
+
+    /// The old value the first unanswered ticket after `after` holds
+    /// for a cell.
+    fn next_sent(&mut self, after: Ticket, key: &Key) -> Option<&mut Value> {
+        self.sent
+            .iter_mut()
+            .filter(|(ticket, _)| ticket.0 > after.0)
+            .filter_map(|(ticket, cells)| {
+                let (_, old) = cells.iter_mut().find(|(sent, _)| sent == key)?;
+                Some((ticket.0, old))
+            })
+            .min_by_key(|(ticket, _)| *ticket)
+            .map(|(_, old)| old)
     }
 
     /// Dismisses a failure and returns the edit that puts the cell's
