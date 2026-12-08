@@ -280,3 +280,41 @@ fn flat_cases_of_the_shared_semantics_hold_through_a_paged_source() {
     });
     assert!(failures.is_empty(), "{failures:#?}");
 }
+
+#[test]
+fn pinned_rows_are_fetched_and_kept_wherever_the_view_is() {
+    let config = PagedConfig { max_rows: 400, ..config(100) };
+    let (source, mut paged) = open(50_000, config);
+    paged.set_pins(2, 3);
+    show(&source, &mut paged, 0..30);
+    for top in [20_000, 30_000, 40_000] {
+        show(&source, &mut paged, top..top + 30);
+        assert!([0, 1, 49_997, 49_998, 49_999].iter().all(|row| paged.row(*row).is_some()));
+        assert_eq!(n(&paged, top), Some(top as i64));
+    }
+    // Unpinned, they go like any rows left behind.
+    paged.set_pins(0, 0);
+    for top in [5_000, 6_000, 7_000, 8_000, 9_000] {
+        show(&source, &mut paged, top..top + 30);
+    }
+    assert!(paged.row(0).is_none() && paged.row(49_999).is_none());
+}
+
+#[test]
+fn rows_whose_fetch_failed_still_count_as_loading() {
+    let (source, mut paged) = open(1_000, PagedConfig { retry_ms: 500, ..config(100) });
+    show(&source, &mut paged, 0..30);
+    assert!(!paged.is_loading());
+    source.fail_fetches(Some("offline"));
+    show(&source, &mut paged, 500..530);
+    // Nothing is in flight, and the rows are still owed: a host that
+    // polls while the grid is loading comes back and the fetch is
+    // tried again.
+    assert!(source.waiting() == 0 && paged.is_loading());
+    source.fail_fetches(None);
+    source.advance(500);
+    paged.poll(source.now());
+    settle(&source, &mut paged);
+    assert_eq!(n(&paged, 500), Some(500));
+    assert!(!paged.is_loading());
+}

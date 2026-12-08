@@ -94,9 +94,11 @@ impl PagedRows {
         Ok((id, shown))
     }
 
-    /// Whether a batch not yet answered set this cell.
-    fn is_pending(&self, row: RowId, column: usize) -> bool {
-        self.sent.values().flat_map(|sent| &sent.cells).any(|p| p.row == row && p.column == column)
+    /// The first batch not yet answered that set this cell, if one
+    /// did.
+    fn pending(&mut self, row: RowId, column: usize) -> Option<&mut Patch> {
+        let mut cells = self.sent.values_mut().flat_map(|sent| &mut sent.cells);
+        cells.find(|patch| patch.row == row && patch.column == column)
     }
 
     /// Whether a changed cell can move its row or drop it from view.
@@ -122,10 +124,16 @@ impl PagedRows {
                 continue;
             };
             let index = self.source.schema().iter().position(|spec| spec.id == *column);
-            if let Some(index) = index
-                && !self.is_pending(*row, index)
-            {
-                self.set_loaded(*row, index, new);
+            let Some(index) = index else { continue };
+            match self.pending(*row, index) {
+                // The edit waiting stays on screen. If it is refused
+                // this is the value to go back to; either way the
+                // rows are fetched again when no edit waits.
+                Some(patch) => {
+                    patch.old = new.clone();
+                    self.unsure = true;
+                }
+                None => self.set_loaded(*row, index, new),
             }
         }
         moved || (self.reorders() && !changes.is_empty())
@@ -165,6 +173,9 @@ impl PagedRows {
                     }
                 }
             }
+        }
+        if self.unsure && self.sent.is_empty() {
+            self.reload();
         }
         Settled { id, shown, outcome }
     }

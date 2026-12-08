@@ -320,6 +320,53 @@ fn a_source_that_fails_is_reported_once_and_tried_again(cx: &mut TestAppContext)
     assert_eq!(text(&view, cx, 0, 0), "row 000000");
 }
 
+#[ui::test]
+fn the_selection_finds_its_row_again_when_a_sort_brings_it_back(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx, 150);
+    pump(&source, &view, cx);
+    click(&view, cx, 3, 0, Modifiers::default());
+    let id = with(&view, cx, |state, _| state.row_id(3));
+    // N runs against the rows' own order, so sorting by it turns
+    // them around.
+    with(&view, cx, |state, cx| state.sort_by(2, cx));
+    assert_eq!(common::active(&view, cx).row, 3, "kept in place while nothing is loaded");
+    pump(&source, &view, cx);
+    let row = common::active(&view, cx).row;
+    assert_eq!((row, with(&view, cx, |state, _| state.row_id(row))), (146, id));
+}
+
+#[ui::test]
+fn undo_never_reaches_past_a_row_change(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx, 300);
+    pump(&source, &view, cx);
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "5", cx)).unwrap();
+    pump(&source, &view, cx);
+    assert!(with(&view, cx, |state, _| state.can_undo()));
+    with(&view, cx, |state, cx| {
+        state.click(Cell { row: 4, column: 0 }, false, false, cx);
+        state.delete_rows(cx)
+    });
+    pump(&source, &view, cx);
+    // The delete is the source's; undo does not take back the older
+    // edit in its place.
+    assert!(!with(&view, cx, |state, _| state.can_undo()));
+    assert_eq!((text(&view, cx, 0, 2), stored(&source, 0)), ("5".into(), Value::Int(5)));
+}
+
+#[ui::test]
+fn pinned_rows_load_wherever_the_view_is_scrolled(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx, 50_000);
+    pump(&source, &view, cx);
+    with(&view, cx, |state, cx| {
+        state.pin_rows(1, 1, cx);
+        state.scroll_to(0.0, 400_000.0, cx);
+    });
+    pump(&source, &view, cx);
+    assert!(view.read_with(cx, |view, _| view.visible_rows()).start > 1_000);
+    assert_eq!(text(&view, cx, 0, 0), "row 000000");
+    assert_eq!(text(&view, cx, 49_999, 0), "row 049999");
+}
+
 /// A source that cannot sort.
 struct Unsorted(Source);
 

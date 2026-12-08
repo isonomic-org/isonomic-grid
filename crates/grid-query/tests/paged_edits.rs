@@ -307,3 +307,18 @@ fn a_page_shorter_than_asked_is_topped_up_when_the_count_is_exact() {
     assert!((0..20).all(|row| n(&paged, row) == Some(row as i64)));
     assert_eq!(paged.row_count(), 25);
 }
+
+#[test]
+fn a_cell_changed_elsewhere_while_an_edit_waits_ends_as_the_source_has_it() {
+    // The edit is refused: the cell goes to the other party's value,
+    // not to what it held before.
+    let (source, mut paged) = loaded(300);
+    let row = paged.row_id(0).unwrap();
+    source.fail_edits(Some("no"));
+    paged.send(&[set_n(row, 2)]).unwrap();
+    source.with(|source| source.apply(&[set_n(row, 9)]).unwrap());
+    paged.poll(source.now());
+    assert_eq!(n(&paged, 0), Some(2));
+    settle(&source, &mut paged);
+    assert_eq!((n(&paged, 0), stored(&source, 0)), (Some(9), Value::Int(9)));
+}

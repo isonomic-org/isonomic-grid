@@ -188,6 +188,7 @@ impl GridState {
     /// Says which rows the view is drawing, so they are fetched.
     pub(crate) fn show_rows(&mut self, rows: Range<usize>) {
         if let Some(paged) = &mut self.paged {
+            paged.rows.set_pins(self.row_pins.leading, self.row_pins.trailing);
             paged.rows.show(rows, self.now);
         }
     }
@@ -220,7 +221,14 @@ impl GridState {
     pub(crate) fn send_paged(&mut self, edits: &[Edit]) -> Option<Result<(), SourceError>> {
         let paged = self.paged.as_deref_mut()?;
         let mut outbound = Outbound { paged, marks: &mut self.marks };
-        Some(self.log.apply(&mut outbound, edits).map(drop))
+        let sent = self.log.apply(&mut outbound, edits).map(drop);
+        if sent.is_ok() && edits.iter().any(Edit::is_structural) {
+            // Rows come and go when the source says so, which no
+            // step here can take back: undo starts again from here,
+            // and never reaches past a row change to an older edit.
+            self.log = EditLog::new(UNDO_STEPS);
+        }
+        Some(sent)
     }
 
     /// Undoes or redoes a step against the paged source.

@@ -133,8 +133,15 @@ pub struct PagedRows {
     /// The row count that stands until it has.
     carried: usize,
     shown: Range<usize>,
-    /// The blocks last wanted: shown or in the margin.
-    wanted: Range<usize>,
+    /// Rows pinned at the top and at the bottom, drawn wherever the
+    /// view is scrolled to.
+    pins: (usize, usize),
+    /// The blocks last wanted: shown or in the margin, then those of
+    /// the pinned rows.
+    wanted: [Range<usize>; 3],
+    /// A cell with an edit waiting was changed by its answer or by
+    /// someone else, and not shown: fetch again once no edit waits.
+    unsure: bool,
     fetches: HashMap<RequestId, Fetching>,
     /// Blocks whose fetch failed, and when to ask again.
     failed: HashMap<usize, u64>,
@@ -162,7 +169,9 @@ impl PagedRows {
             answered: false,
             carried: 0,
             shown: 0..0,
-            wanted: 0..1,
+            pins: (0, 0),
+            wanted: [0..1, 0..0, 0..0],
+            unsure: false,
             fetches: HashMap::new(),
             failed: HashMap::new(),
             sent: BTreeMap::new(),
@@ -287,7 +296,19 @@ impl PagedRows {
 
     /// Whether a fetch is waiting for its answer.
     pub fn is_loading(&self) -> bool {
-        !self.fetches.is_empty() || !self.answered
+        !self.fetches.is_empty()
+            || !self.answered
+            || self.failed.keys().any(|block| self.is_wanted(*block))
+    }
+
+    fn is_wanted(&self, block: usize) -> bool {
+        self.wanted.iter().any(|blocks| blocks.contains(&block))
+    }
+
+    /// Says how many rows are pinned at the top and at the bottom.
+    /// They are fetched and kept like the rows shown.
+    pub fn set_pins(&mut self, leading: usize, trailing: usize) {
+        self.pins = (leading, trailing);
     }
 
     /// How many batches of edits the source has not answered.
@@ -332,7 +353,7 @@ impl PagedRows {
         let mut order: Vec<usize> = Vec::new();
         if !self.answered || rows == 0 {
             order.push(0);
-            self.wanted = 0..1;
+            self.wanted = [0..1, 0..0, 0..0];
         } else {
             let start = self.shown.start.min(rows - 1);
             let end = self.shown.end.clamp(start + 1, rows);
@@ -342,14 +363,19 @@ impl PagedRows {
             let high = (end.saturating_add(self.config.overscan_rows).min(rows) - 1) / size;
             order.extend(first..=last);
             order.extend(last + 1..=high);
+            // Pinned rows come right after the rows shown.
+            let top = 0..self.pins.0.min(rows).div_ceil(size);
+            let bottom = (rows - self.pins.1.min(rows)) / size..(rows - 1) / size + 1;
+            let bottom = if self.pins.1 == 0 { 0..0 } else { bottom };
+            let pinned: Vec<usize> = top.clone().chain(bottom.clone()).collect();
+            order.splice(last + 1 - first..last + 1 - first, pinned);
             order.extend((low..first).rev());
-            self.wanted = low..high + 1;
+            self.wanted = [low..high + 1, top, bottom];
         }
-        let wanted = self.wanted.clone();
         let stray: Vec<RequestId> = self
             .fetches
             .iter()
-            .filter(|(_, fetch)| !wanted.contains(&fetch.block))
+            .filter(|(_, fetch)| !self.is_wanted(fetch.block))
             .map(|(id, _)| *id)
             .collect();
         for id in stray {
@@ -402,7 +428,8 @@ impl PagedRows {
     pub fn reload(&mut self) {
         self.drop_fetches();
         let wanted = self.wanted.clone();
-        self.cache.stale(|block| wanted.contains(&block));
+        self.cache.stale(|block| wanted.iter().any(|blocks| blocks.contains(&block)));
+        self.unsure = false;
         if self.cache.is_empty() || self.row_count() == 0 {
             self.carried = self.row_count();
             self.answered = false;
@@ -491,6 +518,7 @@ impl PagedRows {
             self.overlay(fetch.block);
         }
         let wanted = self.wanted.clone();
-        self.cache.evict(self.config.max_rows, self.config.max_bytes, |b| wanted.contains(&b));
+        let keep = |block| wanted.iter().any(|blocks| blocks.contains(&block));
+        self.cache.evict(self.config.max_rows, self.config.max_bytes, keep);
     }
 }

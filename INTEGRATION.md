@@ -65,16 +65,17 @@ When the rows are in a database or behind a service, the app implements `grid_co
 
 ```rust
 let state = cx.new(|cx| GridState::paged(Box::new(source), cx));   // or paged_with(source, PagedConfig { … }, cx)
-// When the source has an answer, and while poll_source returns true:
+// When the source has an answer, and again later while poll_source returns true
+// (rows are still owed, or a failed fetch waits to be tried again):
 state.update(cx, |state, cx| state.poll_source(now_ms, cx));
 ```
 
 - **The source.** `schema` and `capabilities` describe it. `start(id, request)` takes a `Fetch` (a `ViewQuery` and a range of rows) or an `Apply` (a batch of edits) and returns at once; the app runs it however it likes. `poll` hands back the answers that are in, each under its `id`. `cancel(id)` says an answer is no longer wanted. `changes` lists what other parties changed, or `Change::Reset`.
-- **Nothing waits.** Each frame the grid asks for the rows on screen and a margin, in blocks, a few requests at a time. Rows not yet loaded draw as placeholders and have no ID (`is_row_loaded`, `is_loading`). Blocks are kept up to `PagedConfig`'s budget of rows and bytes.
+- **Nothing waits.** Each frame the grid asks for the rows on screen, the pinned rows and a margin, in blocks, a few requests at a time. Rows not yet loaded draw as placeholders and have no ID (`is_row_loaded`, `is_loading`). Blocks are kept up to `PagedConfig`'s budget of rows and bytes.
 - **Counts.** A page says `Count::Exact`, `AtLeast` or `Unknown`; `row_total()` gives what is known. Without an exact count the grid grows as pages arrive and takes a page shorter than asked as the end.
 - **The query.** Sort, filter and search work as above and are run by the source, which must follow the semantics under "What holds". A stage its capabilities leave out is refused with `GridEvent::Refused`.
-- **Edits.** A batch is one `Apply`, which the source takes all or nothing and answers with the `Change`s. Cells show the new value at once and are marked pending; a refusal puts them back, clears undo and emits `Refused("not saved: …")`. Undo and redo send the inverse edits the same way. Only loaded rows can be edited. Row inserts and deletes show once the source confirms them and are not steps of undo. `take_changes` stays empty: the source is the store.
-- **Not for paged sources yet.** Grouping and aggregates, find, the filter menus' checklists, `export_text`, `receive` (use the source's `changes`), and pinned rows scrolled far from the rows shown.
+- **Edits.** A batch is one `Apply`, which the source takes all or nothing and answers with the `Change`s. Cells show the new value at once and are marked pending; a refusal puts them back, clears undo and emits `Refused("not saved: …")`. Undo and redo send the inverse edits the same way. Only loaded rows can be edited. Row inserts, deletes and moves show once the source confirms them; they are not steps of undo, and sending one clears undo, so undo never reaches past a row change to an older edit. A cell someone else changed while an edit to it waits ends as the source has it. `take_changes` stays empty: the source is the store.
+- **Not for paged sources yet.** Grouping and aggregates, find, the filter menus' checklists, `export_text`, and `receive` (use the source's `changes`).
 
 `grid_core::Immediate` turns any `DataSource` into a `PagedSource`, and `grid_query::DelayedSource` puts one behind a delay on a clock a test moves, so an app's tests need no timer. `crates/grid-gpui/examples/paged.rs` is a source of ten million rows written out in full.
 
