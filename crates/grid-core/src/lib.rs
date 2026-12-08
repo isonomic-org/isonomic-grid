@@ -15,8 +15,8 @@
 //!   row has a [`RowId`] that is stable and never reused.
 //! - [`ViewQuery`] is everything a view asks of its data: columns,
 //!   [`Filter`], search, [`SortKey`]s, grouping, [`Aggregate`]s and
-//!   [`Expansion`]. It is plain data and serializes, so a saved view is
-//!   a `ViewQuery`.
+//!   [`Expansion`]. It is plain data and serializes; a saved view holds
+//!   one in a [`GridViewState`].
 //! - [`DataSource`] is where rows come from. `grid_query::MemorySource`
 //!   is the in-memory one; a remote service implements the same trait.
 //!   [`Edit`]s go in all or nothing and [`Change`]s come out; a

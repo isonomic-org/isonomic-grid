@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-08: saved views and edits saved later (M5, first part)
+
+The first part of M5 in `docs/spec/plan.md` that apps need: a view the app saves and restores, and edits saved to a store that answers later, with the pending and failed marks M3 drew. Sources that page from elsewhere are next.
+
+- **Saved views** (`docs/spec/view.md` B11). `grid_core::GridViewState` holds the shown columns in order with their widths, the pinned columns, the `ViewQuery`, the column filters and the filter builder's tree, and the active cell by row and column ID. It serializes, and every field has a default, so a view saved by another version reads. `GridState::view_state` takes it and `set_view_state` restores it against the table as it is then, never refusing: a column the table lost is dropped from the layout, sort, grouping and aggregates; a filter that no longer fits its column is dropped on its own; a query that does not run keeps only its filter; with no known column every column shows; widths that are not numbers start over, and pins are cut to the columns there are. It returns what it left out (`grid_core::Skipped`). Resizing and pinning now emit `GridEvent::ColumnsChanged`, so an app saves on that and `Changed`.
+- **Edits saved later** (`docs/spec/data.md` B20). `GridState::send_changes` hands over what `take_changes` would, as an `Outgoing` under a `Ticket`, and marks the cells it set as pending. `settle_changes` takes the store's answer: `Ok` clears the marks; `Err(reason)` marks the cells failed, keeping the typed value, emits `Refused("not saved: reason")`, and puts back at once the rows the batch added, deleted or moved. `dismiss_failure` (and the `DismissFailure` action, "Put back the saved value" in the cell menu) or `dismiss_failures` restores the value the store holds, outside undo and outside what the host is handed. While the active cell has failed, the status bar says "Not saved: reason". Batches are answered on their own in any order (`unsaved` counts them); a newer value given to `receive` replaces a failure.
+- **Smaller.** `ViewQuery` reads with fields missing. `CellMarks` gives its failed cells and how many tickets are unanswered.
+- Tests: `crates/grid-core/tests/view_state.rs` (JSON round trip, missing and unknown fields, malformed text), `crates/grid-gpui/tests/view_state.rs` (a shaped view saved and restored whole, the active cell found by row ID after a sort, lost columns and filters left out and listed, odd widths, pins and repeats, a bare query filter taken as the tree, the events, the editor closed and undo kept), `crates/grid-gpui/tests/saving.rs` (pending until saved, a refusal kept until dismissed, the action, rows put back, a value from elsewhere, batches out of order, undo sent like an edit) and a case in `crates/grid-interact/tests/marks.rs`.
+- Pipeline: no query stage changed, so no new numbers.
+- Code and specification: the specification asked for both; `docs/spec/view.md` and `docs/spec/data.md` now say what is built. Density, the rest of the selection and the scroll anchor are not saved yet.
+- Next: sources that page from elsewhere (M5): `GridState` over a host's `DataSource` with windowed fetches, a block cache and counts that are not exact; then import with given column IDs and formats.
+
 ## 2026-12-08: five panics and a slow checklist fixed
 
 The five high findings of the QA pass (QA-001, QA-002, QA-003, QA-004, QA-008) and QA-009 are fixed, each with a regression test. Their tests in `crates/grid-query/tests/robustness.rs` and `crates/grid-formats/tests/stress_io.rs` are no longer ignored, and `QA_FINDINGS.md` marks them fixed.

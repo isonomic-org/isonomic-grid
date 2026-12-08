@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- `GridViewState` (in `grid-core`), with `GridState::view_state` and `set_view_state`: the shown columns with their widths, the pinned columns, the query, the filters and the active cell, saved and restored; a restore lists what it left out as `Skipped`.
+- `GridState::send_changes` and `settle_changes`, for a store that answers later: the cells sent are pending, and a refusal marks them failed with the reason and puts rows back. `dismiss_failure`, `dismiss_failures`, `failure`, `active_failure` and `unsaved`; the `DismissFailure` action and "Put back the saved value" in the cell menu; "Not saved: reason" in the status bar.
+- `CellMarks::failed_cells` and `unanswered`.
+
+### Changed
+
+- Resizing a column and pinning columns emit `GridEvent::ColumnsChanged`.
+- `ViewQuery` reads with fields missing, each at its default.
+- A value given to `receive` clears a failure on its cell.
+
 ### Fixed
 
 - Inserts are refused with `SourceError::Limit("row IDs")` once row IDs run out, instead of panicking or using an ID twice; restoring `RowId(u64::MAX)` is refused (#34, #35).

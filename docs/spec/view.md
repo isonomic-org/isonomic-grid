@@ -59,6 +59,8 @@ The signatures show the shape, not the final API.
 
 `GridViewState` is serializable: column order, widths, visibility and pinning, the `ViewQuery`, density, and optionally selection and scroll anchor. An app saves several per table as named views. State changes emit events so an app can persist them.
 
+Built: the shown columns in order with their widths (a column not listed is hidden), the pinned columns, the `ViewQuery`, the column filters and the filter builder's tree apart from the query's filter they make, and the active cell by row ID and column ID. Every field has a default, so views saved by another version read. Restoring is against the table as it is then and never refuses: what no longer fits (a lost column, a filter of the wrong type, a row that is gone) is left out and listed. Resizing and pinning emit `ColumnsChanged`, as moving, hiding and showing do. Density, the rest of the selection and the scroll anchor are not saved yet.
+
 ## B15. Accessibility and languages
 
 Accessibility in this framework is attached to elements, and a drawn surface has none. So the grid adds a **semantic shadow** built from the UI library's unstyled table parts, which paint nothing:
