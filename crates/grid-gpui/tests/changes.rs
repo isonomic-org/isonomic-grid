@@ -90,11 +90,9 @@ fn pastes_fills_clears_deletes_and_moves_are_handed_over(cx: &mut TestAppContext
 
     pick(&view, cx, 0, 2);
     assert!(with(&view, cx, |state, cx| state.fill_to(Cell { row: 2, column: 2 }, cx)));
-    let changes = take(&view, cx);
-    assert!(!changes.is_empty(), "a fill hands over its cells");
-    assert!(changes.iter().all(|change| cell(change).is_some()), "{changes:?}");
-    let last = changes.iter().filter_map(cell).last().unwrap();
-    assert_eq!(last.0, Value::Int(1));
+    // A single value repeats down the column.
+    let cells: Vec<_> = take(&view, cx).iter().filter_map(cell).collect();
+    assert_eq!(cells, [(Value::Int(11), Value::Int(10)), (Value::Int(1), Value::Int(10))]);
 
     pick(&view, cx, 1, 2);
     let before = with(&view, cx, |state, _| state.table().get(1, 2));
