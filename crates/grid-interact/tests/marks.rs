@@ -188,3 +188,24 @@ fn rules_check_values_and_say_which_failed() {
     let restore = Edit::RestoreRow { row: RowId(1), values: vec![Value::Int(99)], before: None };
     assert!(validate_edits(&specs, &[restore]).is_ok(), "undo puts back what was there");
 }
+
+#[test]
+fn failed_cells_and_unanswered_tickets_are_counted() {
+    let mut marks = CellMarks::default();
+    let set = |row: u64, column: &str| Edit::SetCell {
+        row: RowId(row),
+        column: col(column),
+        value: Value::Int(1),
+    };
+    let first = marks.send(&[set(1, "a"), set(2, "a")], |_, _| Value::Int(0));
+    let second = marks.send(&[set(3, "b")], |_, _| Value::Int(0));
+    assert_eq!(marks.unanswered(), 2);
+    marks.settle(first, Err("no".into()));
+    marks.settle(second, Ok(()));
+    assert_eq!(marks.unanswered(), 0);
+    let mut failed = marks.failed_cells();
+    failed.sort();
+    assert_eq!(failed, [(RowId(1), col("a")), (RowId(2), col("a"))]);
+    marks.forget(RowId(1));
+    assert_eq!(marks.failed_cells(), [(RowId(2), col("a"))]);
+}
