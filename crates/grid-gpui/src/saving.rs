@@ -70,9 +70,16 @@ impl GridState {
         cx: &mut Context<Self>,
     ) {
         let Some(changes) = self.sent.remove(&ticket) else { return };
-        self.marks.settle(ticket, outcome.clone());
+        // A cell whose failure was dismissed under this batch takes
+        // the value it saved.
+        let follow = self.marks.settle(ticket, outcome.clone());
+        self.put_back_present(&follow, cx);
         let Err(why) = outcome else {
-            cx.notify();
+            if follow.is_empty() {
+                cx.notify();
+            } else {
+                self.changed(cx);
+            }
             return;
         };
         let rows: Vec<Change> =
@@ -137,18 +144,23 @@ impl GridState {
         let cells = self.marks.failed_cells();
         let edits: Vec<Edit> =
             cells.iter().filter_map(|(row, column)| self.marks.dismiss(*row, column)).collect();
-        for edit in &edits {
-            // A row gone since has nothing to put back.
+        self.put_back_present(&edits, cx);
+        if !cells.is_empty() {
+            self.changed(cx);
+        }
+        cells.len()
+    }
+
+    /// Puts back stored values on the rows still there; a row gone
+    /// since has nothing to put back.
+    fn put_back_present(&mut self, edits: &[Edit], cx: &mut Context<Self>) {
+        for edit in edits {
             if let Edit::SetCell { row, .. } = edit
                 && self.table().row_of(*row).is_some()
             {
                 self.put_back(std::slice::from_ref(edit), cx);
             }
         }
-        if !cells.is_empty() {
-            self.changed(cx);
-        }
-        cells.len()
     }
 
     /// Puts back a dismissed failure's stored value, saying so when

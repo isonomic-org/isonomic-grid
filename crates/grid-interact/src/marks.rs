@@ -39,6 +39,10 @@ struct Sent {
     latest: u64,
     /// The reason the newest ticket was refused, while it shows.
     failure: Option<String>,
+    /// The failure was dismissed while earlier tickets were still
+    /// unanswered: the cell shows `saved`, and follows it as they are
+    /// saved.
+    dismissed: bool,
 }
 
 type Key = (RowId, ColumnId);
@@ -154,8 +158,10 @@ impl CellMarks {
                     unanswered: BTreeMap::new(),
                     latest: ticket.0,
                     failure: None,
+                    dismissed: false,
                 });
                 cell.failure = None;
+                cell.dismissed = false;
                 cell.latest = ticket.0;
                 // The last value a batch gives a cell is the one it keeps.
                 cell.unanswered.insert(ticket.0, value.clone());
@@ -173,10 +179,14 @@ impl CellMarks {
     /// marks its cells failed with the message, unless a later ticket
     /// set the cell too: that ticket's answer decides. Dismissing a
     /// failure puts back the value of the newest saved ticket, or the
-    /// value before the first edit if none was saved. An unknown
-    /// ticket is ignored.
-    pub fn settle(&mut self, ticket: Ticket, outcome: Result<(), String>) {
-        let Some(keys) = self.sent.remove(&ticket) else { return };
+    /// value before the first edit if none was saved. A failure
+    /// dismissed while earlier tickets were unanswered leaves the cell
+    /// pending; when one of them is saved, the cell takes its value,
+    /// and the edits returned, which the caller applies, set it. An
+    /// unknown ticket is ignored.
+    pub fn settle(&mut self, ticket: Ticket, outcome: Result<(), String>) -> Vec<Edit> {
+        let mut put_back = Vec::new();
+        let Some(keys) = self.sent.remove(&ticket) else { return put_back };
         for key in keys {
             let Some(cell) = self.cells.get_mut(&key) else { continue };
             let Some(value) = cell.unanswered.remove(&ticket.0) else { continue };
@@ -185,6 +195,10 @@ impl CellMarks {
                     if cell.saved_by.is_none_or(|by| by < ticket.0) {
                         cell.saved = value;
                         cell.saved_by = Some(ticket.0);
+                        if cell.dismissed {
+                            let (row, column) = key.clone();
+                            put_back.push(Edit::SetCell { row, column, value: cell.saved.clone() });
+                        }
                     }
                 }
                 Err(message) if cell.latest == ticket.0 => {
@@ -196,10 +210,24 @@ impl CellMarks {
                 self.cells.remove(&key);
             }
         }
+        put_back
+    }
+
+    /// Values from elsewhere replaced these changes' cells: the store
+    /// holds them, so the cells' failures go, and answers to tickets
+    /// sent before them no longer change the cells or mark them.
+    pub fn replaced(&mut self, changes: &[Change]) {
+        for change in changes {
+            if let Change::Cell { row, column, .. } = change {
+                self.cells.remove(&(*row, column.clone()));
+            }
+        }
     }
 
     /// Dismisses a failure and returns the edit that puts the cell's
-    /// old value back, which the caller applies.
+    /// old value back, which the caller applies. While earlier tickets
+    /// over the cell are unanswered, it stays pending, and
+    /// [`CellMarks::settle`] gives the edit that follows a later save.
     pub fn dismiss(&mut self, row: RowId, column: &ColumnId) -> Option<Edit> {
         let key = (row, column.clone());
         let cell = self.cells.get_mut(&key)?;
@@ -207,6 +235,8 @@ impl CellMarks {
         let value = cell.saved.clone();
         if cell.unanswered.is_empty() {
             self.cells.remove(&key);
+        } else {
+            cell.dismissed = true;
         }
         Some(Edit::SetCell { row, column: column.clone(), value })
     }

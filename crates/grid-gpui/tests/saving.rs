@@ -157,6 +157,47 @@ fn a_newer_value_from_elsewhere_replaces_a_failure(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn a_value_from_elsewhere_while_pending_is_what_stays(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 3);
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "9", cx)).unwrap();
+    let sent = with(&view, cx, |state, cx| state.send_changes(cx)).unwrap();
+    let row = with(&view, cx, |state, _| state.row_id(0)).unwrap();
+    let edit = Edit::SetCell { row, column: ColumnId::new("n"), value: Value::Int(50) };
+    with(&view, cx, |state, cx| state.receive(&[edit], 0, cx));
+    assert_eq!(mark(&view, cx, 0, 2), "Some(Flash)");
+    // The batch sent before it is refused: no failure over the newer value.
+    with(&view, cx, |state, cx| state.settle_changes(sent.ticket, Err("stale".into()), cx));
+    assert_eq!(text(&view, cx, 0, 2), "50");
+    assert_eq!(with(&view, cx, |state, _| state.failure(0, 2)), None);
+    assert!(!with(&view, cx, |state, cx| state.dismiss_failure(0, 2, cx)));
+    assert_eq!(text(&view, cx, 0, 2), "50");
+    // Edited again, then refused: dismissing puts back 50.
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "7", cx)).unwrap();
+    let again = with(&view, cx, |state, cx| state.send_changes(cx)).unwrap();
+    with(&view, cx, |state, cx| state.settle_changes(again.ticket, Err("no".into()), cx));
+    assert!(with(&view, cx, |state, cx| state.dismiss_failure(0, 2, cx)));
+    assert_eq!(text(&view, cx, 0, 2), "50");
+}
+
+#[ui::test]
+fn a_failure_dismissed_under_an_unanswered_batch_follows_its_save(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 3);
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "1", cx)).unwrap();
+    let first = with(&view, cx, |state, cx| state.send_changes(cx)).unwrap();
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "2", cx)).unwrap();
+    let second = with(&view, cx, |state, cx| state.send_changes(cx)).unwrap();
+    with(&view, cx, |state, cx| state.settle_changes(second.ticket, Err("no".into()), cx));
+    assert!(with(&view, cx, |state, cx| state.dismiss_failure(0, 2, cx)));
+    // Nothing is saved yet: the value from before both, still pending.
+    assert_eq!(text(&view, cx, 0, 2), "3");
+    assert_eq!(mark(&view, cx, 0, 2), "Some(Pending)");
+    with(&view, cx, |state, cx| state.settle_changes(first.ticket, Ok(()), cx));
+    assert_eq!(text(&view, cx, 0, 2), "1", "the store holds the first batch");
+    assert_eq!(mark(&view, cx, 0, 2), "None");
+    assert!(with(&view, cx, |state, _| state.take_changes()).is_empty());
+}
+
+#[ui::test]
 fn batches_are_answered_on_their_own_in_any_order(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 3);
     with(&view, cx, |state, cx| state.set_cell_text(0, 2, "10", cx)).unwrap();

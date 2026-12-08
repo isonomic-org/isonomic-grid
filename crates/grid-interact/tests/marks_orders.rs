@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Several batches over one cell, answered in every order with every
-//! mix of saves and refusals, against a plain model of the store.
+//! mix of saves and refusals, and a failure dismissed at every point,
+//! against a plain model of the store.
 
 use grid_core::*;
 use grid_interact::{CellMarks, Mark, Ticket};
@@ -33,7 +34,22 @@ fn store(saved: &[bool], answered: &[bool]) -> i64 {
     (0..saved.len()).rev().find(|&i| answered[i] && saved[i]).map_or(0, |i| i as i64 + 1)
 }
 
-fn check(n: usize, order: &[usize], saved: &[bool]) {
+/// Sets what the cell shows from the edits marks hand back.
+fn apply(edits: impl IntoIterator<Item = Edit>, shown: &mut i64) {
+    for edit in edits {
+        let Edit::SetCell { row: RowId(1), value: Value::Int(value), .. } = edit else {
+            panic!("{edit:?}")
+        };
+        *shown = value;
+    }
+}
+
+/// Sends `n` batches over one cell, answers them in `order` with
+/// `saved` saying which are saved, and tries to dismiss the cell's
+/// failure after `at` answers. Checks the mark after every answer,
+/// that a dismissed cell shows what the store holds from then on, and
+/// that every cell does once all is answered and dismissed.
+fn check(n: usize, order: &[usize], saved: &[bool], at: usize) {
     let mut marks = CellMarks::default();
     // Batch `i` sets the cell from `i` to `i + 1`.
     let tickets: Vec<Ticket> = (0..n)
@@ -45,14 +61,31 @@ fn check(n: usize, order: &[usize], saved: &[bool]) {
         .collect();
     let mut answered = vec![false; n];
     let messages: Vec<String> = (0..n).map(|i| format!("batch {i}")).collect();
-    let case = format!("order {order:?}, saved {saved:?}");
-    for &i in order {
+    let case = format!("order {order:?}, saved {saved:?}, dismissed after {at}");
+    let mut shown = n as i64;
+    let mut dismissed = false;
+    for step in 0..=n {
+        if step == at {
+            let failed = answered[n - 1] && !saved[n - 1];
+            let put_back = marks.dismiss(RowId(1), &col());
+            let expected = failed.then(|| Edit::SetCell {
+                row: RowId(1),
+                column: col(),
+                value: Value::Int(store(saved, &answered)),
+            });
+            assert_eq!(put_back, expected, "{case}");
+            dismissed = failed;
+            apply(put_back, &mut shown);
+        }
+        let Some(&i) = order.get(step) else { break };
         let outcome = if saved[i] { Ok(()) } else { Err(messages[i].clone()) };
-        marks.settle(tickets[i], outcome);
+        let follow = marks.settle(tickets[i], outcome);
+        assert!(dismissed || follow.is_empty(), "{case}: {follow:?}");
+        apply(follow, &mut shown);
         answered[i] = true;
-        // Only a refusal of the newest batch shows; until then a cell
-        // with a batch unanswered is pending.
-        let expected = if answered[n - 1] && !saved[n - 1] {
+        // Only a refusal of the newest batch shows, until dismissed;
+        // otherwise a cell with a batch unanswered is pending.
+        let expected = if answered[n - 1] && !saved[n - 1] && !dismissed {
             Some(Mark::Failed(messages[n - 1].as_str()))
         } else if answered.iter().any(|done| !done) {
             Some(Mark::Pending)
@@ -60,24 +93,27 @@ fn check(n: usize, order: &[usize], saved: &[bool]) {
             None
         };
         assert_eq!(marks.mark(RowId(1), &col(), 0), expected, "{case}, after {i}");
+        if dismissed {
+            assert_eq!(shown, store(saved, &answered), "{case}, after {i}");
+        }
     }
-    let put_back = marks.dismiss(RowId(1), &col());
-    let expected = (!saved[n - 1]).then(|| Edit::SetCell {
-        row: RowId(1),
-        column: col(),
-        value: Value::Int(store(saved, &answered)),
-    });
-    assert_eq!(put_back, expected, "{case}");
+    if !saved[n - 1] && !dismissed {
+        // Dismissed too early to have shown: dismissing now puts it right.
+        apply(marks.dismiss(RowId(1), &col()), &mut shown);
+    }
+    assert_eq!(shown, store(saved, &answered), "{case}");
     assert!(marks.is_empty(), "{case}");
 }
 
 #[test]
-fn every_answer_order_puts_back_what_the_store_holds() {
+fn every_answer_order_and_dismissal_leaves_what_the_store_holds() {
     for n in 1..=4 {
         for order in orders(n) {
             for mask in 0..1u32 << n {
                 let saved: Vec<bool> = (0..n).map(|i| mask & (1 << i) != 0).collect();
-                check(n, &order, &saved);
+                for at in 0..=n {
+                    check(n, &order, &saved, at);
+                }
             }
         }
     }
@@ -87,7 +123,24 @@ fn every_answer_order_puts_back_what_the_store_holds() {
 fn the_reported_order_puts_back_the_middle_save() {
     // Sends 0 to 1, 1 to 2 and 2 to 3; the middle one is saved, then
     // the first and last are refused, in either order.
-    check(3, &[1, 0, 2], &[false, true, false]);
-    check(3, &[1, 2, 0], &[false, true, false]);
-    check(3, &[2, 0, 1], &[false, true, false]);
+    check(3, &[1, 0, 2], &[false, true, false], 3);
+    check(3, &[1, 2, 0], &[false, true, false], 3);
+    check(3, &[2, 0, 1], &[false, true, false], 3);
+}
+
+#[test]
+fn a_failure_dismissed_before_an_earlier_save_follows_it() {
+    // 0 to 1, then 1 to 2; the second is refused and dismissed while
+    // the first is unanswered, then the first is saved: the cell
+    // stays pending and then shows 1.
+    let mut marks = CellMarks::default();
+    let set = |value| Edit::SetCell { row: RowId(1), column: col(), value: Value::Int(value) };
+    let first = marks.send(&[set(1)], |_, _| Value::Int(0));
+    let second = marks.send(&[set(2)], |_, _| Value::Int(1));
+    assert!(marks.settle(second, Err("no".into())).is_empty());
+    assert_eq!(marks.dismiss(RowId(1), &col()), Some(set(0)));
+    assert_eq!(marks.mark(RowId(1), &col(), 0), Some(Mark::Pending));
+    assert_eq!(marks.settle(first, Ok(())), [set(1)]);
+    assert!(marks.is_empty());
+    check(2, &[1, 0], &[true, false], 1);
 }

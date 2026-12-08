@@ -27,13 +27,9 @@ impl GridState {
                 return;
             }
         };
-        // A newer value replaces a refused one: there is nothing left
-        // to put back.
-        for change in &changes {
-            if let Change::Cell { row, column, .. } = change {
-                drop(self.marks.dismiss(*row, column));
-            }
-        }
+        // A newer value is what the store holds: it replaces a refused
+        // or pending one, and later answers leave it.
+        self.marks.replaced(&changes);
         self.marks.flash(&changes, now);
         let edited = self.editing.as_ref().map(|editing| editing.cell);
         let edited = edited.and_then(|cell| Some((self.row_id(cell.row)?, cell.column)));

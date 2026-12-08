@@ -273,3 +273,19 @@ fn sending_a_failed_cell_again_keeps_the_value_the_store_holds() {
     marks.settle(again, Err("still no".into()));
     assert_eq!(put_back(&mut marks), Some(set(1, 0)));
 }
+
+#[test]
+fn a_value_from_elsewhere_outlasts_the_answers_to_earlier_batches() {
+    let mut marks = CellMarks::default();
+    let (first, second) = (send(&mut marks, 0, 1), send(&mut marks, 1, 2));
+    marks.replaced(&[cell(1, "a", 50)]);
+    assert!(marks.is_empty());
+    marks.settle(first, Ok(()));
+    marks.settle(second, Err("no".into()));
+    assert_eq!(marks.mark(RowId(1), &col("a"), 0), None);
+    assert_eq!(put_back(&mut marks), None);
+    // Sent again from 50 and refused: 50 goes back.
+    let again = send(&mut marks, 50, 7);
+    marks.settle(again, Err("no".into()));
+    assert_eq!(put_back(&mut marks), Some(set(1, 50)));
+}
