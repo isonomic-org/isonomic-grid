@@ -267,3 +267,31 @@ fn huge_widths_are_capped(cx: &mut TestAppContext) {
     with(&view, cx, |state, cx| state.set_width(0, 1e30, cx));
     assert_eq!(with(&view, cx, |state, _| state.view_state()).columns[0].width, 500.0);
 }
+
+#[ui::test]
+fn a_filter_that_does_not_run_is_said_part_by_part(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 6);
+    // Each part builds, but the tree names a column the table lacks,
+    // so neither the query nor its filter alone runs.
+    let saved = GridViewState {
+        query: ViewQuery {
+            sort: vec![SortKey { column: id("n"), direction: Direction::Ascending }],
+            ..ViewQuery::default()
+        },
+        column_filters: vec![ColumnFilter::new("n", Condition::AtLeast(Value::Int(3)))],
+        filter_tree: Some(grid_core::FilterTree::Filter(Filter::IsNull { column: id("gone") })),
+        ..GridViewState::default()
+    };
+    let skipped = with(&view, cx, |state, cx| state.set_view_state(&saved, cx));
+    assert!(matches!(skipped.first(), Some(Skipped::Query(_))), "{skipped:?}");
+    assert!(
+        skipped.iter().any(|s| matches!(s, Skipped::ColumnFilter(c, _) if *c == id("n"))),
+        "{skipped:?}"
+    );
+    assert!(skipped.iter().any(|s| matches!(s, Skipped::FilterTree(_))), "{skipped:?}");
+    assert_eq!(skipped.len(), 3, "{skipped:?}");
+    let state = with(&view, cx, |state, _| state.view_state());
+    assert!(state.column_filters.is_empty() && state.filter_tree.is_none());
+    assert_eq!(state.query, ViewQuery::default());
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 6);
+}

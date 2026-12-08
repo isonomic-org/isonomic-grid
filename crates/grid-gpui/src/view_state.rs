@@ -49,7 +49,9 @@ impl GridState {
     /// it left out. Columns the table no longer has are dropped from
     /// the layout, the sort, the grouping and the aggregates; a filter
     /// that no longer fits its column is dropped on its own; a query
-    /// the table cannot run falls back to its filter alone. With no
+    /// the table cannot run falls back to its filter alone, and to no
+    /// filter if that does not run either. Every part dropped is in
+    /// what it returns. With no
     /// known column left every column is shown. The open editor
     /// closes, the selection goes to the saved active cell or the
     /// first cell, and the undo history is kept. Never refuses.
@@ -145,17 +147,27 @@ impl GridState {
                 if tree.is_some() {
                     skipped.push(Skipped::FilterTree(why));
                 }
-                (None, self.combined(&filters, None, context.as_ref()).unwrap_or(None))
+                match self.combined(&filters, None, context.as_ref()) {
+                    Ok(filter) => (None, filter),
+                    Err(why) => {
+                        drop_filters(&mut filters, &why, &mut skipped);
+                        (None, None)
+                    }
+                }
             }
         };
         query.filter = filter;
         if let Err(error) = self.source.view(&query) {
             skipped.push(Skipped::Query(error.to_string()));
             query = ViewQuery { filter: query.filter, ..ViewQuery::default() };
-            if self.source.view(&query).is_err() {
+            if let Err(error) = self.source.view(&query) {
+                // Not even the filter runs: every part of it goes.
+                let why = error.to_string();
                 query = ViewQuery::default();
-                filters.clear();
-                tree = None;
+                drop_filters(&mut filters, &why, &mut skipped);
+                if tree.take().is_some() {
+                    skipped.push(Skipped::FilterTree(why));
+                }
             }
         }
 
@@ -193,5 +205,12 @@ impl GridState {
             .iter()
             .position(|row| matches!(row, ViewRow::Data { id, .. } if *id == cell.row))?;
         Some(Cell { row, column })
+    }
+}
+
+/// Drops every column filter, saying why for each.
+fn drop_filters(filters: &mut Vec<grid_core::ColumnFilter>, why: &str, skipped: &mut Vec<Skipped>) {
+    for filter in filters.drain(..) {
+        skipped.push(Skipped::ColumnFilter(filter.column, why.to_owned()));
     }
 }

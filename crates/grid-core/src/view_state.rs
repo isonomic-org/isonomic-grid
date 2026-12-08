@@ -68,7 +68,8 @@ pub enum Skipped {
     /// The filter tree, refused for this reason.
     FilterTree(String),
     /// The query did not run over the table, for this reason; only its
-    /// filter was kept.
+    /// filter was kept. When the filter does not run either, each
+    /// column filter and the filter tree are said as skipped too.
     Query(String),
     /// The active cell's row or column is not there.
     Active,
