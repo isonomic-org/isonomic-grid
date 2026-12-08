@@ -93,6 +93,7 @@ mod paint;
 mod painted;
 mod pointer;
 mod row_actions;
+mod row_drag;
 mod rows;
 mod saving;
 mod scroll;
