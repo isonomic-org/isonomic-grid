@@ -12,7 +12,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use common::{open, text};
-use grid_core::{ColumnId, Compare, Condition, Filter, Value, ViewQuery};
+use grid_core::{ColumnId, Compare, Condition, Direction, Filter, Value, ViewQuery};
 use grid_gpui::{GridEvent, GridState, GridView};
 use grid_interact::Cell;
 use ui::{Entity, TestAppContext, VisualTestContext};
@@ -113,11 +113,82 @@ fn a_built_filter_sits_beside_the_column_conditions(cx: &mut TestAppContext) {
         state.set_column_filter(&col("team"), Some(Condition::Equals(Value::text("core"))), cx)
     });
     assert_eq!(shown(&view, cx, 2), ["12"]);
-    // A query set as a whole takes over its filter as the built one.
-    let query = ViewQuery { filter: Some(built.clone()), ..ViewQuery::default() };
+    // A query set as a whole takes over its filter as the built one,
+    // and the column conditions go.
+    let other = Filter::Is { column: col("n"), compare: Compare::Le, value: Value::Int(3) };
+    let query = ViewQuery { filter: Some(other.clone()), ..ViewQuery::default() };
     with(&view, cx, |state, cx| state.set_query(query, cx));
     assert_eq!(with(&view, cx, |state, _| state.column_filters().len()), 0);
-    assert_eq!(with(&view, cx, |state, _| state.built_filter().cloned()), Some(built));
+    assert_eq!(with(&view, cx, |state, _| state.column_filter(&col("team")).cloned()), None);
+    assert_eq!(with(&view, cx, |state, _| state.built_filter().cloned()), Some(other.clone()));
+    assert_eq!(with(&view, cx, |state, _| state.query().filter.clone()), Some(other));
+    assert_eq!(shown(&view, cx, 2), ["3", "2", "1"]);
+    // A column condition set after that goes beside it.
+    with(&view, cx, |state, cx| {
+        state.set_column_filter(&col("team"), Some(Condition::Equals(Value::text("infra"))), cx)
+    });
+    assert_eq!(shown(&view, cx, 2), ["1"]);
+    // A query without a filter clears both.
+    with(&view, cx, |state, cx| state.set_query(ViewQuery::default(), cx));
+    assert_eq!(with(&view, cx, |state, _| state.built_filter().cloned()), None);
+    assert_eq!(with(&view, cx, |state, _| state.column_filters().len()), 0);
+    assert_eq!(shown(&view, cx, 2).len(), 12);
+}
+
+#[ui::test]
+fn a_sort_keeps_the_column_conditions(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 12);
+    with(&view, cx, |state, cx| {
+        state.set_column_filter(&col("team"), Some(Condition::Equals(Value::text("core"))), cx)
+    });
+    let conditions = |view: &Entity<GridView>, cx: &mut VisualTestContext| {
+        with(view, cx, |state, _| state.column_filters().to_vec())
+    };
+    let before = conditions(&view, cx);
+    // From the column menu.
+    with(&view, cx, |state, cx| state.sort(2, Some(Direction::Ascending), cx));
+    assert_eq!(shown(&view, cx, 2), ["3", "6", "9", "12"]);
+    assert_eq!(conditions(&view, cx), before);
+    with(&view, cx, |state, cx| state.sort(2, None, cx));
+    assert_eq!(shown(&view, cx, 2), ["12", "9", "6", "3"]);
+    // From a header click, ascending then descending.
+    with(&view, cx, |state, cx| state.sort_by(0, cx));
+    with(&view, cx, |state, cx| state.sort_by(0, cx));
+    assert_eq!(shown(&view, cx, 0), ["row 000009", "row 000006", "row 000003", "row 000000"]);
+    assert_eq!(conditions(&view, cx), before);
+    let filter = with(&view, cx, |state, _| state.query().filter.clone());
+    assert_eq!(
+        filter,
+        Some(Filter::All(vec![Filter::Is {
+            column: col("team"),
+            compare: Compare::Eq,
+            value: Value::text("core")
+        }]))
+    );
+}
+
+#[ui::test]
+fn a_menu_facet_keeps_the_built_filter_whole(cx: &mut TestAppContext) {
+    // Twelve rows: teams core, apps, infra in turn; n from 12 down to 1.
+    let (view, cx) = open(cx, 12);
+    // Core rows, or n of 11 or more (the first core and apps rows).
+    let built = Filter::Any(vec![
+        Filter::Is { column: col("team"), compare: Compare::Eq, value: Value::text("core") },
+        Filter::Is { column: col("n"), compare: Compare::Ge, value: Value::Int(11) },
+    ]);
+    with(&view, cx, |state, cx| {
+        state.set_built_filter(Some(built), cx);
+        state.set_column_filter(&col("team"), Some(Condition::Equals(Value::text("apps"))), cx)
+    });
+    assert_eq!(shown(&view, cx, 0), ["row 000001"]);
+    // The team menu leaves out its own condition, not the built
+    // filter that also tests the team.
+    let teams = with(&view, cx, |state, _| state.facet(1, "")).unwrap();
+    assert_eq!(teams.values, [(Value::text("apps"), 1), (Value::text("core"), 4)]);
+    assert_eq!(teams.rows, 5);
+    // The n menu counts under both.
+    let n = with(&view, cx, |state, _| state.facet(2, "")).unwrap();
+    assert_eq!(n.values, [(Value::Int(11), 1)]);
 }
 
 #[ui::test]

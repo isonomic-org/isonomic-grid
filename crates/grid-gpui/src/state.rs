@@ -47,8 +47,9 @@ pub struct GridState {
     /// A filter set as a whole, by a filter builder or a host. The
     /// query's filter is this and the column filters together.
     pub(crate) builder: Option<Filter>,
-    /// The day, zone and week start relative dates are measured from.
-    pub(crate) filter_context: FilterContext,
+    /// The day, zone and week start relative dates are measured from,
+    /// once the host has set them.
+    pub(crate) filter_context: Option<FilterContext>,
     /// Visible columns, as indices into the source's schema.
     pub(crate) columns: Vec<usize>,
     /// Width of each visible column, in rems.
@@ -75,7 +76,7 @@ impl GridState {
             query: ViewQuery::default(),
             column_filters: Vec::new(),
             builder: None,
-            filter_context: FilterContext { today: 0, utc_offset_minutes: 0, week_start: 0 },
+            filter_context: None,
             selection: Selection::at(Cell::default()),
             held: Held::default(),
             editing: None,

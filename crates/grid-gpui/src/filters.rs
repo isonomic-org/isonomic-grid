@@ -10,7 +10,7 @@
 
 use grid_core::{ColumnFilter, ColumnId, Condition, Filter, FilterContext};
 use grid_interact::{Cell, Selection};
-use grid_query::{Block, Facet, RowStatus, Summary, facet, find, row_status, summarize};
+use grid_query::{Block, Facet, RowStatus, Summary, facet_over, find, row_status, summarize};
 use ui::Context;
 
 use crate::state::{GridEvent, GridState};
@@ -43,7 +43,9 @@ impl GridState {
     /// Sets, replaces or (with `None`) clears one column's condition.
     /// A condition the column's type does not offer, or a value of
     /// another type, is refused: the view is left as it was and a
-    /// `GridEvent::Refused` says why.
+    /// `GridEvent::Refused` says why. So is a relative date
+    /// (`Condition::Within`) until the host has said what day it is
+    /// with [`GridState::set_filter_context`].
     pub fn set_column_filter(
         &mut self,
         column: &ColumnId,
@@ -75,38 +77,62 @@ impl GridState {
         self.refilter(Vec::new(), None, self.filter_context, cx);
     }
 
-    /// Sets the day, zone and week start that relative dates use. The
-    /// host passes them; the grid reads no clock.
+    /// Sets the day, zone and week start that relative dates use, and
+    /// measures any relative date already set from them. The host
+    /// passes them; the grid reads no clock. Until it does, relative
+    /// dates are refused.
     pub fn set_filter_context(&mut self, context: FilterContext, cx: &mut Context<Self>) -> bool {
-        self.refilter(self.column_filters.clone(), self.builder.clone(), context, cx)
+        self.refilter(self.column_filters.clone(), self.builder.clone(), Some(context), cx)
+    }
+
+    /// What relative dates are measured from, once the host set it.
+    pub fn filter_context(&self) -> Option<FilterContext> {
+        self.filter_context
+    }
+
+    /// The built filter and the column conditions as one filter, or
+    /// why a condition cannot be made.
+    fn combined(
+        &self,
+        filters: &[ColumnFilter],
+        builder: Option<&Filter>,
+        context: Option<&FilterContext>,
+    ) -> Result<Option<Filter>, String> {
+        let mut parts: Vec<Filter> = builder.into_iter().cloned().collect();
+        for filter in filters {
+            let spec = self.table().column_index(&filter.column).map(|i| &self.table().specs()[i]);
+            let made = match (spec, context) {
+                (None, _) => Err(grid_core::SourceError::UnknownColumn.to_string()),
+                (Some(_), None) if matches!(filter.condition, Condition::Within(_)) => {
+                    Err("relative dates need today's date from the host".to_string())
+                }
+                (Some(spec), context) => {
+                    let unset = FilterContext { today: 0, utc_offset_minutes: 0, week_start: 0 };
+                    filter.to_filter(spec, context.unwrap_or(&unset)).map_err(|e| e.to_string())
+                }
+            };
+            parts.push(made.map_err(|error| format!("{}: {error}", filter.column.as_str()))?);
+        }
+        Ok(match parts.len() {
+            0 => None,
+            1 if filters.is_empty() => parts.pop(),
+            _ => Some(Filter::All(parts)),
+        })
     }
 
     fn refilter(
         &mut self,
         filters: Vec<ColumnFilter>,
         builder: Option<Filter>,
-        context: FilterContext,
+        context: Option<FilterContext>,
         cx: &mut Context<Self>,
     ) -> bool {
-        let mut parts: Vec<Filter> = builder.iter().cloned().collect();
-        for filter in &filters {
-            let spec = self.table().column_index(&filter.column).map(|i| &self.table().specs()[i]);
-            let made = match spec {
-                Some(spec) => filter.to_filter(spec, &context),
-                None => Err(grid_core::SourceError::UnknownColumn),
-            };
-            match made {
-                Ok(made) => parts.push(made),
-                Err(error) => {
-                    cx.emit(GridEvent::Refused(format!("{}: {error}", filter.column.as_str())));
-                    return false;
-                }
+        let filter = match self.combined(&filters, builder.as_ref(), context.as_ref()) {
+            Ok(filter) => filter,
+            Err(why) => {
+                cx.emit(GridEvent::Refused(why));
+                return false;
             }
-        }
-        let filter = match parts.len() {
-            0 => None,
-            1 if filters.is_empty() => parts.pop(),
-            _ => Some(Filter::All(parts)),
         };
         let mut query = self.query.clone();
         query.filter = filter;
@@ -125,11 +151,18 @@ impl GridState {
     }
 
     /// The values a shown column's menu lists, with counts over the
-    /// rows the other columns' conditions keep. A needle narrows text
-    /// and choice values.
+    /// rows the built filter, the other columns' conditions and the
+    /// search keep: what choosing in this menu would give. The built
+    /// filter stays whole, even where it tests this column, since the
+    /// menu does not replace it. A needle narrows text and choice
+    /// values.
     pub fn facet(&self, column: usize, needle: &str) -> Option<Facet> {
         let id = &self.spec(column)?.id;
-        facet(self.table(), &self.query, id, needle).ok()
+        let others: Vec<ColumnFilter> =
+            self.column_filters.iter().filter(|f| f.column != *id).cloned().collect();
+        let filter =
+            self.combined(&others, self.builder.as_ref(), self.filter_context.as_ref()).ok()?;
+        facet_over(self.table(), &self.query, filter.as_ref(), id, needle).ok()
     }
 
     fn shown_ids(&self) -> Vec<ColumnId> {

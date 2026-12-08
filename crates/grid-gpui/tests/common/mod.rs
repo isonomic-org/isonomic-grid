@@ -32,12 +32,20 @@ pub fn table(rows: usize) -> Table {
 }
 
 pub fn open(cx: &mut TestAppContext, rows: usize) -> (Entity<GridView>, &mut VisualTestContext) {
+    open_table(cx, table(rows))
+}
+
+/// A grid on a given table in a headless window.
+pub fn open_table(
+    cx: &mut TestAppContext,
+    table: Table,
+) -> (Entity<GridView>, &mut VisualTestContext) {
     cx.update(|cx| {
         ui::init(cx);
         grid_gpui::init(cx);
     });
     let (view, vcx) = cx.add_window_view(move |window, cx| {
-        let state = cx.new(|cx| GridState::new(table(rows), cx));
+        let state = cx.new(|cx| GridState::new(table, cx));
         let view = GridView::new(state, cx);
         let focus = view.focus_handle(cx);
         window.focus(&focus, cx);
