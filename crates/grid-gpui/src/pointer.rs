@@ -42,6 +42,8 @@ pub(crate) enum Drag {
     /// it. `moved` is set once the pointer has gone far enough to be a
     /// drag.
     Column { column: usize, from: Pixels, moved: bool },
+    /// Dragging the fill handle; the cell under the pointer, if any.
+    Fill { to: Option<Cell> },
 }
 
 impl GridView {
@@ -91,6 +93,7 @@ impl GridView {
                 self.drag = Some(Drag::Select { at: event.position });
                 self.drag_select(cx);
             }
+            Some(Drag::Fill { .. }) => self.fill_drag(event.position, cx),
             Some(Drag::Column { column, from, moved }) => {
                 let slack = window.rem_size() * DRAG_SLACK_REMS;
                 let moved = moved || (event.position.x - from).abs() > slack;
@@ -176,6 +179,7 @@ impl GridView {
             Some(Drag::Column { moved: true, .. }) => return CursorStyle::ClosedHand,
             Some(Drag::Column { .. }) => return CursorStyle::PointingHand,
             Some(Drag::Select { .. }) => return CursorStyle::Arrow,
+            Some(Drag::Fill { .. }) => return CursorStyle::Crosshair,
             None => {}
         }
         if self.over_edge {
@@ -222,6 +226,7 @@ impl GridView {
         if let Some(Drag::Column { column, moved: false, .. }) = self.drag {
             self.state.update(cx, |state, cx| state.sort_by(column, cx));
         }
+        self.fill_release(cx);
         self.drag = None;
         self.autoscroll = false;
     }
@@ -283,13 +288,22 @@ impl GridView {
                 self.drag = Some(Drag::Column { column, from: event.position.x, moved: false });
             }
             Hit::Cell { row, column } => {
+                let boxed =
+                    !extend && !add && self.on_check_box(row, column, event.position, window);
                 let group = self.state.update(cx, |state, cx| {
                     if state.is_group(row) {
                         state.toggle_group(row, cx);
                         return true;
                     }
                     state.click(Cell { row, column }, extend, add, cx);
-                    if event.click_count == 2 && !extend && !add {
+                    // A press on a yes-or-no cell's box flips it; the
+                    // second press of a double click leaves it be, so a
+                    // double click is one flip and one step of undo.
+                    if boxed && state.is_check(column) {
+                        if event.click_count == 1 {
+                            state.toggle_cell(cx);
+                        }
+                    } else if event.click_count == 2 && !extend && !add {
                         state.begin_edit(None, cx);
                     }
                     false

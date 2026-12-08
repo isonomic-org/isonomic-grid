@@ -30,9 +30,21 @@
 | Backspace, Delete | Remove before or after the caret; with no edit open, Backspace starts an empty edit and Delete clears the selection |
 | Command with C, X, V | Copy, cut and paste tab-separated text |
 | Command with Z, Shift with Command and Z | Undo and redo |
-
-Text a column cannot hold is refused: the cell stays open, marked, until the text is fixed or the edit is cancelled. A paste with such a field changes nothing.
 | Space, on a yes-or-no cell | Flip it: true becomes false; false or empty becomes true |
+
+Text a column cannot hold is refused: the cell stays open, marked, with the reason written under it, until the text is fixed or the edit is cancelled. A paste with such a field changes nothing.
+
+## Choice and date editors
+
+A cell of a choice column, or of a column of several choices, lists the column's choices under it as it is edited: those whose label is the typed text first, then those that start with it, then those that hold it, ignoring case and accents. In a column of several choices the list matches the text after the last `;` and leaves out the choices already named. A date or date-time cell shows its month under it, with the day it names marked, or the host's day when it names none.
+
+| Key | Does |
+|---|---|
+| Up, Down, in a choice editor | Move through the list; Down at the bottom stays on the last choice, and Up from the top, with nothing typed, leaves no choice marked |
+| Enter, Tab, in a choice editor | Commit the marked choice, or, with something typed, the best match; in a column of several it takes the place of the text after the last `;` |
+| Up, Down, in a date editor | A day earlier or later; a date-time keeps its time of day |
+| Page Up, Page Down, in a date editor | A month earlier or later, the day cut to the end of a shorter month |
+| Enter, Tab, in a date editor | Commit the date |
 
 ## Rows and fills
 
@@ -78,6 +90,9 @@ When a cell being edited changes elsewhere, the editor keeps what was typed. The
 | Click | Make a cell active; with Shift extend the range to it; with Command start another range |
 | Drag from a cell | Select a range; held past an edge, scroll that way |
 | Double click a cell | Open it with its own text |
+| Click a yes-or-no cell's box | Flip it, as Space does; with Shift or Command the click only selects |
+| Click a choice or a day under an editor | Commit it; the arrows by the month's name go a month back or on |
+| Drag the square on the selection's corner | Fill: down, up, left or right to the cell let go over, each column or row continuing its own series. The cells it would reach are outlined while it is held; one step of undo. Hidden while a cell is edited |
 | Click a group row | Open or close the group |
 | Click a column title | Sort by it: ascending, descending, then not at all |
 | Drag a column title | Move the column |

@@ -52,6 +52,7 @@ mod display;
 mod export;
 mod import;
 mod invalid;
+mod picker;
 mod text;
 
 pub use condition::{condition_operands, operand_count, parse_condition};
@@ -61,4 +62,8 @@ pub use display::display_value;
 pub use export::{Export, ExportOptions, export_delimited};
 pub use import::{import_delimited, infer_type, paste_edits};
 pub use invalid::describe_invalid;
+pub use picker::{
+    MonthGrid, add_months, choice_needle, edited_day, matching_choices, step_date, weekday,
+    with_choice, with_day,
+};
 pub use text::{ParseError, format_value, parse_value};
