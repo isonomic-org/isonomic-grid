@@ -104,6 +104,54 @@ fn dragging_across_copies_and_inside_does_nothing(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn letting_go_away_from_the_cells_changes_nothing(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 10);
+    let grid = view.read_with(cx, |view, _| view.bounds());
+    let cell = view.read_with(cx, |view, _| view.cell_bounds(2, 1)).unwrap();
+    let header = view.read_with(cx, |view, _| view.header_point(1)).unwrap();
+    // On the vertical scrollbar, which lies over the cells' right side;
+    // under the grid, on the status bar; and outside the window.
+    let scrollbar = Point::new(grid.right() - px(2.), cell.center().y);
+    let below = Point::new(cell.center().x, grid.bottom() + px(4.));
+    let outside = Point::new(px(-20.), px(-20.));
+    for away in [header, scrollbar, below, outside] {
+        click(&view, cx, 2, 1, Modifiers::none());
+        let before: Vec<String> = (0..10).map(|row| text(&view, cx, row, 1)).collect();
+        let from = handle(cx).expect("the handle is drawn");
+        let target = view.read_with(cx, |view, _| view.cell_bounds(6, 1)).unwrap().center();
+        drag(cx, from, target, false);
+        assert!(cx.debug_bounds("fill-preview").is_some(), "over a cell, the fill is outlined");
+        drag_to(cx, away);
+        assert!(cx.debug_bounds("fill-preview").is_none(), "away at {away:?}, no outline");
+        cx.simulate_event(MouseUpEvent {
+            position: away,
+            button: MouseButton::Left,
+            ..Default::default()
+        });
+        settle(cx);
+        let after: Vec<String> = (0..10).map(|row| text(&view, cx, row, 1)).collect();
+        assert_eq!(after, before, "let go at {away:?}, nothing is filled");
+        assert!(!view.read_with(cx, |view, cx| view.state().read(cx).can_undo()));
+        // The drag is over: moving over a cell afterwards outlines nothing.
+        cx.simulate_mouse_move(target, None, Modifiers::default());
+        settle(cx);
+        assert!(cx.debug_bounds("fill-preview").is_none(), "the drag ended at {away:?}");
+        assert!(handle(cx).is_some(), "the handle is offered again");
+        let active = view.read_with(cx, |view, cx| view.state().read(cx).selection().active);
+        assert_eq!(active, Cell { row: 2, column: 1 }, "the selection stays");
+    }
+}
+
+fn drag_to(cx: &mut VisualTestContext, to: Point<Pixels>) {
+    cx.simulate_event(MouseMoveEvent {
+        position: to,
+        pressed_button: Some(MouseButton::Left),
+        ..Default::default()
+    });
+    settle(cx);
+}
+
+#[ui::test]
 fn the_handle_hides_while_a_cell_is_edited(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 10);
     click(&view, cx, 2, 1, Modifiers::none());
