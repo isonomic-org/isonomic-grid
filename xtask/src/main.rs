@@ -11,6 +11,9 @@ use std::process::{Command, ExitCode};
 
 use serde_json::Value;
 
+#[cfg(test)]
+mod qa_plan;
+
 /// What any headless crate may depend on, besides other headless
 /// crates of this workspace.
 const SHARED: &[&str] = &["serde", "serde_json"];
@@ -23,7 +26,7 @@ const HEADLESS: &[&str] =
 
 const MAX_BYTES: u64 = 20 * 1024;
 const CHECKED: &[&str] = &["rs", "md", "toml", "yml", "json"];
-const SKIPPED: &[&str] = &["target", ".git", "corpus"];
+const SKIPPED: &[&str] = &["target", ".git", "corpus", "runs"];
 
 fn deps() -> Result<(), String> {
     let output = Command::new(env!("CARGO"))
