@@ -193,6 +193,14 @@ impl Table {
     /// refused here. IDs handed out stay spent even when the batch is
     /// refused.
     pub fn restructure(&mut self, edits: &[Edit]) -> Result<Vec<Change>, SourceError> {
+        // One row deleted: moving the cells after it down one is
+        // cheaper than laying every column out again.
+        if let [Edit::DeleteRow { row }] = edits {
+            let at = self.row_of(*row).ok_or(SourceError::UnknownRow(*row))?;
+            let before = self.row_id(at + 1);
+            let values = self.remove(*row)?;
+            return Ok(vec![Change::Deleted { row: *row, values, before }]);
+        }
         let len = self.len();
         let mut batch = Batch {
             table: self,
