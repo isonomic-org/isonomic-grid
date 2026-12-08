@@ -15,14 +15,17 @@
 //!   row has a [`RowId`] that is stable and never reused.
 //! - [`ViewQuery`] is everything a view asks of its data: columns,
 //!   [`Filter`], search, [`SortKey`]s, grouping, [`Aggregate`]s and
-//!   [`Expansion`]. It is plain data and serializes, so a saved view is
-//!   a `ViewQuery`.
+//!   [`Expansion`]. It is plain data and serializes; a saved view holds
+//!   one in a [`GridViewState`].
 //! - [`DataSource`] is where rows come from. `grid_query::MemorySource`
 //!   is the in-memory one; a remote service implements the same trait.
 //!   [`Edit`]s go in all or nothing and [`Change`]s come out; a
 //!   change's [`Change::inverse`] is the edit that undoes it.
 //! - [`ColumnFilter`] and [`Condition`] are what a column's filter menu
 //!   sets; [`FilterTree`] nests them in "all" and "any" groups.
+//! - [`GridViewState`] is a grid's whole view saved: the columns shown
+//!   with their widths and pins, the query, the filters and the active
+//!   cell.
 //!
 //! # Example
 //!
@@ -80,6 +83,7 @@ mod table;
 mod text;
 mod tree;
 mod value;
+mod view_state;
 
 pub use column::{Column, ColumnId, ColumnSpec, ColumnType, Format};
 pub use condition::{
@@ -98,3 +102,4 @@ pub use table::{Limits, RowId, Table};
 pub use text::TextColumn;
 pub use tree::FilterTree;
 pub use value::{Decimal, Value, compare, fold};
+pub use view_state::{CellRef, ColumnLayout, GridViewState, Skipped};

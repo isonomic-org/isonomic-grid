@@ -11,12 +11,12 @@ use grid_core::{ColumnId, Direction};
 use grid_interact::Cell;
 use grid_layout::Hit;
 use ui::component::menu::PopupMenu;
-use ui::{App, Context, MouseDownEvent, Window};
+use ui::{App, Context, Entity, MouseDownEvent, Window};
 
 use crate::actions::{
-    BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteRows, FillDown,
-    FilterColumn, FitColumn, HideColumn, InsertRowAbove, InsertRowBelow, Paste, PinThroughColumn,
-    ShowAllColumns, SortAscending, SortDescending, UnpinColumns,
+    BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteRows, DismissFailure,
+    FillDown, FilterColumn, FitColumn, HideColumn, InsertRowAbove, InsertRowBelow, Paste,
+    PinThroughColumn, ShowAllColumns, SortAscending, SortDescending, UnpinColumns,
 };
 use crate::view::GridView;
 
@@ -55,7 +55,17 @@ impl GridView {
     }
 
     /// Fills the menu for the column and cells it was opened over.
-    pub(crate) fn build_menu(&self, menu: PopupMenu, cx: &App) -> PopupMenu {
+    pub(crate) fn build_menu(view: &Entity<Self>, menu: PopupMenu, cx: &mut App) -> PopupMenu {
+        let state = view.read(cx).state.clone();
+        let failed = state.read(cx).active_failure().is_some();
+        let menu = view.read(cx).column_menu(menu, cx);
+        match failed {
+            true => menu.separator().menu("Put back the saved value", Box::new(DismissFailure)),
+            false => menu,
+        }
+    }
+
+    fn column_menu(&self, menu: PopupMenu, cx: &App) -> PopupMenu {
         let column = self.menu_target(cx);
         let state = self.state.read(cx);
         let sorted = state.sorted(column);

@@ -143,7 +143,7 @@ impl GridState {
 
     /// The built filter and the column conditions as one filter, or
     /// why a condition cannot be made.
-    fn combined(
+    pub(crate) fn combined(
         &self,
         filters: &[ColumnFilter],
         builder: Option<&FilterTree>,

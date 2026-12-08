@@ -188,3 +188,104 @@ fn rules_check_values_and_say_which_failed() {
     let restore = Edit::RestoreRow { row: RowId(1), values: vec![Value::Int(99)], before: None };
     assert!(validate_edits(&specs, &[restore]).is_ok(), "undo puts back what was there");
 }
+
+#[test]
+fn failed_cells_and_unanswered_tickets_are_counted() {
+    let mut marks = CellMarks::default();
+    let set = |row: u64, column: &str| Edit::SetCell {
+        row: RowId(row),
+        column: col(column),
+        value: Value::Int(1),
+    };
+    let first = marks.send(&[set(1, "a"), set(2, "a")], |_, _| Value::Int(0));
+    let second = marks.send(&[set(3, "b")], |_, _| Value::Int(0));
+    assert_eq!(marks.unanswered(), 2);
+    marks.settle(first, Err("no".into()));
+    marks.settle(second, Ok(()));
+    assert_eq!(marks.unanswered(), 0);
+    let mut failed = marks.failed_cells();
+    failed.sort();
+    assert_eq!(failed, [(RowId(1), col("a")), (RowId(2), col("a"))]);
+    marks.forget(RowId(1));
+    assert_eq!(marks.failed_cells(), [(RowId(2), col("a"))]);
+}
+
+fn set(row: u64, value: i64) -> Edit {
+    Edit::SetCell { row: RowId(row), column: col("a"), value: Value::Int(value) }
+}
+
+/// Sends a cell from `from` to `to`.
+fn send(marks: &mut CellMarks, from: i64, to: i64) -> grid_interact::Ticket {
+    marks.send(&[set(1, to)], |_, _| Value::Int(from))
+}
+
+fn put_back(marks: &mut CellMarks) -> Option<Edit> {
+    marks.dismiss(RowId(1), &col("a"))
+}
+
+#[test]
+fn a_refusal_under_a_later_save_leaves_no_failure() {
+    // Refused first, then the later batch is saved: the store holds 2.
+    let mut marks = CellMarks::default();
+    let (first, second) = (send(&mut marks, 0, 1), send(&mut marks, 1, 2));
+    marks.settle(first, Err("no".into()));
+    assert_eq!(marks.mark(RowId(1), &col("a"), 0), Some(Mark::Pending));
+    marks.settle(second, Ok(()));
+    assert_eq!(put_back(&mut marks), None);
+    assert!(marks.is_empty());
+    // Saved first, refused after: still 2.
+    let (first, second) = (send(&mut marks, 0, 1), send(&mut marks, 1, 2));
+    marks.settle(second, Ok(()));
+    marks.settle(first, Err("no".into()));
+    assert_eq!(put_back(&mut marks), None);
+    assert!(marks.is_empty());
+}
+
+#[test]
+fn two_refused_batches_put_back_what_the_store_holds() {
+    // The first refusal hands its old value on to the later batch.
+    let mut marks = CellMarks::default();
+    let (first, second) = (send(&mut marks, 0, 1), send(&mut marks, 1, 2));
+    marks.settle(first, Err("first".into()));
+    marks.settle(second, Err("second".into()));
+    assert_eq!(marks.mark(RowId(1), &col("a"), 0), Some(Mark::Failed("second")));
+    assert_eq!(put_back(&mut marks), Some(set(1, 0)));
+    // Answered the other way round.
+    let (first, second) = (send(&mut marks, 0, 1), send(&mut marks, 1, 2));
+    marks.settle(second, Err("second".into()));
+    marks.settle(first, Err("first".into()));
+    assert_eq!(marks.mark(RowId(1), &col("a"), 0), Some(Mark::Failed("second")));
+    assert_eq!(put_back(&mut marks), Some(set(1, 0)));
+    // A later batch refused while the earlier one is saved puts back 1.
+    let (first, second) = (send(&mut marks, 0, 1), send(&mut marks, 1, 2));
+    marks.settle(second, Err("second".into()));
+    marks.settle(first, Ok(()));
+    assert_eq!(put_back(&mut marks), Some(set(1, 1)));
+    assert!(marks.is_empty());
+}
+
+#[test]
+fn sending_a_failed_cell_again_keeps_the_value_the_store_holds() {
+    let mut marks = CellMarks::default();
+    let first = send(&mut marks, 0, 1);
+    marks.settle(first, Err("no".into()));
+    let again = send(&mut marks, 1, 2);
+    marks.settle(again, Err("still no".into()));
+    assert_eq!(put_back(&mut marks), Some(set(1, 0)));
+}
+
+#[test]
+fn a_value_from_elsewhere_outlasts_the_answers_to_earlier_batches() {
+    let mut marks = CellMarks::default();
+    let (first, second) = (send(&mut marks, 0, 1), send(&mut marks, 1, 2));
+    marks.replaced(&[cell(1, "a", 50)]);
+    assert!(marks.is_empty());
+    marks.settle(first, Ok(()));
+    marks.settle(second, Err("no".into()));
+    assert_eq!(marks.mark(RowId(1), &col("a"), 0), None);
+    assert_eq!(put_back(&mut marks), None);
+    // Sent again from 50 and refused: 50 goes back.
+    let again = send(&mut marks, 50, 7);
+    marks.settle(again, Err("no".into()));
+    assert_eq!(put_back(&mut marks), Some(set(1, 50)));
+}

@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use grid_core::limits::MAX_PAINTED_CHARS;
@@ -10,7 +10,7 @@ use grid_core::{
     FilterTree, RowId, SortKey, Table, Value, ViewQuery,
 };
 use grid_formats::{display_value, format_value};
-use grid_interact::{Cell, CellMarks, EditLog, Move, Selection};
+use grid_interact::{Cell, CellMarks, EditLog, Move, Selection, Ticket};
 use grid_layout::Pins;
 use grid_query::{MemorySource, ViewResult, ViewRow};
 use ui::{Context, EventEmitter};
@@ -21,7 +21,9 @@ use crate::held::Held;
 /// A column's starting width, in rems.
 pub(crate) const COLUMN_REMS: f32 = 10.0;
 /// The narrowest a column can be dragged, in rems.
-const MIN_COLUMN_REMS: f32 = 2.0;
+pub(crate) const MIN_COLUMN_REMS: f32 = 2.0;
+/// The widest a column can be set or restored, in rems.
+pub(crate) const MAX_COLUMN_REMS: f32 = 500.0;
 const UNDO_STEPS: usize = 200;
 
 /// What a [`GridState`] tells its observers.
@@ -31,7 +33,9 @@ pub enum GridEvent {
     Changed,
     /// The active cell or the selected ranges changed.
     SelectionChanged,
-    /// Columns were moved, hidden or shown.
+    /// Columns were moved, hidden, shown, resized or pinned, or a saved
+    /// view was restored: what [`GridState::view_state`] saves outside
+    /// the query changed.
     ColumnsChanged,
     /// A paste, an edit or a query was refused, and why. Nothing was
     /// changed.
@@ -73,6 +77,11 @@ pub struct GridState {
     pub(crate) now: u64,
     /// This view's changes the host has not taken yet.
     pub(crate) outbox: Vec<Change>,
+    /// Changes handed to the host to save and not answered yet.
+    pub(crate) sent: HashMap<Ticket, Vec<Change>>,
+    /// The rows as last drawn, for what is read without an update;
+    /// unlike the source's cache, a trial query does not empty it.
+    pub(crate) shown: Rc<ViewResult>,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -101,6 +110,8 @@ impl GridState {
             marks: CellMarks::default(),
             now: 0,
             outbox: Vec::new(),
+            sent: HashMap::new(),
+            shown: Rc::new(ViewResult { rows: Vec::new(), matched: 0, totals: Vec::new() }),
         };
         state.hold_selection();
         state
@@ -134,9 +145,11 @@ impl GridState {
 
     /// The rows to show, in order. Cached until data or query change.
     pub fn result(&mut self) -> Rc<ViewResult> {
-        self.source.view(&self.query).unwrap_or_else(|_| {
+        let result = self.source.view(&self.query).unwrap_or_else(|_| {
             Rc::new(ViewResult { rows: Vec::new(), matched: 0, totals: Vec::new() })
-        })
+        });
+        self.shown = result.clone();
+        result
     }
 
     /// How many rows are shown, group rows included.
@@ -227,6 +240,7 @@ impl GridState {
     }
 
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
+        self.flush_changes();
         let rows = self.row_count();
         self.row_pins.leading = self.row_pins.leading.min(rows);
         self.row_pins.trailing = self.row_pins.trailing.min(rows - self.row_pins.leading);
@@ -374,17 +388,18 @@ impl GridState {
         cx.notify();
     }
 
-    /// Sets a visible column's width in rems, no narrower than the
-    /// minimum. Unknown columns and widths that are not numbers are
+    /// Sets a visible column's width in rems, between the narrowest
+    /// and the widest a column can be. Unknown columns and widths that are not numbers are
     /// ignored.
     pub fn set_width(&mut self, column: usize, rems: f32, cx: &mut Context<Self>) {
         let Some(width) = self.widths.get_mut(column) else { return };
         if !rems.is_finite() {
             return;
         }
-        let rems = rems.max(MIN_COLUMN_REMS);
+        let rems = rems.clamp(MIN_COLUMN_REMS, MAX_COLUMN_REMS);
         if *width != rems {
             *width = rems;
+            cx.emit(GridEvent::ColumnsChanged);
             cx.notify();
         }
     }
@@ -404,9 +419,27 @@ impl GridState {
     /// [`receive`](Self::receive) are not among them, since they came
     /// from elsewhere. A host that saves the data elsewhere calls this
     /// on [`GridEvent::Changed`] and writes what it gets.
+    /// Changes taken this way are the host's to save without a ticket,
+    /// so a cell's pending or failed mark from an earlier
+    /// [`send_changes`](Self::send_changes) goes with them.
     pub fn take_changes(&mut self) -> Vec<Change> {
-        self.outbox.extend(grid_core::DataSource::changes(&mut self.source));
+        let changes = self.drain_changes();
+        self.marks.replaced(&changes);
+        changes
+    }
+
+    /// What this view changed and has not handed over, taken.
+    pub(crate) fn drain_changes(&mut self) -> Vec<Change> {
+        self.flush_changes();
         std::mem::take(&mut self.outbox)
+    }
+
+    /// Moves this view's own changes from the source into the outbox,
+    /// telling the marks which cells changed here since last sent.
+    pub(crate) fn flush_changes(&mut self) {
+        let changes = grid_core::DataSource::changes(&mut self.source);
+        self.marks.edited(&changes);
+        self.outbox.extend(changes);
     }
 
     /// Whether there is a step to undo.

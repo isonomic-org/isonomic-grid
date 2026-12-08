@@ -59,6 +59,8 @@ The signatures show the shape, not the final API.
 
 `GridViewState` is serializable: column order, widths, visibility and pinning, the `ViewQuery`, density, and optionally selection and scroll anchor. An app saves several per table as named views. State changes emit events so an app can persist them.
 
+Built: the shown columns in order with their widths (a column not listed is hidden), the pinned columns, the `ViewQuery`, the column filters and the filter builder's tree apart from the query's filter they make, and the active cell by row ID and column ID. Every field has a default, so views saved by another version read. Restoring is against the table as it is then and never refuses: what no longer fits (a lost column, a filter of the wrong type, a row that is gone) is left out and listed; a query that does not run keeps only its filter, and if that does not run either, every filter part dropped is listed. Resizing and pinning emit `ColumnsChanged`, as moving, hiding and showing do. Density, the rest of the selection and the scroll anchor are not saved yet.
+
 A new query is checked against the data before the view takes it. `GridState::set_query` and `GridState::group_by` run the query first; one the data cannot answer (for example, one that sorts, filters or groups by a column the table lacks) is refused with `GridEvent::Refused`, saying why, and the view keeps its earlier query and rows, as it does for a refused filter.
 
 ## B15. Accessibility and languages

@@ -99,11 +99,11 @@ When a cell being edited changes elsewhere, the editor keeps what was typed. The
 | Drag a column's right edge | Resize it |
 | Double click a column's right edge | Fit it to the text it shows |
 | Wheel, scrollbars | Scroll |
-| Secondary click on a column title or a cell | Open the menu: sort ascending or descending, clear the sort, filter the column, clear its filter, open the filter builder, clear all filters, pin the columns up to this one, unpin, fit the column, hide it, show hidden columns, cut, copy, paste, insert a row above or below, delete rows, fill down. A cell outside the selection becomes the selection first |
+| Secondary click on a column title or a cell | Open the menu: sort ascending or descending, clear the sort, filter the column, clear its filter, open the filter builder, clear all filters, pin the columns up to this one, unpin, fit the column, hide it, show hidden columns, cut, copy, paste, insert a row above or below, delete rows, fill down, and, on a cell whose change was not saved, put back the saved value. A cell outside the selection becomes the selection first |
 | In a filter menu | Choose a condition, check or uncheck values (each with the rows it keeps), Select all, Clear, Apply. A press outside closes it |
 | In the filter builder | Switch a group between All and Any, add a condition or a group, choose a condition's column and kind, remove parts, Apply |
 | Clear filters, in the status bar | Clear every column condition and the built filter |
 
 ## Actions without a key
 
-A host can bind these or put them in its own menus. They act on the column last opened with a secondary click, or else on the active cell's column: `SortAscending`, `SortDescending`, `ClearSort`, `PinThroughColumn`, `UnpinColumns`, `FitColumn`, `HideColumn`, `ShowAllColumns`, `ClearColumnFilter`, `ClearFilters`, `BuildFilter`.
+A host can bind these or put them in its own menus. They act on the column last opened with a secondary click, or else on the active cell's column: `SortAscending`, `SortDescending`, `ClearSort`, `PinThroughColumn`, `UnpinColumns`, `FitColumn`, `HideColumn`, `ShowAllColumns`, `ClearColumnFilter`, `ClearFilters`, `BuildFilter`. `DismissFailure` acts on the active cell: it puts back the saved value of a cell whose change the host could not save.

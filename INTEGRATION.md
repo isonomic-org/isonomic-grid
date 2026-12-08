@@ -39,7 +39,7 @@ Everything goes through `GridState`, inside `state.update(cx, |state, cx| …)`.
 | Filter with nested groups | `set_filter_tree(Some(FilterTree::…), cx)` |
 | Search | `set_search("text", cx)` |
 | Group | `group_by(vec![id], cx)`, `toggle_group(row, cx)` |
-| Set the whole view | `set_query(ViewQuery { … }, cx)`; read it back with `query()` to save a view |
+| Set the whole view | `set_view_state(&saved, cx)`, or `set_query(ViewQuery { … }, cx)` for the query alone |
 | Select | `click(Cell { row, column }, extend, add, cx)`, `select_all(cx)`, `selected_rows()` |
 | Edit | `set_cell_text(row, column, "text", cx)`, or `begin_edit`, `edit_line`, `commit_edit` as the editor does |
 | Rows | `insert_row(below, cx)`, `delete_rows(cx)`, `move_rows_by(down, cx)` |
@@ -57,7 +57,13 @@ Subscribe to the state's `GridEvent`s:
 - `SelectionChanged`, `ColumnsChanged`: for toolbars and inspectors.
 - `Refused(reason)`, `Notice(text)`: show them to the user.
 
+A host whose store answers later calls `send_changes(cx)` instead of `take_changes()`. It returns an `Outgoing`: the same changes, under a `Ticket`. The cells they set show as pending until the host answers with `settle_changes(ticket, Ok(()), cx)`, or with `Err(reason)` when the store refused them. Refused cells keep the value the user typed, are marked failed, and the status bar says "Not saved: reason" while one is active; `dismiss_failure(row, column, cx)`, `dismiss_failures(cx)` or "Put back the saved value" in the cell's menu restores the value the store still holds. Rows a refused batch added, deleted or moved are put back at once. Putting back is not a step of undo and is not handed to the host again. Batches are answered on their own, in any order; `unsaved()` counts those not answered yet, and `failure(row, column)` gives a cell's reason. A newer value given to `receive` replaces a failure.
+
 Changes made by someone else go in with `receive(&edits, now_ms, cx)`. They are not steps of this view's undo, they are not handed back by `take_changes`, and the cells they change flash. The grid keeps no clock: pass the host's time in milliseconds, and call `tick(now_ms, cx)` until it returns `false` (`next_expiry` says when). `set_flash_ms(0, cx)` turns the flash off for reduced motion.
+
+## Save the view
+
+`view_state()` returns a `GridViewState`: the columns shown, in order, with their widths, the pinned columns, the `ViewQuery` (sort, search, grouping, aggregates, open groups), the column filters, the filter builder's tree and the active cell by row ID. It serializes, so an app keeps several per table as named views. `set_view_state(&saved, cx)` shows one over the table as it is then and returns what it left out (`Skipped`): columns the table no longer has, filters that no longer fit their column, an active cell whose row is gone. It never refuses. Relative date filters need the host's day, so call `set_filter_context` before restoring a view that has them. Save on `GridEvent::ColumnsChanged` (columns moved, hidden, shown, resized or pinned) and `GridEvent::Changed` (the query or the rows).
 
 ## Without a window
 
@@ -72,4 +78,4 @@ For servers, agents and tests, the headless crates answer the same `ViewQuery`: 
 
 ## Not in v1
 
-The grid's data lives in memory: `GridState` holds a `MemorySource`, and sources that page from elsewhere are not built yet. Editors by type (choice list, date picker, checkbox), dragging rows and the fill handle with the pointer, grouped headers, density and theming are not built. `docs/status.md` has where things stand.
+The grid's data lives in memory: `GridState` holds a `MemorySource`, and sources that page from elsewhere are not built yet; a host loads its rows into a `Table` and saves through `take_changes` or `send_changes`. A saved view keeps the active cell but not the rest of the selection, the scroll position or the pinned rows. Editors by type (choice list, date picker, checkbox), dragging rows and the fill handle with the pointer, grouped headers, density and theming are not built. `docs/status.md` has where things stand.
