@@ -64,6 +64,12 @@ impl GridState {
             keys().filter_map(|key| Some((key.row?, None))).collect();
         let mut missing = wanted.len();
         let result = self.result();
+        // Paged rows are found among those loaded; one that is not
+        // keeps its place.
+        let paged = self.is_paged();
+        for (id, found) in wanted.iter_mut().filter(|_| paged) {
+            *found = self.paged_position(*id).flatten();
+        }
         for (position, row) in result.rows.iter().enumerate() {
             if missing == 0 {
                 break;
@@ -80,7 +86,10 @@ impl GridState {
             self.columns.iter().filter_map(|index| Some(&specs.get(*index)?.id)).collect();
         let place = |key: &Key| -> Option<Cell> {
             let row = match key.row {
-                Some(id) => wanted.get(&id).copied().flatten()?,
+                Some(id) => {
+                    let kept = paged.then_some(key.at.row.min(last.row));
+                    wanted.get(&id).copied().flatten().or(kept)?
+                }
                 None => key.at.row.min(last.row),
             };
             let column = match &key.column {
@@ -116,5 +125,25 @@ impl GridState {
         }
         self.hold_selection();
         self.held.all = held.all;
+        if paged {
+            // The selection stays on the ID of a row that is not
+            // loaded, so it finds its row when the row arrives.
+            let keep = |now: &mut Key, before: &Key| {
+                if let Some(id) = before.row
+                    && wanted.get(&id) == Some(&None)
+                {
+                    now.row = Some(id);
+                }
+            };
+            if let (Some(now), Some(before)) = (&mut self.held.active, &held.active) {
+                keep(now, before);
+            }
+            if self.held.ranges.len() == held.ranges.len() {
+                for (now, before) in self.held.ranges.iter_mut().zip(&held.ranges) {
+                    keep(&mut now.0, &before.0);
+                    keep(&mut now.1, &before.1);
+                }
+            }
+        }
     }
 }

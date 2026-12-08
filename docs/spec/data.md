@@ -40,7 +40,30 @@ pub struct FetchRequest {
 pub struct Page { pub rows: Rows, pub count: RowCount }   // Exact(n) | AtLeast(n) | Unknown
 ```
 
-Version 0.1 implements this contract synchronously, for the in-memory source only: the same methods, returning their results directly. The asynchronous form above arrives with windowed sources.
+The code states this contract twice over the same request and answer types. `DataSource` is the synchronous form (the in-memory source): the same methods, returning their results directly. `PagedSource` is the form for rows that live elsewhere, and it has no futures, so the headless crates need no executor:
+
+```rust
+pub trait PagedSource {
+    fn schema(&self) -> &[ColumnSpec];
+    fn capabilities(&self) -> Capabilities;
+    fn start(&mut self, id: RequestId, request: SourceRequest);  // Fetch(FetchRequest) | Apply(Vec<Edit>); returns at once
+    fn cancel(&mut self, id: RequestId);                         // the answer is no longer wanted
+    fn poll(&mut self) -> Vec<(RequestId, SourceReply)>;         // Page(Result<Page>) | Applied(Result<Vec<Change>>)
+    fn changes(&mut self) -> Vec<Change>;                        // other parties' changes
+}
+```
+
+The host does the work between `start` and `poll`, on whatever it runs, and tells the grid to poll when an answer is in. `Immediate` makes any `DataSource` a `PagedSource` that answers on the next poll.
+
+**Paged rows (as built, flat data).** `grid_query::PagedRows` is the window over a `PagedSource`, and `GridState::paged` puts a grid on it.
+
+- **Window.** Each frame the view says which rows it shows and how many are pinned. Those rows, the pinned rows and an overscan on each side of the rows shown are fetched in blocks of a fixed number of rows by `PageRequest::Range`, the shown blocks first, a few requests at a time. A request for a block that is no longer wanted is cancelled. Nothing waits: a row not yet loaded has no ID and paints a placeholder. Rows pinned at the bottom are fetched once the end is known (an exact count, or a page that came back short); until then they are placeholders, since the last rows move with every page.
+- **Cache.** Blocks are kept up to a budget of rows and of estimated bytes; past it the block used longest ago that is not wanted goes. A page may be shorter than asked (pages are sized by bytes too); the rest of the block is asked for next.
+- **Counts.** `Exact(n)` lays out `n` rows. With `AtLeast(n)` or `Unknown` the grid lays out what it knows plus one block of placeholders, grows as pages arrive, and takes a page shorter than asked as the end. An empty page past an end already found leaves it where it is. Until the first page of a new query arrives the old count stands.
+- **Query.** Filter, search and sort are run by the source: the `ViewQuery` travels in every fetch, and a stage the source's capabilities do not name is refused. A new query drops the cache.
+- **Edits.** A batch is one `Apply` request, all or nothing. Cell edits show at once and are pending; the answer's values replace them; a refusal puts the old values back and reports the reason. Only loaded rows can be edited. A row is added next to a loaded row only: when the active row or, adding below, the row after it is a placeholder, the insert is refused. Row edits (insert, delete, move) show when the source confirms them, are not steps of undo and clear it. A cell another party changes while an edit to it waits keeps the edit on screen, goes to the other party's value if the edit is refused, and is fetched again once no edit waits. After an answer that may move rows (a row edit, or any edit under a filter, search or sort) and after other parties' row changes, the shown blocks are fetched again and stay on screen until their replacements arrive.
+- **Failures.** A failed fetch leaves placeholders, is reported once, and is tried again when the rows are still wanted after a delay on the host's clock.
+- **Not yet.** Group paths, aggregates and seek paging (`After`, `Before`) against a paged source; find, facets, export and select-all beyond the loaded rows.
 
 | Mode | Who runs the query | Use |
 |---|---|---|
@@ -79,7 +102,7 @@ pub struct ViewQuery {
 
 ## B20. Edits against a source, and schema operations
 
-- **Optimistic edits.** An edit shows at once and is sent to the source. The cell is *pending* until the source answers. A rejection puts the cell in a *failed* state with the source's message and restores the old value on dismissal.
+- **Optimistic edits.** An edit shows at once and is sent to the source. The cell is *pending* until the source answers. A rejection puts the cell in a *failed* state with the source's message and restores the old value on dismissal. As built for paged sources, a rejection restores the old values at once and reports the source's message; the failed state that waits to be dismissed is not built there.
   Built for a host that saves the in-memory rows elsewhere: the grid hands its changes over under a ticket and the host answers each ticket. A refusal marks the cells the batch set; the rows it added, deleted or moved have no cell to carry the mark and are put back at once, which clears undo and redo. A cell a later batch also set is not marked failed by the earlier refusal; dismissal always puts back the value the store holds, which is the value of the newest saved batch over the cell, or the value from before the first one if none was saved, in whatever order the answers come. A failure dismissed while earlier batches over the cell are still unanswered puts back that value at once and leaves the cell pending; when one of those batches is saved, the cell takes its value, so the grid ends showing what the store holds, unless the user has changed the cell since: an edit made here and not sent yet is newer than every batch, so it clears the cell's failure, no later save overwrites it, earlier refusals do not mark it, and when it is sent and refused, dismissing puts back what the store holds. Changes a host takes with `take_changes` instead of sending them are the host's to save, and their cells' marks go. A value that can no longer be put back is reported. Putting a value or row back is neither a step of undo nor handed to the host again. A value from elsewhere is what the store holds for its cell: it replaces a failure or a pending edit there, the answers to batches sent before it no longer mark the cell or change it, and a later dismissal puts it back.
 - **Conflicts.** If a live update changes a cell that has a pending local edit, the value from elsewhere stands: it is what the store holds, the answer to the pending edit no longer marks or changes the cell, and the cell flashes. An open editor is never overwritten: the user sees the change on commit and chooses.
 - **Undo** against a source sends the inverse edit; it can fail like any edit and says so.

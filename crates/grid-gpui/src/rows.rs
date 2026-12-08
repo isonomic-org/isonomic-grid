@@ -29,6 +29,9 @@ impl GridState {
             spans.push((self.selection.active.row, self.selection.active.row));
         }
         spans.sort_unstable();
+        if let Some(loaded) = self.loaded_rows(&spans) {
+            return loaded;
+        }
         for (top, bottom) in spans {
             let end = bottom.min(result.rows.len().saturating_sub(1));
             for row in result.rows.get(top..=end).into_iter().flatten() {
@@ -51,14 +54,33 @@ impl GridState {
     /// Adds an empty row above or below the active row, in the table's
     /// order, and makes it active. A sorted view shows it where the
     /// sort puts it. In an empty view the row goes at the end.
+    ///
+    /// A paged source is sent the new row and shows it once it has
+    /// confirmed it, so its ID is not known here and `None` comes
+    /// back. The row it goes before must be loaded: when the active row
+    /// or, adding below, the row after it is still a placeholder, the
+    /// insert is refused ([`GridEvent::Refused`]) rather than sent
+    /// without a place, which would put the row at the end.
     pub fn insert_row(&mut self, below: bool, cx: &mut Context<Self>) -> Option<RowId> {
         let active = self.selection.active;
+        if self.is_paged() && !self.paged_neighbour_loaded(active.row, below) {
+            let why = "the row to add next to is not loaded yet";
+            cx.emit(GridEvent::Refused(why.to_owned()));
+            return None;
+        }
         let before = match self.row_id(active.row) {
+            Some(_) if below && self.is_paged() => self.row_id(active.row + 1),
             Some(id) if below => self.next_in_table(id),
             Some(id) => Some(id),
             None => None,
         };
         let edit = Edit::InsertRow { values: Vec::new(), before };
+        if self.is_paged() {
+            if let Err(reason) = self.apply(&[edit], cx) {
+                cx.emit(GridEvent::Refused(reason));
+            }
+            return None;
+        }
         let id = match self.log.apply(&mut self.source, &[edit]) {
             Ok(changes) => changes.iter().find_map(|change| match change {
                 grid_core::Change::Inserted { row } => Some(*row),
@@ -74,6 +96,15 @@ impl GridState {
             self.go_to_row(id, cx);
         }
         id
+    }
+
+    /// Whether the rows a paged insert at `row` is placed by are
+    /// loaded: the row itself, and adding below, the one after it.
+    /// Past the last row there is nothing to wait for.
+    fn paged_neighbour_loaded(&mut self, row: usize, below: bool) -> bool {
+        let rows = self.row_count();
+        let loaded = |state: &mut Self, at: usize| at >= rows || state.row_id(at).is_some();
+        loaded(self, row) && (!below || loaded(self, row + 1))
     }
 
     /// Makes a row's cell in the active column active, if the row is

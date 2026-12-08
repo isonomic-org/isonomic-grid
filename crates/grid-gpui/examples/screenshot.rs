@@ -4,7 +4,7 @@
 //! Renders the grid offscreen with the real renderer and saves a PNG.
 //! Needs a GPU or a software Vulkan driver.
 //!
-//! `cargo run -p grid-gpui --example screenshot -- grid.png [grouped|pinned|filter|builder|date]`
+//! `cargo run -p grid-gpui --example screenshot -- grid.png [grouped|pinned|filter|builder|date|paged]`
 
 extern crate ui as gpui;
 
@@ -14,6 +14,7 @@ use std::sync::Arc;
 use grid_core::{ColumnId, ColumnSpec, ColumnType, Table, Value};
 use grid_gpui::{GridState, GridView};
 use grid_interact::Cell;
+use grid_query::{DelayedSource, MemorySource, PagedConfig};
 use ui::assets::Assets;
 use ui::component::ActiveTheme as _;
 use ui::test::TestWindowExt as _;
@@ -74,6 +75,9 @@ fn main() -> ExitCode {
     let out = std::env::args().nth(1).unwrap_or_else(|| "grid.png".to_owned());
     let mode = std::env::args().nth(2).unwrap_or_default();
     let (grouped, pinned) = (mode == "grouped", mode == "pinned");
+    // Rows behind a source that has answered for the first few only.
+    let paged = (mode == "paged").then(|| DelayedSource::new(MemorySource::new(table()), 100));
+    let remote = paged.clone();
     let mut cx = HeadlessAppContext::with_platform(
         ui::platform::current_platform(true).text_system(),
         Arc::new(Assets),
@@ -96,9 +100,15 @@ fn main() -> ExitCode {
     let keep = kept.clone();
     let opened = cx.update(|cx| {
         ui::open_window(options, cx, |window, cx| {
-            let state = cx.new(|cx| GridState::new(table(), cx));
+            let blocks = PagedConfig { block_rows: 8, overscan_rows: 0, ..Default::default() };
+            let state = cx.new(|cx| match remote {
+                Some(remote) => GridState::paged_with(Box::new(remote), blocks, cx),
+                None => GridState::new(table(), cx),
+            });
             state.update(cx, |state, cx| {
-                if grouped {
+                if state.is_paged() {
+                    state.click(Cell { row: 2, column: 1 }, false, false, cx);
+                } else if grouped {
                     state.group_by(vec![ColumnId::new("city")], cx);
                     state.toggle_group(1, cx);
                 } else if pinned {
@@ -132,6 +142,16 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     let _ = cx.update_window(handle, |_, window, cx| window.render_frame(cx));
+    if let (Some(remote), Some(grid)) = (&paged, kept.borrow().clone()) {
+        // The first frame asked for rows; the answer is the first block.
+        remote.advance(100);
+        let _ = cx.update_window(handle, |_, window, cx| {
+            grid.update(cx, |grid, cx| {
+                grid.state().update(cx, |state, cx| state.poll_source(100, cx));
+            });
+            window.render_frame(cx);
+        });
+    }
     // The menus open over a drawn grid, under the header they belong to.
     if mode == "filter" || mode == "builder" || mode == "date" {
         let grid = kept.borrow().clone();

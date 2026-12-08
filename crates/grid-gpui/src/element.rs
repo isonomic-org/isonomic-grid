@@ -188,7 +188,8 @@ impl Element for GridElement {
                 columns.iter().map(|(column, ..)| state.is_check(*column)).collect();
             let groups: Vec<bool> = rows.iter().map(|(row, ..)| state.is_group(*row)).collect();
             let ids: Vec<_> = rows.iter().map(|(row, ..)| state.row_id(*row)).collect();
-            lines.use_data(state.table().version());
+            lines.use_data(state.data_version());
+            state.show_rows(row_bands[1].indices.clone());
             for layer in 0..=2 {
                 for (((row, y, height, row_pinned), group), id) in
                     rows.iter().zip(&groups).zip(&ids)
@@ -235,6 +236,7 @@ impl Element for GridElement {
                                     None => 0,
                                 }
                             }
+                            (_, None, _) if !*group && state.is_paged() => 4,
                             _ => 0,
                         };
                         cells.push(Painted {

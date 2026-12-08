@@ -16,6 +16,9 @@
 //! takes edits all or nothing. [`MemorySource::view`] gives the whole
 //! result, cached until the table or the query changes; the
 //! [`grid_core::DataSource`] calls give one window at a time.
+//! [`PagedRows`] is the window a view keeps over a source that
+//! answers later (a [`grid_core::PagedSource`]): the rows shown are
+//! fetched in blocks and kept within a budget.
 //!
 //! ```
 //! use grid_core::*;
@@ -86,6 +89,7 @@ mod filter;
 mod find;
 mod keys;
 mod memory;
+mod paged;
 mod radix;
 pub mod semantics;
 mod summary;
@@ -97,4 +101,5 @@ pub use facet::{Facet, facet, facet_over};
 pub use filter::{matching, search};
 pub use find::{FindMatch, Found, find};
 pub use memory::MemorySource;
+pub use paged::{DelayedSource, PagedConfig, PagedRow, PagedRows, Polled, Settled};
 pub use summary::{Block, RowStatus, Summary, row_status, summarize};

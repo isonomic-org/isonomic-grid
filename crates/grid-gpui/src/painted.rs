@@ -60,6 +60,7 @@ pub struct Painted {
     /// The cell the keyboard acts on.
     pub(crate) active: bool,
     /// 1 flashing, 2 pending, 3 failed: see [`grid_interact::Mark`].
+    /// 4 is a row not loaded yet.
     pub(crate) mark: u8,
     /// A yes-or-no cell, drawn as a box: whether it is checked.
     pub(crate) check: Option<bool>,

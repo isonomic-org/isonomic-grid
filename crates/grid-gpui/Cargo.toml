@@ -31,6 +31,11 @@ ui = { path = "../ui", features = ["test-support"] }
 name = "demo"
 test = true
 
+# Its test pages its source without a window.
+[[example]]
+name = "paged"
+test = true
+
 # Its tests cover the run's own bookkeeping and open no window.
 [[example]]
 name = "e2e"

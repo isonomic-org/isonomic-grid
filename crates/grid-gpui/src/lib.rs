@@ -53,6 +53,12 @@
 //! }
 //! ```
 //!
+//! When the rows live in a database or behind a service, make the
+//! state with [`GridState::paged`] over a [`grid_core::PagedSource`]
+//! and call [`GridState::poll_source`] when the source has answers:
+//! the grid fetches the rows it shows and draws placeholders
+//! meanwhile.
+//!
 //! `INTEGRATION.md` at the top of the repository walks through the
 //! same steps, and `examples/demo.rs` runs them without a window.
 
@@ -82,6 +88,7 @@ mod key_actions;
 mod lines;
 mod live;
 mod menu;
+mod paged;
 mod paint;
 mod painted;
 mod pointer;
