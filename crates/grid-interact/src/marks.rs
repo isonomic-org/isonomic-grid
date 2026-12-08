@@ -43,6 +43,9 @@ struct Sent {
     /// unanswered: the cell shows `saved`, and follows it as they are
     /// saved.
     dismissed: bool,
+    /// Changed here since it was last sent: the state stays, so the
+    /// next send finds the value the store holds.
+    edited: bool,
 }
 
 type Key = (RowId, ColumnId);
@@ -159,9 +162,11 @@ impl CellMarks {
                     latest: ticket.0,
                     failure: None,
                     dismissed: false,
+                    edited: false,
                 });
                 cell.failure = None;
                 cell.dismissed = false;
+                cell.edited = false;
                 cell.latest = ticket.0;
                 // The last value a batch gives a cell is the one it keeps.
                 cell.unanswered.insert(ticket.0, value.clone());
@@ -206,16 +211,35 @@ impl CellMarks {
                 }
                 Err(_) => {}
             }
-            if cell.unanswered.is_empty() && cell.failure.is_none() {
+            if cell.unanswered.is_empty() && cell.failure.is_none() && !cell.edited {
                 self.cells.remove(&key);
             }
         }
         put_back
     }
 
-    /// Values from elsewhere replaced these changes' cells: the store
-    /// holds them, so the cells' failures go, and answers to tickets
-    /// sent before them no longer change the cells or mark them.
+    /// The view changed these changes' cells itself and has not sent
+    /// them yet. Its value is newer than every ticket sent: a failure
+    /// there goes, a dismissed cell no longer follows later saves, and
+    /// refusals of earlier tickets do not mark it. The value the store
+    /// holds is kept for the next [`CellMarks::send`].
+    pub fn edited(&mut self, changes: &[Change]) {
+        for change in changes {
+            if let Change::Cell { row, column, .. } = change
+                && let Some(cell) = self.cells.get_mut(&(*row, column.clone()))
+            {
+                cell.failure = None;
+                cell.dismissed = false;
+                cell.edited = true;
+                cell.latest = u64::MAX;
+            }
+        }
+    }
+
+    /// Values from elsewhere replaced these changes' cells, or the
+    /// host wrote them to the store without a ticket: the store holds
+    /// them, so the cells' failures go, and answers to tickets sent
+    /// before them no longer change the cells or mark them.
     pub fn replaced(&mut self, changes: &[Change]) {
         for change in changes {
             if let Change::Cell { row, column, .. } = change {
@@ -260,10 +284,12 @@ impl CellMarks {
     pub fn mark(&self, row: RowId, column: &ColumnId, now: u64) -> Option<Mark<'_>> {
         let key = (row, column.clone());
         if let Some(cell) = self.cells.get(&key) {
-            return Some(match &cell.failure {
-                Some(message) => Mark::Failed(message),
-                None => Mark::Pending,
-            });
+            if let Some(message) = &cell.failure {
+                return Some(Mark::Failed(message));
+            }
+            if !cell.unanswered.is_empty() {
+                return Some(Mark::Pending);
+            }
         }
         let flashing = |until: Option<&u64>| until.is_some_and(|until| *until > now);
         (flashing(self.flashes.get(&key)) || flashing(self.rows.get(&row))).then_some(Mark::Flash)

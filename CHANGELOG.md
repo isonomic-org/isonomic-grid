@@ -8,7 +8,7 @@
 - `GridState::send_changes` and `settle_changes`, for a store that answers later: the cells sent are pending, and a refusal marks them failed with the reason and puts rows back. `dismiss_failure`, `dismiss_failures`, `failure`, `active_failure` and `unsaved`; the `DismissFailure` action and "Put back the saved value" in the cell menu; "Not saved: reason" in the status bar.
 - `CellMarks::failed_cells` and `unanswered`.
 - `EditLog::clear`.
-- `CellMarks::replaced`, for values from elsewhere that replace what was sent for a cell.
+- `CellMarks::replaced`, for values from elsewhere that replace what was sent for a cell, and `CellMarks::edited`, for a cell changed here and not sent yet.
 
 ### Changed
 

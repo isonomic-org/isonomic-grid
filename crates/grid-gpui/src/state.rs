@@ -240,6 +240,7 @@ impl GridState {
     }
 
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
+        self.flush_changes();
         let rows = self.row_count();
         self.row_pins.leading = self.row_pins.leading.min(rows);
         self.row_pins.trailing = self.row_pins.trailing.min(rows - self.row_pins.leading);
@@ -418,9 +419,27 @@ impl GridState {
     /// [`receive`](Self::receive) are not among them, since they came
     /// from elsewhere. A host that saves the data elsewhere calls this
     /// on [`GridEvent::Changed`] and writes what it gets.
+    /// Changes taken this way are the host's to save without a ticket,
+    /// so a cell's pending or failed mark from an earlier
+    /// [`send_changes`](Self::send_changes) goes with them.
     pub fn take_changes(&mut self) -> Vec<Change> {
-        self.outbox.extend(grid_core::DataSource::changes(&mut self.source));
+        let changes = self.drain_changes();
+        self.marks.replaced(&changes);
+        changes
+    }
+
+    /// What this view changed and has not handed over, taken.
+    pub(crate) fn drain_changes(&mut self) -> Vec<Change> {
+        self.flush_changes();
         std::mem::take(&mut self.outbox)
+    }
+
+    /// Moves this view's own changes from the source into the outbox,
+    /// telling the marks which cells changed here since last sent.
+    pub(crate) fn flush_changes(&mut self) {
+        let changes = grid_core::DataSource::changes(&mut self.source);
+        self.marks.edited(&changes);
+        self.outbox.extend(changes);
     }
 
     /// Whether there is a step to undo.

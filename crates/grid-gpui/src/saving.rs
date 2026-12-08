@@ -33,7 +33,7 @@ impl GridState {
     /// changed. A host that saves to a store that answers later calls
     /// this on [`GridEvent::Changed`] instead of `take_changes`.
     pub fn send_changes(&mut self, cx: &mut Context<Self>) -> Option<Outgoing> {
-        let changes = self.take_changes();
+        let changes = self.drain_changes();
         if changes.is_empty() {
             return None;
         }
@@ -72,6 +72,7 @@ impl GridState {
         let Some(changes) = self.sent.remove(&ticket) else { return };
         // A cell whose failure was dismissed under this batch takes
         // the value it saved.
+        self.flush_changes();
         let follow = self.marks.settle(ticket, outcome.clone());
         self.put_back_present(&follow, cx);
         let Err(why) = outcome else {
@@ -132,6 +133,7 @@ impl GridState {
     pub fn dismiss_failure(&mut self, row: usize, column: usize, cx: &mut Context<Self>) -> bool {
         let Some(id) = self.row_id(row) else { return false };
         let Some(column) = self.spec(column).map(|spec| spec.id.clone()) else { return false };
+        self.flush_changes();
         let Some(edit) = self.marks.dismiss(id, &column) else { return false };
         self.put_back(&[edit], cx);
         self.changed(cx);
@@ -141,6 +143,7 @@ impl GridState {
     /// Dismisses every failure, as [`dismiss_failure`](Self::dismiss_failure)
     /// does for one, and says how many there were.
     pub fn dismiss_failures(&mut self, cx: &mut Context<Self>) -> usize {
+        self.flush_changes();
         let cells = self.marks.failed_cells();
         let edits: Vec<Edit> =
             cells.iter().filter_map(|(row, column)| self.marks.dismiss(*row, column)).collect();
@@ -174,7 +177,7 @@ impl GridState {
     /// Applies edits outside this view's undo and outside what is
     /// handed to the host, keeping the view's own changes for it.
     pub(crate) fn apply_outside(&mut self, edits: &[Edit]) -> Result<Vec<Change>, SourceError> {
-        self.outbox.extend(DataSource::changes(&mut self.source));
+        self.flush_changes();
         let changes = DataSource::apply(&mut self.source, edits)?;
         drop(DataSource::changes(&mut self.source));
         Ok(changes)
