@@ -21,6 +21,8 @@
 //!   is the in-memory one; a remote service implements the same trait.
 //!   [`Edit`]s go in all or nothing and [`Change`]s come out; a
 //!   change's [`Change::inverse`] is the edit that undoes it.
+//! - [`PagedSource`] is the same contract for rows that take time to
+//!   fetch: requests are started, and answers collected later.
 //! - [`ColumnFilter`] and [`Condition`] are what a column's filter menu
 //!   sets; [`FilterTree`] nests them in "all" and "any" groups.
 //!
@@ -72,6 +74,7 @@ mod column;
 mod condition;
 mod groups;
 pub mod limits;
+mod paging;
 mod query;
 mod rows;
 mod rule;
@@ -86,6 +89,7 @@ pub use condition::{
     ColumnFilter, Condition, ConditionKind, DatePreset, FilterContext, conditions_for, span,
 };
 pub use groups::OpenGroups;
+pub use paging::{Immediate, PagedSource, RequestId, SourceReply, SourceRequest};
 pub use query::{
     Aggregate, AggregateFn, Compare, Direction, Expansion, Filter, SortKey, ViewQuery,
 };

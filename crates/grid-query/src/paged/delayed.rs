@@ -1,0 +1,195 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A paged source for tests and demos: any source that answers at
+//! once, made to answer after a set time on a clock the test moves.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use grid_core::{
+    Capabilities, Change, ColumnSpec, Count, DataSource, PagedSource, RequestId, SourceError,
+    SourceReply, SourceRequest,
+};
+
+struct Inner<S> {
+    source: S,
+    now: u64,
+    latency: u64,
+    /// Requests begun and not yet answered, with when each is due.
+    waiting: Vec<(u64, RequestId, SourceRequest)>,
+    started: Vec<(RequestId, SourceRequest)>,
+    cancelled: Vec<RequestId>,
+    fetch_error: Option<String>,
+    edit_error: Option<String>,
+    hide_count: bool,
+    /// Changes made underneath, held for the grid to hear of.
+    others: Vec<Change>,
+}
+
+/// A [`DataSource`] behind a delay. Every request is answered
+/// `latency` milliseconds after it starts, on a clock that only
+/// [`advance`](Self::advance) moves: no timer, no thread.
+///
+/// Clones share one source, so a test keeps one and gives the grid
+/// the other.
+pub struct DelayedSource<S> {
+    inner: Rc<RefCell<Inner<S>>>,
+    schema: Vec<ColumnSpec>,
+}
+
+impl<S> Clone for DelayedSource<S> {
+    fn clone(&self) -> Self {
+        Self { inner: self.inner.clone(), schema: self.schema.clone() }
+    }
+}
+
+impl<S: DataSource> DelayedSource<S> {
+    /// A source that answers `latency` milliseconds after it is
+    /// asked.
+    pub fn new(source: S, latency: u64) -> Self {
+        let schema = source.schema().to_vec();
+        let inner = Inner {
+            source,
+            now: 0,
+            latency,
+            waiting: Vec::new(),
+            started: Vec::new(),
+            cancelled: Vec::new(),
+            fetch_error: None,
+            edit_error: None,
+            hide_count: false,
+            others: Vec::new(),
+        };
+        Self { inner: Rc::new(RefCell::new(inner)), schema }
+    }
+
+    /// Moves the clock on by `ms` milliseconds.
+    pub fn advance(&self, ms: u64) {
+        let mut inner = self.inner.borrow_mut();
+        inner.now = inner.now.saturating_add(ms);
+    }
+
+    /// The clock, in milliseconds.
+    pub fn now(&self) -> u64 {
+        self.inner.borrow().now
+    }
+
+    /// Changes how long later requests take.
+    pub fn set_latency(&self, ms: u64) {
+        self.inner.borrow_mut().latency = ms;
+    }
+
+    /// Makes fetches fail with this reason, until `None`.
+    pub fn fail_fetches(&self, reason: Option<&str>) {
+        self.inner.borrow_mut().fetch_error = reason.map(str::to_owned);
+    }
+
+    /// Makes batches of edits fail with this reason, until `None`.
+    pub fn fail_edits(&self, reason: Option<&str>) {
+        self.inner.borrow_mut().edit_error = reason.map(str::to_owned);
+    }
+
+    /// Makes pages say the row count is unknown, as a source that
+    /// cannot count does.
+    pub fn hide_count(&self, hide: bool) {
+        self.inner.borrow_mut().hide_count = hide;
+    }
+
+    /// Reads or changes the source underneath, as another party
+    /// would. The grid hears of the changes at its next poll.
+    pub fn with<R>(&self, f: impl FnOnce(&mut S) -> R) -> R {
+        let mut inner = self.inner.borrow_mut();
+        let out = f(&mut inner.source);
+        let changes = inner.source.changes();
+        inner.others.extend(changes);
+        out
+    }
+
+    /// Every request begun so far, oldest first.
+    pub fn started(&self) -> Vec<(RequestId, SourceRequest)> {
+        self.inner.borrow().started.clone()
+    }
+
+    /// Every request cancelled so far.
+    pub fn cancelled(&self) -> Vec<RequestId> {
+        self.inner.borrow().cancelled.clone()
+    }
+
+    /// How many requests are begun and not answered.
+    pub fn waiting(&self) -> usize {
+        self.inner.borrow().waiting.len()
+    }
+}
+
+impl<S: DataSource> Inner<S> {
+    fn answer(&mut self, request: SourceRequest) -> SourceReply {
+        match request {
+            SourceRequest::Fetch(request) => {
+                if let Some(reason) = &self.fetch_error {
+                    return SourceReply::Page(Err(SourceError::Failed(reason.clone())));
+                }
+                let mut page = self.source.fetch(&request);
+                if let (true, Ok(page)) = (self.hide_count, &mut page) {
+                    page.count = Count::Unknown;
+                }
+                SourceReply::Page(page)
+            }
+            SourceRequest::Apply(edits) => {
+                if let Some(reason) = &self.edit_error {
+                    return SourceReply::Applied(Err(SourceError::Failed(reason.clone())));
+                }
+                let before = self.source.changes();
+                self.others.extend(before);
+                let applied = self.source.apply(&edits);
+                // The grid hears of its own edits in the answer.
+                drop(self.source.changes());
+                SourceReply::Applied(applied)
+            }
+        }
+    }
+}
+
+impl<S: DataSource> PagedSource for DelayedSource<S> {
+    fn schema(&self) -> &[ColumnSpec] {
+        &self.schema
+    }
+
+    fn capabilities(&self) -> Capabilities {
+        let inner = self.inner.borrow();
+        let can = inner.source.capabilities();
+        Capabilities { exact_count: can.exact_count && !inner.hide_count, ..can }
+    }
+
+    fn start(&mut self, id: RequestId, request: SourceRequest) {
+        let mut inner = self.inner.borrow_mut();
+        let due = inner.now.saturating_add(inner.latency);
+        inner.started.push((id, request.clone()));
+        inner.waiting.push((due, id, request));
+    }
+
+    fn cancel(&mut self, id: RequestId) {
+        let mut inner = self.inner.borrow_mut();
+        inner.cancelled.push(id);
+        // Edits on their way are made all the same.
+        inner.waiting.retain(|(_, waiting, request)| {
+            *waiting != id || matches!(request, SourceRequest::Apply(_))
+        });
+    }
+
+    fn poll(&mut self) -> Vec<(RequestId, SourceReply)> {
+        let mut inner = self.inner.borrow_mut();
+        let now = inner.now;
+        let (due, waiting): (Vec<_>, Vec<_>) =
+            std::mem::take(&mut inner.waiting).into_iter().partition(|(due, ..)| *due <= now);
+        inner.waiting = waiting;
+        due.into_iter().map(|(_, id, request)| (id, inner.answer(request))).collect()
+    }
+
+    fn changes(&mut self) -> Vec<Change> {
+        let mut inner = self.inner.borrow_mut();
+        let changes = inner.source.changes();
+        inner.others.extend(changes);
+        std::mem::take(&mut inner.others)
+    }
+}

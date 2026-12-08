@@ -1,0 +1,129 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The data source contract for rows that live elsewhere: the same
+//! requests and answers as [`DataSource`], asked now and answered
+//! later.
+
+use std::collections::VecDeque;
+
+use crate::{Capabilities, Change, ColumnSpec, DataSource, Edit, FetchRequest, Page, SourceError};
+
+/// Names one request to a [`PagedSource`], so its answer is known
+/// when it comes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct RequestId(pub u64);
+
+/// What a grid asks of a [`PagedSource`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum SourceRequest {
+    /// One window of rows.
+    Fetch(Box<FetchRequest>),
+    /// Edits to apply in order, all or nothing.
+    Apply(Vec<Edit>),
+}
+
+/// A [`PagedSource`]'s answer to a [`SourceRequest`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum SourceReply {
+    /// The rows a fetch asked for, or why there are none.
+    Page(Result<Page, SourceError>),
+    /// What a batch of edits changed, or why it changed nothing.
+    Applied(Result<Vec<Change>, SourceError>),
+}
+
+/// Where a grid's rows come from when fetching them takes time: a
+/// database, a service, a file read in pieces.
+///
+/// Nothing here waits. [`start`](Self::start) hands a request over and
+/// returns; the host does the work however it likes and keeps the
+/// answer until [`poll`](Self::poll) collects it. The host tells the
+/// grid to poll when an answer is in.
+///
+/// A source runs the query itself and follows the shared semantics:
+/// nulls sort last in both directions, not-a-number sorts after
+/// numbers and before nulls, ties break by row ID, search ignores
+/// case and accents. Row IDs are stable and never reused.
+pub trait PagedSource {
+    /// The columns, in order.
+    fn schema(&self) -> &[ColumnSpec];
+    /// What the source does itself.
+    fn capabilities(&self) -> Capabilities;
+    /// Begins a request. Must not block.
+    fn start(&mut self, id: RequestId, request: SourceRequest);
+    /// The answer to a request is no longer wanted. The source may
+    /// drop the work; an answer it gives anyway is ignored.
+    fn cancel(&mut self, _id: RequestId) {}
+    /// The answers that have arrived since the last call, each once.
+    fn poll(&mut self) -> Vec<(RequestId, SourceReply)>;
+    /// Changes other parties made since the last call. A source that
+    /// cannot list them says [`Change::Reset`].
+    fn changes(&mut self) -> Vec<Change> {
+        Vec::new()
+    }
+}
+
+/// Any [`DataSource`] as a [`PagedSource`]: each request is answered
+/// by the next [`PagedSource::poll`].
+pub struct Immediate<S> {
+    source: S,
+    answers: VecDeque<(RequestId, SourceReply)>,
+    /// Changes made underneath, held for the grid to hear of.
+    others: Vec<Change>,
+}
+
+impl<S: DataSource> Immediate<S> {
+    /// A paged source over a source that answers at once.
+    pub fn new(source: S) -> Self {
+        Self { source, answers: VecDeque::new(), others: Vec::new() }
+    }
+
+    /// The source underneath.
+    pub fn source(&self) -> &S {
+        &self.source
+    }
+
+    /// The source underneath, to change it as another party would.
+    pub fn source_mut(&mut self) -> &mut S {
+        &mut self.source
+    }
+}
+
+impl<S: DataSource> PagedSource for Immediate<S> {
+    fn schema(&self) -> &[ColumnSpec] {
+        self.source.schema()
+    }
+
+    fn capabilities(&self) -> Capabilities {
+        self.source.capabilities()
+    }
+
+    fn start(&mut self, id: RequestId, request: SourceRequest) {
+        let reply = match request {
+            SourceRequest::Fetch(request) => SourceReply::Page(self.source.fetch(&request)),
+            SourceRequest::Apply(edits) => {
+                self.others.extend(self.source.changes());
+                let applied = self.source.apply(&edits);
+                // The grid hears of its own edits in the answer.
+                drop(self.source.changes());
+                SourceReply::Applied(applied)
+            }
+        };
+        self.answers.push_back((id, reply));
+    }
+
+    fn cancel(&mut self, id: RequestId) {
+        // An edit already made is still answered.
+        self.answers
+            .retain(|(answer, reply)| *answer != id || matches!(reply, SourceReply::Applied(_)));
+    }
+
+    fn poll(&mut self) -> Vec<(RequestId, SourceReply)> {
+        self.answers.drain(..).collect()
+    }
+
+    fn changes(&mut self) -> Vec<Change> {
+        self.others.extend(self.source.changes());
+        std::mem::take(&mut self.others)
+    }
+}

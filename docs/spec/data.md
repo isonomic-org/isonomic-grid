@@ -40,7 +40,30 @@ pub struct FetchRequest {
 pub struct Page { pub rows: Rows, pub count: RowCount }   // Exact(n) | AtLeast(n) | Unknown
 ```
 
-Version 0.1 implements this contract synchronously, for the in-memory source only: the same methods, returning their results directly. The asynchronous form above arrives with windowed sources.
+The code states this contract twice over the same request and answer types. `DataSource` is the synchronous form (the in-memory source): the same methods, returning their results directly. `PagedSource` is the form for rows that live elsewhere, and it has no futures, so the headless crates need no executor:
+
+```rust
+pub trait PagedSource {
+    fn schema(&self) -> &[ColumnSpec];
+    fn capabilities(&self) -> Capabilities;
+    fn start(&mut self, id: RequestId, request: SourceRequest);  // Fetch(FetchRequest) | Apply(Vec<Edit>); returns at once
+    fn cancel(&mut self, id: RequestId);                         // the answer is no longer wanted
+    fn poll(&mut self) -> Vec<(RequestId, SourceReply)>;         // Page(Result<Page>) | Applied(Result<Vec<Change>>)
+    fn changes(&mut self) -> Vec<Change>;                        // other parties' changes
+}
+```
+
+The host does the work between `start` and `poll`, on whatever it runs, and tells the grid to poll when an answer is in. `Immediate` makes any `DataSource` a `PagedSource` that answers on the next poll.
+
+**Paged rows (as built, flat data).** `grid_query::PagedRows` is the window over a `PagedSource`, and `GridState::paged` puts a grid on it.
+
+- **Window.** Each frame the view says which rows it shows. Those rows and an overscan on each side are fetched in blocks of a fixed number of rows by `PageRequest::Range`, the shown blocks first, a few requests at a time. A request for a block that is no longer wanted is cancelled. Nothing waits: a row not yet loaded has no ID and paints a placeholder.
+- **Cache.** Blocks are kept up to a budget of rows and of estimated bytes; past it the block used longest ago that is not wanted goes. A page may be shorter than asked (pages are sized by bytes too); the rest of the block is asked for next.
+- **Counts.** `Exact(n)` lays out `n` rows. With `AtLeast(n)` or `Unknown` the grid lays out what it knows plus one block of placeholders, grows as pages arrive, and takes a page shorter than asked as the end. Until the first page of a new query arrives the old count stands.
+- **Query.** Filter, search and sort are run by the source: the `ViewQuery` travels in every fetch, and a stage the source's capabilities do not name is refused. A new query drops the cache.
+- **Edits.** A batch is one `Apply` request, all or nothing. Cell edits show at once and are pending; the answer's values replace them; a refusal puts the old values back and reports the reason. Only loaded rows can be edited. Row edits (insert, delete, move) show when the source confirms them. After an answer that may move rows (a row edit, or any edit under a filter, search or sort) and after other parties' row changes, the shown blocks are fetched again and stay on screen until their replacements arrive.
+- **Failures.** A failed fetch leaves placeholders, is reported once, and is tried again when the rows are still wanted after a delay on the host's clock.
+- **Not yet.** Group paths, aggregates and seek paging (`After`, `Before`) against a paged source; find, facets, export and select-all beyond the loaded rows.
 
 | Mode | Who runs the query | Use |
 |---|---|---|
