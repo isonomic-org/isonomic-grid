@@ -58,6 +58,16 @@ pub(crate) fn paint_band(
                 );
                 window.paint_quad(fill(rule, brush.colors.error));
             }
+            4 => {
+                // A row not loaded yet: a bar where its text will be.
+                let inner = cell.bounds.size.width - brush.padding * 2.0;
+                let bar = Bounds::new(
+                    cell.bounds.origin
+                        + point(brush.padding, brush.padding + brush.line_height * 0.25),
+                    size((inner * 0.6).max(px(0.)), brush.line_height * 0.5),
+                );
+                window.paint_quad(fill(bar, brush.colors.pending));
+            }
             _ => {}
         }
     }

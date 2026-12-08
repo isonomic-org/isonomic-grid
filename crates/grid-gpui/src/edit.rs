@@ -59,7 +59,9 @@ impl GridState {
             return Ok(());
         }
         self.check_edits(edits)?;
-        self.log.apply(&mut self.source, edits).map_err(|error| error.to_string())?;
+        let sent = self.send_paged(edits);
+        sent.unwrap_or_else(|| self.log.apply(&mut self.source, edits).map(drop))
+            .map_err(|error| error.to_string())?;
         self.changed(cx);
         Ok(())
     }
@@ -84,9 +86,12 @@ impl GridState {
 
     /// A data cell's value, by view row and visible column.
     pub(crate) fn cell_value(&mut self, row: usize, column: usize) -> Option<Value> {
+        let schema = *self.columns.get(column)?;
+        if let Some(value) = self.paged_value(row, schema) {
+            return value.cloned();
+        }
         let result = self.result();
         let ViewRow::Data { row, .. } = result.rows.get(row)? else { return None };
-        let schema = *self.columns.get(column)?;
         Some(self.table().get(*row as usize, schema))
     }
 
@@ -134,20 +139,11 @@ impl GridState {
             return false;
         }
         let Some(spec) = self.spec(cell.column).cloned() else { return false };
-        let (Some(id), Some(schema)) =
-            (self.row_id(cell.row), self.columns.get(cell.column).copied())
-        else {
-            return false;
-        };
+        let Some(id) = self.row_id(cell.row) else { return false };
         if spec.ty != ColumnType::Bool || self.editing.is_some() {
             return false;
         }
-        let row = self.result().rows.get(cell.row).and_then(|row| match row {
-            ViewRow::Data { row, .. } => Some(*row as usize),
-            ViewRow::Group { .. } => None,
-        });
-        let Some(row) = row else { return false };
-        let on = matches!(self.table().get(row, schema), Value::Bool(true));
+        let on = matches!(self.cell_value(cell.row, cell.column), Some(Value::Bool(true)));
         let edit = Edit::SetCell { row: id, column: spec.id, value: Value::Bool(!on) };
         self.apply(&[edit], cx).is_ok()
     }

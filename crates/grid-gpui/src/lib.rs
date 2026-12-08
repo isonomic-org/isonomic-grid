@@ -77,6 +77,7 @@ mod input;
 mod lines;
 mod live;
 mod menu;
+mod paged;
 mod paint;
 mod pointer;
 mod row_actions;

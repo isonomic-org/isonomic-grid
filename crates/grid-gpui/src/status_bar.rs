@@ -7,7 +7,7 @@
 
 use std::rc::Rc;
 
-use grid_core::{ColumnSpec, ColumnType, Format, Value};
+use grid_core::{ColumnSpec, ColumnType, Count, Format, Value};
 use grid_formats::{display_value, format_value};
 use grid_interact::Selection;
 use grid_query::ViewResult;
@@ -80,9 +80,14 @@ impl GridState {
     /// The status bar's text.
     pub fn status_text(&mut self) -> StatusText {
         let StatusLine { rows: status, selection } = self.status();
-        let rows = match status.filtered {
-            true => format!("{} of {}", status.matched, rows(status.total)),
-            false => rows(status.total),
+        let rows = match (self.is_paged().then(|| self.row_total()), status.filtered) {
+            // A paged source says how many rows the view has, not
+            // how many it kept them from.
+            (Some(Count::Exact(count)), _) => rows(count),
+            (Some(Count::AtLeast(count)), _) => format!("{count}+ rows"),
+            (Some(Count::Unknown), _) => "Loading rows".to_owned(),
+            (None, true) => format!("{} of {}", status.matched, rows(status.total)),
+            (None, false) => rows(status.total),
         };
         let specs = self.table().specs();
         let titles: Vec<&str> = status
@@ -124,7 +129,7 @@ impl GridView {
         let memo = self.status.take();
         let (text, memo) = self.state.update(cx, |state, _| {
             let result = state.result();
-            let version = state.table().version();
+            let version = state.data_version();
             let same = memo.as_ref().is_some_and(|memo| {
                 Rc::ptr_eq(&memo.result, &result)
                     && memo.version == version

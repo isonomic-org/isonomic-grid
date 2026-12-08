@@ -22,7 +22,7 @@ use crate::held::Held;
 pub(crate) const COLUMN_REMS: f32 = 10.0;
 /// The narrowest a column can be dragged, in rems.
 const MIN_COLUMN_REMS: f32 = 2.0;
-const UNDO_STEPS: usize = 200;
+pub(crate) const UNDO_STEPS: usize = 200;
 
 /// What a [`GridState`] tells its observers.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,6 +73,9 @@ pub struct GridState {
     pub(crate) now: u64,
     /// This view's changes the host has not taken yet.
     pub(crate) outbox: Vec<Change>,
+    /// The rows, when they are paged from a source and not held in
+    /// the table.
+    pub(crate) paged: Option<Box<crate::paged::Paged>>,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -101,6 +104,7 @@ impl GridState {
             marks: CellMarks::default(),
             now: 0,
             outbox: Vec::new(),
+            paged: None,
         };
         state.hold_selection();
         state
@@ -141,6 +145,9 @@ impl GridState {
 
     /// How many rows are shown, group rows included.
     pub fn row_count(&mut self) -> usize {
+        if let Some(paged) = &self.paged {
+            return paged.rows.row_count();
+        }
         self.result().rows.len()
     }
 
@@ -189,6 +196,12 @@ impl GridState {
         column: usize,
         write: fn(&Value, &ColumnSpec) -> String,
     ) -> String {
+        let schema = self.columns.get(column).copied();
+        if let Some(value) = schema.and_then(|schema| self.paged_value(row, schema)) {
+            // A row not loaded yet has no text.
+            let text = value.zip(self.spec(column)).map(|(value, spec)| write(value, spec));
+            return text.unwrap_or_default();
+        }
         let result = self.result();
         match result.rows.get(row) {
             Some(ViewRow::Data { row, .. }) => {
@@ -220,6 +233,9 @@ impl GridState {
     /// The ID of the data row at a view row; `None` for a group row
     /// or past the end.
     pub fn row_id(&mut self, row: usize) -> Option<RowId> {
+        if let Some(paged) = &self.paged {
+            return paged.rows.row_id(row);
+        }
         match self.result().rows.get(row) {
             Some(ViewRow::Data { id, .. }) => Some(*id),
             _ => None,
@@ -227,6 +243,7 @@ impl GridState {
     }
 
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
+        self.sync_paged(cx);
         let rows = self.row_count();
         self.row_pins.leading = self.row_pins.leading.min(rows);
         self.row_pins.trailing = self.row_pins.trailing.min(rows - self.row_pins.leading);
@@ -282,8 +299,9 @@ impl GridState {
     /// Whether the data can answer a query; when it cannot, says why
     /// with [`GridEvent::Refused`].
     fn answerable(&mut self, query: &ViewQuery, cx: &mut Context<Self>) -> bool {
-        match self.source.view(query) {
-            Ok(_) => true,
+        let paged = self.paged.as_ref().map_or(Ok(()), |paged| paged.rows.check(query));
+        match paged.and_then(|()| self.source.view(query).map(drop)) {
+            Ok(()) => true,
             Err(error) => {
                 cx.emit(GridEvent::Refused(error.to_string()));
                 false
@@ -423,9 +441,10 @@ impl GridState {
     /// row it names was deleted elsewhere, it says so with a
     /// [`GridEvent::Refused`] and the step stays to try again.
     pub fn undo(&mut self, cx: &mut Context<Self>) {
-        match self.log.undo(&mut self.source) {
-            Ok(Some(_)) => self.changed(cx),
-            Ok(None) => {}
+        let done = self.step_paged(true);
+        match done.unwrap_or_else(|| self.log.undo(&mut self.source).map(|step| step.is_some())) {
+            Ok(true) => self.changed(cx),
+            Ok(false) => {}
             Err(error) => cx.emit(GridEvent::Refused(format!("could not undo: {error}"))),
         }
     }
@@ -433,9 +452,10 @@ impl GridState {
     /// Makes the last undone step again; a refusal is reported as
     /// [`undo`](Self::undo)'s is.
     pub fn redo(&mut self, cx: &mut Context<Self>) {
-        match self.log.redo(&mut self.source) {
-            Ok(Some(_)) => self.changed(cx),
-            Ok(None) => {}
+        let done = self.step_paged(false);
+        match done.unwrap_or_else(|| self.log.redo(&mut self.source).map(|step| step.is_some())) {
+            Ok(true) => self.changed(cx),
+            Ok(false) => {}
             Err(error) => cx.emit(GridEvent::Refused(format!("could not redo: {error}"))),
         }
     }
