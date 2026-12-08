@@ -1,0 +1,100 @@
+# QA findings: low severity
+
+Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../../QA_FINDINGS.md).
+
+### QA-006: columns past the column limit are dropped without an error
+
+- **Severity:** low. **Area:** schema.
+- **Repro:** `Table::new(<2,005 column specs>)`.
+- **Expected:** an error, as rows past the row limit get.
+- **Actual:** 2,000 columns kept, the rest silently gone; `import_delimited` does the same with a wide header.
+- **Where:** `crates/grid-core/src/table.rs:55`; `crates/grid-formats/src/import.rs:39`.
+- **Test:** `stress.rs`, `a_wide_table_sorts_filters_and_groups_on_its_last_column`, which records the current behavior.
+
+### QA-009: offsets over a day and minutes past 59 are accepted
+
+- **Severity:** low. **Area:** parsing. Part of #36.
+- **Repro:** `parse_value("2020-01-01T00:00+99:99", <date-time spec>)`.
+- **Expected:** a `ParseError`; offsets run from -14:00 to +14:00.
+- **Actual:** `Ok`, shifted by 100 hours 39 minutes.
+- **Where:** `crates/grid-formats/src/text.rs:62` to `66`.
+- **Test:** `stress_io.rs`, `an_offset_out_of_range_is_refused`.
+
+### QA-010: dates outside the years 0 to 9999 do not read back from plain export
+
+- **Severity:** low. **Area:** export and the clipboard. Tracked as #46; decimals with a scale above 28 likewise (#59).
+- **Repro:** `format_value(&Value::Date(-800_000), <date spec>)` gives `-221-09-04`; `parse_value` of it fails. Also `Date(i32::MAX)`, `DateTime(i64::MIN)` and `DateTime(i64::MAX)`.
+- **Expected:** plain export reads back exactly (`ExportOptions::formatted` says so).
+- **Actual:** `ParseError`; a copy and paste of such a cell is refused.
+- **Where:** `crates/grid-formats/src/text.rs:135` (`date_text`) against `text.rs:31` (four-digit years only).
+- **Test:** `stress_io.rs`, `every_date_and_date_time_reads_back_from_its_plain_form`.
+
+### QA-011: a percent too large to scale is shown as a plain number
+
+- **Severity:** low. **Area:** display.
+- **Repro:** `display_value(&Value::Decimal(Decimal { mantissa: i128::MAX, scale: 0 }), <spec with Format::Percent>)`.
+- **Expected:** a percent, or a mark that it does not fit.
+- **Actual:** `170141183460469231731687303715884105727`: no percent sign and not multiplied by 100, so it reads as a value a hundred times smaller.
+- **Where:** `crates/grid-formats/src/display.rs:109`; the fallback after it is `format_value`.
+- **Test:** `stress_io.rs`, `a_percent_that_cannot_be_scaled_still_reads_as_a_percent`.
+
+### QA-015: sum and average of choices, dates and booleans give numbers
+
+- **Severity:** low. **Area:** aggregates.
+- **Repro:** `aggregate(&table, <choice column>, AggregateFn::Sum, &rows)` over choices 2 and 1.
+- **Expected:** null (or refused), as for text.
+- **Actual:** `Float(3.0)`, the sum of the option indices. Dates give the sum of day counts; booleans count the trues.
+- **Where:** `crates/grid-query/src/aggregate.rs:102`; the integer path takes every type stored as an integer.
+- **Test:** `crates/grid-query/tests/qa_semantics.rs`, `sums_of_what_is_not_a_quantity_are_null`.
+
+### QA-016: integers are compared with floats in floating point
+
+- **Severity:** low. **Area:** filter semantics (rule 6: integers are exact). What remains of #52, which fixed decimals and integers.
+- **Repro:** an integer column holding 2^53 + 1; `Filter::Is { compare: Eq, value: Value::Float(2^53) }`.
+- **Expected:** no match.
+- **Actual:** one match: the cell is turned into a float and rounds to 2^53.
+- **Where:** `crates/grid-query/src/filter.rs:84`.
+- **Test:** `qa_semantics.rs`, `an_integer_compares_with_a_float_exactly`.
+
+### QA-017: text order tests fold every row's text
+
+- **Severity:** low. **Area:** filter performance (rule 7).
+- **Repro:** 200,000 text rows of 1,000 distinct values; `Filter::Is { compare: Lt, value: "word 5" }`.
+- **Expected:** about as fast as `Eq`, by comparing against the dictionary's ranks once.
+- **Actual:** 32 ms against 0.27 ms for `Eq` in release; each row's text is folded and compared. No column menu builds this test today, but the view query allows it.
+- **Where:** `crates/grid-query/src/filter.rs:117`, the general branch of `leaf`.
+- **Test:** `qa_semantics.rs`, `a_text_order_test_is_as_fast_as_an_equality_test`.
+
+### QA-018: a text test on a choice column matches nothing
+
+- **Severity:** low. **Area:** filter semantics.
+- **Repro:** a choice column with options `low`, `mid`, `high`; `Filter::Is { compare: Contains, value: "hig" }`.
+- **Expected:** the rows whose label holds the text, as search and find match.
+- **Actual:** no row. The menus do not offer "contains" for choices, so only a host's query meets it.
+- **Where:** `crates/grid-query/src/filter.rs:117`; the general branch refuses every text test.
+- **Test:** `qa_semantics.rs`, `contains_on_a_choice_column_tests_its_labels`.
+
+### QA-019: counting a range over every position overflows
+
+- **Severity:** low. **Area:** selection.
+- **Repro:** `CellRange { anchor: Cell::default(), head: Cell { row: usize::MAX, column: 3 } }.cell_count()`.
+- **Expected:** a saturated count.
+- **Actual:** "attempt to add with overflow" in debug; `bottom - top + 1` is not saturated, though the product after it is.
+- **Where:** `crates/grid-interact/src/selection.rs:48`.
+- **Test:** `crates/grid-interact/tests/sequences.rs`, `a_range_over_every_position_counts_without_overflow`.
+
+### QA-020: fields past the header and blank lines are dropped silently on import
+
+- **Severity:** low. **Area:** import.
+- **Repro:** `import_delimited("a,b\n1,2,3,4\n", ',', ..)` keeps two columns and drops `3,4`; `import_delimited("a\n1\n\n2\n", ..)` gives two rows, not three with an empty one between.
+- **Expected:** a column for every field, or a notice of what was left out; a blank line in a one-column file is a row with an empty cell.
+- **Actual:** dropped without a word. #37 covers the round trip of a row with one empty field.
+- **Where:** `crates/grid-formats/src/import.rs:39`; `crates/grid-formats/src/delimited.rs:36`.
+
+### QA-021: type inference turns long integers into floats and a few words into numbers
+
+- **Severity:** low. **Area:** import.
+- **Repro:** a column of `9223372036854775808` and `1` imports as a float column, and the first value becomes `9.223372036854776e18`; a column of `nan`, `inf`, `Infinity` imports as floats.
+- **Expected:** exact numbers stay exact (a decimal column, or text); words stay text.
+- **Actual:** digits lost, and words read as numbers.
+- **Where:** `crates/grid-formats/src/import.rs:10`, `infer_type` tries `Float` straight after `Int`, and Rust's float parser accepts `nan` and `inf`.
