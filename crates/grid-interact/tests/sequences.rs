@@ -262,3 +262,25 @@ fn a_series_that_would_overflow_repeats_its_seed() {
     ];
     assert_eq!(continue_series(&text, 2).len(), 2);
 }
+
+#[test]
+fn navigation_on_a_huge_view_stays_in_bounds() {
+    use grid_interact::{Cell, Move, Selection};
+    let (rows, columns) = (usize::MAX, 2_000);
+    let mut selection = Selection::at(Cell::default());
+    for step in [Move::LastCell, Move::PageDown, Move::Next, Move::Down, Move::Right] {
+        let to = selection.navigate(step, rows, columns, usize::MAX, false);
+        assert!(to.row < rows && to.column < columns);
+    }
+    assert_eq!(selection.active, Cell { row: usize::MAX - 1, column: 1_999 });
+    selection.navigate(Move::FirstCell, rows, columns, 1, true);
+    assert_eq!(selection.ranges.len(), 1);
+}
+
+#[test]
+#[ignore = "QA-019: counting the cells of a range that spans every position overflows"]
+fn a_range_over_every_position_counts_without_overflow() {
+    use grid_interact::{Cell, CellRange};
+    let range = CellRange { anchor: Cell::default(), head: Cell { row: usize::MAX, column: 3 } };
+    assert_eq!(range.cell_count(), usize::MAX);
+}
