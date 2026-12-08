@@ -396,3 +396,40 @@ fn a_stage_the_source_cannot_run_is_refused_and_the_view_kept(cx: &mut TestAppCo
     assert!(with(&view, cx, |state, _| state.query().sort.is_empty()));
     assert_eq!((source.waiting(), text(&view, cx, 0, 0)), (0, "row 000000".into()));
 }
+
+#[ui::test]
+fn a_row_is_not_added_next_to_a_row_not_loaded_yet(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx, 1_000);
+    pump(&source, &view, cx);
+    let first_missing =
+        with(&view, cx, |state, _| (0..1_000).find(|row| !state.is_row_loaded(*row)).unwrap());
+    let seen = events(&view, cx);
+    let sent = source.started().len();
+    // Below the last row loaded, the row after it is a placeholder.
+    with(&view, cx, |state, cx| {
+        state.click(Cell { row: first_missing - 1, column: 0 }, false, false, cx);
+    });
+    let unloaded = with(&view, cx, |state, _| state.row_id(first_missing).is_none());
+    assert!(unloaded);
+    let inserted = with(&view, cx, |state, cx| state.insert_row(true, cx));
+    // Above a placeholder, the same.
+    with(&view, cx, |state, cx| {
+        state.click(Cell { row: first_missing, column: 0 }, false, false, cx);
+    });
+    with(&view, cx, |state, cx| state.insert_row(false, cx));
+    assert_eq!(inserted, None);
+    let why = "the row to add next to is not loaded yet".to_owned();
+    assert_eq!(refusals(&seen), [why.clone(), why]);
+    let edits = source.started().into_iter().skip(sent);
+    assert!(edits.filter(|(_, request)| matches!(request, SourceRequest::Apply(_))).count() == 0);
+    // Above a row that is loaded, the row goes where it was asked to.
+    with(&view, cx, |state, cx| {
+        state.click(Cell { row: first_missing - 1, column: 0 }, false, false, cx);
+    });
+    with(&view, cx, |state, cx| state.insert_row(false, cx));
+    pump(&source, &view, cx);
+    assert_eq!(refusals(&seen).len(), 2);
+    assert_eq!(source.with(|source| source.table().len()), 1_001);
+    let at = source.with(|source| source.table().get(first_missing - 1, 0));
+    assert_eq!(at, Value::Null);
+}
