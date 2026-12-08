@@ -111,9 +111,9 @@ fn main() -> ExitCode {
                     state.pin_rows(1, 1, cx);
                     state.scroll_to(250.0, 1_000.0, cx);
                     state.click(Cell { row: 33, column: 2 }, false, false, cx);
-                } else if mode == "date" {
-                } else {
+                } else if mode != "date" {
                     // Revenue, highest first; then a selected range.
+                    // The date mode opens its editor after the first frame.
                     state.sort_by(3, cx);
                     state.sort_by(3, cx);
                     state.click(Cell { row: 2, column: 1 }, false, false, cx);
