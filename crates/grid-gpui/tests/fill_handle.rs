@@ -9,7 +9,7 @@ extern crate ui as gpui;
 
 mod common;
 
-use common::{click, keys, open, settle, text};
+use common::{click, keys, next_frames, open, settle, text};
 use grid_interact::Cell;
 use ui::{
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
@@ -40,6 +40,7 @@ fn drag(cx: &mut VisualTestContext, from: Point<Pixels>, to: Point<Pixels>, up: 
     }
 }
 
+#[track_caller]
 fn near(at: Point<Pixels>, expected: Point<Pixels>) {
     let off = (at.x - expected.x).abs().max((at.y - expected.y).abs());
     assert!(off < px(1.), "{at:?} is not at {expected:?}");
@@ -124,7 +125,7 @@ fn the_outline_is_cut_to_the_rows_drawn(cx: &mut TestAppContext) {
         let y = f64::from(f32::from(height)) * 3.0;
         view.state().update(cx, |state, cx| state.scroll_to(0.0, y, cx));
     });
-    settle(cx);
+    next_frames(cx);
     let first = view.read_with(cx, |view, _| view.visible_rows().start);
     assert_eq!(first, 3, "rows 0 to 2 are off screen");
     let from = handle(cx).expect("the selection's corner is still on screen");
@@ -142,7 +143,7 @@ fn the_outline_is_cut_to_the_rows_drawn(cx: &mut TestAppContext) {
         let y = f64::from(f32::from(height)) * 5.0;
         view.state().update(cx, |state, cx| state.scroll_to(0.0, y, cx));
     });
-    settle(cx);
+    next_frames(cx);
     let outline = cx.debug_bounds("fill-preview").expect("still outlined");
     let top = view.read_with(cx, |view, _| view.cell_bounds(5, 2)).unwrap();
     let bottom = view.read_with(cx, |view, _| view.cell_bounds(9, 2)).unwrap();
@@ -150,6 +151,19 @@ fn the_outline_is_cut_to_the_rows_drawn(cx: &mut TestAppContext) {
     near(outline.bottom_right(), bottom.bottom_right());
     let header = view.read_with(cx, |view, _| view.header_point(2)).unwrap();
     assert!(outline.origin.y > header.y, "the header is left clear");
+
+    // Scrolled back over rows already drawn, with no new text to
+    // shape, the outline still follows.
+    view.update(cx, |view, cx| {
+        let y = f64::from(f32::from(height)) * 4.0;
+        view.state().update(cx, |state, cx| state.scroll_to(0.0, y, cx));
+    });
+    next_frames(cx);
+    let outline = cx.debug_bounds("fill-preview").expect("still outlined");
+    let top = view.read_with(cx, |view, _| view.cell_bounds(4, 2)).unwrap();
+    let bottom = view.read_with(cx, |view, _| view.cell_bounds(9, 2)).unwrap();
+    near(outline.origin, top.origin);
+    near(outline.bottom_right(), bottom.bottom_right());
 }
 
 #[ui::test]

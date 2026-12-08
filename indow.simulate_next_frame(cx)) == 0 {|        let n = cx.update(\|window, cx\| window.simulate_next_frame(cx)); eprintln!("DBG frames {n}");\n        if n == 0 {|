@@ -1,0 +1,1 @@
+window, cx|window, cx| window.simulate_next_frame(cx)) == 0 {
