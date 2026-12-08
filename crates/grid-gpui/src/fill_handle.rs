@@ -38,9 +38,8 @@ impl GridView {
         // A corner past the cells drawn, or on their top or left edge
         // where its cell is out of sight, is not offered; one on their
         // bottom or right edge, as the last row's or column's is, is.
-        let inside = |point: Pixels, start: Pixels, length: Pixels| {
-            point > start && point <= start + length
-        };
+        let inside =
+            |point: Pixels, start: Pixels, length: Pixels| point > start && point <= start + length;
         (inside(at.x, cells.origin.x, cells.size.width)
             && inside(at.y, cells.origin.y, cells.size.height))
         .then(|| at - grid.origin)

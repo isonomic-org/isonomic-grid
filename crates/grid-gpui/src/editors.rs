@@ -80,8 +80,13 @@ impl GridState {
     /// [`GridState::editor_choices`]: the one the keys moved to, or,
     /// when something is typed, the best match.
     pub fn highlighted_choice(&self) -> Option<usize> {
+        self.highlighted_of(self.editor_choices().len())
+    }
+
+    /// [`GridState::highlighted_choice`] for a list of `listed` choices
+    /// already worked out.
+    fn highlighted_of(&self, listed: usize) -> Option<usize> {
         let (editing, spec) = self.editing_spec()?;
-        let listed = self.editor_choices().len();
         if listed == 0 {
             return None;
         }
@@ -137,7 +142,7 @@ impl GridState {
             return Some(text.to_owned());
         }
         let listed = self.editor_choices();
-        let picked = self.highlighted_choice().and_then(|place| listed.get(place));
+        let picked = self.highlighted_of(listed.len()).and_then(|place| listed.get(place));
         Some(match picked {
             Some(&(index, _)) => with_choice(spec, text, index),
             None if spec.ty == ColumnType::Choices => {
