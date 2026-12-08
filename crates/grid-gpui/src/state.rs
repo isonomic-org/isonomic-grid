@@ -350,6 +350,14 @@ impl GridState {
         }
     }
 
+    pub fn can_undo(&self) -> bool {
+        self.log.can_undo()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.log.can_redo()
+    }
+
     /// Takes back the last step. When the source refuses, as when a
     /// row it names was deleted elsewhere, it says so with a
     /// [`GridEvent::Refused`] and the step stays to try again.
