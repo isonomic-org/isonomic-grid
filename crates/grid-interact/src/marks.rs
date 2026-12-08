@@ -74,6 +74,7 @@ impl CellMarks {
         }
     }
 
+    /// How long a flash lasts, in milliseconds.
     pub fn flash_ms(&self) -> u64 {
         self.flash_ms
     }
@@ -188,6 +189,7 @@ impl CellMarks {
         (flashing(self.flashes.get(&key)) || flashing(self.rows.get(&row))).then_some(Mark::Flash)
     }
 
+    /// Whether no cell or row has a mark.
     pub fn is_empty(&self) -> bool {
         self.flashes.is_empty()
             && self.rows.is_empty()

@@ -21,10 +21,12 @@ impl LineEdit {
         Self { caret: text.len(), text, marked: None }
     }
 
+    /// The text as edited so far.
     pub fn text(&self) -> &str {
         &self.text
     }
 
+    /// The caret, as a byte offset into the text.
     pub fn caret(&self) -> usize {
         self.caret
     }
@@ -97,21 +99,25 @@ impl LineEdit {
         removed
     }
 
+    /// Moves the caret back one character.
     pub fn move_left(&mut self) {
         self.caret = self.before();
         self.marked = None;
     }
 
+    /// Moves the caret on one character.
     pub fn move_right(&mut self) {
         self.caret = self.after();
         self.marked = None;
     }
 
+    /// Moves the caret to the start.
     pub fn move_to_start(&mut self) {
         self.caret = 0;
         self.marked = None;
     }
 
+    /// Moves the caret to the end.
     pub fn move_to_end(&mut self) {
         self.caret = self.text.len();
         self.marked = None;
