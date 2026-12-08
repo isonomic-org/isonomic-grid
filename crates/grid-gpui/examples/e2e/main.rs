@@ -124,89 +124,59 @@ fn main() -> ExitCode {
         let _ = std::fs::remove_file(out.join(old));
     }
     // A panic is a failure of its scenario, reported with the rest.
-    let panicked = std::sync::Arc::new(std::sync::Mutex::new(None::<String>));
-    let message = panicked.clone();
-    std::panic::set_hook(Box::new(move |info| {
-        let place = info.location().map(|l| format!(" at {}:{}", l.file(), l.line()));
-        let text = info
-            .payload()
-            .downcast_ref::<&str>()
-            .map(|s| s.to_string())
-            .or_else(|| info.payload().downcast_ref::<String>().cloned())
-            .unwrap_or_default();
-        if let Ok(mut slot) = message.lock() {
-            *slot = Some(format!("panic: {text}{}", place.unwrap_or_default()));
-        }
-    }));
-
-    let mut results = Vec::new();
+    catch_panics();
     let mut renders = false;
-    for scenario in chosen {
-        let frames = out.join("frames").join(scenario.name);
-        let _ = std::fs::remove_dir_all(&frames);
-        let started = Instant::now();
-        let mut driver = match Driver::open((scenario.setup)(), &frames, draw) {
-            Ok(driver) => driver,
-            Err(error) => {
-                // A scenario that cannot start fails alone; the rest still run.
-                let outcome = Outcome::Fail(format!("could not start: {error}"));
-                println!("{:<28} FAIL: could not start: {error}", scenario.name);
-                results.push(Record {
-                    name: scenario.name,
-                    feature: scenario.feature,
-                    outcome,
-                    steps: Vec::new(),
-                    millis: started.elapsed().as_millis(),
-                    video: None,
-                    looks: Vec::new(),
-                });
-                continue;
+    let frames_of = |scenario: &Scenario| out.join("frames").join(scenario.name);
+    let results = each(
+        &chosen,
+        |scenario| {
+            let frames = frames_of(scenario);
+            let _ = std::fs::remove_dir_all(&frames);
+            Driver::open((scenario.setup)(), &frames, draw)
+        },
+        |scenario, mut driver, started| {
+            renders |= driver.renders;
+            let frames = frames_of(scenario);
+            let ran = guarded(|| (scenario.run)(&mut driver));
+            let clean = ran.is_ok();
+            let outcome = match ran {
+                Ok(Ok(())) => Outcome::Pass,
+                Ok(Err(message)) | Err(message) => Outcome::Fail(message),
+            };
+            let millis = started.elapsed().as_millis();
+            let steps = std::mem::take(&mut driver.steps);
+            let looks = keep_looks(&out, scenario.name, std::mem::take(&mut driver.looks));
+            if clean {
+                drop(driver);
+            } else {
+                // The app may be mid-update after a panic; dropping it could
+                // panic again.
+                std::mem::forget(driver);
             }
-        };
-        renders |= driver.renders;
-        let ran = catch_unwind(AssertUnwindSafe(|| (scenario.run)(&mut driver)));
-        let clean = ran.is_ok();
-        let outcome = match ran {
-            Ok(Ok(())) => Outcome::Pass,
-            Ok(Err(message)) => Outcome::Fail(message),
-            Err(_) => {
-                let text = panicked.lock().ok().and_then(|mut slot| slot.take());
-                Outcome::Fail(text.unwrap_or_else(|| "panic".to_owned()))
+            let video = match &outcome {
+                Outcome::Pass if videos => report::video(&out, "videos", scenario.name, &frames),
+                Outcome::Pass => {
+                    let _ = std::fs::remove_dir_all(&frames);
+                    None
+                }
+                Outcome::Fail(_) => report::video(&out, "failures", scenario.name, &frames),
+            };
+            let verdict = match &outcome {
+                Outcome::Pass => "pass".to_owned(),
+                Outcome::Fail(m) => format!("FAIL: {m}"),
+            };
+            println!("{:<28} {verdict} ({millis} ms)", scenario.name);
+            Record {
+                name: scenario.name,
+                feature: scenario.feature,
+                outcome,
+                steps,
+                millis,
+                video,
+                looks,
             }
-        };
-        let millis = started.elapsed().as_millis();
-        let steps = std::mem::take(&mut driver.steps);
-        let looks = keep_looks(&out, scenario.name, std::mem::take(&mut driver.looks));
-        if clean {
-            drop(driver);
-        } else {
-            // The app may be mid-update after a panic; dropping it could
-            // panic again.
-            std::mem::forget(driver);
-        }
-        let video = match &outcome {
-            Outcome::Pass if videos => report::video(&out, "videos", scenario.name, &frames),
-            Outcome::Pass => {
-                let _ = std::fs::remove_dir_all(&frames);
-                None
-            }
-            Outcome::Fail(_) => report::video(&out, "failures", scenario.name, &frames),
-        };
-        let verdict = match &outcome {
-            Outcome::Pass => "pass".to_owned(),
-            Outcome::Fail(m) => format!("FAIL: {m}"),
-        };
-        println!("{:<28} {verdict} ({millis} ms)", scenario.name);
-        results.push(Record {
-            name: scenario.name,
-            feature: scenario.feature,
-            outcome,
-            steps,
-            millis,
-            video,
-            looks,
-        });
-    }
+        },
+    );
     let _ = std::fs::remove_dir_all(out.join("frames"));
     let run = Run { out: &out, platform: platform(), renders, results: &results };
     if let Err(error) = run.write() {
@@ -220,6 +190,76 @@ fn main() -> ExitCode {
         out.display()
     );
     if run.failed() == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+/// Starts and runs each scenario in turn. A scenario that cannot start,
+/// because `open` (its setup and window) returns an error or panics,
+/// fails alone with what went wrong; the rest still start and run.
+fn each<'a, D>(
+    chosen: &[&'a Scenario],
+    open: impl Fn(&'a Scenario) -> Result<D, String>,
+    mut run: impl FnMut(&'a Scenario, D, Instant) -> Record,
+) -> Vec<Record> {
+    let mut results = Vec::new();
+    for &scenario in chosen {
+        let started = Instant::now();
+        let record = match guarded(|| open(scenario)).and_then(|opened| opened) {
+            Ok(driver) => run(scenario, driver, started),
+            Err(error) => {
+                println!("{:<28} FAIL: could not start: {error}", scenario.name);
+                Record {
+                    name: scenario.name,
+                    feature: scenario.feature,
+                    outcome: Outcome::Fail(format!("could not start: {error}")),
+                    steps: Vec::new(),
+                    millis: started.elapsed().as_millis(),
+                    video: None,
+                    looks: Vec::new(),
+                }
+            }
+        };
+        results.push(record);
+    }
+    results
+}
+
+thread_local! {
+    /// The last panic's message on this thread, set by the hook.
+    static PANIC: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Notes each panic's message for [`guarded`], then hands the panic on to
+/// the hook that was there before, which still prints it.
+fn catch_panics() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let place = info.location().map(|l| format!(" at {}:{}", l.file(), l.line()));
+            let text = info
+                .payload()
+                .downcast_ref::<&str>()
+                .map(|s| s.to_string())
+                .or_else(|| info.payload().downcast_ref::<String>().cloned())
+                .unwrap_or_default();
+            let message = format!("panic: {text}{}", place.unwrap_or_default());
+            let _ = PANIC.try_with(|slot| *slot.borrow_mut() = Some(message));
+            previous(info);
+        }));
+    });
+}
+
+/// Runs `f`, turning a panic into an error with the panic's message. A
+/// panic that was caught and recovered from earlier leaves nothing behind.
+fn guarded<T>(f: impl FnOnce() -> T) -> Result<T, String> {
+    let _ = PANIC.try_with(|slot| slot.borrow_mut().take());
+    catch_unwind(AssertUnwindSafe(f)).map_err(|_| {
+        PANIC
+            .try_with(|slot| slot.borrow_mut().take())
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "panic".to_owned())
+    })
 }
 
 /// Moves the frames marked for a look out of the scenario's frames.
@@ -240,3 +280,6 @@ fn keep_looks(
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;
