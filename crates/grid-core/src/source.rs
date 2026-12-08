@@ -10,16 +10,23 @@ use crate::{ColumnId, ColumnSpec, RowId, Value, ViewQuery};
 /// supports and does the rest locally, or turns the feature off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct Capabilities {
+    /// Runs [`ViewQuery::filter`].
     pub filter: bool,
+    /// Runs [`ViewQuery::search`].
     pub search: bool,
+    /// Runs [`ViewQuery::sort`].
     pub sort: bool,
+    /// Runs [`ViewQuery::group_by`].
     pub group: bool,
+    /// Runs [`ViewQuery::aggregates`].
     pub aggregate: bool,
+    /// Takes [`Edit`]s.
     pub edit: bool,
     /// Whether row counts are exact.
     pub exact_count: bool,
 }
 
+/// Which rows of a level a fetch wants.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PageRequest {
     /// Rows by position in the result.
@@ -27,11 +34,16 @@ pub enum PageRequest {
     /// Up to `limit` rows after a known row, for sources that page
     /// by key.
     After {
+        /// The known row.
         row: RowId,
+        /// The most rows wanted.
         limit: usize,
     },
+    /// Up to `limit` rows before a known row.
     Before {
+        /// The known row.
         row: RowId,
+        /// The most rows wanted.
         limit: usize,
     },
 }
@@ -39,60 +51,96 @@ pub enum PageRequest {
 /// A request for one window of rows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FetchRequest {
+    /// The view the rows come from.
     pub query: ViewQuery,
     /// The group whose children are wanted; empty for the top level.
     pub group_path: Vec<Value>,
+    /// Which rows of that level.
     pub page: PageRequest,
 }
 
+/// One row of a [`Page`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum PageRow {
-    Group { key: Value, count: usize, aggregates: Vec<Value> },
-    Data { id: RowId, values: Vec<Value> },
+    /// A group's header.
+    Group {
+        /// The value the group's rows share.
+        key: Value,
+        /// How many data rows the group holds.
+        count: usize,
+        /// The query's aggregates over the group, in order.
+        aggregates: Vec<Value>,
+    },
+    /// A data row.
+    Data {
+        /// The row's stable ID.
+        id: RowId,
+        /// The cells of the query's columns, in order.
+        values: Vec<Value>,
+    },
 }
 
 /// How many rows a level holds, as far as the source knows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Count {
+    /// Exactly this many.
     Exact(usize),
+    /// This many or more.
     AtLeast(usize),
+    /// The source cannot say.
     Unknown,
 }
 
+/// One window of rows, and how many the level holds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Page {
+    /// The rows asked for.
     pub rows: Vec<PageRow>,
+    /// How many rows the level holds in all.
     pub count: Count,
 }
 
 /// One edit against a source.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Edit {
+    /// Sets one cell.
     SetCell {
+        /// The row, by ID.
         row: RowId,
+        /// The column.
         column: ColumnId,
+        /// The new value, of the column's type or null.
         value: Value,
     },
     /// A new row, before the row named, or at the end when that is
     /// `None` or not in the table.
     InsertRow {
+        /// One value per column of the schema, in order.
         values: Vec<Value>,
+        /// The row the new one goes before.
         before: Option<RowId>,
     },
+    /// Removes a row. Its ID is never handed out again.
     DeleteRow {
+        /// The row.
         row: RowId,
     },
     /// Puts a deleted row back under its ID, before the row named or
     /// at the end. Undo uses this, so a row comes back where it was.
     RestoreRow {
+        /// The deleted row's ID.
         row: RowId,
+        /// Its values, one per column.
         values: Vec<Value>,
+        /// The row it goes before.
         before: Option<RowId>,
     },
     /// Moves a row before another, or to the end. The order is the
     /// table's own, which an unsorted view shows.
     MoveRow {
+        /// The row moved.
         row: RowId,
+        /// The row it goes before; `None` is the end.
         before: Option<RowId>,
     },
 }
@@ -113,27 +161,40 @@ impl Edit {
 /// What changed in a source, by its own edits or by someone else's.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
+    /// A cell changed.
     Cell {
+        /// The row.
         row: RowId,
+        /// The column.
         column: ColumnId,
+        /// The value before.
         old: Value,
+        /// The value now.
         new: Value,
     },
+    /// A row was added, or put back.
     Inserted {
+        /// The row.
         row: RowId,
     },
     /// A row was removed. `before` is the row that followed it, so
     /// putting it back can put it where it was.
     Deleted {
+        /// The row.
         row: RowId,
+        /// Its values when it was removed.
         values: Vec<Value>,
+        /// The row that followed it; `None` is the end.
         before: Option<RowId>,
     },
     /// A row moved: `from` is the row it was before, `to` the row it
     /// is before now; `None` is the end.
     Moved {
+        /// The row.
         row: RowId,
+        /// The row it was before.
         from: Option<RowId>,
+        /// The row it is before now.
         to: Option<RowId>,
     },
     /// Too much changed to list; fetch again.
@@ -162,15 +223,24 @@ impl Change {
     }
 }
 
+/// Why a source refused a request. A refused batch of edits changed
+/// nothing.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SourceError {
+    /// No row has this ID.
     UnknownRow(RowId),
+    /// No column has the ID asked for.
     UnknownColumn,
+    /// A value is not of the column's type.
     WrongType(ColumnId),
+    /// A limit in [`crate::limits`] or [`crate::Limits`] was reached;
+    /// says which.
     Limit(&'static str),
     /// The edit lost to another change.
     Conflict,
+    /// The source cannot do this; says what.
     Unsupported(&'static str),
+    /// The source failed for a reason of its own.
     Failed(String),
 }
 
@@ -193,8 +263,11 @@ impl std::error::Error for SourceError {}
 /// Where a grid's rows come from. An in-memory table, a query against
 /// the engine and a remote service all look like this.
 pub trait DataSource {
+    /// The columns, in order.
     fn schema(&self) -> &[ColumnSpec];
+    /// What the source does itself.
     fn capabilities(&self) -> Capabilities;
+    /// One window of rows of the query's result.
     fn fetch(&mut self, request: &FetchRequest) -> Result<Page, SourceError>;
     /// Applies edits in order, all or nothing, and reports what
     /// changed.

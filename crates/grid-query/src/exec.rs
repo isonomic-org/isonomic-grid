@@ -9,11 +9,32 @@ use crate::{Bitmap, aggregate, matching, search};
 /// One row of a flattened result.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ViewRow {
-    Group { depth: usize, path: Vec<Value>, count: usize, aggregates: Vec<Value>, open: bool },
-    Data { depth: usize, row: u32, id: RowId },
+    /// A group's header.
+    Group {
+        /// Nesting level; the top level is 0.
+        depth: usize,
+        /// The group keys from the top level down to this group.
+        path: Vec<Value>,
+        /// How many data rows the group holds, open or not.
+        count: usize,
+        /// The query's aggregates over the group, in order.
+        aggregates: Vec<Value>,
+        /// Whether the group's rows follow.
+        open: bool,
+    },
+    /// A data row.
+    Data {
+        /// Nesting level: the number of groups it is in.
+        depth: usize,
+        /// Its position in the table's own order.
+        row: u32,
+        /// Its stable ID.
+        id: RowId,
+    },
 }
 
 impl ViewRow {
+    /// Nesting level of the row.
     pub fn depth(&self) -> usize {
         match self {
             Self::Group { depth, .. } | Self::Data { depth, .. } => *depth,
@@ -24,6 +45,7 @@ impl ViewRow {
 /// A query's result: the rows to show, in order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewResult {
+    /// Group headers and data rows, in the order shown.
     pub rows: Vec<ViewRow>,
     /// How many data rows passed the filter and the search.
     pub matched: usize,

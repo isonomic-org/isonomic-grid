@@ -7,11 +7,14 @@ use crate::Axis;
 /// view stays put when items above it change size.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScrollAnchor {
+    /// The item at the scroll position.
     pub index: usize,
+    /// How far into it.
     pub within: f32,
 }
 
 impl ScrollAnchor {
+    /// The anchor for an offset along an axis.
     pub fn at(axis: &Axis, offset: f64) -> Self {
         match axis.index_at(offset) {
             Some(index) => Self { index, within: (offset.max(0.0) - axis.offset(index)) as f32 },
@@ -19,6 +22,7 @@ impl ScrollAnchor {
         }
     }
 
+    /// The anchor's offset along an axis as it is now.
     pub fn offset(&self, axis: &Axis) -> f64 {
         let index = self.index.min(axis.count());
         axis.offset(index) + f64::from(self.within.min(axis.size(index)))
@@ -49,11 +53,13 @@ impl ScrollScale {
         ((self.content - self.viewport).max(0.0), (self.scaled_content() - self.viewport).max(0.0))
     }
 
+    /// A content offset as a scrollbar offset.
     pub fn to_scaled(&self, offset: f64) -> f64 {
         let (real, scaled) = self.spans();
         if real <= 0.0 || offset.is_nan() { 0.0 } else { offset.clamp(0.0, real) / real * scaled }
     }
 
+    /// A scrollbar offset as a content offset.
     pub fn from_scaled(&self, offset: f64) -> f64 {
         let (real, scaled) = self.spans();
         if scaled <= 0.0 || offset.is_nan() {

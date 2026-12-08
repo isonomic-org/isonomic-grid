@@ -9,11 +9,14 @@ use serde::{Deserialize, Serialize};
 /// A fixed-point number: `mantissa / 10^scale`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Decimal {
+    /// The digits, as an integer.
     pub mantissa: i128,
+    /// How many of the digits come after the decimal point.
     pub scale: u8,
 }
 
 impl Decimal {
+    /// The nearest float.
     pub fn to_f64(self) -> f64 {
         self.mantissa as f64 / 10f64.powi(i32::from(self.scale))
     }
@@ -47,11 +50,18 @@ impl Decimal {
 /// One cell's value.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Value {
+    /// No value. Sorts last in both directions; aggregates skip it.
     Null,
+    /// True or false.
     Bool(bool),
+    /// A 64-bit signed integer.
     Int(i64),
+    /// A 64-bit float. Not-a-number sorts after every number and
+    /// before null.
     Float(f64),
+    /// An exact decimal.
     Decimal(Decimal),
+    /// Text. Build it with [`Value::text`].
     Text(Arc<str>),
     /// Days since 1970-01-01.
     Date(i32),
@@ -61,20 +71,25 @@ pub enum Value {
     Duration(i64),
     /// An index into the column's choices.
     Choice(u32),
+    /// Indices into the column's choices.
     Choices(Vec<u32>),
     /// A reference to a row in another table.
     Ref(u64),
+    /// A JSON document, as text.
     Json(Arc<str>),
+    /// Raw bytes.
     Bytes(Arc<[u8]>),
     /// A value of a host-defined type, in its text form.
     Custom(Arc<str>),
 }
 
 impl Value {
+    /// A text value.
     pub fn text(text: &str) -> Self {
         Self::Text(Arc::from(text))
     }
 
+    /// Whether this is [`Value::Null`].
     pub fn is_null(&self) -> bool {
         matches!(self, Self::Null)
     }
@@ -103,6 +118,7 @@ impl Value {
         }
     }
 
+    /// The text of a text, JSON or custom value.
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Self::Text(v) | Self::Json(v) | Self::Custom(v) => Some(v),

@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use grid_core::limits::MAX_PAINTED_CHARS;
 use grid_core::{
-    ColumnFilter, ColumnId, ColumnSpec, ColumnType, Direction, Expansion, FilterContext,
+    Change, ColumnFilter, ColumnId, ColumnSpec, ColumnType, Direction, Expansion, FilterContext,
     FilterTree, RowId, SortKey, Table, Value, ViewQuery,
 };
 use grid_formats::{display_value, format_value};
@@ -29,6 +29,7 @@ const UNDO_STEPS: usize = 200;
 pub enum GridEvent {
     /// The rows shown changed: an edit, or a new query.
     Changed,
+    /// The active cell or the selected ranges changed.
     SelectionChanged,
     /// Columns were moved, hidden or shown.
     ColumnsChanged,
@@ -69,11 +70,15 @@ pub struct GridState {
     pub(crate) marks: CellMarks,
     /// The host's clock, in milliseconds, as last given.
     pub(crate) now: u64,
+    /// This view's changes the host has not taken yet.
+    pub(crate) outbox: Vec<Change>,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
 
 impl GridState {
+    /// A grid over a table: every column shown in the table's order,
+    /// no filter or sort, the first cell active.
     pub fn new(table: Table, _cx: &mut Context<Self>) -> Self {
         let columns: Vec<usize> = (0..table.specs().len()).collect();
         let mut state = Self {
@@ -94,27 +99,34 @@ impl GridState {
             locked: HashSet::new(),
             marks: CellMarks::default(),
             now: 0,
+            outbox: Vec::new(),
         };
         state.hold_selection();
         state
     }
 
+    /// The data, as the user's edits and changes from elsewhere have
+    /// left it.
     pub fn table(&self) -> &Table {
         self.source.table()
     }
 
+    /// What the view shows: its filter, search, sort and grouping.
     pub fn query(&self) -> &ViewQuery {
         &self.query
     }
 
+    /// The active cell and selected ranges, by view position.
     pub fn selection(&self) -> &Selection {
         &self.selection
     }
 
+    /// Each visible column's width, in rems.
     pub fn widths(&self) -> &[f32] {
         &self.widths
     }
 
+    /// How many columns are shown.
     pub fn column_count(&self) -> usize {
         self.columns.len()
     }
@@ -126,6 +138,7 @@ impl GridState {
         })
     }
 
+    /// How many rows are shown, group rows included.
     pub fn row_count(&mut self) -> usize {
         self.result().rows.len()
     }
@@ -198,10 +211,13 @@ impl GridState {
         }
     }
 
+    /// Whether a view row is a group's header.
     pub fn is_group(&mut self, row: usize) -> bool {
         matches!(self.result().rows.get(row), Some(ViewRow::Group { .. }))
     }
 
+    /// The ID of the data row at a view row; `None` for a group row
+    /// or past the end.
     pub fn row_id(&mut self, row: usize) -> Option<RowId> {
         match self.result().rows.get(row) {
             Some(ViewRow::Data { id, .. }) => Some(*id),
@@ -245,6 +261,8 @@ impl GridState {
         self.changed(cx);
     }
 
+    /// Groups the rows by these columns, outermost first, with every
+    /// group open. No columns ungroups.
     pub fn group_by(&mut self, columns: Vec<ColumnId>, cx: &mut Context<Self>) {
         self.query.group_by = columns;
         self.query.expanded = Expansion::All;
@@ -287,6 +305,8 @@ impl GridState {
         to
     }
 
+    /// A click on a cell: selects it, extends the last range to it
+    /// (`extend`, as Shift does), or starts another range (`add`).
     pub fn click(&mut self, cell: Cell, extend: bool, add: bool, cx: &mut Context<Self>) {
         self.selection.click(cell, extend, add);
         self.hold_selection();
@@ -318,6 +338,7 @@ impl GridState {
         cx.notify();
     }
 
+    /// Selects every cell; it stays all as rows come and go.
     pub fn select_all(&mut self, cx: &mut Context<Self>) {
         let (rows, columns) = (self.row_count(), self.column_count());
         self.selection.select_all(rows, columns);
@@ -342,6 +363,7 @@ impl GridState {
         }
     }
 
+    /// Scrolls to an offset in pixels, horizontal then vertical.
     pub fn scroll_to(&mut self, x: f64, y: f64, cx: &mut Context<Self>) {
         let to = (x.max(0.0), y.max(0.0));
         if self.scroll != to {
@@ -350,10 +372,23 @@ impl GridState {
         }
     }
 
+    /// What this view changed in its data since the last call, oldest
+    /// first: edits, pastes, fills, clears, rows added, deleted and
+    /// moved, and undo and redo. Changes given to
+    /// [`receive`](Self::receive) are not among them, since they came
+    /// from elsewhere. A host that saves the data elsewhere calls this
+    /// on [`GridEvent::Changed`] and writes what it gets.
+    pub fn take_changes(&mut self) -> Vec<Change> {
+        self.outbox.extend(grid_core::DataSource::changes(&mut self.source));
+        std::mem::take(&mut self.outbox)
+    }
+
+    /// Whether there is a step to undo.
     pub fn can_undo(&self) -> bool {
         self.log.can_undo()
     }
 
+    /// Whether there is a step to redo.
     pub fn can_redo(&self) -> bool {
         self.log.can_redo()
     }
@@ -369,6 +404,8 @@ impl GridState {
         }
     }
 
+    /// Makes the last undone step again; a refusal is reported as
+    /// [`undo`](Self::undo)'s is.
     pub fn redo(&mut self, cx: &mut Context<Self>) {
         match self.log.redo(&mut self.source) {
             Ok(Some(_)) => self.changed(cx),

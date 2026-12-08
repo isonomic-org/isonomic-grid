@@ -11,20 +11,27 @@ default-members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
+# Taken from git, never from a registry: the view's component library
+# is a git dependency too.
 publish = false
 license = "GPL-3.0-or-later"
-rust-version = "1.90"
+# The oldest toolchain the workspace is built and checked with.
+rust-version = "1.98"
+repository = "https://github.com/isonomic-org/isonomic-grid"
+readme = "README.md"
+keywords = ["grid", "table", "data", "spreadsheet"]
+categories = ["gui", "data-structures"]
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
-grid-core = { path = "crates/grid-core" }
-grid-query = { path = "crates/grid-query" }
-grid-layout = { path = "crates/grid-layout" }
-grid-interact = { path = "crates/grid-interact" }
-grid-formats = { path = "crates/grid-formats" }
+grid-core = { path = "crates/grid-core", version = "1.0.0" }
+grid-query = { path = "crates/grid-query", version = "1.0.0" }
+grid-layout = { path = "crates/grid-layout", version = "1.0.0" }
+grid-interact = { path = "crates/grid-interact", version = "1.0.0" }
+grid-formats = { path = "crates/grid-formats", version = "1.0.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

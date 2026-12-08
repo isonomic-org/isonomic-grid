@@ -13,34 +13,54 @@ use crate::{Rule, TextColumn, Value};
 pub struct ColumnId(pub Arc<str>);
 
 impl ColumnId {
+    /// A column ID from its name.
     pub fn new(name: &str) -> Self {
         Self(Arc::from(name))
     }
 
+    /// The name.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 }
 
+/// What a column holds. Each type takes the [`Value`] variant of the
+/// same name, and null.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ColumnType {
+    /// True or false.
     Bool,
+    /// 64-bit signed integers.
     Int,
+    /// 64-bit floating point numbers; integers are taken too.
     Float,
+    /// Exact decimals ([`crate::Decimal`]).
     Decimal,
+    /// Text, kept in a dictionary and compared by rank.
     Text,
+    /// Days since 1970-01-01.
     Date,
+    /// Microseconds since 1970-01-01T00:00:00Z, in UTC.
     DateTime,
+    /// A span of time in microseconds.
     Duration,
+    /// One of the column's [`ColumnSpec::choices`], by index.
     Choice,
+    /// Any number of the column's choices, by index.
     Choices,
+    /// A reference to a row in another table.
     Ref,
+    /// A JSON document, as text.
     Json,
+    /// Raw bytes.
     Bytes,
+    /// A value of a type the host defines, as text.
     Custom,
 }
 
 impl ColumnType {
+    /// Whether the type is a number: integer, float, decimal or
+    /// duration. Numbers align right and add up in a summary.
     pub fn is_numeric(self) -> bool {
         matches!(self, Self::Int | Self::Float | Self::Decimal | Self::Duration)
     }
@@ -77,21 +97,38 @@ pub enum Format {
     Plain,
     /// A fixed number of decimal places, with or without thousands
     /// separators.
-    Number { decimals: u8, grouped: bool },
+    Number {
+        /// Digits after the decimal point.
+        decimals: u8,
+        /// Whether thousands are separated.
+        grouped: bool,
+    },
     /// A grouped amount after a currency symbol.
-    Currency { symbol: String, decimals: u8 },
+    Currency {
+        /// The symbol written before the amount, such as `$`.
+        symbol: String,
+        /// Digits after the decimal point.
+        decimals: u8,
+    },
     /// The value times one hundred, with a percent sign.
-    Percent { decimals: u8 },
+    Percent {
+        /// Digits after the decimal point.
+        decimals: u8,
+    },
 }
 
 /// A column's declaration.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ColumnSpec {
+    /// The column's stable name; queries and edits name it.
     pub id: ColumnId,
+    /// The title shown in the header.
     pub title: String,
+    /// What the column holds.
     pub ty: ColumnType,
     /// The labels of a choice column, by index.
     pub choices: Vec<String>,
+    /// Whether users may edit the column's cells.
     pub editable: bool,
     /// How numbers in the column are shown.
     #[serde(default)]
@@ -103,6 +140,8 @@ pub struct ColumnSpec {
 }
 
 impl ColumnSpec {
+    /// An editable column in the plain format, with no choices and
+    /// no rules.
     pub fn new(id: &str, title: &str, ty: ColumnType) -> Self {
         Self {
             id: ColumnId::new(id),
@@ -127,11 +166,13 @@ impl ColumnSpec {
         self
     }
 
+    /// Sets how the column's numbers are shown.
     pub fn format(mut self, format: Format) -> Self {
         self.format = format;
         self
     }
 
+    /// Sets the labels of a choice column, by index.
     pub fn choices(mut self, labels: &[&str]) -> Self {
         self.choices = labels.iter().map(|label| (*label).to_owned()).collect();
         self
@@ -142,16 +183,21 @@ impl ColumnSpec {
 /// a parallel validity vector marks nulls.
 #[derive(Clone, Debug)]
 pub enum Column {
+    /// Booleans and their validity.
     Bool(Vec<bool>, Vec<bool>),
     /// Integers, and every type kept as one: dates, date-times,
     /// durations, choices and references.
     Int(Vec<i64>, Vec<bool>),
+    /// Floats and their validity.
     Float(Vec<f64>, Vec<bool>),
+    /// Text through a dictionary.
     Text(TextColumn),
+    /// Every other type, value by value.
     Other(Vec<Value>),
 }
 
 impl Column {
+    /// An empty column for a type.
     pub fn new(ty: ColumnType) -> Self {
         match ty {
             ColumnType::Bool => Self::Bool(Vec::new(), Vec::new()),
@@ -167,6 +213,7 @@ impl Column {
         }
     }
 
+    /// The number of cells.
     pub fn len(&self) -> usize {
         match self {
             Self::Bool(_, valid) | Self::Int(_, valid) | Self::Float(_, valid) => valid.len(),
@@ -175,10 +222,12 @@ impl Column {
         }
     }
 
+    /// Whether the column has no cells.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
+    /// Whether a cell is null; a row past the end is.
     pub fn is_null(&self, row: usize) -> bool {
         match self {
             Self::Bool(_, valid) | Self::Int(_, valid) | Self::Float(_, valid) => {
