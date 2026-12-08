@@ -80,6 +80,7 @@ mod list {
             MoveRowsDown,
             FillDown,
             FillRight,
+            DismissFailure,
         ]
     );
 }

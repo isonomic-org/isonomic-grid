@@ -36,6 +36,13 @@ impl EditLog {
         Ok(changes)
     }
 
+    /// Forgets every action, as when the rows they name were changed
+    /// in a way the log did not see.
+    pub fn clear(&mut self) {
+        self.done.clear();
+        self.undone.clear();
+    }
+
     /// Whether there is an action to undo.
     pub fn can_undo(&self) -> bool {
         !self.done.is_empty()

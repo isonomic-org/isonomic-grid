@@ -20,19 +20,16 @@ impl GridState {
     /// and the commit asks the user to choose.
     pub fn receive(&mut self, edits: &[Edit], now: u64, cx: &mut Context<Self>) {
         self.now = self.now.max(now);
-        // Keep this view's own changes for the host, and leave out the
-        // ones that came from elsewhere.
-        self.outbox.extend(grid_core::DataSource::changes(&mut self.source));
-        let changes = match grid_core::DataSource::apply(&mut self.source, edits) {
-            Ok(changes) => {
-                drop(grid_core::DataSource::changes(&mut self.source));
-                changes
-            }
+        let changes = match self.apply_outside(edits) {
+            Ok(changes) => changes,
             Err(error) => {
                 cx.emit(GridEvent::Refused(format!("a change from elsewhere failed: {error}")));
                 return;
             }
         };
+        // A newer value is what the store holds: it replaces a refused
+        // or pending one, and later answers leave it.
+        self.marks.replaced(&changes);
         self.marks.flash(&changes, now);
         let edited = self.editing.as_ref().map(|editing| editing.cell);
         let edited = edited.and_then(|cell| Some((self.row_id(cell.row)?, cell.column)));

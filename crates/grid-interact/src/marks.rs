@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use grid_core::{Change, ColumnId, Edit, RowId, Value};
 
@@ -24,11 +24,28 @@ pub enum Mark<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Ticket(u64);
 
+/// What is known of a cell with edits in flight or a failure showing.
 #[derive(Clone, Debug)]
-struct Failure {
-    message: String,
-    /// The value to put back when the mark is dismissed.
-    old: Value,
+struct Sent {
+    /// What the store holds as far as answers tell: the value of the
+    /// newest saved ticket, or the value before the first edit if none
+    /// was saved. This is what a dismissed failure puts back.
+    saved: Value,
+    /// The ticket that saved `saved`, if any did.
+    saved_by: Option<u64>,
+    /// Each unanswered ticket that sets the cell, with its value.
+    unanswered: BTreeMap<u64, Value>,
+    /// The newest ticket that set the cell.
+    latest: u64,
+    /// The reason the newest ticket was refused, while it shows.
+    failure: Option<String>,
+    /// The failure was dismissed while earlier tickets were still
+    /// unanswered: the cell shows `saved`, and follows it as they are
+    /// saved.
+    dismissed: bool,
+    /// Changed here since it was last sent: the state stays, so the
+    /// next send finds the value the store holds.
+    edited: bool,
 }
 
 type Key = (RowId, ColumnId);
@@ -45,11 +62,10 @@ pub struct CellMarks {
     /// When each flashing cell stops, and each flashing row.
     flashes: HashMap<Key, u64>,
     rows: HashMap<RowId, u64>,
-    /// The cells each unanswered ticket covers, with their old values.
-    sent: HashMap<Ticket, Vec<(Key, Value)>>,
-    /// How many unanswered tickets cover each cell.
-    pending: HashMap<Key, usize>,
-    failed: HashMap<Key, Failure>,
+    /// The cells each unanswered ticket covers.
+    sent: HashMap<Ticket, Vec<Key>>,
+    /// Every cell with an unanswered ticket or a failure.
+    cells: HashMap<Key, Sent>,
     next: u64,
 }
 
@@ -68,8 +84,7 @@ impl CellMarks {
             flashes: HashMap::new(),
             rows: HashMap::new(),
             sent: HashMap::new(),
-            pending: HashMap::new(),
-            failed: HashMap::new(),
+            cells: HashMap::new(),
             next: 0,
         }
     }
@@ -111,7 +126,7 @@ impl CellMarks {
     pub fn forget(&mut self, row: RowId) {
         self.flashes.retain(|(at, _), _| *at != row);
         self.rows.remove(&row);
-        self.failed.retain(|(at, _), _| *at != row);
+        self.cells.retain(|(at, _), _| *at != row);
     }
 
     /// Drops flashes that have run out. Says whether any are left, so
@@ -130,60 +145,151 @@ impl CellMarks {
 
     /// Remembers that edits were sent: the cells they set are pending
     /// until [`CellMarks::settle`]. `old` gives each cell's value
-    /// before the edit, to put back if it is refused. Sending a cell
-    /// again clears its failure.
+    /// before the edit, read only for a cell with no edit in flight and
+    /// no failure. Sending a cell again clears its failure; the value
+    /// to put back stays the one the source still holds.
     pub fn send(&mut self, edits: &[Edit], old: impl Fn(RowId, &ColumnId) -> Value) -> Ticket {
         let ticket = Ticket(self.next);
         self.next += 1;
-        let mut cells = Vec::new();
+        let mut keys = Vec::new();
         for edit in edits {
-            if let Edit::SetCell { row, column, .. } = edit {
+            if let Edit::SetCell { row, column, value } = edit {
                 let key = (*row, column.clone());
-                if cells.iter().any(|(sent, _)| *sent == key) {
-                    continue;
+                let cell = self.cells.entry(key.clone()).or_insert_with(|| Sent {
+                    saved: old(*row, column),
+                    saved_by: None,
+                    unanswered: BTreeMap::new(),
+                    latest: ticket.0,
+                    failure: None,
+                    dismissed: false,
+                    edited: false,
+                });
+                cell.failure = None;
+                cell.dismissed = false;
+                cell.edited = false;
+                cell.latest = ticket.0;
+                // The last value a batch gives a cell is the one it keeps.
+                cell.unanswered.insert(ticket.0, value.clone());
+                if !keys.contains(&key) {
+                    keys.push(key);
                 }
-                self.failed.remove(&key);
-                *self.pending.entry(key.clone()).or_default() += 1;
-                cells.push((key, old(*row, column)));
             }
         }
-        self.sent.insert(ticket, cells);
+        self.sent.insert(ticket, keys);
         ticket
     }
 
-    /// The source answered. On a refusal every cell the ticket set is
-    /// marked failed with the message. An unknown ticket is ignored.
-    pub fn settle(&mut self, ticket: Ticket, outcome: Result<(), String>) {
-        let Some(cells) = self.sent.remove(&ticket) else { return };
-        for (key, old) in cells {
-            if let Some(count) = self.pending.get_mut(&key) {
-                *count -= 1;
-                if *count == 0 {
-                    self.pending.remove(&key);
+    /// The source answered. A saved ticket's value is what the store
+    /// holds unless a newer ticket was saved already. A refused ticket
+    /// marks its cells failed with the message, unless a later ticket
+    /// set the cell too: that ticket's answer decides. Dismissing a
+    /// failure puts back the value of the newest saved ticket, or the
+    /// value before the first edit if none was saved. A failure
+    /// dismissed while earlier tickets were unanswered leaves the cell
+    /// pending; when one of them is saved, the cell takes its value,
+    /// and the edits returned, which the caller applies, set it. An
+    /// unknown ticket is ignored.
+    pub fn settle(&mut self, ticket: Ticket, outcome: Result<(), String>) -> Vec<Edit> {
+        let mut put_back = Vec::new();
+        let Some(keys) = self.sent.remove(&ticket) else { return put_back };
+        for key in keys {
+            let Some(cell) = self.cells.get_mut(&key) else { continue };
+            let Some(value) = cell.unanswered.remove(&ticket.0) else { continue };
+            match &outcome {
+                Ok(()) => {
+                    if cell.saved_by.is_none_or(|by| by < ticket.0) {
+                        cell.saved = value;
+                        cell.saved_by = Some(ticket.0);
+                        if cell.dismissed {
+                            let (row, column) = key.clone();
+                            put_back.push(Edit::SetCell { row, column, value: cell.saved.clone() });
+                        }
+                    }
                 }
+                Err(message) if cell.latest == ticket.0 => {
+                    cell.failure = Some(message.clone());
+                }
+                Err(_) => {}
             }
-            if let Err(message) = &outcome {
-                self.failed.insert(key, Failure { message: message.clone(), old });
+            if cell.unanswered.is_empty() && cell.failure.is_none() && !cell.edited {
+                self.cells.remove(&key);
+            }
+        }
+        put_back
+    }
+
+    /// The view changed these changes' cells itself and has not sent
+    /// them yet. Its value is newer than every ticket sent: a failure
+    /// there goes, a dismissed cell no longer follows later saves, and
+    /// refusals of earlier tickets do not mark it. The value the store
+    /// holds is kept for the next [`CellMarks::send`].
+    pub fn edited(&mut self, changes: &[Change]) {
+        for change in changes {
+            if let Change::Cell { row, column, .. } = change
+                && let Some(cell) = self.cells.get_mut(&(*row, column.clone()))
+            {
+                cell.failure = None;
+                cell.dismissed = false;
+                cell.edited = true;
+                cell.latest = u64::MAX;
+            }
+        }
+    }
+
+    /// Values from elsewhere replaced these changes' cells, or the
+    /// host wrote them to the store without a ticket: the store holds
+    /// them, so the cells' failures go, and answers to tickets sent
+    /// before them no longer change the cells or mark them.
+    pub fn replaced(&mut self, changes: &[Change]) {
+        for change in changes {
+            if let Change::Cell { row, column, .. } = change {
+                self.cells.remove(&(*row, column.clone()));
             }
         }
     }
 
     /// Dismisses a failure and returns the edit that puts the cell's
-    /// old value back, which the caller applies.
+    /// old value back, which the caller applies. While earlier tickets
+    /// over the cell are unanswered, it stays pending, and
+    /// [`CellMarks::settle`] gives the edit that follows a later save.
     pub fn dismiss(&mut self, row: RowId, column: &ColumnId) -> Option<Edit> {
-        let Failure { old, .. } = self.failed.remove(&(row, column.clone()))?;
-        Some(Edit::SetCell { row, column: column.clone(), value: old })
+        let key = (row, column.clone());
+        let cell = self.cells.get_mut(&key)?;
+        cell.failure.take()?;
+        let value = cell.saved.clone();
+        if cell.unanswered.is_empty() {
+            self.cells.remove(&key);
+        } else {
+            cell.dismissed = true;
+        }
+        Some(Edit::SetCell { row, column: column.clone(), value })
+    }
+
+    /// The cells marked failed, in no set order.
+    pub fn failed_cells(&self) -> Vec<(RowId, ColumnId)> {
+        self.cells
+            .iter()
+            .filter(|(_, cell)| cell.failure.is_some())
+            .map(|(key, _)| key.clone())
+            .collect()
+    }
+
+    /// How many tickets the source has not answered yet.
+    pub fn unanswered(&self) -> usize {
+        self.sent.len()
     }
 
     /// The mark a cell shows at a time: a failure first, then a
     /// pending edit, then a flash of the cell or its row.
     pub fn mark(&self, row: RowId, column: &ColumnId, now: u64) -> Option<Mark<'_>> {
         let key = (row, column.clone());
-        if let Some(failure) = self.failed.get(&key) {
-            return Some(Mark::Failed(&failure.message));
-        }
-        if self.pending.contains_key(&key) {
-            return Some(Mark::Pending);
+        if let Some(cell) = self.cells.get(&key) {
+            if let Some(message) = &cell.failure {
+                return Some(Mark::Failed(message));
+            }
+            if !cell.unanswered.is_empty() {
+                return Some(Mark::Pending);
+            }
         }
         let flashing = |until: Option<&u64>| until.is_some_and(|until| *until > now);
         (flashing(self.flashes.get(&key)) || flashing(self.rows.get(&row))).then_some(Mark::Flash)
@@ -191,9 +297,6 @@ impl CellMarks {
 
     /// Whether no cell or row has a mark.
     pub fn is_empty(&self) -> bool {
-        self.flashes.is_empty()
-            && self.rows.is_empty()
-            && self.pending.is_empty()
-            && self.failed.is_empty()
+        self.flashes.is_empty() && self.rows.is_empty() && self.cells.is_empty()
     }
 }

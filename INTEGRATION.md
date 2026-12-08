@@ -39,7 +39,7 @@ Everything goes through `GridState`, inside `state.update(cx, |state, cx| …)`.
 | Filter with nested groups | `set_filter_tree(Some(FilterTree::…), cx)` |
 | Search | `set_search("text", cx)` |
 | Group | `group_by(vec![id], cx)`, `toggle_group(row, cx)` |
-| Set the whole view | `set_query(ViewQuery { … }, cx)`; read it back with `query()` to save a view |
+| Set the whole view | `set_view_state(&saved, cx)`, or `set_query(ViewQuery { … }, cx)` for the query alone |
 | Select | `click(Cell { row, column }, extend, add, cx)`, `select_all(cx)`, `selected_rows()` |
 | Edit | `set_cell_text(row, column, "text", cx)`, or `begin_edit`, `edit_line`, `commit_edit` as the editor does |
 | Rows | `insert_row(below, cx)`, `delete_rows(cx)`, `move_rows_by(down, cx)` |
@@ -57,7 +57,13 @@ Subscribe to the state's `GridEvent`s:
 - `SelectionChanged`, `ColumnsChanged`: for toolbars and inspectors.
 - `Refused(reason)`, `Notice(text)`: show them to the user.
 
+A host whose store answers later calls `send_changes(cx)` instead of `take_changes()`. It returns an `Outgoing`: the same changes, under a `Ticket`. The cells they set show as pending until the host answers with `settle_changes(ticket, Ok(()), cx)`, or with `Err(reason)` when the store refused them. Refused cells keep the value the user typed, are marked failed, and the status bar says "Not saved: reason" while one is active; `dismiss_failure(row, column, cx)`, `dismiss_failures(cx)` or "Put back the saved value" in the cell's menu restores the value the store still holds. Rows a refused batch added, deleted or moved are put back at once. Putting back is not a step of undo and is not handed to the host again. Batches are answered on their own, in any order; `unsaved()` counts those not answered yet, and `failure(row, column)` gives a cell's reason. A newer value given to `receive` replaces a failure.
+
 Changes made by someone else go in with `receive(&edits, now_ms, cx)`. They are not steps of this view's undo, they are not handed back by `take_changes`, and the cells they change flash. The grid keeps no clock: pass the host's time in milliseconds, and call `tick(now_ms, cx)` until it returns `false` (`next_expiry` says when). `set_flash_ms(0, cx)` turns the flash off for reduced motion.
+
+## Save the view
+
+`view_state()` returns a `GridViewState`: the columns shown, in order, with their widths, the pinned columns, the `ViewQuery` (sort, search, grouping, aggregates, open groups), the column filters, the filter builder's tree and the active cell by row ID. It serializes, so an app keeps several per table as named views. `set_view_state(&saved, cx)` shows one over the table as it is then and returns what it left out (`Skipped`): columns the table no longer has, filters that no longer fit their column, an active cell whose row is gone. It never refuses. Relative date filters need the host's day, so call `set_filter_context` before restoring a view that has them. Save on `GridEvent::ColumnsChanged` (columns moved, hidden, shown, resized or pinned) and `GridEvent::Changed` (the query or the rows).
 
 ## Rows that live elsewhere
 
@@ -71,10 +77,10 @@ state.update(cx, |state, cx| state.poll_source(now_ms, cx));
 ```
 
 - **The source.** `schema` and `capabilities` describe it. `start(id, request)` takes a `Fetch` (a `ViewQuery` and a range of rows) or an `Apply` (a batch of edits) and returns at once; the app runs it however it likes. `poll` hands back the answers that are in, each under its `id`. `cancel(id)` says an answer is no longer wanted. `changes` lists what other parties changed, or `Change::Reset`.
-- **Nothing waits.** Each frame the grid asks for the rows on screen, the pinned rows and a margin, in blocks, a few requests at a time. Rows not yet loaded draw as placeholders and have no ID (`is_row_loaded`, `is_loading`). Blocks are kept up to `PagedConfig`'s budget of rows and bytes.
+- **Nothing waits.** Each frame the grid asks for the rows on screen, the pinned rows and a margin, in blocks, a few requests at a time. Rows not yet loaded draw as placeholders and have no ID (`is_row_loaded`, `is_loading`). Rows pinned at the bottom are fetched once the end is known; until then they are placeholders too. Blocks are kept up to `PagedConfig`'s budget of rows and bytes.
 - **Counts.** A page says `Count::Exact`, `AtLeast` or `Unknown`; `row_total()` gives what is known. Without an exact count the grid grows as pages arrive and takes a page shorter than asked as the end.
 - **The query.** Sort, filter and search work as above and are run by the source, which must follow the semantics under "What holds". A stage its capabilities leave out is refused with `GridEvent::Refused`.
-- **Edits.** A batch is one `Apply`, which the source takes all or nothing and answers with the `Change`s. Cells show the new value at once and are marked pending; a refusal puts them back, clears undo and emits `Refused("not saved: …")`. Undo and redo send the inverse edits the same way. Only loaded rows can be edited. Row inserts, deletes and moves show once the source confirms them; they are not steps of undo, and sending one clears undo, so undo never reaches past a row change to an older edit. A cell someone else changed while an edit to it waits ends as the source has it. `take_changes` stays empty: the source is the store.
+- **Edits.** A batch is one `Apply`, which the source takes all or nothing and answers with the `Change`s. Cells show the new value at once and are marked pending; a refusal puts them back, clears undo and emits `Refused("not saved: …")`. Undo and redo send the inverse edits the same way. Only loaded rows can be edited, and a row is added only next to a loaded row (otherwise the insert is refused). Row inserts, deletes and moves show once the source confirms them; they are not steps of undo, and sending one clears undo, so undo never reaches past a row change to an older edit. A cell someone else changed while an edit to it waits ends as the source has it. `take_changes` and `send_changes` hand back nothing: the source is the store.
 - **Not for paged sources yet.** Grouping and aggregates, find, the filter menus' checklists, `export_text`, and `receive` (use the source's `changes`).
 
 `grid_core::Immediate` turns any `DataSource` into a `PagedSource`, and `grid_query::DelayedSource` puts one behind a delay on a clock a test moves, so an app's tests need no timer. `crates/grid-gpui/examples/paged.rs` is a source of ten million rows written out in full.
@@ -92,4 +98,4 @@ For servers, agents and tests, the headless crates answer the same `ViewQuery`: 
 
 ## Not in v1
 
-For a paged source: group paths, aggregates and paging by key, and the items listed under "Rows that live elsewhere". Editors by type (choice list, date picker, checkbox), dragging rows and the fill handle with the pointer, grouped headers, density and theming are not built. `docs/status.md` has where things stand.
+For a paged source: group paths, aggregates and paging by key, and the items listed under "Rows that live elsewhere". A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. A saved view keeps the active cell but not the rest of the selection, the scroll position or the pinned rows. Editors by type (choice list, date picker, checkbox), dragging rows and the fill handle with the pointer, grouped headers, density and theming are not built. `docs/status.md` has where things stand.

@@ -4,11 +4,7 @@
 //! Renders the grid offscreen with the real renderer and saves a PNG.
 //! Needs a GPU or a software Vulkan driver.
 //!
-<<<<<<< HEAD
-//! `cargo run -p grid-gpui --example screenshot -- grid.png [grouped|pinned|filter|builder|paged]`
-=======
-//! `cargo run -p grid-gpui --example screenshot -- grid.png [grouped|pinned|filter|builder|date]`
->>>>>>> origin/main
+//! `cargo run -p grid-gpui --example screenshot -- grid.png [grouped|pinned|filter|builder|date|paged]`
 
 extern crate ui as gpui;
 

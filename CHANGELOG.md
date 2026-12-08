@@ -7,6 +7,19 @@
 - Rows that live elsewhere. `grid_core::PagedSource` is the data source contract for a source that answers later: `start` a `SourceRequest` (a fetch or a batch of edits) under a `RequestId`, `poll` the `SourceReply`s. `grid_core::Immediate` makes any `DataSource` one.
 - `grid_query::PagedRows`: the window over a paged source. It fetches the rows shown and a margin in blocks, keeps them up to a budget of rows and bytes (`PagedConfig`), lays out exact, lower-bound and unknown row counts, sends edits all or nothing and puts refused ones back. `grid_query::DelayedSource` answers after a delay on a clock a test moves.
 - `GridState::paged` and `paged_with`: a grid over a `PagedSource`, with `poll_source`, `row_total`, `is_row_loaded`, `is_loading`, `is_paged` and `reload`. Rows not loaded draw as placeholders; sort, filter and search are run by the source; edits are pending until it answers. `INTEGRATION.md` has the steps and `examples/paged.rs` a source of ten million rows.
+- `GridViewState` (in `grid-core`), with `GridState::view_state` and `set_view_state`: the shown columns with their widths, the pinned columns, the query, the filters and the active cell, saved and restored; a restore lists what it left out as `Skipped`.
+- `GridState::send_changes` and `settle_changes`, for a store that answers later: the cells sent are pending, and a refusal marks them failed with the reason and puts rows back. `dismiss_failure`, `dismiss_failures`, `failure`, `active_failure` and `unsaved`; the `DismissFailure` action and "Put back the saved value" in the cell menu; "Not saved: reason" in the status bar.
+- `CellMarks::failed_cells` and `unanswered`.
+- `EditLog::clear`.
+- `CellMarks::replaced`, for values from elsewhere that replace what was sent for a cell, and `CellMarks::edited`, for a cell changed here and not sent yet.
+
+### Changed
+
+- Resizing a column and pinning columns emit `GridEvent::ColumnsChanged`.
+- `ViewQuery` reads with fields missing, each at its default.
+- A value given to `receive` becomes what the store holds for its cell: it clears a failure there, and answers to batches sent before it no longer mark the cell or change what dismissal puts back.
+- `CellMarks::settle` leaves no failure on a cell a later ticket also set, and the value dismissal puts back is the one the source holds, in any order of answers. A failure dismissed while earlier batches over the cell are unanswered leaves the cell pending, and `settle` returns the edits that give it the value of one of them saved later.
+- Column widths set or restored are at most 500 rems.
 
 ### Fixed
 

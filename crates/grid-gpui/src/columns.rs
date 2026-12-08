@@ -100,7 +100,11 @@ impl GridState {
     pub fn pin_columns(&mut self, leading: usize, trailing: usize, cx: &mut Context<Self>) {
         let count = self.columns.len();
         let leading = leading.min(count);
-        self.column_pins = Pins { leading, trailing: trailing.min(count - leading) };
+        let pins = Pins { leading, trailing: trailing.min(count - leading) };
+        if self.column_pins != pins {
+            self.column_pins = pins;
+            cx.emit(GridEvent::ColumnsChanged);
+        }
         cx.notify();
     }
 
