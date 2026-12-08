@@ -6,6 +6,8 @@ Every QA- finding but QA-004, QA-005, QA-006, QA-017, QA-020 and QA-021 has a te
 
 QA-001, QA-002, QA-003, QA-004, QA-005, QA-007, QA-008, QA-009, QA-012, QA-013 and QA-014 are fixed: their tests are no longer ignored and run in CI. QA-004 is also checked by `crates/grid-query/tests/checklist.rs`, and QA-005 by `crates/grid-core/tests/groups.rs`, which counts the work done.
 
+UI-1 and UI-3 are fixed, with tests in a headless window: `crates/grid-gpui/tests/bars.rs` (`the_status_bar_groups_large_counts`) and `crates/grid-gpui/tests/columns.rs` (`the_menu_stays_inside_a_short_window`).
+
 ## Summary
 
 | Severity | Count |
@@ -28,7 +30,7 @@ QA-001, QA-002, QA-003, QA-004, QA-005, QA-007, QA-008, QA-009, QA-012, QA-013 a
 | QA-012 | Medium | Layout memory | Resizing one row turns a uniform axis into per-row state | Fixed |
 | QA-013 | Medium | Grouping in the view | A closed not-a-number group cannot be opened again | Fixed |
 | QA-014 | Medium | View state | A query naming an unknown column empties the grid and says nothing | Fixed |
-| UI-3 | Medium | Context menu | The context menu runs past the bottom of a short window | Open |
+| UI-3 | Medium | Context menu | The context menu runs past the bottom of a short window | Fixed |
 | QA-006 | Low | Schema | Columns past the column limit are dropped without an error | Open |
 | QA-009 | Low | Parsing | Offsets over a day and minutes past 59 are accepted (#36) | Fixed |
 | QA-010 | Low | Export | Dates outside the years 0 to 9999 do not read back from plain export (#46) | Open |
@@ -40,7 +42,7 @@ QA-001, QA-002, QA-003, QA-004, QA-005, QA-007, QA-008, QA-009, QA-012, QA-013 a
 | QA-019 | Low | Selection | Counting a range over every position overflows | Open |
 | QA-020 | Low | Import | Fields past the header and blank lines are dropped silently | Open |
 | QA-021 | Low | Import | Type inference: integers past 64 bits become floats; "nan" and "inf" make a column numeric | Open |
-| UI-1 | Low | Status bar | Row counts in the status bar are not grouped | Open |
+| UI-1 | Low | Status bar | Row counts in the status bar are not grouped | Fixed |
 | UI-2 | Low | Search bar | The search bar covers the first row's last cells | Open |
 | UI-4 | Low | Import | Imported amounts lose the decimals they were written with | Open |
 

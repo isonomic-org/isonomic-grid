@@ -25,7 +25,7 @@ use crate::view::GridView;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusText {
     /// "30 rows", or "10 of 30 rows" while a filter or search narrows
-    /// them.
+    /// them. Counts are grouped by thousands: "14,225 of 100,000 rows".
     pub rows: String,
     /// "Filtered by Team, N" while a filter tests columns.
     pub filter: Option<String>,
@@ -45,11 +45,21 @@ pub(crate) struct StatusMemo {
     text: StatusText,
 }
 
+/// A count with its digits grouped by thousands: "100,000".
+fn grouped(count: usize) -> String {
+    let spec = ColumnSpec::new("", "", ColumnType::Int)
+        .format(Format::Number { decimals: 0, grouped: true });
+    match i64::try_from(count) {
+        Ok(count) => display_value(&Value::Int(count), &spec),
+        Err(_) => count.to_string(),
+    }
+}
+
 fn rows(count: usize) -> String {
     match count {
         0 => "No rows".to_owned(),
         1 => "1 row".to_owned(),
-        count => format!("{count} rows"),
+        count => format!("{} rows", grouped(count)),
     }
 }
 
@@ -84,9 +94,9 @@ impl GridState {
             // A paged source says how many rows the view has, not
             // how many it kept them from.
             (Some(Count::Exact(count)), _) => rows(count),
-            (Some(Count::AtLeast(count)), _) => format!("{count}+ rows"),
+            (Some(Count::AtLeast(count)), _) => format!("{}+ rows", grouped(count)),
             (Some(Count::Unknown), _) => "Loading rows".to_owned(),
-            (None, true) => format!("{} of {}", status.matched, rows(status.total)),
+            (None, true) => format!("{} of {}", grouped(status.matched), rows(status.total)),
             (None, false) => rows(status.total),
         };
         let specs = self.table().specs();
@@ -100,7 +110,7 @@ impl GridState {
         let filter = (!titles.is_empty()).then(|| format!("Filtered by {}", titles.join(", ")));
         let mut figures = Vec::new();
         if selection.cells > 1 {
-            figures.push(("Count", selection.values.to_string()));
+            figures.push(("Count", grouped(selection.values)));
         }
         if selection.cells > 1 && selection.numbers > 0 {
             // One column's numbers are shown in its format.

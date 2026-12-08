@@ -10,8 +10,9 @@
 use grid_core::{ColumnId, Direction};
 use grid_interact::Cell;
 use grid_layout::Hit;
+use ui::component::ActiveTheme as _;
 use ui::component::menu::PopupMenu;
-use ui::{App, Context, Entity, MouseDownEvent, Window};
+use ui::{App, Context, Entity, MouseDownEvent, Pixels, Window, px};
 
 use crate::actions::{
     BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteRows, DismissFailure,
@@ -55,10 +56,27 @@ impl GridView {
     }
 
     /// Fills the menu for the column and cells it was opened over.
-    pub(crate) fn build_menu(view: &Entity<Self>, menu: PopupMenu, cx: &mut App) -> PopupMenu {
+    ///
+    /// The menu is shifted to stay inside the window on every edge; in
+    /// a window shorter than the menu it is as tall as the window allows
+    /// and scrolls, so that every entry can be reached. A scrolling menu
+    /// opens with its checked entry at the top: on a sorted column in a
+    /// window shorter than the menu, the entries above the sort
+    /// direction start scrolled out (`docs/requests.md`, G5).
+    pub(crate) fn build_menu(
+        view: &Entity<Self>,
+        menu: PopupMenu,
+        window: &Window,
+        cx: &mut App,
+    ) -> PopupMenu {
         let state = view.read(cx).state.clone();
         let failed = state.read(cx).active_failure().is_some();
-        let menu = view.read(cx).column_menu(menu, cx);
+        // The menu library keeps the theme's small spacing (8 points by
+        // default) between a menu and each edge of the window, so the
+        // menu may take the window's height less that gap above and below.
+        let inset: Pixels = cx.theme().semantic_tokens().spacing.sm * 2.;
+        let height = (window.viewport_size().height - inset).max(px(0.));
+        let menu = view.read(cx).column_menu(menu.scrollable(true).max_h(height), cx);
         match failed {
             true => menu.separator().menu("Put back the saved value", Box::new(DismissFailure)),
             false => menu,

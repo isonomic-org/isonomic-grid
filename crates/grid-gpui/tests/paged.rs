@@ -117,7 +117,7 @@ fn rows_are_placeholders_until_the_source_answers(cx: &mut TestAppContext) {
     assert_eq!(source.waiting(), 1);
     pump(&source, &view, cx);
     assert_eq!(with(&view, cx, |state, _| state.row_total()), Count::Exact(100_000));
-    assert_eq!(rows_text(&view, cx), "100000 rows");
+    assert_eq!(rows_text(&view, cx), "100,000 rows");
     assert_eq!(text(&view, cx, 0, 0), "row 000000");
     assert_eq!(
         view.update(cx, |view, cx| view.drawn_text(0, 0, cx)).as_deref(),
@@ -171,7 +171,7 @@ fn the_source_sorts_filters_and_searches(cx: &mut TestAppContext) {
     let team = Condition::Equals(Value::text("apps"));
     with(&view, cx, |state, cx| state.set_column_filter(&ColumnId::new("team"), Some(team), cx));
     pump(&source, &view, cx);
-    assert_eq!(rows_text(&view, cx), "1667 rows");
+    assert_eq!(rows_text(&view, cx), "1,667 rows");
     assert_eq!(text(&view, cx, 0, 1), "apps");
     with(&view, cx, |state, cx| state.set_search("ROW 00012", cx));
     pump(&source, &view, cx);
@@ -196,6 +196,27 @@ fn an_unknown_count_grows_until_the_end_is_found(cx: &mut TestAppContext) {
     pump(&source, &view, cx);
     assert_eq!(rows_text(&view, cx), "250 rows");
     assert_eq!(view.read_with(cx, |view, _| view.visible_rows()).end, 250);
+}
+
+#[ui::test]
+fn a_large_lower_bound_is_grouped(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx, 5_000);
+    source.hide_count(true);
+    pump(&source, &view, cx);
+    // Scrolling down a little at a time grows the count a block at a time.
+    let (mut total, mut y) = (with(&view, cx, |state, _| state.row_total()), 0.0);
+    for step in 0.. {
+        if !matches!(total, Count::AtLeast(n) if n < 1_000) {
+            break;
+        }
+        assert!(step < 200, "the count stopped growing at {total:?}");
+        y += 1_000.0;
+        with(&view, cx, |state, cx| state.scroll_to(0.0, y, cx));
+        pump(&source, &view, cx);
+        total = with(&view, cx, |state, _| state.row_total());
+    }
+    let Count::AtLeast(n) = total else { panic!("the end was found early: {total:?}") };
+    assert_eq!(rows_text(&view, cx), format!("{},{:03}+ rows", n / 1_000, n % 1_000));
 }
 
 #[ui::test]

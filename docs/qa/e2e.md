@@ -51,6 +51,10 @@ example.
   one list, with no limit on its height).
 - **Video:** [`docs/images/qa/menu-past-the-window.mp4`](../images/qa/menu-past-the-window.mp4)
   (two frames a second; the title's menu from 0:00.5, the cell's from 0:03).
+- **Status:** fixed. The menu is at most as tall as the window less the
+  margin kept at each edge, and scrolls; it is shifted to stay inside the
+  window on every edge. Test: `the_menu_stays_inside_a_short_window` in
+  `crates/grid-gpui/tests/columns.rs`.
 
 ## UI-2: the search bar covers the first row's last cells
 
@@ -87,3 +91,6 @@ example.
   are printed as plain integers).
 - **Video:** [`docs/images/qa/search-bar-over-the-first-row.mp4`](../images/qa/search-bar-over-the-first-row.mp4)
   (bottom left, throughout).
+- **Status:** fixed. Row counts and the selection's count are grouped by
+  thousands. Test: `the_status_bar_groups_large_counts` in
+  `crates/grid-gpui/tests/bars.rs`.

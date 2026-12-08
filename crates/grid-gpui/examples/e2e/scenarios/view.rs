@@ -39,7 +39,7 @@ pub fn load(d: &mut Driver) -> Outcome {
     ensure!(!status.rows.filtered, "nothing is filtered on load");
     same!(d.active(), Cell { row: 0, column: 0 }, "the active cell on load");
     bounded(d)?;
-    d.look("The grid shows six titled columns of customer rows and a status bar of 100000 rows.");
+    d.look("The grid shows six titled columns of customer rows and a status bar of 100,000 rows.");
     Ok(())
 }
 
@@ -124,7 +124,7 @@ pub fn search(d: &mut Driver) -> Outcome {
     }
     let status = d.state(|s| s.status());
     ensure!(status.rows.filtered, "the status bar does not say the rows are narrowed");
-    d.look("A search bar holds \"zurich\"; every row shown is in Zürich; the status bar says how many of 100000.");
+    d.look("A search bar holds \"zurich\"; every row shown is in Zürich; the status bar says how many of 100,000.");
     d.key("escape");
     same!(d.rows(), ROWS, "every row once the bar is closed");
     Ok(())

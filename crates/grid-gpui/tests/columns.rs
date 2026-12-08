@@ -1,22 +1,25 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Columns in a headless window: order, visibility, pins and fitting.
+//! Columns in a headless window: order, visibility, pins and fitting,
+//! and the menu a secondary click opens.
 
 extern crate ui as gpui;
 
 mod common;
 
-use common::{active, click, keys, open, settle, text};
+use common::{active, click, keys, next_frames, open, settle, text};
 use grid_core::{ColumnId, Direction};
 use grid_gpui::{
     ClearSort, FitColumn, GridView, HideColumn, PinThroughColumn, ShowAllColumns, SortAscending,
     SortDescending, UnpinColumns,
 };
 use grid_interact::Cell;
+use ui::test::{TestQueryExt as _, TestWindowExt as _};
 use ui::{
-    Action, Entity, Focusable as _, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px,
+    Action, Bounds, Entity, Focusable as _, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Pixels, Point, Role, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
+    point, px, size,
 };
 
 fn shown(view: &Entity<GridView>, cx: &mut VisualTestContext) -> Vec<String> {
@@ -282,4 +285,108 @@ fn the_menu_acts_on_the_column_under_the_pointer(cx: &mut TestAppContext) {
     settle(cx);
     keys(cx, "escape");
     assert_eq!(active(&view, cx), Cell { row: 3, column: 1 });
+}
+
+/// The bounds of the open menu, its first entry and its last.
+fn menu_bounds(cx: &mut VisualTestContext) -> [Bounds<Pixels>; 3] {
+    cx.update(|window, _| {
+        let menu = window.try_find("popup-menu").expect("the menu is open");
+        // Entries come in order from the top.
+        let items = window.find_all_by_role(Role::MenuItem);
+        let first = items.first().expect("the menu has entries").bounds();
+        [menu.bounds(), first, items.last().expect("the menu has entries").bounds()]
+    })
+}
+
+fn inside(inner: Bounds<Pixels>, outer: Bounds<Pixels>) -> bool {
+    inner.top() >= outer.top()
+        && inner.left() >= outer.left()
+        && inner.bottom() <= outer.bottom()
+        && inner.right() <= outer.right()
+}
+
+/// Opens the menu with a secondary click, and delivers the frames it
+/// asks for as it opens.
+fn open_menu(cx: &mut VisualTestContext, position: Point<Pixels>) {
+    cx.simulate_event(MouseDownEvent {
+        position,
+        button: MouseButton::Right,
+        click_count: 1,
+        ..Default::default()
+    });
+    cx.simulate_event(MouseUpEvent { position, button: MouseButton::Right, ..Default::default() });
+    settle(cx);
+    next_frames(cx);
+}
+
+#[ui::test]
+fn the_menu_stays_inside_a_short_window(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 30);
+    cx.simulate_resize(size(px(480.), px(240.)));
+    settle(cx);
+    let screen = cx.update(|window, _| Bounds::new(point(px(0.), px(0.)), window.viewport_size()));
+    let title = view.read_with(cx, |view, _| view.header_point(2)).unwrap();
+    // The lowest whole cell of the last column, where the menu cannot
+    // open downward.
+    let corner = view.read_with(cx, |view, _| {
+        let grid = view.bounds();
+        (0..30).rev().find_map(|row| view.cell_bounds(row, 2).filter(|b| inside(*b, grid)))
+    });
+    let corner = corner.expect("a cell of the last column is on screen");
+    for position in [title, corner.center()] {
+        open_menu(cx, position);
+        let [menu, first, _] = menu_bounds(cx);
+        assert!(inside(menu, screen), "the menu {menu:?} is inside the window {screen:?}");
+        assert!(inside(first, menu), "the first entry {first:?} shows in {menu:?}");
+
+        // The menu scrolls to its last entry, which then lies inside it.
+        cx.simulate_event(ScrollEvent {
+            position: menu.center(),
+            delta: ScrollDelta::Pixels(point(px(0.), px(-2000.))),
+            ..Default::default()
+        });
+        settle(cx);
+        let [menu, _, last] = menu_bounds(cx);
+        assert!(inside(last, menu), "the last entry {last:?} can be reached in {menu:?}");
+        keys(cx, "escape");
+        settle(cx);
+    }
+}
+
+/// The bounds of the menu entry with a label, and whether it is checked.
+fn entry(cx: &mut VisualTestContext, label: &str) -> (Bounds<Pixels>, Option<bool>) {
+    cx.update(|window, _| {
+        let entry = window.find_by_label(label);
+        (entry.bounds(), entry.checked())
+    })
+}
+
+/// A scrolling menu opens with its checked entry at the top (see
+/// `docs/requests.md`, G5): on a column sorted descending in a short
+/// window, "Sort descending" shows, checked, and the menu scrolls back
+/// to "Sort ascending".
+#[ui::test]
+fn a_short_menu_on_a_sorted_column_opens_at_the_checked_entry(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 30);
+    let state = view.read_with(cx, |view, _| view.state().clone());
+    state.update(cx, |state, cx| state.sort(2, Some(Direction::Descending), cx));
+    cx.simulate_resize(size(px(480.), px(240.)));
+    settle(cx);
+    let title = view.read_with(cx, |view, _| view.header_point(2)).unwrap();
+    open_menu(cx, title);
+    let [menu, _, _] = menu_bounds(cx);
+    let (descending, checked) = entry(cx, "Sort descending");
+    assert!(inside(descending, menu), "the checked entry {descending:?} shows in {menu:?}");
+    assert_eq!(checked, Some(true), "assistive technology hears the sort");
+    assert_eq!(entry(cx, "Sort ascending").1, Some(false));
+
+    cx.simulate_event(ScrollEvent {
+        position: menu.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(2000.))),
+        ..Default::default()
+    });
+    settle(cx);
+    let [menu, _, _] = menu_bounds(cx);
+    let (ascending, _) = entry(cx, "Sort ascending");
+    assert!(inside(ascending, menu), "\"Sort ascending\" {ascending:?} is reached in {menu:?}");
 }
