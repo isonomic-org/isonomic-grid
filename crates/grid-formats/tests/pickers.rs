@@ -128,3 +128,39 @@ fn a_month_at_the_ends_of_the_day_count_does_not_overflow() {
     assert_eq!(month.day(5, 6), i32::MAX, "the last cells stop at the range's end");
     assert_eq!(MonthGrid::of(i32::MIN, 3).first, i32::MIN);
 }
+
+#[test]
+fn hand_built_months_and_out_of_range_picks_do_not_panic() {
+    for month in [0, 13, u32::MAX] {
+        let grid = MonthGrid { year: 2026, month, first: 0 };
+        assert_eq!(grid.title(), "2026", "a month without a name gives the year alone");
+        assert!(!grid.holds(0), "no day falls in a month that does not exist");
+    }
+    let grid = MonthGrid { year: i32::MAX, month: 12, first: i32::MAX - 3 };
+    assert_eq!(grid.title(), format!("December {}", i32::MAX));
+    assert_eq!(grid.day(0, 0), i32::MAX - 3);
+    assert_eq!(grid.day(0, 6), i32::MAX, "cells stop at the range's end");
+    assert_eq!(grid.day(usize::MAX, usize::MAX), i32::MAX);
+    let low = MonthGrid { year: i32::MIN, month: 1, first: i32::MIN };
+    assert_eq!(low.day(usize::MAX, 0), i32::MIN + 35);
+    for week_start in [7, 13, u8::MAX] {
+        assert_eq!(MonthGrid::weekdays(week_start)[0], MonthGrid::weekdays(week_start % 7)[0]);
+    }
+
+    let spec = status();
+    assert_eq!(with_choice(&spec, "Op", 5), "Op", "one past the last choice");
+    assert_eq!(with_choice(&spec, "Op", u32::MAX), "Op");
+    assert_eq!(with_choice(&tags(), "Red;b", u32::MAX), "Red;b");
+    let none = ColumnSpec::new("bare", "Bare", ColumnType::Choice);
+    assert_eq!(with_choice(&none, "x", 0), "x", "a column without choices");
+    assert!(matching_choices(&none, "x").is_empty());
+
+    let date = ColumnSpec::new("due", "Due", ColumnType::Date);
+    for (days, months) in [(i32::MAX, 0), (i32::MIN, 0), (0, i32::MAX), (0, i32::MIN)] {
+        assert_eq!(step_date(&date, "2026-12-08", days, months, 0), None);
+    }
+    assert_eq!(add_months(i32::MAX, 1), None);
+    assert_eq!(add_months(i32::MIN, -1), None);
+    assert_eq!(with_day(&date, "", i32::MAX), None, "a day out of the calendar's range");
+    assert_eq!(with_day(&date, "", i32::MIN), None);
+}

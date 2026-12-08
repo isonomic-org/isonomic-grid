@@ -182,7 +182,8 @@ impl MonthGrid {
         (year, month) == (self.year, self.month)
     }
 
-    /// The month's name and year, as "December 2026".
+    /// The month's name and year, as "December 2026". A month outside
+    /// 1 to 12 has no name, so only the year is given.
     pub fn title(&self) -> String {
         const NAMES: [&str; 12] = [
             "January",
@@ -198,8 +199,10 @@ impl MonthGrid {
             "November",
             "December",
         ];
-        let name = NAMES.get(self.month as usize - 1).copied().unwrap_or_default();
-        format!("{name} {}", self.year)
+        match (self.month as usize).checked_sub(1).and_then(|index| NAMES.get(index)) {
+            Some(name) => format!("{name} {}", self.year),
+            None => self.year.to_string(),
+        }
     }
 
     /// Short names of the days of the week, from the week's first day.
