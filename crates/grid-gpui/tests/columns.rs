@@ -353,8 +353,20 @@ fn the_menu_stays_inside_a_short_window(cx: &mut TestAppContext) {
     }
 }
 
+/// The bounds of the menu entry with a label, and whether it is checked.
+fn entry(cx: &mut VisualTestContext, label: &str) -> (Bounds<Pixels>, Option<bool>) {
+    cx.update(|window, _| {
+        let entry = window.find_by_label(label);
+        (entry.bounds(), entry.checked())
+    })
+}
+
+/// A scrolling menu opens with its checked entry at the top (see
+/// `docs/requests.md`, G5): on a column sorted descending in a short
+/// window, "Sort descending" shows, checked, and the menu scrolls back
+/// to "Sort ascending".
 #[ui::test]
-fn the_menu_opens_at_its_first_entry_on_a_sorted_column(cx: &mut TestAppContext) {
+fn a_short_menu_on_a_sorted_column_opens_at_the_checked_entry(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 30);
     let state = view.read_with(cx, |view, _| view.state().clone());
     state.update(cx, |state, cx| state.sort(2, Some(Direction::Descending), cx));
@@ -362,10 +374,19 @@ fn the_menu_opens_at_its_first_entry_on_a_sorted_column(cx: &mut TestAppContext)
     settle(cx);
     let title = view.read_with(cx, |view, _| view.header_point(2)).unwrap();
     open_menu(cx, title);
-    let [menu, first, _] = menu_bounds(cx);
-    // "Sort ascending", above the checked "Sort descending", is in view.
-    assert!(inside(first, menu), "the first entry {first:?} shows in {menu:?}");
-    let top = cx
-        .update(|window, _| window.find_all_by_role(Role::MenuItem)[0].label().map(str::to_owned));
-    assert_eq!(top.as_deref(), Some("Sort ascending"));
+    let [menu, _, _] = menu_bounds(cx);
+    let (descending, checked) = entry(cx, "Sort descending");
+    assert!(inside(descending, menu), "the checked entry {descending:?} shows in {menu:?}");
+    assert_eq!(checked, Some(true), "assistive technology hears the sort");
+    assert_eq!(entry(cx, "Sort ascending").1, Some(false));
+
+    cx.simulate_event(ScrollEvent {
+        position: menu.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(2000.))),
+        ..Default::default()
+    });
+    settle(cx);
+    let [menu, _, _] = menu_bounds(cx);
+    let (ascending, _) = entry(cx, "Sort ascending");
+    assert!(inside(ascending, menu), "\"Sort ascending\" {ascending:?} is reached in {menu:?}");
 }

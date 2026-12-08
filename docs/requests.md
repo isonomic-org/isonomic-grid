@@ -12,6 +12,12 @@ What Isonomic Grid needs from repositories it does not own. Each is written to b
 
 **Shared with** Isonomic Editor's request R5.
 
+### G5. Open a scrolling menu at its first entry
+
+**Need.** An option on a popup menu to open a scrolling menu at its first entry, rather than with its first checked entry at the top. The grid's cell and column menu is a list of commands, two of which are checked to show the column's sort; in a window shorter than the menu, it should open with "Sort ascending" in view whichever direction is checked.
+
+**Today.** A scrolling menu always scrolls as it opens so that its first checked entry (after the first) is the top one, as a picker opens on its current value. On a column sorted descending in a short window, the grid's menu opens with "Sort ascending" scrolled out above, until the user scrolls back. The grid keeps the entries checked so that assistive technology hears the current sort.
+
 ## To the SDK
 
 ### G4. Reserve a `grid` module in the app crate

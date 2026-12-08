@@ -10,9 +10,9 @@
 use grid_core::{ColumnId, Direction};
 use grid_interact::Cell;
 use grid_layout::Hit;
+use ui::component::ActiveTheme as _;
 use ui::component::menu::PopupMenu;
-use ui::component::{ActiveTheme as _, IconName};
-use ui::{Action, App, Context, Entity, MouseDownEvent, Pixels, SharedString, Window, px};
+use ui::{App, Context, Entity, MouseDownEvent, Pixels, Window, px};
 
 use crate::actions::{
     BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteRows, DismissFailure,
@@ -20,22 +20,6 @@ use crate::actions::{
     PinThroughColumn, ShowAllColumns, SortAscending, SortDescending, UnpinColumns,
 };
 use crate::view::GridView;
-
-/// A sort entry, with a check beside the direction the column is
-/// sorted in. The check is drawn as the entry's icon rather than as a
-/// checked entry: the menu scrolls, and a scrolling menu opens with its
-/// checked entry at the top, which would hide the entries above it.
-fn sort_entry(
-    menu: PopupMenu,
-    label: impl Into<SharedString>,
-    on: bool,
-    action: Box<dyn Action>,
-) -> PopupMenu {
-    match on {
-        true => menu.menu_with_icon(label, IconName::Check, action),
-        false => menu.menu(label, action),
-    }
-}
 
 impl GridView {
     /// A press of the secondary button: remembers the column under it
@@ -75,7 +59,10 @@ impl GridView {
     ///
     /// The menu is shifted to stay inside the window on every edge; in
     /// a window shorter than the menu it is as tall as the window allows
-    /// and scrolls, so that every entry can be reached.
+    /// and scrolls, so that every entry can be reached. A scrolling menu
+    /// opens with its checked entry at the top: on a sorted column in a
+    /// window shorter than the menu, the entries above the sort
+    /// direction start scrolled out (`docs/requests.md`, G5).
     pub(crate) fn build_menu(
         view: &Entity<Self>,
         menu: PopupMenu,
@@ -105,12 +92,18 @@ impl GridView {
         let filtered =
             state.spec(column).is_some_and(|spec| state.column_filter(&spec.id).is_some());
         let any_filter = !state.column_filters().is_empty() || state.filter_tree().is_some();
-        let menu = menu.action_context(self.focus.clone());
-        let ascending = sorted == Some(Direction::Ascending);
-        let menu = sort_entry(menu, "Sort ascending", ascending, Box::new(SortAscending));
-        let descending = sorted == Some(Direction::Descending);
-        let menu = sort_entry(menu, "Sort descending", descending, Box::new(SortDescending));
-        menu.menu_with_disabled("Clear sort", Box::new(ClearSort), state.query().sort.is_empty())
+        menu.action_context(self.focus.clone())
+            .menu_with_check(
+                "Sort ascending",
+                sorted == Some(Direction::Ascending),
+                Box::new(SortAscending),
+            )
+            .menu_with_check(
+                "Sort descending",
+                sorted == Some(Direction::Descending),
+                Box::new(SortDescending),
+            )
+            .menu_with_disabled("Clear sort", Box::new(ClearSort), state.query().sort.is_empty())
             .separator()
             .menu("Filter column…", Box::new(FilterColumn))
             .menu_with_disabled("Clear column filter", Box::new(ClearColumnFilter), !filtered)
