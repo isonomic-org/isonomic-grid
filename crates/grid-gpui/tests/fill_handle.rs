@@ -233,3 +233,29 @@ fn the_handle_is_offered_on_the_last_row_and_column(cx: &mut TestAppContext) {
     let at = handle(cx).expect("a corner on the grid's edge is still offered");
     near(at, corner);
 }
+
+#[ui::test]
+fn escape_lets_go_of_the_handle_without_filling(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 10);
+    click(&view, cx, 2, 1, Modifiers::none());
+    let before: Vec<String> = (0..10).map(|row| text(&view, cx, row, 1)).collect();
+    let from = handle(cx).unwrap();
+    let target = view.read_with(cx, |view, _| view.cell_bounds(6, 1)).unwrap().center();
+    drag(cx, from, target, false);
+    assert!(cx.debug_bounds("fill-preview").is_some());
+    keys(cx, "escape");
+    assert!(cx.debug_bounds("fill-preview").is_none(), "the outline goes with the drag");
+    drag_to(cx, target);
+    assert!(cx.debug_bounds("fill-preview").is_none(), "moving on does not take it up again");
+    cx.simulate_event(MouseUpEvent {
+        position: target,
+        button: MouseButton::Left,
+        ..Default::default()
+    });
+    settle(cx);
+    let after: Vec<String> = (0..10).map(|row| text(&view, cx, row, 1)).collect();
+    assert_eq!(after, before, "nothing is filled");
+    assert!(!view.read_with(cx, |view, cx| view.state().read(cx).can_undo()));
+    let active = view.read_with(cx, |view, cx| view.state().read(cx).selection().active);
+    assert_eq!(active, Cell { row: 2, column: 1 }, "the selection stays");
+}

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Dragging rows: a handle beside the active row moves the selected rows to a line drawn between rows, scrolling when held past an edge, as one step of undo; Escape lets go. `GridState::is_read_only`, `row_move_refusal` and `moves_nothing`.
 - The typed clipboard payload. Copy and cut put, beside the tab-separated text, the copied values with their columns' types, formats and choices; a paste prefers them when they were copied with the text on the clipboard, so durations, decimals, empty text and choices whose labels hold `;` come back exactly, and choices go by label into another grid. `grid_formats::Clip`, `ClipColumn`, `ClipError`, `clip_value`, `clip_edits` and `Pasted`; `GridState::copy_cells` (a `Copied`), `paste` and `paste_clip`.
 - `grid_formats::import_delimited_with` and `ImportOptions`: import into declared columns (IDs, types, formats, choices, rules), each found by position or by header, with types inferred where asked, text with or without a header line, and an `ImportError` that says what is wrong.
 - Rows that live elsewhere. `grid_core::PagedSource` is the data source contract for a source that answers later: `start` a `SourceRequest` (a fetch or a batch of edits) under a `RequestId`, `poll` the `SourceReply`s. `grid_core::Immediate` makes any `DataSource` one.
@@ -17,6 +18,8 @@
 
 ### Changed
 
+- `GridState::move_rows`, and the keys that move rows, refuse on a read-only table and, over a paged source, next to a row not loaded yet or past the last row while the count is not exact; a move that leaves the rows in place is not made and is no step of undo.
+- Escape lets go of a held fill handle without filling.
 - Resizing a column and pinning columns emit `GridEvent::ColumnsChanged`.
 - `ViewQuery` reads with fields missing, each at its default.
 - A value given to `receive` becomes what the store holds for its cell: it clears a failure there, and answers to batches sent before it no longer mark the cell or change what dismissal puts back.
@@ -25,6 +28,7 @@
 
 ### Fixed
 
+- On a paged grid, moved rows went to the end of the source instead of where they were moved to.
 - Inserts are refused with `SourceError::Limit("row IDs")` once row IDs run out, instead of panicking or using an ID twice; restoring `RowId(u64::MAX)` is refused (#34, #35).
 - A page range whose start is past its end is empty, and a page after a row with a very large limit runs to the end; both panicked.
 - A date-time offset longer than two digits, with minutes past 59 or beyond 18:00 is a parse error; a long one panicked (#36).

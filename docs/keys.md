@@ -25,7 +25,7 @@
 | Any character | Start an edit that replaces the cell |
 | Enter, F2, double click | Open the cell with its own text |
 | Enter | Confirm and move down |
-| Escape | Cancel the edit |
+| Escape | Cancel the edit; while a row handle or the fill handle is held, let go of it and change nothing |
 | Arrows, Home, End | In a cell opened with its own text, move the caret; in an edit begun by typing, confirm and move |
 | Backspace, Delete | Remove before or after the caret; with no edit open, Backspace starts an empty edit and Delete clears the selection |
 | Command with C, X, V | Copy, cut and paste tab-separated text |
@@ -53,7 +53,7 @@ A cell of a choice column, or of a column of several choices, lists the column's
 | Command with Enter | Add an empty row below the active row and go to it |
 | Command with Shift and Enter | Add an empty row above the active row |
 | Command with Backspace | Delete the rows the selection touches |
-| Command with Alt and Up or Down | Move the selected rows up or down one row; only while the view is not sorted or grouped |
+| Command with Alt and Up or Down | Move the selected rows up or down one row; refused while the view is sorted or grouped, on a read-only table, and next to a row of a paged source not loaded yet |
 | Command with D | Fill down: copy the selection's top row into the rest, or, with one row selected, copy the row above |
 | Command with R | Fill right: the same from the first column, or the column before |
 
@@ -93,6 +93,7 @@ When a cell being edited changes elsewhere, the editor keeps what was typed. The
 | Click a yes-or-no cell's box | Flip it, as Space does; with Shift or Command the click only selects |
 | Click a choice or a day under an editor | Commit it; the arrows by the month's name go a month back or on |
 | Drag the square on the selection's corner | Fill: down, up, left or right to the cell let go over, each column or row continuing its own series. The cells it would reach are outlined while it is held; one step of undo. Hidden while a cell is edited |
+| Drag the bar on the active row's left edge | Move the rows the selection touches: a line between two rows shows where they would go, and letting go moves them there, in their order, as one step of undo. Held past the top or bottom, scroll that way. Over the rows held, nothing moves; Escape lets go. Refused while the view is sorted or grouped, on a read-only table, and over a paged source next to a row not loaded yet or past the last row while the count is not known. Hidden while a cell is edited |
 | Click a group row | Open or close the group |
 | Click a column title | Sort by it: ascending, descending, then not at all |
 | Drag a column title | Move the column |
