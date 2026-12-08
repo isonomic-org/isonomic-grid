@@ -66,8 +66,20 @@ impl Sums {
 /// axis keeps prefix sums.
 #[derive(Clone, Debug)]
 pub enum Axis {
-    Uniform { count: usize, size: f32 },
-    Variable { sizes: Vec<f32>, sums: SumsBox },
+    /// `count` items of one size.
+    Uniform {
+        /// The number of items.
+        count: usize,
+        /// Each item's size.
+        size: f32,
+    },
+    /// Items of their own sizes.
+    Variable {
+        /// Each item's size.
+        sizes: Vec<f32>,
+        /// Their prefix sums.
+        sums: SumsBox,
+    },
 }
 
 /// Opaque prefix sums of a variable axis.
@@ -75,16 +87,19 @@ pub enum Axis {
 pub struct SumsBox(Sums);
 
 impl Axis {
+    /// `count` items of one size; a negative size is zero.
     pub fn uniform(count: usize, size: f32) -> Self {
         Self::Uniform { count, size: size.max(0.0) }
     }
 
+    /// Items of the given sizes; a negative size is zero.
     pub fn variable(sizes: Vec<f32>) -> Self {
         let sizes: Vec<f32> = sizes.into_iter().map(|size| size.max(0.0)).collect();
         let sums = SumsBox(Sums::new(&sizes));
         Self::Variable { sizes, sums }
     }
 
+    /// The number of items.
     pub fn count(&self) -> usize {
         match self {
             Self::Uniform { count, .. } => *count,
@@ -92,10 +107,12 @@ impl Axis {
         }
     }
 
+    /// The length of the whole axis.
     pub fn total(&self) -> f64 {
         self.offset(self.count())
     }
 
+    /// One item's size; zero past the end.
     pub fn size(&self, index: usize) -> f32 {
         match self {
             Self::Uniform { count, size } => {
