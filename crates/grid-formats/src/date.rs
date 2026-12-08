@@ -3,7 +3,7 @@
 
 //! Calendar arithmetic for the proleptic Gregorian calendar, in UTC.
 
-const MICROS_PER_DAY: i64 = 86_400_000_000;
+pub(crate) const MICROS_PER_DAY: i64 = 86_400_000_000;
 
 /// Days since 1970-01-01 for a calendar date, if the date exists.
 pub fn days_from_date(year: i32, month: u32, day: u32) -> Option<i32> {
