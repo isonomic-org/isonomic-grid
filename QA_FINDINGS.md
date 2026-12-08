@@ -2,7 +2,7 @@
 
 A review and QA pass over `main` as of 8 December 2026 (1.0.0): stress tests at large row and column counts, long seeded sequences of edits and undo, deep and wide filters, large and hostile imports and pastes, layout at a trillion rows, and the grid driven end to end as an app would drive it.
 
-Every finding but QA-006, QA-020 and QA-021 has a test that shows it, marked `#[ignore]` with the finding's ID so CI stays green; run one with `cargo test -p <crate> --test <file> -- --ignored`. Where an open issue already tracks the same defect, it is named.
+Every finding but QA-004, QA-005, QA-006, QA-017, QA-020 and QA-021 has a test that shows it, marked `#[ignore]` with the finding's ID so CI stays green; run one with `cargo test -p <crate> --test <file> -- --ignored`. QA-004, QA-005 and QA-017 are costs, not wrong answers: tests do not read the clock, so they are measured with `cargo run --release -p grid-query --example costs`. Where an open issue already tracks the same defect, it is named.
 
 ## Summary
 

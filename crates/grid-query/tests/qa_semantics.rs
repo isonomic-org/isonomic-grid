@@ -4,9 +4,8 @@
 //! Shared semantics at the edges of the types: aggregates over types
 //! that are not quantities, integers against floats, and text tests
 //! on choice columns. Cases that fail today are ignored with the
-//! finding they belong to.
-
-use std::time::{Duration, Instant};
+//! finding they belong to. The cost of a text order test (QA-017) is
+//! measured by the `costs` example, not here.
 
 use grid_core::*;
 use grid_query::*;
@@ -98,21 +97,4 @@ fn text_order_tests_agree_with_the_sort_order() {
         let kept = matching(&table, &filter).unwrap().count();
         assert_eq!(kept, at, "rows less than {value:?}");
     }
-}
-
-#[test]
-#[ignore = "QA-017: text order tests fold every row's text instead of using the dictionary's ranks"]
-fn a_text_order_test_is_as_fast_as_an_equality_test() {
-    let mut table = Table::new(vec![ColumnSpec::new("s", "S", ColumnType::Text)]);
-    for at in 0..200_000 {
-        table.push(&[Value::text(&format!("word {}", at % 1_000))]).unwrap();
-    }
-    let time = |compare| {
-        let filter = Filter::Is { column: col("s"), compare, value: Value::text("word 5") };
-        let started = Instant::now();
-        let _ = matching(&table, &filter).unwrap();
-        started.elapsed()
-    };
-    let (equal, less) = (time(Compare::Eq), time(Compare::Lt));
-    assert!(less < equal * 10 + Duration::from_millis(1), "equal {equal:?}, less {less:?}");
 }

@@ -63,7 +63,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Expected:** about as fast as `Eq`, by comparing against the dictionary's ranks once.
 - **Actual:** 32 ms against 0.27 ms for `Eq` in release; each row's text is folded and compared. No column menu builds this test today, but the view query allows it.
 - **Where:** `crates/grid-query/src/filter.rs:117`, the general branch of `leaf`.
-- **Test:** `qa_semantics.rs`, `a_text_order_test_is_as_fast_as_an_equality_test`.
+- **Measure:** `cargo run --release -p grid-query --example costs`. Tests do not read the clock, and the work done cannot be counted from outside the filter, so the fix should come with a check on work done.
 
 ### QA-018: a text test on a choice column matches nothing
 

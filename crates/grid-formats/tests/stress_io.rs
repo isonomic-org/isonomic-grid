@@ -5,8 +5,6 @@
 //! and the round trip between them. Cases that fail today are
 //! ignored with the finding they belong to.
 
-use std::time::{Duration, Instant};
-
 use grid_core::*;
 use grid_formats::*;
 
@@ -44,9 +42,7 @@ fn file(rows: usize) -> String {
 fn a_large_file_imports_exports_and_reads_back_the_same() {
     let rows = 60_000;
     let text = file(rows);
-    let started = Instant::now();
     let table = import_delimited(&text, ',', Limits::default()).unwrap();
-    let imported = started.elapsed();
     assert_eq!(table.len(), rows);
     let types: Vec<ColumnType> = table.specs().iter().map(|spec| spec.ty).collect();
     use ColumnType as T;
@@ -63,7 +59,6 @@ fn a_large_file_imports_exports_and_reads_back_the_same() {
     for row in (0..rows).step_by(997) {
         assert_eq!(back.row(row), table.row(row), "row {row} reads back");
     }
-    assert!(imported < Duration::from_secs(30), "60,000 rows imported in {imported:?}");
 }
 
 #[test]
@@ -80,14 +75,11 @@ fn hostile_delimited_text_is_read_without_panic_or_blowup() {
         "é,\u{0}\n\u{10ffff},\"\u{200b}\"".to_owned(),
     ];
     for text in &cases {
-        let started = Instant::now();
         let rows = read_delimited(text, ',');
         let fields: usize = rows.iter().map(Vec::len).sum();
         assert!(fields <= text.len() + 1);
         let table = import_delimited(text, ',', Limits::default()).unwrap();
         assert!(table.specs().len() <= Limits::default().columns);
-        let elapsed = started.elapsed();
-        assert!(elapsed < Duration::from_secs(20), "{} bytes took {elapsed:?}", text.len());
     }
     // Every delimiter a host might choose, over text holding it.
     for delimiter in [',', '\t', ';', '|', '"', '\n', '\r', 'a', 'é'] {
@@ -117,9 +109,7 @@ fn a_large_paste_becomes_edits_and_new_rows() {
     let fields = read_delimited(&text, '\t');
     assert_eq!(fields.len(), 100_000);
     let rows: Vec<RowId> = (1..=40_000).map(RowId).collect();
-    let started = Instant::now();
     let edits = paste_edits(&fields, &rows, &columns, &columns).unwrap();
-    assert!(started.elapsed() < Duration::from_secs(20));
     let sets = edits.iter().filter(|edit| matches!(edit, Edit::SetCell { .. })).count();
     let inserts = edits.iter().filter(|edit| matches!(edit, Edit::InsertRow { .. })).count();
     assert_eq!((sets, inserts), (80_000, 60_000));
@@ -245,7 +235,7 @@ fn a_percent_that_cannot_be_scaled_still_reads_as_a_percent() {
 }
 
 #[test]
-fn an_export_of_a_million_rows_stops_at_the_limit_in_budget() {
+fn an_export_of_a_million_rows_stops_at_the_limit() {
     use grid_core::limits::MAX_EXPORT_ROWS;
     let mut table = Table::new(vec![
         ColumnSpec::new("n", "N", ColumnType::Int),
@@ -255,9 +245,7 @@ fn an_export_of_a_million_rows_stops_at_the_limit_in_budget() {
         table.push(&[Value::Int(row), Value::text("a,\"b\"")]).unwrap();
     }
     let rows = (0..MAX_EXPORT_ROWS + 10).map(|at| at % 1_000);
-    let started = Instant::now();
     let export = export_delimited(&table, rows, &[0, 1, 7], ExportOptions::file());
-    assert!(started.elapsed() < Duration::from_secs(60));
     assert_eq!((export.rows, export.truncated), (MAX_EXPORT_ROWS, true));
     assert!(export.text.starts_with("N,S\n0,\"a,\"\"b\"\"\"\n"));
 }

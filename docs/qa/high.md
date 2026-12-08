@@ -34,9 +34,9 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Severity:** high. **Area:** filter performance.
 - **Repro:** a text column of 200,000 rows with 20,000 distinct values; `ColumnFilter::new("s", Condition::InSet(<10,000 values>)).to_filter(..)` and `matching`. The column menu builds this from its checklist, which lists up to 10,000 values (`MAX_FACET_VALUES`); `NotInSet` builds the same set under a "not".
 - **Expected:** one pass over the rows: look the values up in the dictionary once, then test each row's code (as `Compare::Eq` already does for one value).
-- **Actual:** 2.8 s in a release build (500 ms budget); it grows with values times rows, so a million rows takes about 14 s. 2,000 values over 200,000 rows took 0.53 s.
+- **Actual:** 2.8 s in a release build; it grows with values times rows, so a million rows takes about 14 s. 2,000 values over 200,000 rows took 0.53 s.
 - **Where:** `crates/grid-query/src/filter.rs:164`, `Filter::OneOf` calls `leaf` once per value, and each builds a bitmap over every row.
-- **Test:** `crates/grid-query/tests/stress.rs`, `a_large_checklist_filters_within_budget`.
+- **Measure:** `cargo run --release -p grid-query --example costs`. Tests do not read the clock, and the work done cannot be counted from outside the filter, so the fix should come with a check on work done.
 
 ### QA-008: a date-time with a long offset overflows and panics
 

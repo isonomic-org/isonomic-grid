@@ -216,15 +216,12 @@ fn a_hundred_thousand_row_step_undoes_in_place() {
     let ids = source.table().row_ids().to_vec();
     let deletes: Vec<Edit> =
         ids.iter().step_by(2).map(|row| Edit::DeleteRow { row: *row }).collect();
-    let started = std::time::Instant::now();
     log.apply(&mut source, &deletes).unwrap();
     assert_eq!(source.table().len(), 50_000);
     log.undo(&mut source).unwrap().unwrap();
     assert_eq!(snapshot(&source), before);
     log.redo(&mut source).unwrap().unwrap();
     assert_eq!(source.table().len(), 50_000);
-    let elapsed = started.elapsed();
-    assert!(elapsed < std::time::Duration::from_secs(30), "took {elapsed:?}");
 }
 
 #[test]

@@ -7,9 +7,9 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Severity:** medium. **Area:** grouping performance.
 - **Repro:** 160,000 rows in 40,000 groups; `ViewQuery { group_by: [g], expanded: Expansion::Only(<all 40,000 paths>) }`; `execute`. A user who opens many groups one by one builds such a list in the view (`GridState::toggle_group`).
 - **Expected:** time that grows with the groups, not their square.
-- **Actual:** 1.9 s in release (500 ms budget); 5,000 groups took 71 ms.
+- **Actual:** 1.9 s in release; 5,000 groups took 71 ms.
 - **Where:** `crates/grid-core/src/query.rs:143`, `Expansion::is_open` scans the list for every group emitted by `crates/grid-query/src/exec.rs`.
-- **Test:** `stress.rs`, `many_open_groups_flatten_within_budget`.
+- **Measure:** `cargo run --release -p grid-query --example costs`. Tests do not read the clock, and the work done cannot be counted from outside the grouping, so the fix should come with a check on work done.
 
 ### QA-007: two columns with the same ID are accepted
 

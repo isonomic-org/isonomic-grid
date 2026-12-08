@@ -3,10 +3,9 @@
 
 //! Stress: axes of a trillion rows, hit testing and revealing at the
 //! far end, scroll scaling, and what a resize does to a large axis.
-//! A layout that kept per-row state for a uniform axis could not
-//! answer these at all, so finishing quickly is the memory check.
-
-use std::time::{Duration, Instant};
+//! A layout that walked or stored per-row state for a uniform axis
+//! could not answer these over 2^40 rows at all; the checks below are
+//! on the answers and on the axis, never on the clock.
 
 use grid_layout::*;
 
@@ -27,22 +26,24 @@ fn view(scroll_x: f64, scroll_y: f64) -> Viewport {
 }
 
 #[test]
-fn a_trillion_rows_lay_out_in_constant_time() {
+fn a_trillion_rows_lay_out_with_bounded_answers() {
     let grid = layout();
-    let started = Instant::now();
     {
         let (max_x, max_y) = grid.max_scroll(&view(0.0, 0.0));
         for scroll in [0.0, 1.0, max_y / 2.0, max_y - 0.5, max_y, max_y * 2.0, f64::MAX] {
             let view = view(max_x, scroll);
             let rows = grid.visible_rows(&view);
             assert!(rows[1].indices.len() <= 40, "{:?}", rows[1].indices);
-            let _ = grid.visible_columns(&view);
+            let columns = grid.visible_columns(&view);
+            assert!(columns.iter().map(|band| band.indices.len()).sum::<usize>() <= 20);
             let _ = grid.hit(&view, 600.0, 400.0);
             let _ = grid.cell_rect(&view, ROWS - 2, 1_999);
             let _ = grid.reveal(&view, ROWS / 3, 1_000);
         }
     }
-    assert!(started.elapsed() < Duration::from_secs(1), "took {:?}", started.elapsed());
+    // Answering took nothing per row: the axes are still uniform.
+    assert!(matches!(grid.rows, Axis::Uniform { .. }));
+    assert!(matches!(grid.columns, Axis::Uniform { .. }));
 }
 
 #[test]
