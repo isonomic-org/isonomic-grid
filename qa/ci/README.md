@@ -121,5 +121,9 @@ A job can run steps kept outside this repository
 (`.github/actions/extra-steps`): one before the run and one after it, given
 the run's output folder and name. A step before the run may set up the
 reviewer by writing `ISONOMIC_QA_REVIEWER` to `$GITHUB_ENV`. They run only
-when the repository variable `ISONOMIC_QA_EXTRA_REPO` and the secret
-`ISONOMIC_QA_EXTRA_KEY` are set, and they never fail a run.
+when the repository variables `ISONOMIC_QA_EXTRA_REPO` and
+`ISONOMIC_QA_EXTRA_REF` and the secret `ISONOMIC_QA_EXTRA_KEY` are set, and
+they never fail a run. `ISONOMIC_QA_EXTRA_REF` names the commit (best, a
+full commit ID, which is checked) or tag they run at: they are fetched at
+that ref only, so a later push to that repository changes nothing here
+until the variable is changed.

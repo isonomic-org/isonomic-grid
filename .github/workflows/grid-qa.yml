@@ -98,6 +98,7 @@ jobs:
         with:
           repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
           key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}
           step: before-run
       - name: Tests and the end-to-end run
         env:
@@ -112,6 +113,7 @@ jobs:
         with:
           repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
           key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}
           step: after-run
           folder: runs/grid/github-${{ runner.os }}
           name: ${{ needs.plan.outputs.prefix }}/github-${{ runner.os }}
@@ -150,6 +152,7 @@ jobs:
         with:
           repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
           key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}
           step: before-run
       - name: Tests and the end-to-end run
         env:
@@ -165,6 +168,7 @@ jobs:
         with:
           repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
           key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}
           step: after-run
           folder: runs/grid/${{ matrix.machine.name }}
           name: ${{ needs.plan.outputs.prefix }}/${{ matrix.machine.name }}
@@ -220,6 +224,7 @@ jobs:
         with:
           repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
           key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
+          ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}
           step: after-run
           folder: summary
           name: ${{ needs.plan.outputs.prefix }}

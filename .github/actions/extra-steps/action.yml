@@ -2,13 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Run one step that is kept outside this repository, when the repository
-# names where. With nothing named, or when the step cannot be fetched, it
-# says so and the job goes on: an extra step never fails a run.
+# names where and at which commit or tag. Only that ref is fetched, never
+# whatever the other repository holds at the time. With nothing named, or
+# when the step cannot be fetched, it says so and the job goes on: an extra
+# step never fails a run.
 name: Extra steps
 description: Run a step kept outside this repository, when one is set up
 inputs:
   repository: { required: false, default: "", description: Where the steps are kept }
   key: { required: false, default: "", description: Key that may read them }
+  ref: { required: false, default: "", description: The commit or tag to run them at }
   step: { required: true, description: before-run or after-run }
   folder: { required: false, default: "", description: The run's output folder }
   name: { required: false, default: "", description: The run's name }
@@ -21,6 +24,7 @@ runs:
       env:
         ISONOMIC_QA_EXTRA_REPO: ${{ inputs.repository }}
         ISONOMIC_QA_EXTRA_KEY: ${{ inputs.key }}
+        ISONOMIC_QA_EXTRA_REF: ${{ inputs.ref }}
         ISONOMIC_QA_EXTRA_STEP: ${{ inputs.step }}
         ISONOMIC_QA_EXTRA_FOLDER: ${{ inputs.folder }}
         ISONOMIC_QA_EXTRA_NAME: ${{ inputs.name }}
@@ -30,6 +34,16 @@ runs:
           echo "no extra steps are set up"
           exit 0
         fi
+        ref=$ISONOMIC_QA_EXTRA_REF
+        if [ -z "$ref" ]; then
+          echo "::warning::no commit or tag is set for the extra steps (ISONOMIC_QA_EXTRA_REF); they do not run"
+          exit 0
+        fi
+        case $ref in
+          -* | *..* | *[!A-Za-z0-9._/-]*)
+            echo "::warning::the extra steps' ref is not a commit or tag name; they do not run"
+            exit 0 ;;
+        esac
         case $ISONOMIC_QA_EXTRA_STEP in
           before-run | after-run) ;;
           *) echo "::error::unknown step: $ISONOMIC_QA_EXTRA_STEP"; exit 2 ;;
@@ -44,8 +58,16 @@ runs:
               && git init -q "$d/steps" \
               && git -C "$d/steps" remote add origin "git@github.com:$ISONOMIC_QA_EXTRA_REPO.git" \
               && GIT_SSH_COMMAND="ssh -i '$d/key' -o IdentitiesOnly=yes -o UserKnownHostsFile='$d/known_hosts'" \
-                git -C "$d/steps" fetch -q --depth 1 origin HEAD \
-              && git -C "$d/steps" checkout -q --detach FETCH_HEAD
+                git -C "$d/steps" fetch -q --depth 1 origin "$ref" \
+              && git -C "$d/steps" checkout -q --detach FETCH_HEAD \
+              && pinned
+          }
+          # A full commit ID must be the commit that was checked out.
+          pinned() {
+            case $ref in
+              *[!0-9a-f]*) return 0 ;;
+            esac
+            [ ${#ref} -ne 40 ] || [ "$(git -C "$d/steps" rev-parse HEAD)" = "$ref" ]
           }
           fetch || { rm -rf "$d"; echo "::warning::the extra steps could not be fetched"; exit 0; }
           rm -f "$d/key"

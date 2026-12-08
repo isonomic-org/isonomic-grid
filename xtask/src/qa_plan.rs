@@ -87,6 +87,19 @@ fn no_command_holds_an_expression() {
 }
 
 #[test]
+fn extra_steps_run_at_a_named_ref() {
+    // The steps kept elsewhere run at the commit or tag a variable names,
+    // never at whatever that repository holds at the time.
+    let workflow = read(".github/workflows/grid-qa.yml");
+    let uses = workflow.matches("uses: ./.github/actions/extra-steps").count();
+    assert!(uses > 0);
+    assert_eq!(workflow.matches("ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}").count(), uses);
+    let action = read(".github/actions/extra-steps/action.yml");
+    assert!(action.contains("fetch -q --depth 1 origin \"$ref\""));
+    assert!(!action.contains("origin HEAD"));
+}
+
+#[test]
 fn the_variables_it_reads_are_prefixed() {
     let workflow = read(".github/workflows/grid-qa.yml");
     for kind in ["vars.", "secrets."] {
