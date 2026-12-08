@@ -1,0 +1,135 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The fill handle: a small square on the corner of the selection.
+//! Dragging it down, up, left or right outlines the cells a fill would
+//! reach, and letting go fills them, each line continuing its own
+//! series, as one step of undo (see [`GridState::fill_to`]).
+
+use grid_interact::Cell;
+use grid_layout::Hit;
+use ui::component::ActiveTheme as _;
+use ui::{
+    Bounds, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton,
+    MouseDownEvent, Pixels, Point, Styled as _, div, px,
+};
+
+use crate::GridState;
+use crate::pointer::Drag;
+use crate::view::GridView;
+
+/// The handle's side.
+const HANDLE: Pixels = px(7.);
+
+impl GridView {
+    /// Where the handle sits, from the grid's top left: on the bottom
+    /// right corner of the last selected range, while that corner is on
+    /// screen and no cell is being edited.
+    fn handle_at(&self, cx: &mut Context<Self>) -> Option<Point<Pixels>> {
+        let state = self.state.read(cx);
+        if state.editing().is_some() {
+            return None;
+        }
+        let range = state.selection().ranges.last().copied()?;
+        let corner = Cell { row: range.rows().1, column: range.columns().1 };
+        let bounds = self.cell_bounds(corner.row, corner.column)?;
+        let grid = self.bounds();
+        let at = bounds.bottom_right();
+        // A corner under a scrollbar or past the cells is not offered.
+        grid.contains(&at).then(|| at - grid.origin)
+    }
+
+    /// The handle, drawn over the cells.
+    pub(crate) fn fill_handle(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let at = self.handle_at(cx)?;
+        let theme = cx.theme();
+        Some(
+            div()
+                .debug_selector(|| "fill-handle".into())
+                .absolute()
+                .left(at.x - HANDLE / 2.)
+                .top(at.y - HANDLE / 2.)
+                .size(HANDLE)
+                .bg(theme.caret)
+                .border_1()
+                .border_color(theme.background)
+                .cursor(CursorStyle::Crosshair)
+                .occlude()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _: &MouseDownEvent, window, cx| {
+                        window.focus(&this.focus, cx);
+                        this.drag = Some(Drag::Fill { to: None });
+                        cx.stop_propagation();
+                        cx.notify();
+                    }),
+                ),
+        )
+    }
+
+    /// Follows the pointer while the handle is dragged.
+    pub(crate) fn fill_drag(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let to = match self.hit(at) {
+            Hit::Cell { row, column } => Some(Cell { row, column }),
+            _ => None,
+        };
+        if !matches!(self.drag, Some(Drag::Fill { to: held }) if held == to) {
+            self.drag = Some(Drag::Fill { to });
+            cx.notify();
+        }
+    }
+
+    /// Lets go of the handle: fills to the cell it was let go over.
+    pub(crate) fn fill_release(&mut self, cx: &mut Context<Self>) {
+        if let Some(Drag::Fill { to: Some(to) }) = self.drag {
+            self.state.update(cx, |state, cx| _ = state.fill_to(to, cx));
+        }
+    }
+
+    /// The cells a fill dragged to now would cover, outlined while the
+    /// handle is held.
+    pub(crate) fn fill_preview(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let Some(Drag::Fill { to: Some(to) }) = self.drag else { return None };
+        let (rows, columns) = self.state.update(cx, |state, _| fill_span(state, to))?;
+        let first = self.cell_bounds(rows.0, columns.0);
+        let last = self.cell_bounds(rows.1, columns.1);
+        let grid = self.bounds();
+        // Corners off screen are cut to the cells drawn.
+        let top_left = first.map_or(grid.origin, |bounds| bounds.origin);
+        let bottom_right = last.map_or(grid.bottom_right(), |bounds| bounds.bottom_right());
+        let span = Bounds::from_corners(top_left, bottom_right);
+        let theme = cx.theme();
+        Some(
+            div()
+                .debug_selector(|| "fill-preview".into())
+                .absolute()
+                .left(span.origin.x - grid.origin.x)
+                .top(span.origin.y - grid.origin.y)
+                .w(span.size.width)
+                .h(span.size.height)
+                .border_2()
+                .border_dashed()
+                .border_color(theme.caret),
+        )
+    }
+}
+
+/// The rows and columns a fill to `to` would cover, the selection
+/// included; `None` when `to` is inside it.
+fn fill_span(state: &mut GridState, to: Cell) -> Option<((usize, usize), (usize, usize))> {
+    let range = state.selection().ranges.last().copied()?;
+    let ((top, bottom), (left, right)) = (range.rows(), range.columns());
+    if to.row > bottom || to.row < top {
+        Some(((top.min(to.row), bottom.max(to.row)), (left, right)))
+    } else if to.column > right || to.column < left {
+        Some(((top, bottom), (left.min(to.column), right.max(to.column))))
+    } else {
+        None
+    }
+}

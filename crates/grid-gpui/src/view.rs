@@ -450,7 +450,9 @@ impl Render for GridView {
             .child(bars)
             .children(self.filter_menu_panel(header, cx))
             .children(self.builder_panel(cx))
-            .children(self.editor_panel(cx));
+            .children(self.editor_panel(cx))
+            .children(self.fill_preview(cx))
+            .children(self.fill_handle(cx));
         div().flex().flex_col().size_full().child(body).child(self.status_bar(cx))
     }
 }
