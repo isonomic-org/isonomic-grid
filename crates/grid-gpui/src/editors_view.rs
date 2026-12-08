@@ -27,13 +27,21 @@ impl GridView {
             return false;
         }
         let kind = self.state.read(cx).editor_kind();
-        self.state.update(cx, |state, cx| match (kind, step) {
-            (Some(EditorKind::Choice), Move::Up) => state.move_choice(false, cx),
-            (Some(EditorKind::Choice), Move::Down) => state.move_choice(true, cx),
-            (Some(EditorKind::Date), Move::Up) => state.step_edit_date(-1, 0, cx) || true,
-            (Some(EditorKind::Date), Move::Down) => state.step_edit_date(1, 0, cx) || true,
-            (Some(EditorKind::Date), Move::PageUp) => state.step_edit_date(0, -1, cx) || true,
-            (Some(EditorKind::Date), Move::PageDown) => state.step_edit_date(0, 1, cx) || true,
+        let date = match step {
+            Move::Up => Some((-1, 0)),
+            Move::Down => Some((1, 0)),
+            Move::PageUp => Some((0, -1)),
+            Move::PageDown => Some((0, 1)),
+            _ => None,
+        };
+        self.state.update(cx, |state, cx| match (kind, step, date) {
+            (Some(EditorKind::Choice), Move::Up, _) => state.move_choice(false, cx),
+            (Some(EditorKind::Choice), Move::Down, _) => state.move_choice(true, cx),
+            // A step past the calendar's range is taken and does nothing.
+            (Some(EditorKind::Date), _, Some((days, months))) => {
+                state.step_edit_date(days, months, cx);
+                true
+            }
             _ => false,
         })
     }

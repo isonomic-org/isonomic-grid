@@ -283,13 +283,18 @@ impl GridView {
                 self.drag = Some(Drag::Column { column, from: event.position.x, moved: false });
             }
             Hit::Cell { row, column } => {
+                let boxed =
+                    !extend && !add && self.on_check_box(row, column, event.position, window);
                 let group = self.state.update(cx, |state, cx| {
                     if state.is_group(row) {
                         state.toggle_group(row, cx);
                         return true;
                     }
                     state.click(Cell { row, column }, extend, add, cx);
-                    if event.click_count == 2 && !extend && !add {
+                    // A press on a yes-or-no cell's box flips it.
+                    if boxed && state.is_check(column) {
+                        state.toggle_cell(cx);
+                    } else if event.click_count == 2 && !extend && !add {
                         state.begin_edit(None, cx);
                     }
                     false

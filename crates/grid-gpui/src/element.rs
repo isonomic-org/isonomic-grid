@@ -103,6 +103,8 @@ pub struct Painted {
     pub(crate) active: bool,
     /// 1 flashing, 2 pending, 3 failed: see [`grid_interact::Mark`].
     pub(crate) mark: u8,
+    /// A yes-or-no cell, drawn as a box: whether it is checked.
+    pub(crate) check: Option<bool>,
     /// Being edited: where the caret is, what is being composed, and
     /// whether the last commit was refused.
     pub(crate) editing: Option<EditPaint>,
@@ -246,6 +248,8 @@ impl Element for GridElement {
             let selection = state.selection().clone();
             let numeric: Vec<bool> =
                 columns.iter().map(|(column, ..)| state.is_numeric(*column)).collect();
+            let checks: Vec<bool> =
+                columns.iter().map(|(column, ..)| state.is_check(*column)).collect();
             let groups: Vec<bool> = rows.iter().map(|(row, ..)| state.is_group(*row)).collect();
             let ids: Vec<_> = rows.iter().map(|(row, ..)| state.row_id(*row)).collect();
             lines.use_data(state.table().version());
@@ -265,14 +269,19 @@ impl Element for GridElement {
                         let width = if *group { right_edge - x } else { *width };
                         let cell = Cell { row: *row, column: *column };
                         let editing = editing.as_ref().filter(|editing| editing.cell == cell);
+                        let check = (checks[position] && !*group && editing.is_none())
+                            .then(|| state.is_checked(*row, *column));
                         // A cell drawn a moment ago still has its line;
                         // its text is not even read again.
                         let key = match (editing, id, state.columns.get(*column)) {
-                            (None, Some(id), Some(schema)) => Some((*id, *schema)),
+                            (None, Some(id), Some(schema)) if check.is_none() => {
+                                Some((*id, *schema))
+                            }
                             _ => None,
                         };
                         let line = key.and_then(|key| lines.cell(key));
                         let mut text = match (editing, &line) {
+                            _ if check.is_some() => crate::checkbox::mark(check),
                             (Some(editing), _) => editing.text().to_owned(),
                             (None, Some(_)) => String::new(),
                             (None, None) => state.cell_text(*row, *column),
@@ -294,6 +303,7 @@ impl Element for GridElement {
                         };
                         cells.push(Painted {
                             mark,
+                            check,
                             editing: editing.map(|editing| EditPaint {
                                 caret: editing.line.caret(),
                                 marked: editing.line.marked(),
@@ -359,6 +369,7 @@ impl Element for GridElement {
                         },
                         active: false,
                         mark: 0,
+                        check: None,
                         editing: None,
                     });
                 }

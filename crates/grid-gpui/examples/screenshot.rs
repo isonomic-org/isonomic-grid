@@ -4,7 +4,7 @@
 //! Renders the grid offscreen with the real renderer and saves a PNG.
 //! Needs a GPU or a software Vulkan driver.
 //!
-//! `cargo run -p grid-gpui --example screenshot -- grid.png [grouped|pinned|filter|builder]`
+//! `cargo run -p grid-gpui --example screenshot -- grid.png [grouped|pinned|filter|builder|date]`
 
 extern crate ui as gpui;
 
@@ -111,6 +111,7 @@ fn main() -> ExitCode {
                     state.pin_rows(1, 1, cx);
                     state.scroll_to(250.0, 1_000.0, cx);
                     state.click(Cell { row: 33, column: 2 }, false, false, cx);
+                } else if mode == "date" {
                 } else {
                     // Revenue, highest first; then a selected range.
                     state.sort_by(3, cx);
@@ -132,7 +133,7 @@ fn main() -> ExitCode {
     };
     let _ = cx.update_window(handle, |_, window, cx| window.render_frame(cx));
     // The menus open over a drawn grid, under the header they belong to.
-    if mode == "filter" || mode == "builder" {
+    if mode == "filter" || mode == "builder" || mode == "date" {
         let grid = kept.borrow().clone();
         let _ = cx.update_window(handle, |_, window, cx| {
             let Some(grid) = grid else { return };
@@ -145,6 +146,11 @@ fn main() -> ExitCode {
                     );
                     state.click(Cell { row: 1, column: 2 }, false, false, cx);
                     state.click(Cell { row: 6, column: 3 }, true, false, cx);
+                    if mode == "date" {
+                        // A date cell's editor, with its month under it.
+                        state.click(Cell { row: 2, column: 4 }, false, false, cx);
+                        state.begin_edit(None, cx);
+                    }
                 });
                 if mode == "filter" {
                     grid.open_filter_menu(1, window, cx);
