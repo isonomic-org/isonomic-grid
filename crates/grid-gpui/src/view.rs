@@ -179,6 +179,9 @@ impl GridView {
 
     /// Moves the selection and scrolls it into view.
     pub(crate) fn go(&mut self, step: Move, extend: bool, cx: &mut Context<Self>) {
+        if self.editor_key(step, extend, cx) {
+            return;
+        }
         // In an edit begun from the cell's own text, the keys that
         // move along a row move the caret along the line instead.
         let amending = self.state.read(cx).editing().is_some_and(|editing| editing.amend);
@@ -338,7 +341,7 @@ impl Render for GridView {
             }))
             .on_action(cx.listener(|this, _: &Confirm, _, cx| {
                 if this.state.read(cx).editing().is_some() {
-                    this.go(Move::Down, false, cx);
+                    this.confirm(cx);
                 } else {
                     this.state.update(cx, |state, cx| state.begin_edit(None, cx));
                 }
@@ -446,7 +449,8 @@ impl Render for GridView {
             .child(grid)
             .child(bars)
             .children(self.filter_menu_panel(header, cx))
-            .children(self.builder_panel(cx));
+            .children(self.builder_panel(cx))
+            .children(self.editor_panel(cx));
         div().flex().flex_col().size_full().child(body).child(self.status_bar(cx))
     }
 }

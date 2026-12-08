@@ -1,0 +1,206 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The editors by type in a headless window: a choice list, a month of
+//! days, and the reason a commit was refused, driven by keys alone and
+//! by the pointer.
+
+extern crate ui as gpui;
+
+mod common;
+
+use common::{active, click, keys, open_table, settle, text};
+use grid_core::{ColumnSpec, ColumnType, FilterContext, Rule, Table, Value};
+use grid_formats::days_from_date;
+use grid_gpui::{EditorKind, GridState, GridView};
+use grid_interact::Cell;
+use ui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+
+fn table() -> Table {
+    let specs = vec![
+        ColumnSpec::new("status", "Status", ColumnType::Choice)
+            .choices(&["Open", "Reopened", "Closed", "Done"]),
+        ColumnSpec::new("tags", "Tags", ColumnType::Choices).choices(&["Red", "Green", "Blue"]),
+        ColumnSpec::new("due", "Due", ColumnType::Date),
+        ColumnSpec::new("at", "At", ColumnType::DateTime),
+        ColumnSpec::new("n", "N", ColumnType::Int).rule(Rule::AtMost(Value::Int(100))),
+    ];
+    let mut table = Table::new(specs);
+    for _ in 0..4 {
+        table.push(&[Value::Null, Value::Null, Value::Null, Value::Null, Value::Null]).unwrap();
+    }
+    table
+}
+
+fn with<T>(
+    view: &Entity<GridView>,
+    cx: &mut VisualTestContext,
+    f: impl FnOnce(&mut GridState, &mut ui::Context<GridState>) -> T,
+) -> T {
+    let out = view.update(cx, |view, cx| view.state().update(cx, f));
+    settle(cx);
+    out
+}
+
+fn press(cx: &mut VisualTestContext, selector: &'static str) {
+    let bounds = cx.debug_bounds(selector).unwrap_or_else(|| panic!("{selector} is not drawn"));
+    cx.simulate_mouse_move(bounds.center(), None, Modifiers::default());
+    cx.simulate_click(bounds.center(), Modifiers::default());
+    settle(cx);
+}
+
+fn day(year: i32, month: u32, date: u32) -> i32 {
+    days_from_date(year, month, date).unwrap()
+}
+
+fn on(today: i32) -> FilterContext {
+    FilterContext { today, utc_offset_minutes: 0, week_start: 0 }
+}
+
+#[ui::test]
+fn a_choice_is_typed_narrowed_and_picked_with_keys(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    click(&view, cx, 0, 0, Modifiers::none());
+    cx.simulate_input("o");
+    settle(cx);
+    assert_eq!(with(&view, cx, |state, _| state.editor_kind()), Some(EditorKind::Choice));
+    let listed = with(&view, cx, |state, _| state.editor_choices());
+    let labels: Vec<&str> = listed.iter().map(|(_, label)| label.as_str()).collect();
+    assert_eq!(labels, ["Open", "Reopened", "Closed", "Done"], "starts with, then holds");
+    assert_eq!(with(&view, cx, |state, _| state.highlighted_choice()), Some(0));
+    assert!(cx.debug_bounds("editor-choice-3").is_some(), "the list is drawn under the cell");
+    keys(cx, "down down");
+    assert_eq!(with(&view, cx, |state, _| state.highlighted_choice()), Some(2));
+    assert_eq!(active(&view, cx), Cell { row: 0, column: 0 }, "Down moves in the list");
+    keys(cx, "enter");
+    assert_eq!(text(&view, cx, 0, 0), "Closed");
+    assert_eq!(active(&view, cx), Cell { row: 1, column: 0 }, "Enter commits and moves down");
+    assert!(cx.debug_bounds("editor-panel").is_none(), "the list closes with the editor");
+
+    // Typed text that begins a label commits its best match.
+    cx.simulate_input("reo");
+    settle(cx);
+    keys(cx, "tab");
+    assert_eq!(text(&view, cx, 1, 0), "Reopened");
+    keys(cx, "secondary-z");
+    assert_eq!(text(&view, cx, 1, 0), "", "a pick is one step of undo");
+
+    // Nothing matches: the editor stays open with the reason drawn.
+    click(&view, cx, 2, 0, Modifiers::none());
+    cx.simulate_input("zz");
+    settle(cx);
+    assert!(with(&view, cx, |state, _| state.editor_choices()).is_empty());
+    keys(cx, "enter");
+    assert!(with(&view, cx, |state, _| state.editing().and_then(|e| e.error.clone())).is_some());
+    assert!(cx.debug_bounds("editor-error").is_some());
+    keys(cx, "escape");
+    assert_eq!(text(&view, cx, 2, 0), "");
+}
+
+#[ui::test]
+fn up_from_the_top_highlights_nothing_and_empty_text_clears(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    with(&view, cx, |state, cx| state.set_cell_text(0, 0, "Done", cx)).unwrap();
+    click(&view, cx, 0, 0, Modifiers::none());
+    keys(cx, "enter");
+    // Amending "Done": the exact label is first and highlighted.
+    assert_eq!(with(&view, cx, |state, _| state.highlighted_choice()), Some(0));
+    keys(cx, "backspace backspace backspace backspace");
+    assert_eq!(with(&view, cx, |state, _| state.highlighted_choice()), None);
+    keys(cx, "down");
+    assert_eq!(with(&view, cx, |state, _| state.highlighted_choice()), Some(0));
+    keys(cx, "up");
+    assert_eq!(with(&view, cx, |state, _| state.highlighted_choice()), None);
+    keys(cx, "enter");
+    assert_eq!(text(&view, cx, 0, 0), "", "empty text with nothing highlighted clears");
+}
+
+#[ui::test]
+fn several_choices_are_picked_one_after_another(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    click(&view, cx, 0, 1, Modifiers::none());
+    cx.simulate_input("gr");
+    settle(cx);
+    keys(cx, "enter");
+    assert_eq!(text(&view, cx, 0, 1), "Green");
+    click(&view, cx, 0, 1, Modifiers::none());
+    keys(cx, "enter");
+    cx.simulate_input(";");
+    settle(cx);
+    let listed = with(&view, cx, |state, _| state.editor_choices());
+    assert_eq!(listed, vec![(0, "Red".to_owned()), (2, "Blue".to_owned())], "Green is named");
+    press(cx, "editor-choice-1");
+    assert_eq!(text(&view, cx, 0, 1), "Green;Blue", "a press picks and commits");
+    assert!(with(&view, cx, |state, _| state.editing().is_none()));
+    keys(cx, "down");
+    assert_eq!(active(&view, cx), Cell { row: 1, column: 1 }, "the keys are the grid's again");
+}
+
+#[ui::test]
+fn a_date_steps_with_keys_and_is_picked_from_its_month(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    let today = day(2026, 12, 8);
+    with(&view, cx, |state, cx| state.set_filter_context(on(today), cx));
+    click(&view, cx, 0, 2, Modifiers::none());
+    keys(cx, "enter");
+    assert_eq!(with(&view, cx, |state, _| state.editor_kind()), Some(EditorKind::Date));
+    let (month, picked) = with(&view, cx, |state, _| state.editor_month()).unwrap();
+    assert_eq!((month.year, month.month, picked), (2026, 12, None), "an empty date shows today");
+    assert!(cx.debug_bounds("editor-day-5-6").is_some(), "six weeks are drawn");
+    keys(cx, "down");
+    let editing = |view: &Entity<GridView>, cx: &mut VisualTestContext| {
+        with(view, cx, |state, _| state.editing().map(|e| e.text().to_owned()))
+    };
+    assert_eq!(editing(&view, cx).as_deref(), Some("2026-12-09"), "Down is a day on");
+    keys(cx, "up up");
+    assert_eq!(editing(&view, cx).as_deref(), Some("2026-12-07"));
+    keys(cx, "pagedown");
+    assert_eq!(editing(&view, cx).as_deref(), Some("2027-01-07"), "Page Down is a month on");
+    keys(cx, "pageup pageup");
+    assert_eq!(editing(&view, cx).as_deref(), Some("2026-11-07"));
+    keys(cx, "enter");
+    assert_eq!(text(&view, cx, 0, 2), "2026-11-07");
+    assert_eq!(active(&view, cx), Cell { row: 1, column: 2 });
+
+    // The pointer: a month back, then a day.
+    keys(cx, "enter");
+    press(cx, "editor-month-back");
+    let (month, _) = with(&view, cx, |state, _| state.editor_month()).unwrap();
+    assert_eq!(month.month, 11);
+    // November 2026 with Monday first: the first week starts on 26 October.
+    press(cx, "editor-day-1-2");
+    assert_eq!(text(&view, cx, 1, 2), "2026-11-04");
+    assert!(with(&view, cx, |state, _| state.editing().is_none()));
+}
+
+#[ui::test]
+fn a_date_time_keeps_its_time_when_its_day_changes(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    with(&view, cx, |state, cx| state.set_cell_text(0, 3, "2026-12-08T14:30:00Z", cx)).unwrap();
+    click(&view, cx, 0, 3, Modifiers::none());
+    keys(cx, "enter down enter");
+    assert_eq!(text(&view, cx, 0, 3), "2026-12-09T14:30:00Z");
+}
+
+#[ui::test]
+fn a_line_editor_draws_only_its_refusal(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    click(&view, cx, 0, 4, Modifiers::none());
+    cx.simulate_input("5");
+    settle(cx);
+    assert_eq!(with(&view, cx, |state, _| state.editor_kind()), Some(EditorKind::Line));
+    assert!(cx.debug_bounds("editor-panel").is_none(), "a plain editor has no panel");
+    keys(cx, "backspace");
+    cx.simulate_input("500");
+    settle(cx);
+    keys(cx, "enter");
+    assert!(cx.debug_bounds("editor-error").is_some(), "the rule's reason is drawn");
+    let error = with(&view, cx, |state, _| state.editing().and_then(|e| e.error.clone()));
+    assert_eq!(error.as_deref(), Some("N must be at most 100"));
+    keys(cx, "down");
+    assert_eq!(active(&view, cx), Cell { row: 0, column: 4 }, "a refused edit holds the cell");
+    keys(cx, "backspace");
+    assert!(cx.debug_bounds("editor-panel").is_none(), "a change clears the reason");
+    keys(cx, "enter");
+    assert_eq!(text(&view, cx, 0, 4), "50");
+}

@@ -36,6 +36,9 @@ pub struct Editing {
     /// since is held back once, so the user sees the change and
     /// chooses.
     pub(crate) original: Value,
+    /// The listed choice the keyboard moved to, by place in the list;
+    /// `None` until it moves. See [`GridState::highlighted_choice`].
+    pub(crate) chosen: Option<usize>,
 }
 
 impl Editing {
@@ -163,8 +166,14 @@ impl GridState {
         let text = replace.map_or_else(|| self.plain_text(cell.row, cell.column), str::to_owned);
         let line = LineEdit::new(text);
         let original = self.cell_value(cell.row, cell.column).unwrap_or(Value::Null);
-        self.editing =
-            Some(Editing { cell, line, error: None, amend: replace.is_none(), original });
+        self.editing = Some(Editing {
+            cell,
+            line,
+            error: None,
+            amend: replace.is_none(),
+            original,
+            chosen: None,
+        });
         cx.notify();
     }
 
@@ -174,6 +183,7 @@ impl GridState {
         if let Some(editing) = &mut self.editing {
             change(&mut editing.line);
             editing.error = None;
+            editing.chosen = None;
             cx.notify();
         }
     }
@@ -200,6 +210,13 @@ impl GridState {
             self.editing = Some(editing);
             cx.notify();
             return false;
+        }
+        // A choice editor commits the choice it has on; what is
+        // committed is what the editor then shows.
+        let text = self.resolved_text(&editing);
+        if text != editing.text() {
+            editing.line = LineEdit::new(text);
+            editing.chosen = None;
         }
         match self.set_cell_text(row, column, editing.text(), cx) {
             Ok(()) => true,
