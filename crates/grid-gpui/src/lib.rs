@@ -14,10 +14,15 @@
 extern crate ui as gpui;
 
 mod actions;
+mod builder;
+mod builder_view;
 mod columns;
 mod edit;
 mod element;
+mod filter_menu;
+mod filter_menu_view;
 mod filters;
+mod find_bar;
 mod held;
 mod input;
 mod lines;
@@ -27,12 +32,15 @@ mod pointer;
 mod scroll;
 mod search;
 mod state;
+mod status_bar;
 mod view;
 
 pub use actions::*;
+pub use builder::BUILDER_DEPTH;
 pub use edit::Editing;
 pub use filters::StatusLine;
 pub use state::{GridEvent, GridState};
+pub use status_bar::StatusText;
 pub use view::GridView;
 
 /// Registers the grid's key bindings. Call once at start-up.

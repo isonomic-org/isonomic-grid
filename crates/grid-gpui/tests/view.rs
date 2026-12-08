@@ -171,7 +171,8 @@ fn dragging_the_scrollbar_crosses_a_million_rows(cx: &mut TestAppContext) {
     let window = cx.update(|window, _| window.viewport_size());
     let left = MouseButton::Left;
     let top = view.read_with(cx, |view, _| view.cell_bounds(0, 0)).unwrap().origin.y;
-    // The thumb starts at the top of the track, just inside the right edge.
+    // The thumb starts at the top of the track, just inside the right
+    // edge. The track ends at the status bar.
     let grab = point(window.width - px(8.), top + px(10.));
     cx.simulate_event(MouseMoveEvent { position: grab, ..Default::default() });
     settle(cx);
@@ -183,7 +184,7 @@ fn dragging_the_scrollbar_crosses_a_million_rows(cx: &mut TestAppContext) {
     });
     settle(cx);
     // Halfway down the track is the middle of the grid, to within a screen or two.
-    let track = window.height - top;
+    let track = view.read_with(cx, |view, _| view.bounds()).bottom() - top;
     let half = point(grab.x, grab.y + (track - px(48.)) / 2.0);
     cx.simulate_event(MouseMoveEvent {
         position: half,

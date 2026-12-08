@@ -37,6 +37,13 @@ pub struct GridView {
     /// whether the bar is open.
     pub(crate) search_input: Option<Entity<InputState>>,
     pub(crate) searching: bool,
+    /// The find bar, made the first time it opens.
+    pub(crate) find: Option<crate::find_bar::FindBar>,
+    /// The open filter menu and filter builder.
+    pub(crate) filter_menu: Option<crate::filter_menu::FilterMenu>,
+    pub(crate) builder: Option<crate::builder::Builder>,
+    /// What the status bar last showed.
+    pub(crate) status: Option<crate::status_bar::StatusMemo>,
     /// Whether the pointer is over a column edge it could drag, and
     /// what else it rests on.
     pub(crate) over_edge: bool,
@@ -58,6 +65,10 @@ impl GridView {
             menu_column: None,
             search_input: None,
             searching: false,
+            find: None,
+            status: None,
+            filter_menu: None,
+            builder: None,
             over_edge: false,
             hovered: Hit::Outside,
             over_group: false,
@@ -68,6 +79,12 @@ impl GridView {
 
     pub fn state(&self) -> &Entity<GridState> {
         &self.state
+    }
+
+    /// Where the cells were last drawn in the window, header included:
+    /// the view less its status bar.
+    pub fn bounds(&self) -> Bounds<Pixels> {
+        self.frame.borrow().bounds
     }
 
     /// How many cells the last frame painted, header included.
@@ -181,6 +198,11 @@ impl GridView {
         }
         let page = self.frame.borrow().page.max(1);
         let to = self.state.update(cx, |state, cx| state.navigate(step, extend, page, cx));
+        self.reveal(to, cx);
+    }
+
+    /// Scrolls a cell into view.
+    pub(crate) fn reveal(&mut self, to: grid_interact::Cell, cx: &mut Context<Self>) {
         let reveal = {
             let frame = self.frame.borrow();
             match (&frame.layout, &frame.viewport) {
@@ -361,6 +383,9 @@ impl Render for GridView {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::secondary_press))
             .on_action(cx.listener(|this, _: &Search, window, cx| this.open_search(window, cx)))
+            .on_action(cx.listener(|this, _: &Find, window, cx| this.open_find(window, cx)))
+            .on_action(cx.listener(|this, _: &FindNext, _, cx| this.find_move(false, cx)))
+            .on_action(cx.listener(|this, _: &FindPrevious, _, cx| this.find_move(true, cx)))
             .on_action(cx.listener(|this, _: &SortAscending, _, cx| {
                 this.sort_column(Some(Direction::Ascending), cx)
             }))
@@ -376,7 +401,8 @@ impl Render for GridView {
                 let column = this.menu_target(cx);
                 this.fit_column(column, window, cx)
             }))
-            .on_scroll(cx.listener(Self::scroll))
+            .on_scroll(cx.listener(Self::scroll));
+        let grid = grid
             .child(element)
             .child(
                 div()
@@ -397,8 +423,28 @@ impl Render for GridView {
                     .child(Scrollbar::horizontal(&self.scroll).viewport_from_layout()),
             )
             .context_menu(move |menu, _, cx| view.read(cx).build_menu(menu, cx));
-        // The search bar sits beside the cells, not inside them, so
-        // that keys typed in it are not also the grid's.
-        div().relative().size_full().child(grid).children(self.search_bar(header, cx))
+        // The bars sit beside the cells, not inside them, so that keys
+        // typed in them are not also the grid's.
+        let bars = div()
+            .absolute()
+            .top(header)
+            .right_6()
+            .mt_2()
+            .flex()
+            .flex_col()
+            .items_end()
+            .gap_2()
+            .children(self.search_bar(cx))
+            .children(self.find_bar(cx));
+        let body = self
+            .filter_actions(div(), cx)
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(grid)
+            .child(bars)
+            .children(self.filter_menu_panel(header, cx))
+            .children(self.builder_panel(cx));
+        div().flex().flex_col().size_full().child(body).child(self.status_bar(cx))
     }
 }

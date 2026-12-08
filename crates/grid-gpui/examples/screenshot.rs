@@ -4,7 +4,7 @@
 //! Renders the grid offscreen with the real renderer and saves a PNG.
 //! Needs a GPU or a software Vulkan driver.
 //!
-//! `cargo run -p grid-gpui --example screenshot -- grid.png [grouped|pinned]`
+//! `cargo run -p grid-gpui --example screenshot -- grid.png [grouped|pinned|filter|builder]`
 
 extern crate ui as gpui;
 
@@ -92,6 +92,8 @@ fn main() -> ExitCode {
         show: false,
         ..Default::default()
     };
+    let kept: std::rc::Rc<std::cell::RefCell<Option<Entity<GridView>>>> = Default::default();
+    let keep = kept.clone();
     let opened = cx.update(|cx| {
         ui::open_window(options, cx, |window, cx| {
             let state = cx.new(|cx| GridState::new(table(), cx));
@@ -118,6 +120,7 @@ fn main() -> ExitCode {
                 }
             });
             let grid = cx.new(|cx| GridView::new(state, cx));
+            *keep.borrow_mut() = Some(grid.clone());
             let focus = grid.read(cx).focus_handle(cx);
             window.focus(&focus, cx);
             cx.new(|_| Host { grid })
@@ -128,6 +131,31 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     let _ = cx.update_window(handle, |_, window, cx| window.render_frame(cx));
+    // The menus open over a drawn grid, under the header they belong to.
+    if mode == "filter" || mode == "builder" {
+        let grid = kept.borrow().clone();
+        let _ = cx.update_window(handle, |_, window, cx| {
+            let Some(grid) = grid else { return };
+            grid.update(cx, |grid, cx| {
+                grid.state().update(cx, |state, cx| {
+                    state.set_column_filter(
+                        &ColumnId::new("orders"),
+                        Some(grid_core::Condition::AtLeast(Value::Int(100))),
+                        cx,
+                    );
+                    state.click(Cell { row: 1, column: 2 }, false, false, cx);
+                    state.click(Cell { row: 6, column: 3 }, true, false, cx);
+                });
+                if mode == "filter" {
+                    grid.open_filter_menu(1, window, cx);
+                }
+            });
+            if mode == "builder" {
+                window.dispatch_action(Box::new(grid_gpui::BuildFilter), cx);
+            }
+        });
+        let _ = cx.update_window(handle, |_, window, cx| window.render_frame(cx));
+    }
     match cx.capture_screenshot(handle) {
         Ok(image) => match image.save(&out) {
             Ok(()) => {

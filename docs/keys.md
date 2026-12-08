@@ -43,6 +43,19 @@ Text a column cannot hold is refused: the cell stays open, marked, until the tex
 | Enter | Go to the rows found; the search stays, and the bar stays to show it |
 | Escape, in the bar | Close the bar and show every row again |
 
+## Find and filter
+
+| Key | Does |
+|---|---|
+| Command with Shift and F | Open the find bar |
+| Typing in the find bar | Count the cells that hold the text, ignoring case and accents; no row is hidden |
+| Enter, F3 | Go to the next match, wrapping; F3 works with the bar closed too |
+| Shift with Enter, Shift with F3 | Go to the previous match |
+| Escape, in the find bar | Close it; the active cell stays on the match |
+| Alt with Down | Open the active cell's column filter menu |
+| Enter, in a filter menu or the builder | Apply it |
+| Escape, in a filter menu or the builder | Close it and change nothing |
+
 ## Pointer
 
 | Gesture | Does |
@@ -56,8 +69,11 @@ Text a column cannot hold is refused: the cell stays open, marked, until the tex
 | Drag a column's right edge | Resize it |
 | Double click a column's right edge | Fit it to the text it shows |
 | Wheel, scrollbars | Scroll |
-| Secondary click on a column title or a cell | Open the menu: sort ascending or descending, clear the sort, pin the columns up to this one, unpin, fit the column, hide it, show hidden columns, cut, copy, paste. A cell outside the selection becomes the selection first |
+| Secondary click on a column title or a cell | Open the menu: sort ascending or descending, clear the sort, filter the column, clear its filter, open the filter builder, clear all filters, pin the columns up to this one, unpin, fit the column, hide it, show hidden columns, cut, copy, paste. A cell outside the selection becomes the selection first |
+| In a filter menu | Choose a condition, check or uncheck values (each with the rows it keeps), Select all, Clear, Apply. A press outside closes it |
+| In the filter builder | Switch a group between All and Any, add a condition or a group, choose a condition's column and kind, remove parts, Apply |
+| Clear filters, in the status bar | Clear every column condition and the built filter |
 
 ## Actions without a key
 
-A host can bind these or put them in its own menus. They act on the column last opened with a secondary click, or else on the active cell's column: `SortAscending`, `SortDescending`, `ClearSort`, `PinThroughColumn`, `UnpinColumns`, `FitColumn`, `HideColumn`, `ShowAllColumns`.
+A host can bind these or put them in its own menus. They act on the column last opened with a secondary click, or else on the active cell's column: `SortAscending`, `SortDescending`, `ClearSort`, `PinThroughColumn`, `UnpinColumns`, `FitColumn`, `HideColumn`, `ShowAllColumns`, `ClearColumnFilter`, `ClearFilters`, `BuildFilter`.

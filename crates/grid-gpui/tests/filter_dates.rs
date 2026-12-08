@@ -13,8 +13,8 @@ use std::rc::Rc;
 
 use common::{open_table, text};
 use grid_core::{
-    ColumnId, ColumnSpec, ColumnType, Compare, Condition, DatePreset, Filter, FilterContext, Table,
-    Value, ViewQuery,
+    ColumnFilter, ColumnId, ColumnSpec, ColumnType, Compare, Condition, DatePreset, Filter,
+    FilterContext, FilterTree, Table, Value, ViewQuery,
 };
 use grid_gpui::{GridEvent, GridState, GridView};
 use ui::{Entity, TestAppContext, VisualTestContext};
@@ -108,4 +108,29 @@ fn a_refused_day_leaves_the_earlier_one(cx: &mut TestAppContext) {
     with(&view, cx, |state, cx| state.set_query(query, cx));
     assert!(!with(&view, cx, |state, cx| state.set_filter_context(on(FRIDAY + 1, 0), cx)));
     assert_eq!(with(&view, cx, |state, _| state.filter_context()), Some(on(FRIDAY, 0)));
+}
+
+#[ui::test]
+fn a_built_tree_measures_its_relative_dates_again(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, days());
+    let tree = FilterTree::Group {
+        any: true,
+        parts: vec![
+            FilterTree::Rule(ColumnFilter::new("day", Condition::Within(DatePreset::Today))),
+            FilterTree::Rule(ColumnFilter::new("day", Condition::Within(DatePreset::Tomorrow))),
+        ],
+    };
+    // Before the day is known the tree is refused and nothing changes.
+    assert!(!with(&view, cx, |state, cx| state.set_filter_tree(Some(tree.clone()), cx)));
+    assert_eq!(with(&view, cx, |state, _| state.filter_tree().cloned()), None);
+
+    assert!(with(&view, cx, |state, cx| state.set_filter_context(on(FRIDAY, 0), cx)));
+    assert!(with(&view, cx, |state, cx| state.set_filter_tree(Some(tree.clone()), cx)));
+    let today = |day: i32| (format!("d{day}"), format!("d{}", day + 1), 2);
+    assert_eq!(shown(&view, cx), today(FRIDAY));
+    // A new day moves the tree's spans with it; the tree is kept.
+    assert!(with(&view, cx, |state, cx| state.set_filter_context(on(FRIDAY + 3, 0), cx)));
+    assert_eq!(shown(&view, cx), today(FRIDAY + 3));
+    assert_eq!(with(&view, cx, |state, _| state.filter_tree().cloned()), Some(tree));
+    assert!(matches!(with(&view, cx, |state, _| state.built_filter()), Ok(Some(_))));
 }

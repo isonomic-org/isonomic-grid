@@ -7,6 +7,7 @@
 //! read it; a file export is comma-separated. Both use the same
 //! quoting rules.
 
+mod condition;
 mod date;
 mod delimited;
 mod display;
@@ -14,6 +15,7 @@ mod export;
 mod import;
 mod text;
 
+pub use condition::{condition_operands, operand_count, parse_condition};
 pub use date::{date_from_days, datetime_from_micros, days_from_date, micros_from_datetime};
 pub use delimited::{read_delimited, write_delimited};
 pub use display::display_value;

@@ -8,12 +8,22 @@
 //! Everything here is held in the view query or by row and column
 //! ID, so it survives sorting, grouping and edits.
 
-use grid_core::{ColumnFilter, ColumnId, Condition, Filter, FilterContext};
+use grid_core::{
+    ColumnFilter, ColumnId, Condition, Filter, FilterContext, FilterTree, SourceError,
+};
 use grid_interact::{Cell, Selection};
 use grid_query::{Block, Facet, RowStatus, Summary, facet_over, find, row_status, summarize};
 use ui::Context;
 
 use crate::state::{GridEvent, GridState};
+
+/// Which match a find moves to.
+enum Step {
+    Next,
+    Previous,
+    /// The first at or after the active cell.
+    Here,
+}
 
 /// What the status bar shows.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,8 +45,21 @@ impl GridState {
         &self.column_filters
     }
 
-    /// The filter set as a whole, apart from the column conditions.
-    pub fn built_filter(&self) -> Option<&Filter> {
+    /// The filter set as a whole, apart from the column conditions,
+    /// with its relative dates measured from today's context. `Ok(None)`
+    /// when there is none or it keeps every row. An error says why the
+    /// tree does not build over the table as it is now; the setters
+    /// refuse such a tree, so it is not expected, but it is never taken
+    /// for a filter that keeps every row.
+    pub fn built_filter(&self) -> Result<Option<Filter>, SourceError> {
+        match &self.builder {
+            Some(tree) => tree.to_filter(self.table().specs(), self.filter_context.as_ref()),
+            None => Ok(None),
+        }
+    }
+
+    /// The filter builder's tree, as last set.
+    pub fn filter_tree(&self) -> Option<&FilterTree> {
         self.builder.as_ref()
     }
 
@@ -52,6 +75,16 @@ impl GridState {
         condition: Option<Condition>,
         cx: &mut Context<Self>,
     ) -> bool {
+        self.try_column_filter(column, condition, cx).is_ok()
+    }
+
+    /// [`GridState::set_column_filter`], saying why when it refuses.
+    pub fn try_column_filter(
+        &mut self,
+        column: &ColumnId,
+        condition: Option<Condition>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
         let mut filters = self.column_filters.clone();
         match (filters.iter().position(|f| f.column == *column), condition) {
             (Some(at), Some(condition)) => filters[at].condition = condition,
@@ -61,7 +94,7 @@ impl GridState {
             (Some(at), None) => {
                 filters.remove(at);
             }
-            (None, None) => return true,
+            (None, None) => return Ok(()),
         }
         self.refilter(filters, self.builder.clone(), self.filter_context, cx)
     }
@@ -69,12 +102,29 @@ impl GridState {
     /// Sets the filter a filter builder makes, kept beside the column
     /// conditions; `None` clears it.
     pub fn set_built_filter(&mut self, filter: Option<Filter>, cx: &mut Context<Self>) -> bool {
-        self.refilter(self.column_filters.clone(), filter, self.filter_context, cx)
+        self.set_filter_tree(filter.map(FilterTree::Filter), cx)
+    }
+
+    /// Sets the filter builder's tree, kept beside the column
+    /// conditions; `None` clears it. Its relative dates are measured
+    /// again whenever the host sets a new day. A rule the tree cannot
+    /// make is refused as a column condition would be.
+    pub fn set_filter_tree(&mut self, tree: Option<FilterTree>, cx: &mut Context<Self>) -> bool {
+        self.try_filter_tree(tree, cx).is_ok()
+    }
+
+    /// [`GridState::set_filter_tree`], saying why when it refuses.
+    pub fn try_filter_tree(
+        &mut self,
+        tree: Option<FilterTree>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        self.refilter(self.column_filters.clone(), tree, self.filter_context, cx)
     }
 
     /// Clears every condition and the built filter.
     pub fn clear_filters(&mut self, cx: &mut Context<Self>) {
-        self.refilter(Vec::new(), None, self.filter_context, cx);
+        _ = self.refilter(Vec::new(), None, self.filter_context, cx);
     }
 
     /// Sets the day, zone and week start that relative dates use, and
@@ -82,7 +132,7 @@ impl GridState {
     /// passes them; the grid reads no clock. Until it does, relative
     /// dates are refused.
     pub fn set_filter_context(&mut self, context: FilterContext, cx: &mut Context<Self>) -> bool {
-        self.refilter(self.column_filters.clone(), self.builder.clone(), Some(context), cx)
+        self.refilter(self.column_filters.clone(), self.builder.clone(), Some(context), cx).is_ok()
     }
 
     /// What relative dates are measured from, once the host set it.
@@ -95,23 +145,20 @@ impl GridState {
     fn combined(
         &self,
         filters: &[ColumnFilter],
-        builder: Option<&Filter>,
+        builder: Option<&FilterTree>,
         context: Option<&FilterContext>,
     ) -> Result<Option<Filter>, String> {
-        let mut parts: Vec<Filter> = builder.into_iter().cloned().collect();
+        let specs = self.table().specs();
+        let mut parts: Vec<Filter> = match builder {
+            Some(tree) => tree.to_filter(specs, context).map_err(|e| e.to_string())?,
+            None => None,
+        }
+        .into_iter()
+        .collect();
         for filter in filters {
-            let spec = self.table().column_index(&filter.column).map(|i| &self.table().specs()[i]);
-            let made = match (spec, context) {
-                (None, _) => Err(grid_core::SourceError::UnknownColumn.to_string()),
-                (Some(_), None) if matches!(filter.condition, Condition::Within(_)) => {
-                    Err("relative dates need today's date from the host".to_string())
-                }
-                (Some(spec), context) => {
-                    let unset = FilterContext { today: 0, utc_offset_minutes: 0, week_start: 0 };
-                    filter.to_filter(spec, context.unwrap_or(&unset)).map_err(|e| e.to_string())
-                }
-            };
-            parts.push(made.map_err(|error| format!("{}: {error}", filter.column.as_str()))?);
+            let made = FilterTree::Rule(filter.clone()).to_filter(specs, context);
+            let made = made.map_err(|error| format!("{}: {error}", filter.column.as_str()))?;
+            parts.extend(made);
         }
         Ok(match parts.len() {
             0 => None,
@@ -123,22 +170,22 @@ impl GridState {
     fn refilter(
         &mut self,
         filters: Vec<ColumnFilter>,
-        builder: Option<Filter>,
+        builder: Option<FilterTree>,
         context: Option<FilterContext>,
         cx: &mut Context<Self>,
-    ) -> bool {
+    ) -> Result<(), String> {
+        let refuse = |why: String, cx: &mut Context<Self>| {
+            cx.emit(GridEvent::Refused(why.clone()));
+            Err(why)
+        };
         let filter = match self.combined(&filters, builder.as_ref(), context.as_ref()) {
             Ok(filter) => filter,
-            Err(why) => {
-                cx.emit(GridEvent::Refused(why));
-                return false;
-            }
+            Err(why) => return refuse(why, cx),
         };
         let mut query = self.query.clone();
         query.filter = filter;
         if let Err(error) = self.source.view(&query) {
-            cx.emit(GridEvent::Refused(error.to_string()));
-            return false;
+            return refuse(error.to_string(), cx);
         }
         self.column_filters = filters;
         self.builder = builder;
@@ -147,7 +194,7 @@ impl GridState {
             self.query = query;
             self.changed(cx);
         }
-        true
+        Ok(())
     }
 
     /// The values a shown column's menu lists, with counts over the
@@ -181,11 +228,47 @@ impl GridState {
         backward: bool,
         cx: &mut Context<Self>,
     ) -> Option<(Cell, usize, usize)> {
+        self.find_move(text, if backward { Step::Previous } else { Step::Next }, cx)
+    }
+
+    /// Like [`GridState::find_step`] forward, but a match in the
+    /// active cell itself counts: where a find begins.
+    pub fn find_first(
+        &mut self,
+        text: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<(Cell, usize, usize)> {
+        self.find_move(text, Step::Here, cx)
+    }
+
+    /// How many cells of the shown rows and columns hold `text`, and
+    /// whether there were more than one find collects.
+    pub fn find_count(&mut self, text: &str) -> (usize, bool) {
+        let result = self.result();
+        match find(self.table(), &result.rows, &self.shown_ids(), text) {
+            Ok(found) => (found.matches.len(), found.truncated),
+            Err(_) => (0, false),
+        }
+    }
+
+    fn find_move(
+        &mut self,
+        text: &str,
+        step: Step,
+        cx: &mut Context<Self>,
+    ) -> Option<(Cell, usize, usize)> {
         let result = self.result();
         let found = find(self.table(), &result.rows, &self.shown_ids(), text).ok()?;
-        let from = self.selection.active;
-        let from = Some((from.row, from.column));
-        let hit = if backward { found.previous(from) } else { found.next(from) }?.clone();
+        let at = (self.selection.active.row, self.selection.active.column);
+        let hit = match step {
+            Step::Next => found.next(Some(at)),
+            Step::Previous => found.previous(Some(at)),
+            Step::Here => {
+                let here = found.matches.partition_point(|m| (m.row, m.column_at) < at);
+                found.matches.get(here).or_else(|| found.matches.first())
+            }
+        }?
+        .clone();
         let cell = Cell { row: hit.row, column: hit.column_at };
         self.selection = Selection::at(cell);
         self.hold_selection();

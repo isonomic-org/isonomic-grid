@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use grid_core::limits::MAX_PAINTED_CHARS;
 use grid_core::{
-    ColumnFilter, ColumnId, ColumnSpec, ColumnType, Direction, Expansion, Filter, FilterContext,
-    RowId, SortKey, Table, Value, ViewQuery,
+    ColumnFilter, ColumnId, ColumnSpec, ColumnType, Direction, Expansion, FilterContext,
+    FilterTree, RowId, SortKey, Table, Value, ViewQuery,
 };
 use grid_formats::{display_value, format_value};
 use grid_interact::{Cell, EditLog, Move, Selection};
@@ -44,9 +44,9 @@ pub struct GridState {
     pub(crate) query: ViewQuery,
     /// The conditions set from column menus, one per column at most.
     pub(crate) column_filters: Vec<ColumnFilter>,
-    /// A filter set as a whole, by a filter builder or a host. The
+    /// A filter set as a whole, by the filter builder or a host. The
     /// query's filter is this and the column filters together.
-    pub(crate) builder: Option<Filter>,
+    pub(crate) builder: Option<FilterTree>,
     /// The day, zone and week start relative dates are measured from,
     /// once the host has set them.
     pub(crate) filter_context: Option<FilterContext>,
@@ -215,7 +215,7 @@ impl GridState {
     /// Replaces the view query. Its filter replaces the column
     /// filters and the built filter, and becomes the built filter.
     pub fn set_query(&mut self, query: ViewQuery, cx: &mut Context<Self>) {
-        self.builder = query.filter.clone();
+        self.builder = query.filter.clone().map(FilterTree::Filter);
         self.column_filters.clear();
         self.query = query;
         self.changed(cx);

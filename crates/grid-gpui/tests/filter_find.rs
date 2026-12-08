@@ -120,7 +120,7 @@ fn a_built_filter_sits_beside_the_column_conditions(cx: &mut TestAppContext) {
     with(&view, cx, |state, cx| state.set_query(query, cx));
     assert_eq!(with(&view, cx, |state, _| state.column_filters().len()), 0);
     assert_eq!(with(&view, cx, |state, _| state.column_filter(&col("team")).cloned()), None);
-    assert_eq!(with(&view, cx, |state, _| state.built_filter().cloned()), Some(other.clone()));
+    assert_eq!(with(&view, cx, |state, _| state.built_filter()), Ok(Some(other.clone())));
     assert_eq!(with(&view, cx, |state, _| state.query().filter.clone()), Some(other));
     assert_eq!(shown(&view, cx, 2), ["3", "2", "1"]);
     // A column condition set after that goes beside it.
@@ -130,7 +130,7 @@ fn a_built_filter_sits_beside_the_column_conditions(cx: &mut TestAppContext) {
     assert_eq!(shown(&view, cx, 2), ["1"]);
     // A query without a filter clears both.
     with(&view, cx, |state, cx| state.set_query(ViewQuery::default(), cx));
-    assert_eq!(with(&view, cx, |state, _| state.built_filter().cloned()), None);
+    assert_eq!(with(&view, cx, |state, _| state.built_filter()), Ok(None));
     assert_eq!(with(&view, cx, |state, _| state.column_filters().len()), 0);
     assert_eq!(shown(&view, cx, 2).len(), 12);
 }

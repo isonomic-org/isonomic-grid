@@ -56,6 +56,10 @@ pub enum Condition {
     IsNotEmpty,
     /// A checklist of values; a null in it selects the empty cells.
     InSet(Vec<Value>),
+    /// A checklist given by the values left out: every row but those
+    /// with one of these. A null in it leaves out the empty cells. A
+    /// value the list never named is kept.
+    NotInSet(Vec<Value>),
     /// Dates, or date-times in the view's zone, within a span.
     Within(DatePreset),
 }
@@ -75,6 +79,8 @@ pub enum ConditionKind {
     StartsWith,
     IsEmpty,
     IsNotEmpty,
+    /// A checklist: the values kept (`Condition::InSet`) or the values
+    /// left out (`Condition::NotInSet`).
     InSet,
     Within,
 }
@@ -94,8 +100,35 @@ impl Condition {
             Self::StartsWith(_) => ConditionKind::StartsWith,
             Self::IsEmpty => ConditionKind::IsEmpty,
             Self::IsNotEmpty => ConditionKind::IsNotEmpty,
-            Self::InSet(_) => ConditionKind::InSet,
+            Self::InSet(_) | Self::NotInSet(_) => ConditionKind::InSet,
             Self::Within(_) => ConditionKind::Within,
+        }
+    }
+
+    /// The most levels the filter this condition stands for can nest,
+    /// on any column type, a single test being one. A filter tree
+    /// counts a rule this deep, so a tree within the depth limit
+    /// always builds a filter within it.
+    pub fn depth(&self) -> usize {
+        match self {
+            Self::Equals(_)
+            | Self::Less(_)
+            | Self::AtMost(_)
+            | Self::Greater(_)
+            | Self::AtLeast(_)
+            | Self::Contains(_)
+            | Self::StartsWith(_) => 1,
+            // A test under "not", two tests under "all", or for text
+            // "null or blank".
+            Self::NotEquals(_)
+            | Self::NotContains(_)
+            | Self::Between(..)
+            | Self::Within(_)
+            | Self::IsEmpty => 2,
+            // "Not" over "null or blank"; the set beside "null or blank".
+            Self::IsNotEmpty | Self::InSet(_) => 3,
+            // "Not" over the set beside "null or blank".
+            Self::NotInSet(_) => 4,
         }
     }
 }
@@ -200,7 +233,7 @@ impl ColumnFilter {
             Condition::StartsWith(needle) => text(Compare::StartsWith, needle),
             Condition::IsEmpty => empty(),
             Condition::IsNotEmpty => not(empty()),
-            Condition::InSet(values) => {
+            Condition::InSet(values) | Condition::NotInSet(values) => {
                 let mut wanted = Vec::with_capacity(values.len());
                 let mut nulls = false;
                 for value in values {
@@ -211,7 +244,11 @@ impl ColumnFilter {
                     }
                 }
                 let set = Filter::OneOf { column: column(), values: wanted };
-                if nulls { Filter::Any(vec![set, empty()]) } else { set }
+                let set = if nulls { Filter::Any(vec![set, empty()]) } else { set };
+                match self.condition {
+                    Condition::NotInSet(_) => not(set),
+                    _ => set,
+                }
             }
             Condition::Within(preset) => {
                 let (start, end) = span(*preset, context);

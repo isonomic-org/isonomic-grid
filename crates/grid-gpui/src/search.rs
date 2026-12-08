@@ -13,7 +13,7 @@ use ui::component::ActiveTheme as _;
 use ui::component::input::Input;
 use ui::{
     AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, Styled as _, Window, div,
+    ParentElement as _, Styled as _, Window, div,
 };
 
 use crate::actions::{Cancel, SEARCH_CONTEXT};
@@ -88,7 +88,6 @@ impl GridView {
     /// The bar, while it is open or a search narrows the rows.
     pub(crate) fn search_bar(
         &mut self,
-        top: Pixels,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let input = self.search_input.clone()?;
@@ -106,10 +105,6 @@ impl GridView {
         let theme = cx.theme();
         Some(
             div()
-                .absolute()
-                .top(top)
-                .right_6()
-                .mt_2()
                 .flex()
                 .items_center()
                 .gap_2()
