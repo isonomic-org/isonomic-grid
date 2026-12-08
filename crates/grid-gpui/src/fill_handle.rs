@@ -11,15 +11,12 @@ use grid_layout::Hit;
 use ui::component::ActiveTheme as _;
 use ui::{
     Bounds, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton,
-    MouseDownEvent, Pixels, Point, Styled as _, Window, div, px,
+    MouseDownEvent, Pixels, Point, Styled as _, div, px,
 };
 
 use crate::GridState;
 use crate::pointer::Drag;
 use crate::view::GridView;
-
-/// The handle's side, as a share of the root font size.
-const HANDLE_REMS: f32 = 0.4375;
 
 impl GridView {
     /// Where the handle sits, from the grid's top left: on the bottom
@@ -48,12 +45,12 @@ impl GridView {
     /// The handle, drawn over the cells.
     pub(crate) fn fill_handle(
         &mut self,
-        window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let at = self.handle_at(cx)?;
-        let side = window.rem_size() * HANDLE_REMS;
         let theme = cx.theme();
+        // The handle's side is the theme's small spacing.
+        let side = theme.semantic_tokens().spacing.sm;
         Some(
             div()
                 .debug_selector(|| "fill-handle".into())

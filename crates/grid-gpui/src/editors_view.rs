@@ -12,7 +12,7 @@ use ui::component::{ActiveTheme as _, Selectable as _, Sizable as _, StyledExt a
 use ui::prelude::FluentBuilder as _;
 use ui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    Pixels, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    Pixels, StatefulInteractiveElement as _, Styled as _, Window, div,
 };
 
 use crate::editors::EditorKind;
@@ -103,7 +103,7 @@ impl GridView {
                 .debug_selector(|| "editor-panel".into())
                 .absolute()
                 .top(top)
-                .left(left.max(px(0.)))
+                .left(left.max(Pixels::ZERO))
                 .mt_1()
                 .min_w_48()
                 .max_w_96()
