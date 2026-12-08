@@ -25,7 +25,7 @@ mod summary;
 pub use aggregate::aggregate;
 pub use bitmap::Bitmap;
 pub use exec::{ViewResult, ViewRow, execute};
-pub use facet::{Facet, facet};
+pub use facet::{Facet, facet, facet_over};
 pub use filter::{matching, search};
 pub use find::{FindMatch, Found, find};
 pub use memory::MemorySource;

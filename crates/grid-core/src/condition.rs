@@ -319,15 +319,15 @@ impl Filter {
     }
 
     /// The expression with the given column's own conditions taken
-    /// out: the top-level parts that test only that column. A part
-    /// that mixes it with other columns stays. `None` when nothing is
+    /// out: the parts joined by "all", at any depth, that test only
+    /// that column. A part that mixes it with other columns, such as
+    /// an "any" over two columns, stays whole. `None` when nothing is
     /// left.
     pub fn without(&self, id: &ColumnId) -> Option<Filter> {
         match self {
             _ if self.only_on(id) => None,
             Self::All(parts) => {
-                let rest: Vec<Filter> = parts.iter().filter(|p| !p.only_on(id)).cloned().collect();
-                Some(Self::All(rest))
+                Some(Self::All(parts.iter().filter_map(|p| p.without(id)).collect()))
             }
             other => Some(other.clone()),
         }

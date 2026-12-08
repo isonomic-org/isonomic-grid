@@ -99,6 +99,44 @@ fn a_facet_counts_against_the_other_columns_filters() {
 }
 
 #[test]
+fn a_facet_takes_the_column_out_of_nested_all_parts_only() {
+    let t = table();
+    let mixed = Filter::Any(vec![
+        is("team", Compare::Eq, Value::text("ops")),
+        is("n", Compare::Le, Value::Int(3)),
+    ]);
+    let nested = Filter::All(vec![
+        Filter::All(vec![
+            is("team", Compare::Eq, Value::text("core")),
+            is("n", Compare::Ge, Value::Int(2)),
+        ]),
+        mixed.clone(),
+    ]);
+    // The team test inside the inner "all" goes; the "any" over two
+    // columns stays whole.
+    assert_eq!(
+        nested.without(&col("team")),
+        Some(Filter::All(vec![
+            Filter::All(vec![is("n", Compare::Ge, Value::Int(2))]),
+            mixed.clone()
+        ]))
+    );
+    let query = ViewQuery { filter: Some(nested), ..ViewQuery::default() };
+    // n >= 2 and (ops or n <= 3) keeps rows 1 and 3: Core and a null.
+    let teams = facet(&t, &query, &col("team"), "").unwrap();
+    assert_eq!(teams.values, [(Value::text("Core"), 1)]);
+    assert_eq!((teams.nulls, teams.rows), (1, 2));
+    // Given the filter to count over, the query's own is not used;
+    // its search still is.
+    let all = facet_over(&t, &query, None, &col("team"), "").unwrap();
+    assert_eq!(all.rows, 5);
+    let only = facet_over(&t, &query, Some(&mixed), &col("team"), "").unwrap();
+    assert_eq!(only.rows, 4, "ops, or n of 1, 2 or 3");
+    let searched = ViewQuery { search: "zurich".into(), ..query };
+    assert_eq!(facet_over(&t, &searched, None, &col("team"), "").unwrap().rows, 2);
+}
+
+#[test]
 fn a_facet_needle_narrows_text_and_choices_only() {
     let t = table();
     let teams = facet(&t, &ViewQuery::default(), &col("team"), " CÖRE ").unwrap();

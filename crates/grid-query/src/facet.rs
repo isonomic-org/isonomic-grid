@@ -9,8 +9,7 @@ use crate::keys::keys;
 
 /// A column's distinct values with their counts, for a filter menu.
 /// Counted over the rows the query keeps when the column's own
-/// conditions are taken out, so each menu shows what choosing in it
-/// would give.
+/// conditions are taken out (see [`facet`] and [`facet_over`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Facet {
     /// Values in the column's ascending sort order, not-a-number
@@ -36,7 +35,9 @@ fn ranged(ty: ColumnType) -> bool {
     ty.is_numeric() || matches!(ty, ColumnType::Date | ColumnType::DateTime)
 }
 
-/// The facet of one column under a query. A needle, when not empty,
+/// The facet of one column under a query, counted with the parts of
+/// its filter that test only this column taken out
+/// (`Filter::without`). A needle, when not empty,
 /// keeps the text and choice values whose label contains it, ignoring
 /// case and accents; values of other types are not narrowed by it.
 pub fn facet(
@@ -45,10 +46,24 @@ pub fn facet(
     column: &ColumnId,
     needle: &str,
 ) -> Result<Facet, SourceError> {
+    let others = query.filter.as_ref().and_then(|filter| filter.without(column));
+    facet_over(table, query, others.as_ref(), column, needle)
+}
+
+/// The facet of one column over the rows a given filter and the
+/// query's search keep; the query's own filter is not used. A caller
+/// that knows which condition came from the column's menu passes the
+/// rest, so the menu counts what choosing in it would give.
+pub fn facet_over(
+    table: &Table,
+    query: &grid_core::ViewQuery,
+    others: Option<&grid_core::Filter>,
+    column: &ColumnId,
+    needle: &str,
+) -> Result<Facet, SourceError> {
     let index = table.column_index(column).ok_or(SourceError::UnknownColumn)?;
     let (spec, data) = table.column(index).ok_or(SourceError::UnknownColumn)?;
-    let others = query.filter.as_ref().and_then(|filter| filter.without(column));
-    let rows = kept(table, others.as_ref(), query)?.ones();
+    let rows = kept(table, others, query)?.ones();
     let row_keys = keys(table, index, &rows, Direction::Ascending);
     let mut order: Vec<u32> = (0..rows.len() as u32).collect();
     crate::radix::sort_by(&mut order, &row_keys);
