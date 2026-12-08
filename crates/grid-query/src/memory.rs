@@ -18,10 +18,12 @@ pub struct MemorySource {
 }
 
 impl MemorySource {
+    /// A source over a table.
     pub fn new(table: Table) -> Self {
         Self { table, cache: None, pending: Vec::new() }
     }
 
+    /// The table, as edits have left it.
     pub fn table(&self) -> &Table {
         &self.table
     }
