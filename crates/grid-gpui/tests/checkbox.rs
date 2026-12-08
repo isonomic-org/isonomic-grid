@@ -11,7 +11,7 @@ mod common;
 use common::{active, keys, open_table, settle, text};
 use grid_core::{ColumnSpec, ColumnType, Table, Value};
 use grid_interact::Cell;
-use ui::{Modifiers, TestAppContext, point, px};
+use ui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext, point, px};
 
 fn table() -> Table {
     let specs = vec![
@@ -68,4 +68,34 @@ fn a_press_on_the_box_flips_the_cell(cx: &mut TestAppContext) {
     cx.simulate_click(on_box, Modifiers::shift());
     settle(cx);
     assert_eq!(text(&view, cx, 0, 1), "true");
+}
+
+#[ui::test]
+fn a_double_click_on_the_box_flips_it_once(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    let cell = view.read_with(cx, |view, _| view.cell_bounds(0, 1)).unwrap();
+    let on_box = cell.origin + point(px(8.), px(8.));
+    for click_count in [1, 2] {
+        let button = MouseButton::Left;
+        cx.simulate_event(MouseDownEvent {
+            position: on_box,
+            button,
+            click_count,
+            ..Default::default()
+        });
+        cx.simulate_event(MouseUpEvent {
+            position: on_box,
+            button,
+            click_count,
+            ..Default::default()
+        });
+        settle(cx);
+    }
+    assert_eq!(text(&view, cx, 0, 1), "true", "a double click is one flip");
+    let editing = view.read_with(cx, |view, cx| view.state().read(cx).editing().is_some());
+    assert!(!editing, "a double click on a box does not open an editor");
+    keys(cx, "secondary-z");
+    assert_eq!(text(&view, cx, 0, 1), "false", "and one step of undo");
+    let more = view.read_with(cx, |view, cx| view.state().read(cx).can_undo());
+    assert!(!more, "nothing else is left to undo");
 }

@@ -296,9 +296,13 @@ impl GridView {
                         return true;
                     }
                     state.click(Cell { row, column }, extend, add, cx);
-                    // A press on a yes-or-no cell's box flips it.
+                    // A press on a yes-or-no cell's box flips it; the
+                    // second press of a double click leaves it be, so a
+                    // double click is one flip and one step of undo.
                     if boxed && state.is_check(column) {
-                        state.toggle_cell(cx);
+                        if event.click_count == 1 {
+                            state.toggle_cell(cx);
+                        }
                     } else if event.click_count == 2 && !extend && !add {
                         state.begin_edit(None, cx);
                     }
