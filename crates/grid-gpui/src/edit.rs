@@ -1,16 +1,13 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Changing cells: the editor in the active cell, clearing, and the
-//! clipboard. Every change goes through the edit log as one step, so
-//! one undo takes back one paste or one cleared range.
+//! Changing cells: the editor in the active cell and clearing. Every
+//! change goes through the edit log as one step, so one undo takes
+//! back one paste or one cleared range. The clipboard is in
+//! `clipboard.rs`.
 
-use grid_core::limits::{MAX_EXPORT_ROWS, MAX_PASTE_BYTES};
 use grid_core::{ColumnId, ColumnSpec, ColumnType, Edit, RowId, Value, validate_edits};
-use grid_formats::{
-    Export, ExportOptions, describe_invalid, export_delimited, parse_value, paste_edits,
-    read_delimited, write_delimited,
-};
+use grid_formats::{Export, ExportOptions, describe_invalid, export_delimited, parse_value};
 use grid_interact::{Cell, CellRange, LineEdit};
 use grid_query::ViewRow;
 use ui::Context;
@@ -51,7 +48,7 @@ impl Editing {
 }
 
 impl GridState {
-    fn refuse(&mut self, reason: String, cx: &mut Context<Self>) {
+    pub(crate) fn refuse(&mut self, reason: String, cx: &mut Context<Self>) {
         cx.emit(GridEvent::Refused(reason));
     }
 
@@ -230,7 +227,7 @@ impl GridState {
     }
 
     /// The data rows of a range, and its columns.
-    fn targets(&mut self, range: CellRange) -> (Vec<RowId>, Vec<ColumnSpec>) {
+    pub(crate) fn targets(&mut self, range: CellRange) -> (Vec<RowId>, Vec<ColumnSpec>) {
         let ((top, bottom), (left, right)) = (range.rows(), range.columns());
         let bottom = bottom.min(self.row_count().saturating_sub(1));
         let rows = (top..=bottom).filter_map(|row| self.row_id(row)).collect();
@@ -263,40 +260,6 @@ impl GridState {
         }
     }
 
-    /// The last selected range as tab-separated text.
-    pub fn copy_text(&mut self) -> String {
-        self.copied().text
-    }
-
-    /// The last selected range as tab-separated text, for the
-    /// clipboard: at most the export limit of rows. When rows were left
-    /// out it says so with a [`GridEvent::Notice`].
-    pub fn copy(&mut self, cx: &mut Context<Self>) -> Export {
-        let copied = self.copied();
-        if copied.truncated {
-            let rows = copied.rows;
-            cx.emit(GridEvent::Notice(format!("only the first {rows} rows were copied")));
-        }
-        copied
-    }
-
-    fn copied(&mut self) -> Export {
-        let Some(range) = self.selection.ranges.last().copied() else {
-            return Export { text: String::new(), rows: 0, truncated: false };
-        };
-        let ((top, bottom), (left, right)) = (range.rows(), range.columns());
-        let bottom = bottom.min(self.row_count().saturating_sub(1));
-        let end = bottom.min(top.saturating_add(MAX_EXPORT_ROWS - 1));
-        let mut lines = Vec::new();
-        for row in top..=end {
-            lines.push(
-                (left..=right).map(|column| self.plain_text(row, column)).collect::<Vec<_>>(),
-            );
-        }
-        let rows = lines.len();
-        Export { text: write_delimited(lines, '\t'), rows, truncated: end < bottom }
-    }
-
     /// The rows and columns shown, in their order, as delimited text.
     /// Group rows are left out.
     pub fn export_text(&mut self, options: ExportOptions) -> Export {
@@ -306,76 +269,5 @@ impl GridState {
             ViewRow::Group { .. } => None,
         });
         export_delimited(self.source.table(), rows, &self.columns, options)
-    }
-
-    /// Pastes tab-separated text with its top-left field on the active
-    /// cell. One field pasted over a larger selection fills it. Rows
-    /// past the last one shown become new rows. Text a column cannot
-    /// hold refuses the whole paste.
-    pub fn paste_text(&mut self, text: &str, cx: &mut Context<Self>) {
-        if text.len() > MAX_PASTE_BYTES {
-            cx.emit(GridEvent::Refused("the pasted text is too large".to_owned()));
-            return;
-        }
-        let mut fields = read_delimited(text, '\t');
-        if fields.last().is_some_and(|line| line.iter().all(String::is_empty)) {
-            fields.pop();
-        }
-        let Some(range) = self.selection.ranges.last().copied() else { return };
-        let active = self.selection.active;
-        let single = fields.len() == 1 && fields[0].len() == 1;
-        let (range, fill) = if single && range.cell_count() > 1 {
-            (range, true)
-        } else {
-            let wide = fields.iter().map(Vec::len).max().unwrap_or(0);
-            let last = Cell {
-                row: active.row + fields.len().saturating_sub(1),
-                column: active.column + wide.saturating_sub(1),
-            };
-            (CellRange { anchor: active, head: last }, false)
-        };
-        if fields.is_empty() {
-            return;
-        }
-        if range.cell_count() > MOST_CELLS {
-            return self.refuse(format!("{} cells is too many to paste", range.cell_count()), cx);
-        }
-        let (mut rows, columns) = self.targets(range);
-        if columns.is_empty() {
-            // Nowhere to put a field: rows of nothing help nobody.
-            return;
-        }
-        if fill {
-            fields = vec![vec![fields[0][0].clone(); columns.len()]; rows.len()];
-        } else {
-            // Group rows in the way are stepped over: each pasted line
-            // lands on the next data row for as long as there is one.
-            let mut next = range.rows().1 + 1;
-            let count = self.row_count();
-            while rows.len() < fields.len() && next < count {
-                rows.extend(self.row_id(next));
-                next += 1;
-            }
-        }
-        let all = self.table().specs().to_vec();
-        let pasted = paste_edits(&fields, &rows, &columns, &all)
-            .map_err(|error| error.to_string())
-            .and_then(|edits| self.apply(&edits, cx));
-        match pasted {
-            Ok(()) => {
-                let most = self.row_count().saturating_sub(1);
-                let head = Cell {
-                    row: range.rows().1.min(most),
-                    column: range.columns().1.min(self.column_count().saturating_sub(1)),
-                };
-                let anchor = Cell { row: range.rows().0, column: range.columns().0 };
-                self.selection.click(anchor, false, false);
-                self.selection.click(head, true, false);
-                self.hold_selection();
-                cx.emit(GridEvent::SelectionChanged);
-                cx.notify();
-            }
-            Err(reason) => self.refuse(reason, cx),
-        }
     }
 }
