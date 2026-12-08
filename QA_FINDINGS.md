@@ -26,8 +26,8 @@ QA-001, QA-002, QA-003, QA-004, QA-008 and QA-009 are fixed: their tests are no 
 | QA-005 | Medium | Grouping performance | Each group searches the whole list of open or closed groups | Open |
 | QA-007 | Medium | Schema | Two columns with the same ID are accepted | Fixed |
 | QA-012 | Medium | Layout memory | Resizing one row turns a uniform axis into per-row state | Open |
-| QA-013 | Medium | Grouping in the view | A closed not-a-number group cannot be opened again | Open |
-| QA-014 | Medium | View state | A query naming an unknown column empties the grid and says nothing | Open |
+| QA-013 | Medium | Grouping in the view | A closed not-a-number group cannot be opened again | Fixed |
+| QA-014 | Medium | View state | A query naming an unknown column empties the grid and says nothing | Fixed |
 | QA-006 | Low | Schema | Columns past the column limit are dropped without an error | Open |
 | QA-009 | Low | Parsing | Offsets over a day and minutes past 59 are accepted (#36) | Fixed |
 | QA-010 | Low | Export | Dates outside the years 0 to 9999 do not read back from plain export (#46) | Open |

@@ -38,6 +38,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** it stays closed. Closing adds its path to `Expansion::AllExcept`; opening removes paths with `!=`, and not-a-number is not equal to itself, so the path is never removed. `Expansion::is_open` compares with `Value::same_path`, which treats not-a-numbers as one key.
 - **Where:** `crates/grid-gpui/src/state.rs:277`, the `without` closure in `toggle_group`.
 - **Test:** `crates/grid-gpui/tests/app_flow.rs`, `a_not_a_number_group_opens_again`.
+- **Fixed:** opening a group removes its path with `Value::same_path`, the comparison grouping uses, so a not-a-number group opens again.
 
 ### QA-014: a query naming an unknown column empties the grid and says nothing
 
@@ -47,3 +48,4 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** no event; the grid shows no rows, as if nothing matched.
 - **Where:** `crates/grid-gpui/src/state.rs:135`, `result` turns any query error into an empty result.
 - **Test:** `app_flow.rs`, `a_query_on_an_unknown_column_is_refused`.
+- **Fixed:** `set_query` and `group_by` run the query first; one the data cannot answer is refused with `GridEvent::Refused`, and the view keeps its query and rows, as filters already did. Also tested by `grouping_by_an_unknown_column_is_refused`.
