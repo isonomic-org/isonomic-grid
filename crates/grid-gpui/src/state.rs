@@ -271,8 +271,7 @@ impl GridState {
     /// group open. No columns ungroups. Columns the table lacks are
     /// refused and the grouping stays as it was.
     pub fn group_by(&mut self, columns: Vec<ColumnId>, cx: &mut Context<Self>) {
-        let query =
-            ViewQuery { group_by: columns, expanded: Expansion::All, ..self.query.clone() };
+        let query = ViewQuery { group_by: columns, expanded: Expansion::All, ..self.query.clone() };
         if !self.answerable(&query, cx) {
             return;
         }

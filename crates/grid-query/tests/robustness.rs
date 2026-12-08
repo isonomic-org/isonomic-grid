@@ -223,7 +223,13 @@ fn a_repeated_column_id_can_be_sorted_and_filtered_by_its_new_id() {
     let firsts: Vec<_> = result
         .rows
         .iter()
-        .filter_map(|row| if let ViewRow::Data { row, .. } = row { Some(table.get(*row as usize, 0)) } else { None })
+        .filter_map(|row| {
+            if let ViewRow::Data { row, .. } = row {
+                Some(table.get(*row as usize, 0))
+            } else {
+                None
+            }
+        })
         .collect();
     assert_eq!(firsts, [Value::Int(2), Value::Int(3), Value::Int(1)]);
 }
@@ -242,7 +248,8 @@ fn forty_thousand_listed_groups_open_in_one_query() {
     // First every group listed open; then every group open but the
     // not-a-number ones under each tenth.
     let open: Vec<Vec<Value>> = (0..groups).map(|group| vec![Value::Int(group as i64)]).collect();
-    let closed = (0..groups).step_by(10).map(|g| vec![Value::Int(g as i64), Value::Float(f64::NAN)]);
+    let closed =
+        (0..groups).step_by(10).map(|g| vec![Value::Int(g as i64), Value::Float(f64::NAN)]);
     let query = ViewQuery {
         group_by: vec![col("g")],
         expanded: Expansion::Only(open),

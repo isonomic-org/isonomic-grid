@@ -4,7 +4,7 @@ A review and QA pass over `main` as of 8 December 2026 (1.0.0): stress tests at 
 
 Every finding but QA-004, QA-005, QA-006, QA-017, QA-020 and QA-021 has a test that shows it, marked `#[ignore]` with the finding's ID so CI stays green; run one with `cargo test -p <crate> --test <file> -- --ignored`. QA-004, QA-005 and QA-017 are costs, not wrong answers: tests do not read the clock, so they are measured with `cargo run --release -p grid-query --example costs`. Where an open issue already tracks the same defect, it is named.
 
-QA-001, QA-002, QA-003, QA-004, QA-008 and QA-009 are fixed: their tests are no longer ignored and run in CI, and QA-004 is also checked by `crates/grid-query/tests/checklist.rs`.
+QA-001, QA-002, QA-003, QA-004, QA-005, QA-007, QA-008, QA-009, QA-012, QA-013 and QA-014 are fixed: their tests are no longer ignored and run in CI. QA-004 is also checked by `crates/grid-query/tests/checklist.rs`, and QA-005 by `crates/grid-core/tests/groups.rs`, which counts the work done.
 
 ## Summary
 

@@ -8,6 +8,14 @@
 - A page range whose start is past its end is empty, and a page after a row with a very large limit runs to the end; both panicked.
 - A date-time offset longer than two digits, with minutes past 59 or beyond 18:00 is a parse error; a long one panicked (#36).
 - A checklist filter (`Filter::OneOf`) tests each row once, however many values it holds.
+- Groups listed in an `Expansion` are looked up by hash, so many open or closed groups no longer cost time that grows with their square (`grid_core::OpenGroups`).
+- A column whose ID an earlier column has is renamed to the first free ID of `a 2`, `a 3` and so on; before, it could not be named.
+- A closed group whose key is not-a-number opens again.
+- `GridState::set_query` and `GridState::group_by` refuse a query naming a column the table lacks with `GridEvent::Refused` and keep the view; before, the grid went empty without a word.
+
+### Changed
+
+- Resizing an item of a uniform `Axis` keeps it uniform, with the item as an exception (`grid_layout::Resized`); the axis becomes variable once most items are resized. `Axis::Uniform` gains a `resized` field: build the variant with `Axis::uniform`.
 
 ## 1.0.0
 

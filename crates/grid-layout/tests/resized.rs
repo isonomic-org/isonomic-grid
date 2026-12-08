@@ -24,9 +24,9 @@ fn agrees(axis: &Axis, sizes: &[f32]) {
     }
     let total = exact.total();
     let mut probes = vec![-1.0, 0.0, total, total + 5.0, f64::MAX];
-    for index in 0..sizes.len() {
+    for (index, size) in sizes.iter().enumerate() {
         let start = exact.offset(index);
-        probes.extend([start, start + f64::from(sizes[index]) / 2.0, (start - 0.25).max(0.0)]);
+        probes.extend([start, start + f64::from(*size) / 2.0, (start - 0.25).max(0.0)]);
     }
     for offset in probes {
         assert_eq!(axis.index_at(offset), exact.index_at(offset), "index at {offset}");
@@ -72,9 +72,9 @@ fn a_resize_back_to_the_axis_size_forgets_the_item() {
 fn most_items_resized_make_the_axis_variable() {
     let mut axis = Axis::uniform(10, 24.0);
     let mut sizes = vec![24.0f32; 10];
-    for index in 0..6 {
-        axis.set_size(index, 30.0 + index as f32);
-        sizes[index] = 30.0 + index as f32;
+    for (index, size) in sizes.iter_mut().enumerate().take(6) {
+        *size = 30.0 + index as f32;
+        axis.set_size(index, *size);
     }
     assert!(matches!(axis, Axis::Variable { .. }));
     agrees(&axis, &sizes);
