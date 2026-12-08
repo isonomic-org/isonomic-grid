@@ -7,14 +7,15 @@
 - `GridViewState` (in `grid-core`), with `GridState::view_state` and `set_view_state`: the shown columns with their widths, the pinned columns, the query, the filters and the active cell, saved and restored; a restore lists what it left out as `Skipped`.
 - `GridState::send_changes` and `settle_changes`, for a store that answers later: the cells sent are pending, and a refusal marks them failed with the reason and puts rows back. `dismiss_failure`, `dismiss_failures`, `failure`, `active_failure` and `unsaved`; the `DismissFailure` action and "Put back the saved value" in the cell menu; "Not saved: reason" in the status bar.
 - `CellMarks::failed_cells` and `unanswered`.
-- `EditLog::clear` and `MemorySource::cached`, the result last given for a query while the table is unchanged.
+- `EditLog::clear`.
+- `CellMarks::replaced`, for values from elsewhere that replace what was sent for a cell.
 
 ### Changed
 
 - Resizing a column and pinning columns emit `GridEvent::ColumnsChanged`.
 - `ViewQuery` reads with fields missing, each at its default.
-- A value given to `receive` clears a failure on its cell.
-- `CellMarks::settle` leaves no failure on a cell a later ticket also set, and the value dismissal puts back is the one the source holds, in any order of answers.
+- A value given to `receive` becomes what the store holds for its cell: it clears a failure there, and answers to batches sent before it no longer mark the cell or change what dismissal puts back.
+- `CellMarks::settle` leaves no failure on a cell a later ticket also set, and the value dismissal puts back is the one the source holds, in any order of answers. A failure dismissed while earlier batches over the cell are unanswered leaves the cell pending, and `settle` returns the edits that give it the value of one of them saved later.
 - Column widths set or restored are at most 500 rems.
 
 ### Fixed
