@@ -20,7 +20,7 @@ The view half of M3 in `docs/spec/plan.md`, on the headless half's calls. With i
 - Pipeline: no stage of the query pipeline changed, so there are no new numbers.
 - Code and specification: the specification said the editor mounts a library input, select, date picker or checkbox over the cell. `docs/spec/view.md` now says what is built: the cell's line in place, the type's picker under it made of library parts, and yes-or-no cells painted as boxes and flipped in place. `docs/keys.md` has the new keys and gestures, and a row of its editing table that had fallen outside it is back in.
 - The fill outline's test delivers the frames a scroll asks for before it looks (`next_frames` in the tests' common helpers), as a running window does; it had looked after one frame, which the faster backend draws with the outline still where it was. It also scrolls back over rows already drawn.
-- Down at the bottom of a choice list stays on the last choice; the list does not wrap (`docs/keys.md`). The frames a test delivers after a scroll (`next_frames`) now fail the test by name if the window still asks for more after eight.
+- Down at the bottom of a choice list stays on the last choice; the list does not wrap (`docs/keys.md`). The number of frames a test delivers after a scroll is a named constant (`FRAMES` beside `next_frames`); the window asks for a frame after every frame, so there is no settled point to wait for.
 - Not built: dragging rows with the pointer; scrolling while the fill handle is held past an edge; days outside the month set clearly apart from those in it; a picker for durations or references; the typed clipboard payload.
 
 ## 2026-12-08: the end-to-end run and the Grid QA workflow
