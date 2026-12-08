@@ -57,7 +57,7 @@ impl GridView {
     /// Fills the menu for the column and cells it was opened over.
     pub(crate) fn build_menu(view: &Entity<Self>, menu: PopupMenu, cx: &mut App) -> PopupMenu {
         let state = view.read(cx).state.clone();
-        let failed = state.update(cx, |state, _| state.active_failure().is_some());
+        let failed = state.read(cx).active_failure().is_some();
         let menu = view.read(cx).column_menu(menu, cx);
         match failed {
             true => menu.separator().menu("Put back the saved value", Box::new(DismissFailure)),

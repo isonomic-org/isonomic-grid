@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 use grid_core::{Change, ColumnId, DataSource, Edit, RowId, SourceError, Value};
 use grid_interact::{Mark, Ticket};
+use grid_query::ViewRow;
 use ui::Context;
 
 use crate::state::{GridEvent, GridState};
@@ -58,7 +59,8 @@ impl GridState {
     /// they set as failed: they keep the refused value until the user
     /// or the host dismisses the failure, which puts the old value
     /// back. Rows the changes added, deleted or moved are put back at
-    /// once, since no cell can carry their failure. A
+    /// once, since no cell can carry their failure, and undo and redo
+    /// are cleared, since their steps name those rows as they were. A
     /// [`GridEvent::Refused`] gives the reason. An unknown or already
     /// answered ticket is ignored.
     pub fn settle_changes(
@@ -78,7 +80,10 @@ impl GridState {
         let back = Change::undo_all(&rows);
         if !back.is_empty() {
             match self.apply_outside(&back) {
-                Ok(done) => self.forget_deleted(&done),
+                Ok(done) => {
+                    self.forget_deleted(&done);
+                    self.log.clear();
+                }
                 Err(error) => {
                     cx.emit(GridEvent::Refused(format!("could not put rows back: {error}")))
                 }
@@ -95,16 +100,21 @@ impl GridState {
     }
 
     /// Why a cell's change was not saved, by view row and visible
-    /// column, while its failure shows.
-    pub fn failure(&mut self, row: usize, column: usize) -> Option<String> {
-        match self.cell_mark(row, column)? {
+    /// column, while its failure shows. Reads the rows as last drawn,
+    /// so it needs no update; `None` before the first draw after a
+    /// change.
+    pub fn failure(&self, row: usize, column: usize) -> Option<String> {
+        let shown = self.source.cached(&self.query)?;
+        let Some(ViewRow::Data { id, .. }) = shown.rows.get(row) else { return None };
+        let column = &self.spec(column)?.id;
+        match self.marks.mark(*id, column, self.now)? {
             Mark::Failed(why) => Some(why.to_owned()),
             _ => None,
         }
     }
 
     /// Why the active cell's change was not saved, while it shows.
-    pub fn active_failure(&mut self) -> Option<String> {
+    pub fn active_failure(&self) -> Option<String> {
         let active = self.selection.active;
         self.failure(active.row, active.column)
     }
@@ -117,8 +127,7 @@ impl GridState {
         let Some(id) = self.row_id(row) else { return false };
         let Some(column) = self.spec(column).map(|spec| spec.id.clone()) else { return false };
         let Some(edit) = self.marks.dismiss(id, &column) else { return false };
-        // A row deleted since has nothing to put back.
-        _ = self.apply_outside(&[edit]);
+        self.put_back(&[edit], cx);
         self.changed(cx);
         true
     }
@@ -127,15 +136,28 @@ impl GridState {
     /// does for one, and says how many there were.
     pub fn dismiss_failures(&mut self, cx: &mut Context<Self>) -> usize {
         let cells = self.marks.failed_cells();
-        for (row, column) in &cells {
-            if let Some(edit) = self.marks.dismiss(*row, column) {
-                _ = self.apply_outside(&[edit]);
+        let edits: Vec<Edit> =
+            cells.iter().filter_map(|(row, column)| self.marks.dismiss(*row, column)).collect();
+        for edit in &edits {
+            // A row gone since has nothing to put back.
+            if let Edit::SetCell { row, .. } = edit
+                && self.table().row_of(*row).is_some()
+            {
+                self.put_back(std::slice::from_ref(edit), cx);
             }
         }
         if !cells.is_empty() {
             self.changed(cx);
         }
         cells.len()
+    }
+
+    /// Puts back a dismissed failure's stored value, saying so when
+    /// the cell no longer takes it.
+    fn put_back(&mut self, edits: &[Edit], cx: &mut Context<Self>) {
+        if let Err(error) = self.apply_outside(edits) {
+            cx.emit(GridEvent::Refused(format!("could not put the saved value back: {error}")));
+        }
     }
 
     /// Applies edits outside this view's undo and outside what is

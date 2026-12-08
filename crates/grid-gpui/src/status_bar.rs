@@ -151,7 +151,7 @@ impl GridView {
     /// The bar under the cells.
     pub(crate) fn status_bar(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let text = self.status_text(cx);
-        let failure = self.state.update(cx, |state, _| state.active_failure());
+        let failure = self.state.read(cx).active_failure();
         let theme = cx.theme();
         let mut left = div().flex().items_center().gap_3().child(text.rows);
         if let Some(why) = failure {

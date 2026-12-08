@@ -249,3 +249,21 @@ fn restoring_closes_the_editor_and_keeps_undo(cx: &mut TestAppContext) {
     assert!(with(&view, cx, |state, _| state.editing().is_none()));
     assert!(with(&view, cx, |state, _| state.can_undo()));
 }
+
+#[ui::test]
+fn huge_widths_are_capped(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 3);
+    let saved = GridViewState {
+        columns: vec![
+            ColumnLayout { column: id("n"), width: 1e30 },
+            ColumnLayout { column: id("name"), width: f32::MAX },
+        ],
+        ..GridViewState::default()
+    };
+    assert!(with(&view, cx, |state, cx| state.set_view_state(&saved, cx)).is_empty());
+    let widths: Vec<f32> =
+        with(&view, cx, |state, _| state.view_state()).columns.iter().map(|c| c.width).collect();
+    assert_eq!(widths, [500.0, 500.0]);
+    with(&view, cx, |state, cx| state.set_width(0, 1e30, cx));
+    assert_eq!(with(&view, cx, |state, _| state.view_state()).columns[0].width, 500.0);
+}

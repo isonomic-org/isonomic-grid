@@ -193,3 +193,67 @@ fn undo_of_a_saved_edit_is_sent_like_any_edit(cx: &mut TestAppContext) {
     ));
     assert_eq!(mark(&view, cx, 0, 2), "Some(Pending)");
 }
+
+#[ui::test]
+fn a_refused_batch_under_a_later_saved_one_leaves_the_saved_value(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 3);
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "10", cx)).unwrap();
+    let first = with(&view, cx, |state, cx| state.send_changes(cx)).unwrap();
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "20", cx)).unwrap();
+    let second = with(&view, cx, |state, cx| state.send_changes(cx)).unwrap();
+    with(&view, cx, |state, cx| state.settle_changes(first.ticket, Err("no".into()), cx));
+    assert_eq!(mark(&view, cx, 0, 2), "Some(Pending)");
+    with(&view, cx, |state, cx| state.settle_changes(second.ticket, Ok(()), cx));
+    assert_eq!(mark(&view, cx, 0, 2), "None");
+    assert!(!with(&view, cx, |state, cx| state.dismiss_failure(0, 2, cx)));
+    assert_eq!(text(&view, cx, 0, 2), "20");
+
+    // Both refused: dismissing puts back the value from before either.
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "30", cx)).unwrap();
+    let first = with(&view, cx, |state, cx| state.send_changes(cx)).unwrap();
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "40", cx)).unwrap();
+    let second = with(&view, cx, |state, cx| state.send_changes(cx)).unwrap();
+    with(&view, cx, |state, cx| state.settle_changes(first.ticket, Err("a".into()), cx));
+    with(&view, cx, |state, cx| state.settle_changes(second.ticket, Err("b".into()), cx));
+    assert_eq!(with(&view, cx, |state, _| state.failure(0, 2)), Some("b".to_owned()));
+    assert!(with(&view, cx, |state, cx| state.dismiss_failure(0, 2, cx)));
+    assert_eq!(text(&view, cx, 0, 2), "20");
+}
+
+#[ui::test]
+fn rows_put_back_clear_undo(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 4);
+    with(&view, cx, |state, cx| state.click(Cell { row: 1, column: 0 }, false, false, cx));
+    assert!(with(&view, cx, |state, cx| state.insert_row(true, cx)).is_some());
+    let sent = with(&view, cx, |state, cx| state.send_changes(cx)).unwrap();
+    assert!(with(&view, cx, |state, _| state.can_undo()));
+    with(&view, cx, |state, cx| state.settle_changes(sent.ticket, Err("full".into()), cx));
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 4);
+    assert!(!with(&view, cx, |state, _| state.can_undo()));
+    assert!(!with(&view, cx, |state, _| state.can_redo()));
+    let seen = events(&view, cx);
+    with(&view, cx, |state, cx| state.undo(cx));
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 4);
+    assert!(seen.borrow().is_empty(), "nothing to undo, nothing refused");
+}
+
+#[ui::test]
+fn a_value_that_cannot_be_put_back_is_reported(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 3);
+    // A failure whose stored value no longer fits the cell's column.
+    let row = with(&view, cx, |state, _| state.row_id(0)).unwrap();
+    let edit = Edit::SetCell { row, column: ColumnId::new("n"), value: Value::Int(10) };
+    with(&view, cx, |state, _| {
+        let ticket = state.marks_mut().send(&[edit], |_, _| Value::text("x"));
+        state.marks_mut().settle(ticket, Err("no".into()));
+    });
+    let seen = events(&view, cx);
+    assert!(with(&view, cx, |state, cx| state.dismiss_failure(0, 2, cx)));
+    assert!(
+        seen.borrow().iter().any(|event| matches!(event,
+            GridEvent::Refused(why) if why.starts_with("could not put the saved value back"))),
+        "{:?}",
+        seen.borrow()
+    );
+    assert_eq!(mark(&view, cx, 0, 2), "None");
+}

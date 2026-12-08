@@ -11,7 +11,7 @@ use grid_layout::Pins;
 use grid_query::ViewRow;
 use ui::Context;
 
-use crate::state::{COLUMN_REMS, GridEvent, GridState, MIN_COLUMN_REMS};
+use crate::state::{COLUMN_REMS, GridEvent, GridState, MAX_COLUMN_REMS, MIN_COLUMN_REMS};
 
 impl GridState {
     /// The view as it is now, to save: the columns shown with their
@@ -81,7 +81,7 @@ impl GridState {
                 columns.push(index);
                 let width = layout.width;
                 widths.push(if width.is_finite() {
-                    width.max(MIN_COLUMN_REMS)
+                    width.clamp(MIN_COLUMN_REMS, MAX_COLUMN_REMS)
                 } else {
                     COLUMN_REMS
                 });

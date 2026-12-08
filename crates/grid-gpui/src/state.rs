@@ -22,6 +22,8 @@ use crate::held::Held;
 pub(crate) const COLUMN_REMS: f32 = 10.0;
 /// The narrowest a column can be dragged, in rems.
 pub(crate) const MIN_COLUMN_REMS: f32 = 2.0;
+/// The widest a column can be set or restored, in rems.
+pub(crate) const MAX_COLUMN_REMS: f32 = 500.0;
 const UNDO_STEPS: usize = 200;
 
 /// What a [`GridState`] tells its observers.
@@ -353,15 +355,15 @@ impl GridState {
         cx.notify();
     }
 
-    /// Sets a visible column's width in rems, no narrower than the
-    /// minimum. Unknown columns and widths that are not numbers are
+    /// Sets a visible column's width in rems, between the narrowest
+    /// and the widest a column can be. Unknown columns and widths that are not numbers are
     /// ignored.
     pub fn set_width(&mut self, column: usize, rems: f32, cx: &mut Context<Self>) {
         let Some(width) = self.widths.get_mut(column) else { return };
         if !rems.is_finite() {
             return;
         }
-        let rems = rems.max(MIN_COLUMN_REMS);
+        let rems = rems.clamp(MIN_COLUMN_REMS, MAX_COLUMN_REMS);
         if *width != rems {
             *width = rems;
             cx.emit(GridEvent::ColumnsChanged);
