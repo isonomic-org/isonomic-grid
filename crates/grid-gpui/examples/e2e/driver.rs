@@ -27,6 +27,20 @@ use ui::{
 pub const WIDTH: f32 = 980.;
 pub const HEIGHT: f32 = 560.;
 
+/// What a scenario opens: its rows and its window's size.
+pub struct Setup {
+    pub table: grid_core::Table,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl Setup {
+    /// The playground's 100,000 rows in the screenshot example's window.
+    pub fn customers() -> Self {
+        Self { table: crate::data::table(), width: WIDTH, height: HEIGHT }
+    }
+}
+
 struct Host {
     grid: Entity<GridView>,
 }
@@ -77,13 +91,16 @@ pub struct Driver {
     pub looks: Vec<(PathBuf, String)>,
     /// The system's command modifier: Command on macOS, Control elsewhere.
     pub secondary: &'static str,
+    /// The window's width and height.
+    pub size: (f32, f32),
 }
 
 impl Driver {
     /// Opens the grid on this table. `frames` is where this scenario's
-    /// frames go.
-    pub fn open(table: grid_core::Table, frames: &Path) -> Result<Self, String> {
-        let real = Self::context(true);
+    /// frames go; without `draw`, or with no renderer, none are saved.
+    pub fn open(setup: Setup, frames: &Path, draw: bool) -> Result<Self, String> {
+        let Setup { table, width, height } = setup;
+        let real = if draw { Self::context(true) } else { None };
         let (mut cx, renders) = match real {
             Some(cx) => (cx, true),
             None => (Self::context(false).ok_or("no headless window could be made")?, false),
@@ -96,7 +113,7 @@ impl Driver {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: Default::default(),
-                size: size(px(WIDTH), px(HEIGHT)),
+                size: size(px(width), px(height)),
             })),
             focus: true,
             show: false,
@@ -128,6 +145,7 @@ impl Driver {
             steps: Vec::new(),
             looks: Vec::new(),
             secondary,
+            size: (width, height),
         };
         driver.settle();
         driver.shot("opened");
@@ -310,7 +328,7 @@ impl Driver {
 
     /// Turns the wheel over the cells by so many pixels.
     pub fn wheel(&mut self, dx: f32, dy: f32) {
-        let at = point(px(WIDTH / 2.), px(HEIGHT / 2.));
+        let at = point(px(self.size.0 / 2.), px(self.size.1 / 2.));
         self.dispatch(PlatformInput::Scroll(ScrollEvent {
             position: at,
             delta: ScrollDelta::Pixels(point(px(-dx), px(-dy))),

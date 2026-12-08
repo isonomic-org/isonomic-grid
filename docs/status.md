@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-08: the end-to-end run and the Grid QA workflow
+
+A run that drives every feature of the grid the way a person does, offscreen, and decides by the grid's state, with a video of each failure. No behavior of the grid changed.
+
+- **The run.** `cargo run -p grid-gpui --example e2e` (`crates/grid-gpui/examples/e2e/`): 21 scenarios, each in a new offscreen window. One takes the demo's steps by hand on its orders, in its window; the rest use the playground's 100,000 rows: load, scrolling and virtualization, sort (ties by row, empty values last both ways), the search bar, column conditions and the filter menu, find, grouping, selection, range drags (held past the edge to scroll), keyboard navigation, editing, undo with rows and fills, the clipboard, column resize, reorder, pinning (pixel for pixel), hiding, the context menu, the selection and undo held by row through sorts and filters, and edits at the edges. Keys, text, clicks, drags and the wheel go through the window's own input dispatch. The clock is the test clock and the rows come from a fixed seed, so the verdict is the same every run.
+- **What it leaves.** `results.json` and `status.md` under `runs/grid/` (not committed); a failed scenario's frames as `failures/<name>.mp4`, one frame a step, two a second (`--videos` for every scenario); and frames marked for a look by eye, each with a question, in `looks.jsonl`. A reviewer program named by `ISONOMIC_QA_REVIEWER` may answer them (`qa/ci/look.sh`); its answers are advice and never change the verdict. Frames and videos need the offscreen renderer (macOS, or Linux with a Vulkan driver) and `ffmpeg`; on Windows the scenarios run without frames.
+- **The workflow.** `.github/workflows/grid-qa.yml`, nightly and by hand, never on pull requests: a plan, GitHub's Linux and Windows machines for a system with no machine listed, each machine in the repository variable `ISONOMIC_QA_MACHINES`, and a report with every machine's table. `qa/ci/run.sh` is one machine's run: `cargo test`, the end-to-end run, the looks. Optional steps kept outside the repository run before and after (`.github/actions/extra-steps`). `xtask` tests the workflow's shape; `qa/ci/test_plan.py` the plan.
+- **Ran.** Linux arm64 with the software renderer: `qa/ci/run.sh` passes, tests in 29 s and the 21 scenarios in about 27 s. Not yet run on macOS, Windows or Linux x86-64: no machine is registered for this repository yet, and the workflow does not start on pull requests.
+- **Found.** Four issues, in `QA_FINDINGS.md` with videos under `docs/images/qa/`: the context menu runs past the bottom of a short window (medium); the search bar covers the first row's last cells; the status bar's row counts are not grouped; imported amounts lose their written decimals (low).
+- **Not driven yet.** The filter menu's checklist and the filter builder's parts are pressed by `cargo test` only (`tests/filter_menus.rs`, `tests/builder.rs`); the run opens and closes the menu by keys and sets conditions as a host does.
+- `cargo xtask sizes` passes over `runs/`.
+
 ## 2026-12-08: ready to integrate (1.0.0)
 
 The crates are 1.0.0, the version apps integrate against. `INTEGRATION.md` says how to put a grid in an app, drive it and save what the user changed.

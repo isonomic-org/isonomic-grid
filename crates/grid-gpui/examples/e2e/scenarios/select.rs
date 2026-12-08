@@ -7,7 +7,7 @@ use grid_interact::Cell;
 use ui::{Modifiers, point, px};
 
 use crate::data::ROWS;
-use crate::driver::{Driver, HEIGHT, secondary, shift};
+use crate::driver::{Driver, secondary, shift};
 use crate::{ensure, same};
 
 type Outcome = Result<(), String>;
@@ -51,7 +51,7 @@ pub fn range_drag(d: &mut Driver) -> Outcome {
 
     // Held below the cells, the drag scrolls down and goes on growing.
     let from = d.cell_point(3, 1)?;
-    let below = point(from.x, px(HEIGHT - 2.));
+    let below = point(from.x, px(d.size.1 - 2.));
     d.press_and_hold(from, below, "press on cell 3,1 and hold below the cells");
     let first = d.read(|v, _| v.visible_rows()).start;
     for _ in 0..10 {

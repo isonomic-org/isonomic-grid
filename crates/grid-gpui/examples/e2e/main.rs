@@ -5,10 +5,12 @@
 //! the window's own input in an offscreen window, one scenario at a time.
 //!
 //! ```sh
-//! cargo run -p grid-gpui --example e2e -- [--out runs/grid/local] [--list] [--videos] [name ...]
+//! cargo run -p grid-gpui --example e2e -- \
+//!     [--out runs/grid/local] [--list] [--videos] [--no-frames] [name ...]
 //! ```
 //!
-//! Each scenario opens the demo's 100,000 rows in a new window and checks
+//! Each scenario opens its rows in a new window (most, the playground's
+//! 100,000; one, the demo's orders in the demo's window) and checks
 //! the grid's state after its steps. The verdict is decided here, by those
 //! checks alone, and is the same on every run: the clock is the test
 //! clock and the data comes from a fixed seed.
@@ -17,7 +19,8 @@
 //! is drawn and saved after every step. A failed scenario's frames become
 //! `failures/<name>.mp4` (frames are kept instead when no encoder is
 //! installed); a passed one's are removed, or kept as `videos/<name>.mp4`
-//! with `--videos`. Frames a scenario marks for a look by eye are kept
+//! with `--videos`. `--no-frames` runs as a machine without the renderer
+//! does. Frames a scenario marks for a look by eye are kept
 //! under `looks/` and listed in `looks.jsonl`, for a person or an outside
 //! reviewer: they never change the verdict.
 //!
@@ -43,6 +46,7 @@ use report::{Outcome, Record, Run};
 pub struct Scenario {
     pub name: &'static str,
     pub feature: &'static str,
+    pub setup: fn() -> driver::Setup,
     pub run: fn(&mut Driver) -> Result<(), String>,
 }
 
@@ -77,6 +81,7 @@ fn main() -> ExitCode {
     let mut wanted = Vec::new();
     let mut list = false;
     let mut videos = false;
+    let mut draw = true;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -89,6 +94,7 @@ fn main() -> ExitCode {
             },
             "--list" => list = true,
             "--videos" => videos = true,
+            "--no-frames" => draw = false,
             name => wanted.push(name.to_owned()),
         }
     }
@@ -132,7 +138,7 @@ fn main() -> ExitCode {
         let frames = out.join("frames").join(scenario.name);
         let _ = std::fs::remove_dir_all(&frames);
         let started = Instant::now();
-        let mut driver = match Driver::open(data::table(), &frames) {
+        let mut driver = match Driver::open((scenario.setup)(), &frames, draw) {
             Ok(driver) => driver,
             Err(error) => {
                 eprintln!("{}: {error}", scenario.name);

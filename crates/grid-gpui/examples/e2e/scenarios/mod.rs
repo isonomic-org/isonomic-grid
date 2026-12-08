@@ -4,16 +4,19 @@
 //! Every scenario, in the order a run takes them.
 
 mod columns;
+mod demo;
 mod edit;
 mod select;
 mod stable;
 mod view;
 
 use crate::Scenario;
+use crate::driver::Setup;
 
 pub fn all() -> Vec<Scenario> {
-    let s = |name, feature, run| Scenario { name, feature, run };
+    let s = |name, feature, run| Scenario { name, feature, setup: Setup::customers, run };
     vec![
+        Scenario { name: "demo", feature: "the demo's steps", setup: demo::setup, run: demo::demo },
         s("load", "load", view::load),
         s("scroll", "scroll and virtualization", view::scroll),
         s("sort", "sort", view::sort),

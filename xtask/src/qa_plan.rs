@@ -75,8 +75,8 @@ fn no_command_holds_an_expression() {
                 }
                 block = None;
             }
-            if trimmed.starts_with("run:") {
-                let rest = trimmed["run:".len()..].trim();
+            if let Some(rest) = trimmed.strip_prefix("run:") {
+                let rest = rest.trim();
                 assert!(!rest.contains("${{"), "{path}:{}: an expression in a command", number + 1);
                 if rest == "|" {
                     block = Some(indent);

@@ -80,7 +80,7 @@ pub fn pinning(d: &mut Driver) -> Outcome {
     ensure!(scrolled_x != Some(next.x), "the City column did not move");
     if let (Some(before), Some(now)) = (strip, d.pixels()) {
         // The pinned column's pixels, under the header, are unchanged.
-        let scale = before.width as f32 / crate::driver::WIDTH;
+        let scale = before.width as f32 / d.size.0;
         let (x, y) = ((f32::from(pinned.x) * scale) as u32, (f32::from(pinned.y) * scale) as u32);
         let w = (200. * scale) as u32;
         let h = (200. * scale) as u32;

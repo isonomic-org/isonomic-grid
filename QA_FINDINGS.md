@@ -12,12 +12,12 @@ happened, the file and line, and a video or frame where there is one.
 | critical | 0 |
 | high | 0 |
 | medium | 1 |
-| low | 2 |
+| low | 3 |
 
 ## End-to-end runs
 
 Found by the grid's end-to-end run (`cargo run -p grid-gpui --example e2e`,
-`qa/ci/README.md`). Its 20 scenarios cover load, scrolling and
+`qa/ci/README.md`). Its 21 scenarios cover the demo's own steps, load, scrolling and
 virtualization, sort, search, column filters, find, grouping, selection,
 range drags, keyboard navigation, editing, undo, the clipboard, rows and
 fills, column resize, reorder, pinning, hiding, the context menu and the
@@ -26,6 +26,25 @@ passes: the findings below come from the frames the run marks for a look by
 eye. The run's window is 980 by 560 points, the size of the screenshot
 example.
 
+### UI-4: imported amounts lose the decimals they were written with
+
+- **Severity:** low
+- **Area:** formats, import
+- **Platform:** Linux arm64; every platform, as import is headless
+- **Repro:**
+  1. `cargo run -p grid-gpui --example e2e -- --videos demo`, or
+     `cargo run -p grid-gpui --example demo -- --window`.
+  2. Read the amount column.
+- **Expected:** amounts written `1250.50`, `2400.00` and `320.00` read the
+  way they were written, or at least alike, with two places.
+- **Actual:** `1250.5`, `2400`, `320`, `89.9` beside `610.25`: the column is
+  inferred as a float with no format, so each value shows its shortest form.
+  Inference tries integer, float, yes-or-no and dates, never decimal, which
+  would keep the places.
+- **File:** `crates/grid-formats/src/import.rs:10` (`infer_type`).
+- **Video:** [`docs/images/qa/demo-amounts-lose-places.mp4`](docs/images/qa/demo-amounts-lose-places.mp4)
+  (the amount column throughout).
+
 ### UI-3: the context menu runs past the bottom of a short window
 
 - **Severity:** medium
@@ -33,7 +52,8 @@ example.
 - **Platform:** Linux arm64 (offscreen renderer); not yet seen on macOS or Windows
 - **Repro:**
   1. `cargo run -p grid-gpui --example e2e -- --videos menu`, or open the
-     playground in a window 560 points high.
+     playground in a window 560 points high, or the demo
+     (`cargo run -p grid-gpui --example demo -- --window`, 420 points high).
   2. Secondary click the Orders title, or any cell.
 - **Expected:** every entry of the menu can be reached: the menu fits the
   window, scrolls, or opens upward.
