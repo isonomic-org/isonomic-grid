@@ -9,7 +9,7 @@ extern crate ui as gpui;
 
 mod common;
 
-use common::{active, click, keys, open_table, settle, text};
+use common::{active, click, keys, next_frames, open_table, settle, text};
 use grid_core::{ColumnSpec, ColumnType, FilterContext, Rule, Table, Value};
 use grid_formats::days_from_date;
 use grid_gpui::{EditorKind, GridState, GridView};
@@ -313,4 +313,35 @@ fn a_pick_a_rule_refuses_keeps_the_editor_open_with_its_reason(cx: &mut TestAppC
     assert_eq!(text(&view, cx, 0, 1), "");
     assert!(with(&view, cx, |state, cx| state.pick_day(day(2026, 12, 9), cx)));
     assert_eq!(text(&view, cx, 0, 1), "2026-12-09");
+}
+
+#[ui::test]
+fn the_panel_is_hidden_while_its_cell_is_scrolled_away(cx: &mut TestAppContext) {
+    let mut table = Table::new(vec![ColumnSpec::new("due", "Due", ColumnType::Date)]);
+    for _ in 0..200 {
+        table.push(&[Value::Null]).unwrap();
+    }
+    let (view, cx) = open_table(cx, table);
+    click(&view, cx, 0, 0, Modifiers::none());
+    keys(cx, "enter");
+    let panel = cx.debug_bounds("editor-panel").expect("the month is drawn under the cell");
+    let cell = view.read_with(cx, |view, _| view.cell_bounds(0, 0)).unwrap();
+    assert!(panel.origin.y >= cell.bottom(), "the month hangs below its cell");
+    let height = f64::from(f32::from(cell.size.height));
+    let scroll = |view: &Entity<GridView>, cx: &mut VisualTestContext, y: f64| {
+        view.update(cx, |view, cx| {
+            view.state().update(cx, |state, cx| state.scroll_to(0.0, y, cx))
+        });
+        next_frames(cx);
+    };
+    scroll(&view, cx, height * 30.0);
+    assert!(with(&view, cx, |state, _| state.editing().is_some()), "the edit stays open");
+    assert!(cx.debug_bounds("editor-panel").is_none(), "no month over the header");
+    assert!(cx.debug_bounds("editor-day-0-0").is_none());
+
+    // Scrolled back, the month is under its cell again.
+    scroll(&view, cx, 0.0);
+    let panel = cx.debug_bounds("editor-panel").expect("the month is back");
+    let cell = view.read_with(cx, |view, _| view.cell_bounds(0, 0)).unwrap();
+    assert!(panel.origin.y >= cell.bottom() && panel.origin.y < cell.bottom() + cell.size.height);
 }

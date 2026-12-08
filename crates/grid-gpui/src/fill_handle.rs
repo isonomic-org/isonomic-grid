@@ -130,7 +130,7 @@ impl GridView {
 impl GridView {
     /// Where the last frame drew cells, in the window: the grid less
     /// its header.
-    fn cell_area(&self) -> Option<Bounds<Pixels>> {
+    pub(crate) fn cell_area(&self) -> Option<Bounds<Pixels>> {
         let frame = self.frame.borrow();
         let (layout, viewport) = (frame.layout.as_ref()?, frame.viewport.as_ref()?);
         let header = px(layout.header);

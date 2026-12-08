@@ -74,6 +74,19 @@ impl GridView {
         let (kind, error) = (state.editor_kind()?, editing.error.clone());
         let cell = editing.cell;
         let bounds = self.cell_bounds(cell.row, cell.column)?;
+        // The panel hangs from the cell's bottom edge; while that edge
+        // is scrolled out of the cells drawn, under the header or past
+        // the bottom, the panel is not drawn, so it never covers the
+        // header or the status bar.
+        let area = self.cell_area()?;
+        let bottom = bounds.bottom();
+        let shown = bottom > area.top()
+            && bottom <= area.bottom()
+            && bounds.right() > area.left()
+            && bounds.left() < area.right();
+        if !shown {
+            return None;
+        }
         let origin = self.bounds().origin;
         let (left, top): (Pixels, Pixels) =
             (bounds.origin.x - origin.x, bounds.origin.y + bounds.size.height - origin.y);
