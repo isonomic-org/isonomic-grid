@@ -167,12 +167,13 @@ impl MonthGrid {
         let (year, month, _) = date_from_days(day);
         let start = days_from_date(year, month, 1).unwrap_or(day);
         let back = (i32::from(weekday(start)) - i32::from(week_start % 7)).rem_euclid(7);
-        Self { year, month, first: start - back }
+        Self { year, month, first: start.saturating_sub(back) }
     }
 
-    /// The day count of a cell, by week and place in the week.
+    /// The day count of a cell, by week and place in the week. At the
+    /// ends of the day count's range the last cells repeat its end.
     pub fn day(&self, week: usize, place: usize) -> i32 {
-        self.first + (week.min(Self::WEEKS - 1) * 7 + place.min(6)) as i32
+        self.first.saturating_add((week.min(Self::WEEKS - 1) * 7 + place.min(6)) as i32)
     }
 
     /// Whether a day falls in this month rather than beside it.

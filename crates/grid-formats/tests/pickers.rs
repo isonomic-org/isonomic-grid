@@ -105,3 +105,26 @@ fn a_month_is_six_weeks_from_the_week_start() {
     let june = MonthGrid::of(day(2026, 6, 20), 0);
     assert_eq!(june.first, day(2026, 6, 1));
 }
+
+#[test]
+fn a_month_at_the_ends_of_the_day_count_does_not_overflow() {
+    for today in [i32::MIN, i32::MIN + 1, -1, 0, i32::MAX - 1, i32::MAX] {
+        for start in 0..8 {
+            let month = MonthGrid::of(today, start);
+            assert!((1..=12).contains(&month.month));
+            let mut last = month.day(0, 0);
+            for week in 0..MonthGrid::WEEKS {
+                for place in 0..7 {
+                    let day = month.day(week, place);
+                    assert!(day >= last, "cells never go back");
+                    last = day;
+                    let _ = month.holds(day);
+                }
+            }
+            assert!(!month.title().is_empty());
+        }
+    }
+    let month = MonthGrid::of(i32::MAX, 0);
+    assert_eq!(month.day(5, 6), i32::MAX, "the last cells stop at the range's end");
+    assert_eq!(MonthGrid::of(i32::MIN, 3).first, i32::MIN);
+}
