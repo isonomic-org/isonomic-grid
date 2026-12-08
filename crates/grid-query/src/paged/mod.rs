@@ -306,7 +306,9 @@ impl PagedRows {
     }
 
     /// Says how many rows are pinned at the top and at the bottom.
-    /// They are fetched and kept like the rows shown.
+    /// They are fetched and kept like the rows shown. Rows pinned at
+    /// the bottom are fetched once the count is exact or the end has
+    /// been reached; until then they are placeholders.
     pub fn set_pins(&mut self, leading: usize, trailing: usize) {
         self.pins = (leading, trailing);
     }
@@ -366,7 +368,11 @@ impl PagedRows {
             // Pinned rows come right after the rows shown.
             let top = 0..self.pins.0.min(rows).div_ceil(size);
             let bottom = (rows - self.pins.1.min(rows)) / size..(rows - 1) / size + 1;
-            let bottom = if self.pins.1 == 0 { 0..0 } else { bottom };
+            // Until the end is known, the last rows are not: the rows
+            // laid out run one block past those loaded, and that block
+            // moves with every page. Trailing pins stay placeholders.
+            let ended = matches!(self.count, Count::Exact(_)) || self.end.is_some();
+            let bottom = if self.pins.1 == 0 || !ended { 0..0 } else { bottom };
             let pinned: Vec<usize> = top.clone().chain(bottom.clone()).collect();
             order.splice(last + 1 - first..last + 1 - first, pinned);
             order.extend((low..first).rev());
@@ -507,8 +513,15 @@ impl PagedRows {
                 }
             }
             _ if rows.len() < fetch.asked => {
-                self.end = Some(start + rows.len());
-                self.cache.truncate(start + rows.len());
+                // Rows that came back move the end to where they stop.
+                // An empty page only says nothing is from there on, so
+                // an end found before it, by another page, stands.
+                let end = match self.end {
+                    Some(end) if rows.is_empty() => end.min(start),
+                    _ => start + rows.len(),
+                };
+                self.end = Some(end);
+                self.cache.truncate(end);
             }
             _ if self.end.is_some_and(|end| end < start + rows.len()) => self.end = None,
             _ => {}

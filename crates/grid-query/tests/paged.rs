@@ -318,3 +318,43 @@ fn rows_whose_fetch_failed_still_count_as_loading() {
     assert_eq!(n(&paged, 500), Some(500));
     assert!(!paged.is_loading());
 }
+
+#[test]
+fn rows_pinned_at_the_bottom_wait_for_the_end_and_are_not_chased() {
+    let (source, mut paged) = open(10_000, config(100));
+    source.hide_count(true);
+    paged.set_pins(0, 1);
+    show(&source, &mut paged, 0..30);
+    // The rows shown and their margin, and nothing more: the last row
+    // is not known yet, so it is a placeholder and not asked for.
+    assert!(fetched(&source).len() <= 3, "{:?}", fetched(&source).len());
+    assert_eq!(paged.count(), Count::AtLeast(200));
+    assert!(paged.row(paged.row_count() - 1).is_none());
+    // Once the end is reached, the pinned row is fetched and kept.
+    show(&source, &mut paged, 9_990..10_000);
+    show(&source, &mut paged, 10_000..10_030);
+    assert_eq!(paged.count(), Count::Exact(10_000));
+    show(&source, &mut paged, 0..30);
+    assert_eq!(n(&paged, 9_999), Some(9_999));
+}
+
+#[test]
+fn an_empty_page_after_the_end_does_not_move_it_out() {
+    let (source, mut paged) = open(450, config(100));
+    source.hide_count(true);
+    for top in [0, 100, 200, 300, 400] {
+        show(&source, &mut paged, top..top + 30);
+    }
+    assert_eq!(paged.count(), Count::Exact(450));
+    paged.reload();
+    // The short block and the empty one after it answer in one poll.
+    paged.show(420..450, source.now());
+    let ranges = fetched(&source);
+    assert!(ranges.ends_with(&[400..500, 500..600, 300..400]), "{ranges:?}");
+    source.advance(LATENCY);
+    paged.poll(source.now());
+    assert_eq!((paged.row_count(), paged.count()), (450, Count::Exact(450)));
+    // Nothing more is asked for: the end is where it was.
+    assert_eq!(source.waiting(), 0);
+    assert!(paged.row(450).is_none());
+}
