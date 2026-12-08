@@ -182,7 +182,6 @@ fn a_cell_past_the_size_limit_is_refused() {
 }
 
 #[test]
-#[ignore = "QA-007: two columns with one ID are accepted, and the second cannot be named"]
 fn a_schema_with_a_repeated_column_id_is_refused_or_renamed() {
     let table = Table::new(vec![
         ColumnSpec::new("a", "First", ColumnType::Int),
@@ -190,4 +189,41 @@ fn a_schema_with_a_repeated_column_id_is_refused_or_renamed() {
     ]);
     let ids: std::collections::HashSet<_> = table.specs().iter().map(|spec| &spec.id).collect();
     assert_eq!(ids.len(), table.specs().len());
+    assert_eq!(table.specs()[1].id, ColumnId::new("a 2"));
+    assert_eq!(table.column_index(&ColumnId::new("a 2")), Some(1));
+}
+
+#[test]
+fn a_renamed_column_id_misses_every_declared_id() {
+    let table = Table::new(vec![
+        ColumnSpec::new("a", "First", ColumnType::Int),
+        ColumnSpec::new("a", "Second", ColumnType::Text),
+        ColumnSpec::new("a 2", "Third", ColumnType::Text),
+        ColumnSpec::new("a", "Fourth", ColumnType::Text),
+    ]);
+    let ids: Vec<_> = table.specs().iter().map(|spec| spec.id.as_str().to_owned()).collect();
+    assert_eq!(ids, ["a", "a 3", "a 2", "a 4"]);
+}
+
+#[test]
+fn a_repeated_column_id_can_be_sorted_and_filtered_by_its_new_id() {
+    let mut table = Table::new(vec![
+        ColumnSpec::new("a", "First", ColumnType::Int),
+        ColumnSpec::new("a", "Second", ColumnType::Int),
+    ]);
+    for (x, y) in [(1, 30), (2, 10), (3, 20)] {
+        table.push(&[Value::Int(x), Value::Int(y)]).unwrap();
+    }
+    let second = ColumnId::new("a 2");
+    let query = ViewQuery {
+        sort: vec![SortKey { column: second.clone(), direction: Direction::Ascending }],
+        ..ViewQuery::default()
+    };
+    let result = execute(&table, &query).unwrap();
+    let firsts: Vec<_> = result
+        .rows
+        .iter()
+        .filter_map(|row| if let ViewRow::Data { row, .. } = row { Some(table.get(*row as usize, 0)) } else { None })
+        .collect();
+    assert_eq!(firsts, [Value::Int(2), Value::Int(3), Value::Int(1)]);
 }

@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -44,15 +44,40 @@ pub struct Table {
     pub(crate) version: u64,
 }
 
+/// Renames every column whose ID an earlier column already has.
+fn unique_ids(specs: &mut [ColumnSpec]) {
+    let mut taken: HashSet<ColumnId> = HashSet::with_capacity(specs.len());
+    let mut repeated = Vec::new();
+    for (index, spec) in specs.iter().enumerate() {
+        if !taken.insert(spec.id.clone()) {
+            repeated.push(index);
+        }
+    }
+    // Names given later must miss every ID as declared, not only the
+    // ones seen before them.
+    for index in repeated {
+        let base = specs[index].id.as_str().to_owned();
+        let id = (2u64..)
+            .map(|n| ColumnId::new(&format!("{base} {n}")))
+            .find(|id| !taken.contains(id))
+            .unwrap_or_else(|| specs[index].id.clone());
+        taken.insert(id.clone());
+        specs[index].id = id;
+    }
+}
+
 impl Table {
     /// An empty table with the default [`Limits`].
     pub fn new(specs: Vec<ColumnSpec>) -> Self {
         Self::with_limits(specs, Limits::default())
     }
 
-    /// An empty table with the given limits.
+    /// An empty table with the given limits. Column IDs are made
+    /// unique: a repeated ID gets the first free suffix of ` 2`, ` 3`
+    /// and so on, so every column can be named.
     pub fn with_limits(mut specs: Vec<ColumnSpec>, limits: Limits) -> Self {
         specs.truncate(limits.columns);
+        unique_ids(&mut specs);
         let columns = specs.iter().map(|spec| Column::new(spec.ty)).collect();
         Self {
             specs,

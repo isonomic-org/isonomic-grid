@@ -19,6 +19,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** both kept; `column_index` finds only the first, so the second can be neither sorted, filtered nor edited by ID.
 - **Where:** `crates/grid-core/src/table.rs:54` (`with_limits`), `table.rs:90` (`column_index`).
 - **Test:** `robustness.rs`, `a_schema_with_a_repeated_column_id_is_refused_or_renamed`.
+- **Fixed:** a repeated ID is renamed to the first free one of `a 2`, `a 3` and so on, missing every ID as declared; the renamed column can be sorted, filtered and edited by its new ID.
 
 ### QA-012: resizing one row turns a uniform axis into per-row state
 
