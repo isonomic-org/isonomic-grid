@@ -11,15 +11,15 @@ use grid_layout::Hit;
 use ui::component::ActiveTheme as _;
 use ui::{
     Bounds, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton,
-    MouseDownEvent, Pixels, Point, Styled as _, div, px,
+    MouseDownEvent, Pixels, Point, Styled as _, Window, div, px,
 };
 
 use crate::GridState;
 use crate::pointer::Drag;
 use crate::view::GridView;
 
-/// The handle's side.
-const HANDLE: Pixels = px(7.);
+/// The handle's side, as a share of the root font size.
+const HANDLE_REMS: f32 = 0.4375;
 
 impl GridView {
     /// Where the handle sits, from the grid's top left: on the bottom
@@ -42,17 +42,19 @@ impl GridView {
     /// The handle, drawn over the cells.
     pub(crate) fn fill_handle(
         &mut self,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let at = self.handle_at(cx)?;
+        let side = window.rem_size() * HANDLE_REMS;
         let theme = cx.theme();
         Some(
             div()
                 .debug_selector(|| "fill-handle".into())
                 .absolute()
-                .left(at.x - HANDLE / 2.)
-                .top(at.y - HANDLE / 2.)
-                .size(HANDLE)
+                .left(at.x - side / 2.)
+                .top(at.y - side / 2.)
+                .size(side)
                 .bg(theme.caret)
                 .border_1()
                 .border_color(theme.background)
@@ -97,13 +99,15 @@ impl GridView {
     ) -> Option<impl IntoElement + use<>> {
         let Some(Drag::Fill { to: Some(to) }) = self.drag else { return None };
         let (rows, columns) = self.state.update(cx, |state, _| fill_span(state, to))?;
-        let first = self.cell_bounds(rows.0, columns.0);
-        let last = self.cell_bounds(rows.1, columns.1);
+        let first = self.cell_bounds(rows.0, columns.0)?;
+        let last = self.cell_bounds(rows.1, columns.1)?;
+        let span = Bounds::from_corners(first.origin, last.bottom_right());
+        // The part off screen, or under the header, is cut away.
+        let span = span.intersect(&self.cell_area()?);
+        if span.size.width <= Pixels::ZERO || span.size.height <= Pixels::ZERO {
+            return None;
+        }
         let grid = self.bounds();
-        // Corners off screen are cut to the cells drawn.
-        let top_left = first.map_or(grid.origin, |bounds| bounds.origin);
-        let bottom_right = last.map_or(grid.bottom_right(), |bounds| bounds.bottom_right());
-        let span = Bounds::from_corners(top_left, bottom_right);
         let theme = cx.theme();
         Some(
             div()
@@ -117,6 +121,19 @@ impl GridView {
                 .border_dashed()
                 .border_color(theme.caret),
         )
+    }
+}
+
+impl GridView {
+    /// Where the last frame drew cells, in the window: the grid less
+    /// its header.
+    fn cell_area(&self) -> Option<Bounds<Pixels>> {
+        let frame = self.frame.borrow();
+        let (layout, viewport) = (frame.layout.as_ref()?, frame.viewport.as_ref()?);
+        let header = px(layout.header);
+        let origin = frame.origin + Point::new(Pixels::ZERO, header);
+        let size = ui::size(px(viewport.width), px(viewport.height) - header);
+        Some(Bounds::new(origin, size))
     }
 }
 

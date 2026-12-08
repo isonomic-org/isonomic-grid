@@ -455,7 +455,7 @@ impl Render for GridView {
             .children(self.builder_panel(cx))
             .children(self.editor_panel(cx))
             .children(self.fill_preview(cx))
-            .children(self.fill_handle(cx));
+            .children(self.fill_handle(window, cx));
         div().flex().flex_col().size_full().child(body).child(self.status_bar(cx))
     }
 }

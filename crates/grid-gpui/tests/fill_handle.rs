@@ -40,6 +40,11 @@ fn drag(cx: &mut VisualTestContext, from: Point<Pixels>, to: Point<Pixels>, up: 
     }
 }
 
+fn near(at: Point<Pixels>, expected: Point<Pixels>) {
+    let off = (at.x - expected.x).abs().max((at.y - expected.y).abs());
+    assert!(off < px(1.), "{at:?} is not at {expected:?}");
+}
+
 #[ui::test]
 fn dragging_the_handle_down_continues_the_series(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 10);
@@ -57,7 +62,11 @@ fn dragging_the_handle_down_continues_the_series(cx: &mut TestAppContext) {
     assert!((from.x - corner.x).abs() < px(1.) && (from.y - corner.y).abs() < px(1.));
     let target = view.read_with(cx, |view, _| view.cell_bounds(4, 2)).unwrap().center();
     drag(cx, from, target, false);
-    assert!(cx.debug_bounds("fill-preview").is_some(), "the cells it would fill are outlined");
+    let outline = cx.debug_bounds("fill-preview").expect("the cells it would fill are outlined");
+    let top_left = view.read_with(cx, |view, _| view.cell_bounds(0, 2)).unwrap().origin;
+    let bottom_right = view.read_with(cx, |view, _| view.cell_bounds(4, 2)).unwrap();
+    near(outline.origin, top_left);
+    near(outline.bottom_right(), bottom_right.bottom_right());
     assert_eq!(text(&view, cx, 2, 2), "8", "nothing is filled before the release");
     cx.simulate_event(MouseUpEvent {
         position: target,
@@ -102,4 +111,43 @@ fn the_handle_hides_while_a_cell_is_edited(cx: &mut TestAppContext) {
     assert!(handle(cx).is_none());
     keys(cx, "escape");
     assert!(handle(cx).is_some());
+}
+
+#[ui::test]
+fn the_outline_is_cut_to_the_rows_drawn(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 200);
+    click(&view, cx, 0, 2, Modifiers::none());
+    click(&view, cx, 6, 2, Modifiers::shift());
+    let height = view.read_with(cx, |view, _| view.cell_bounds(0, 2)).unwrap().size.height;
+    // Scroll the selection's first three rows out of sight.
+    view.update(cx, |view, cx| {
+        let y = f64::from(f32::from(height)) * 3.0;
+        view.state().update(cx, |state, cx| state.scroll_to(0.0, y, cx));
+    });
+    settle(cx);
+    let first = view.read_with(cx, |view, _| view.visible_rows().start);
+    assert_eq!(first, 3, "rows 0 to 2 are off screen");
+    let from = handle(cx).expect("the selection's corner is still on screen");
+    let target = view.read_with(cx, |view, _| view.cell_bounds(9, 2)).unwrap().center();
+    drag(cx, from, target, false);
+    let outline = cx.debug_bounds("fill-preview").expect("the outline is drawn");
+    let top = view.read_with(cx, |view, _| view.cell_bounds(3, 2)).unwrap();
+    let bottom = view.read_with(cx, |view, _| view.cell_bounds(9, 2)).unwrap();
+    near(outline.origin, top.origin);
+    near(outline.bottom_right(), bottom.bottom_right());
+
+    // Scrolled on while the handle is held, the outline keeps to the
+    // rows drawn and does not cover the header.
+    view.update(cx, |view, cx| {
+        let y = f64::from(f32::from(height)) * 5.0;
+        view.state().update(cx, |state, cx| state.scroll_to(0.0, y, cx));
+    });
+    settle(cx);
+    let outline = cx.debug_bounds("fill-preview").expect("still outlined");
+    let top = view.read_with(cx, |view, _| view.cell_bounds(5, 2)).unwrap();
+    let bottom = view.read_with(cx, |view, _| view.cell_bounds(9, 2)).unwrap();
+    near(outline.origin, top.origin);
+    near(outline.bottom_right(), bottom.bottom_right());
+    let header = view.read_with(cx, |view, _| view.header_point(2)).unwrap();
+    assert!(outline.origin.y > header.y, "the header is left clear");
 }
