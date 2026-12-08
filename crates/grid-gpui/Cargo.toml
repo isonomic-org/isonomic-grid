@@ -22,5 +22,9 @@ ui = { path = "../ui" }
 [dev-dependencies]
 ui = { path = "../ui", features = ["test-support"] }
 
+[[example]]
+name = "demo"
+test = true
+
 [lints]
 workspace = true

@@ -20,8 +20,14 @@ impl GridState {
     /// and the commit asks the user to choose.
     pub fn receive(&mut self, edits: &[Edit], now: u64, cx: &mut Context<Self>) {
         self.now = self.now.max(now);
+        // Keep this view's own changes for the host, and leave out the
+        // ones that came from elsewhere.
+        self.outbox.extend(grid_core::DataSource::changes(&mut self.source));
         let changes = match grid_core::DataSource::apply(&mut self.source, edits) {
-            Ok(changes) => changes,
+            Ok(changes) => {
+                drop(grid_core::DataSource::changes(&mut self.source));
+                changes
+            }
             Err(error) => {
                 cx.emit(GridEvent::Refused(format!("a change from elsewhere failed: {error}")));
                 return;
@@ -72,6 +78,8 @@ impl GridState {
         &self.marks
     }
 
+    /// The marks, to record edits sent to a source that answers later
+    /// ([`CellMarks::send`] and [`CellMarks::settle`]).
     pub fn marks_mut(&mut self) -> &mut CellMarks {
         &mut self.marks
     }

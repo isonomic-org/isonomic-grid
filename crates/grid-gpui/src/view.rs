@@ -54,6 +54,8 @@ pub struct GridView {
 }
 
 impl GridView {
+    /// A view that draws a grid's state and takes its input. Call
+    /// [`crate::init`] once first, so its keys are bound.
     pub fn new(state: Entity<GridState>, cx: &mut Context<Self>) -> Self {
         let observe = cx.observe(&state, |_, _, cx| cx.notify());
         Self {
@@ -77,6 +79,7 @@ impl GridView {
         }
     }
 
+    /// The state it draws.
     pub fn state(&self) -> &Entity<GridState> {
         &self.state
     }

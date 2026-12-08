@@ -28,6 +28,7 @@ enum Step {
 /// What the status bar shows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StatusLine {
+    /// How many rows are shown, and of how many.
     pub rows: RowStatus,
     /// Over the selected cells.
     pub selection: Summary,
