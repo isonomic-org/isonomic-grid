@@ -71,6 +71,8 @@ cargo xtask deps      # headless crates stay headless
 cargo xtask sizes     # every file under 20 KB
 ```
 
+The end-to-end run drives every feature of the demo and the playground through the window's input, offscreen, and records a video of each failure under `runs/grid/`: `cargo run -p grid-gpui --example e2e`, or `qa/ci/run.sh` for the tests and the run together. The Grid QA workflow runs it nightly and by hand on the listed machines; `qa/ci/README.md` has the details. Bugs it finds are in `QA_FINDINGS.md`.
+
 The specification is in `docs/spec.md`. Working rules are in `CLAUDE.md`. Current state is in `docs/status.md`.
 
 ## Licence
