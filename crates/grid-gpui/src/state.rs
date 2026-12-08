@@ -372,7 +372,6 @@ impl GridState {
         }
     }
 
-    /// Whether there is a step to undo.
     /// What this view changed in its data since the last call, oldest
     /// first: edits, pastes, fills, clears, rows added, deleted and
     /// moved, and undo and redo. Changes given to
