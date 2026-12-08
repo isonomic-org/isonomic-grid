@@ -60,6 +60,9 @@ pub(crate) struct HeldAt {
     pub(crate) hit: Hit,
     /// Whether the point is in the lower half of that cell's row.
     pub(crate) lower: bool,
+    /// The rows drawn after this step: pinned at the top, scrolling,
+    /// and pinned at the bottom.
+    pub(crate) bands: [std::ops::Range<usize>; 3],
 }
 
 impl GridView {
@@ -199,7 +202,9 @@ impl GridView {
                 .is_some_and(|rect| inside.1 >= rect.y + rect.height / 2.0),
             _ => false,
         };
-        Some(HeldAt { scroll, moved, hit, lower })
+        let [top, middle, bottom] = layout.visible_rows(&scrolled);
+        let bands = [top.indices, middle.indices, bottom.indices];
+        Some(HeldAt { scroll, moved, hit, lower, bands })
     }
 
     /// The pointer left the grid: nothing in it is hovered.

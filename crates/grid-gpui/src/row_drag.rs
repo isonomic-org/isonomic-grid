@@ -105,11 +105,28 @@ impl GridView {
 
     /// The row a held pointer is over and whether in its lower half,
     /// when dropping there would move the rows.
+    ///
+    /// Where a pinned band meets rows scrolled away from it, the gap
+    /// beside the band is out of sight and its edge is also the edge
+    /// of the first or last row drawn. So that one line means one
+    /// place, the band's edge is taken as the gap beside that row.
     fn rows_over(&mut self, held: &HeldAt, cx: &mut Context<Self>) -> Option<(usize, bool)> {
         let Hit::Cell { row, .. } = held.hit else { return None };
+        let [top, middle, bottom] = &held.bands;
+        let (row, lower) = match (held.lower, middle.is_empty()) {
+            (true, false)
+                if top.contains(&row) && top.end == row + 1 && middle.start != top.end =>
+            {
+                (middle.start, false)
+            }
+            (false, false) if bottom.contains(&row) && bottom.start == row && middle.end != row => {
+                (middle.end - 1, true)
+            }
+            _ => (row, held.lower),
+        };
         self.state.update(cx, |state, _| {
-            let to = gap(row, held.lower).min(state.row_count());
-            (!state.moves_nothing(to)).then_some((row, held.lower))
+            let to = gap(row, lower).min(state.row_count());
+            (!state.moves_nothing(to)).then_some((row, lower))
         })
     }
 
@@ -145,6 +162,12 @@ impl GridView {
         // the row after it would be under the pinned band.
         let bounds = self.cell_bounds(row, 0)?;
         let y = if lower { bounds.bottom() } else { bounds.origin.y };
+        // A scrolling row cut by a pinned band has its gap on the
+        // band's edge.
+        let y = match self.pinned_edges() {
+            Some((top, bottom)) if (top.0..bottom.0).contains(&row) => y.max(top.1).min(bottom.1),
+            _ => y,
+        };
         // A gap out of sight, as one is while the grid scrolls under
         // a held pointer, is drawn on the edge it lies past.
         let cells = self.cell_area()?;
@@ -162,6 +185,30 @@ impl GridView {
                 .h(thickness)
                 .bg(theme.caret),
         )
+    }
+}
+
+impl GridView {
+    /// Where the scrolling rows were last drawn between the pinned
+    /// bands: the first row after the top band and the band's bottom
+    /// edge, and the first row of the bottom band and its top edge.
+    /// Without a band, the cells' edge.
+    fn pinned_edges(&self) -> Option<((usize, Pixels), (usize, Pixels))> {
+        let cells = self.cell_area()?;
+        let [top, _, bottom] = {
+            let frame = self.frame.borrow();
+            frame.layout.as_ref()?.visible_rows(frame.viewport.as_ref()?)
+        };
+        let top = match top.indices.end.checked_sub(1) {
+            Some(last) => (top.indices.end, self.cell_bounds(last, 0)?.bottom()),
+            None => (0, cells.origin.y),
+        };
+        let bottom = if bottom.indices.is_empty() {
+            (usize::MAX, cells.bottom())
+        } else {
+            (bottom.indices.start, self.cell_bounds(bottom.indices.start, 0)?.origin.y)
+        };
+        Some((top, bottom))
     }
 }
 

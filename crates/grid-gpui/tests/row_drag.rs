@@ -380,45 +380,99 @@ fn a_paged_move_to_an_end_not_known_is_refused(cx: &mut TestAppContext) {
     assert_eq!(edits.filter(|(_, request)| matches!(request, SourceRequest::Apply(_))).count(), 0);
 }
 
-#[ui::test]
-fn beside_rows_pinned_at_the_top_the_line_is_where_the_rows_land(cx: &mut TestAppContext) {
-    let (view, cx) = open(cx, 200);
-    with(&view, cx, |state, cx| state.pin_rows(2, 0, cx));
+/// Drags the active row to `at` and lets go there; gives where the
+/// line was drawn and the rows' names after, then undoes the move.
+fn drop_at(
+    view: &Entity<GridView>,
+    cx: &mut VisualTestContext,
+    at: Point<Pixels>,
+) -> (Pixels, Vec<String>) {
+    let from = handle(cx).expect("the handle is drawn");
+    press(cx, from);
+    move_to(cx, at);
+    let y = line_y(cx).expect("a line is drawn");
+    release(cx, at);
+    let names = names(view, cx);
+    keys(cx, "secondary-z");
+    (y, names)
+}
+
+/// Scrolls so that `row` is the first row of the scrolling band.
+fn scroll_to_row(view: &Entity<GridView>, cx: &mut VisualTestContext, row: usize) {
     let height = view.read_with(cx, |view, _| view.cell_bounds(0, 1)).unwrap().size.height;
     view.update(cx, |view, cx| {
-        let y = f64::from(f32::from(height)) * 54.0;
+        let y = f64::from(f32::from(height)) * row as f64;
         view.state().update(cx, |state, cx| state.scroll_to(0.0, y, cx));
     });
     next_frames(cx);
-    assert!(view.read_with(cx, |view, _| view.visible_rows().start) > 2, "row 2 is out of sight");
-    click(&view, cx, 0, 1, Modifiers::none());
-    let from = handle(cx).expect("the handle is beside the pinned row");
-    press(cx, from);
-    let at = below(&view, cx, 1);
-    move_to(cx, at);
-    let edge = view.read_with(cx, |view, _| view.cell_bounds(1, 1)).unwrap().bottom();
-    let y = line_y(cx).expect("a line is drawn");
-    assert!((y - edge).abs() < px(2.), "the line {y:?} is under pinned row 1 at {edge:?}");
-    release(cx, at);
-    assert_eq!(names(&view, cx)[..4], rows(&[1, 0, 2, 3])[..]);
 }
 
 #[ui::test]
-fn beside_rows_pinned_at_the_bottom_the_line_is_where_the_rows_land(cx: &mut TestAppContext) {
+fn beside_rows_pinned_at_the_top_one_line_is_one_place(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 200);
+    with(&view, cx, |state, cx| state.pin_rows(2, 0, cx));
+    // Not scrolled, the band meets row 2: below pinned row 1 is above
+    // row 2, as drawn.
+    click(&view, cx, 0, 1, Modifiers::none());
+    let edge = view.read_with(cx, |view, _| view.cell_bounds(1, 1)).unwrap().bottom();
+    let at = below(&view, cx, 1);
+    let (y, names) = drop_at(&view, cx, at);
+    assert!((y - edge).abs() < px(2.), "the line {y:?} is on the band's edge {edge:?}");
+    assert_eq!(names[..4], rows(&[1, 0, 2, 3])[..]);
+
+    // Scrolled, row 2 is out of sight under the band: below pinned row
+    // 1 and above the first row drawn are one line and one place.
+    scroll_to_row(&view, cx, 54);
+    let first = view.read_with(cx, |view, _| view.visible_rows().start);
+    assert!(first > 2, "row 2 is out of sight");
+    click(&view, cx, 0, 1, Modifiers::none());
+    let edge = view.read_with(cx, |view, _| view.cell_bounds(first, 1)).unwrap().origin.y;
+    let at = below(&view, cx, 1);
+    let lower_band = drop_at(&view, cx, at);
+    let at = above(&view, cx, first);
+    let upper_row = drop_at(&view, cx, at);
+    for (y, names) in [&lower_band, &upper_row] {
+        assert!((*y - edge).abs() < px(2.), "the line {y:?} is on the band's edge {edge:?}");
+        assert_eq!(names[first - 1], "row 000000", "the row lands just above row {first}");
+        assert_eq!(names[first], format!("row {first:06}"));
+        assert_eq!(names[..2], rows(&[1, 2])[..]);
+    }
+    assert_eq!(lower_band, upper_row);
+}
+
+#[ui::test]
+fn beside_rows_pinned_at_the_bottom_one_line_is_one_place(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 200);
     with(&view, cx, |state, cx| state.pin_rows(0, 2, cx));
-    next_frames(cx);
-    click(&view, cx, 3, 1, Modifiers::none());
-    let from = handle(cx).unwrap();
-    press(cx, from);
-    let at = above(&view, cx, 198);
-    move_to(cx, at);
+    scroll_to_row(&view, cx, 54);
+    let last = view.read_with(cx, |view, _| view.visible_rows().end) - 1;
+    assert!(last < 197, "row 197 is out of sight");
+    click(&view, cx, 60, 1, Modifiers::none());
     let edge = view.read_with(cx, |view, _| view.cell_bounds(198, 1)).unwrap().origin.y;
-    let y = line_y(cx).expect("a line is drawn");
-    assert!((y - edge).abs() < px(2.), "the line {y:?} is over pinned row 198 at {edge:?}");
-    release(cx, at);
-    let names = names(&view, cx);
-    assert_eq!(names[196..], rows(&[197, 3, 198, 199])[..]);
+    let at = below(&view, cx, last);
+    let lower_row = drop_at(&view, cx, at);
+    let at = above(&view, cx, 198);
+    let upper_band = drop_at(&view, cx, at);
+    for (y, names) in [&lower_row, &upper_band] {
+        assert!((*y - edge).abs() < px(2.), "the line {y:?} is on the band's edge {edge:?}");
+        assert_eq!(names[last], "row 000060", "the row lands just below row {last}");
+        assert_eq!(names[last - 1], format!("row {last:06}"));
+        assert_eq!(names[198..], rows(&[198, 199])[..]);
+    }
+    assert_eq!(lower_row, upper_band);
+}
+
+#[ui::test]
+fn beside_rows_pinned_at_the_bottom_that_meet_the_rows_drawn(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 6);
+    with(&view, cx, |state, cx| state.pin_rows(0, 2, cx));
+    next_frames(cx);
+    click(&view, cx, 0, 1, Modifiers::none());
+    let edge = view.read_with(cx, |view, _| view.cell_bounds(4, 1)).unwrap().origin.y;
+    let at = above(&view, cx, 4);
+    let (y, names) = drop_at(&view, cx, at);
+    assert!((y - edge).abs() < px(2.), "the line {y:?} is on the band's edge {edge:?}");
+    assert_eq!(names, rows(&[1, 2, 3, 0, 4, 5]));
 }
 
 #[ui::test]
