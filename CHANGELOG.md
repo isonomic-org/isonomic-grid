@@ -8,6 +8,10 @@
 - `Editing::is_shown`: whether the edited row is loaded, so the editor is drawn in its cell.
 - Undo and redo of row inserts, deletes and moves over a paged source. The step is what the source answered; undo sends the inverse through the same source, so a deleted row comes back under its ID where it was. While the source has not answered a row change, or an undo or redo, stepping it back is refused with the reason; a refused undo keeps its step, and so does a refused redo unless a new edit came after it.
 - `PagedRows::hold_refused`, `is_held` and `release`: refused cells that keep the values refused until put back, typed again or given a value by the source.
+- Facets and find over rows not loaded: `SourceRequest::Facet` and `Find`, `SourceReply::Facet` and `Found`, `FacetRequest`, `FindRequest`, `FindStep`, `FindReply`, and `Capabilities::facet` and `find` (off by default). `DataSource::facet` and `find` default to `Unsupported`; `Immediate`, `DelayedSource` and `MemorySource` answer them.
+- `grid_query::facet_for`, `find_step` and `value_holds`; `semantics::lookup_cases` and `check_lookups`, the shared cases for both.
+- `PagedRows::ask_facet`, `ask_find`, `gather`, `forget`, `is_asking`, `loaded_positions` and `max_gather_rows`; `Polled::answers` and `Answer`; `PagedConfig::max_gather_rows`.
+- `GridState::facet_lookup` (and `Lookup`), `copy_cells_with` and `export_text_with`; `GridView::filter_menu_waiting` and `filter_menu_unlisted`.
 
 ### Changed
 
@@ -16,9 +20,12 @@
 - Over a paged source, an open editor whose row is not loaded after a new query or after scrolling keeps its text and comes back on its row when it is loaded again, instead of closing. It closes, writing nothing, when the source deletes the row, or when every row of the query is loaded without it. A commit while the row is not loaded is refused with `GridEvent::Refused` ("the row being edited is not loaded").
 - The sum and average of a duration column are durations, shown in the column's own form, instead of floats of microseconds; the average is rounded to the microsecond. The selection summary totals durations the same way.
 - A selection that mixes durations with other numbers shows its count only in the status bar: a length of time and a plain number are neither added nor compared.
+- `SourceRequest`, `SourceReply` and `Capabilities` have new variants and fields: a `PagedSource` that matches requests exhaustively answers `Facet` and `Find` (with `Unsupported` when its capabilities leave them out), and a `Capabilities` written field by field names `facet` and `find` or ends in `..Default::default()`. `Facet` and `FindMatch` live in `grid_core`; `grid_query` still names them.
+- Over a paged source, copy (and the Copy key) fetches the rows of the range not loaded and writes the clipboard when all are in; clear, cut, fill, paste and deleting rows over rows not loaded are refused instead of touching only the loaded ones.
 
 ### Fixed
 
+- On a paged grid, find found nothing and the filter menu's checklist was empty; both now work over every row of the query, loaded or not. A paste over placeholder rows no longer lands its lines on the loaded rows after them.
 - A row whose only field is empty is written as `""`, so a one-column copy, export or paste with an empty cell keeps every row in its place (#37). `read_delimited` reads a blank line in one-column text as an empty field, as import does, and a paste keeps a last row that is empty; a blank last line is still dropped. Other programs receive a copied empty cell as `""`.
 - A decimal with more than 28 places reads back from its plain text, so it survives copy, paste, the typed clipboard payload and import; any scale up to 255 whose digits fit the 128-bit mantissa is read (#59).
 

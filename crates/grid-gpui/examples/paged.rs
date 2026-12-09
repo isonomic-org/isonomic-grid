@@ -88,6 +88,9 @@ impl Remote {
                 SourceReply::Page(Ok(Page { rows, count: Count::Exact(ROWS) }))
             }
             SourceRequest::Apply(edits) => SourceReply::Applied(self.apply(&edits)),
+            // Its capabilities say it neither lists values nor finds.
+            SourceRequest::Facet(_) => SourceReply::Facet(Err(SourceError::Unsupported("facets"))),
+            SourceRequest::Find(_) => SourceReply::Found(Err(SourceError::Unsupported("find"))),
         }
     }
 

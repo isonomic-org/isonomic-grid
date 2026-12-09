@@ -49,6 +49,19 @@ impl GridState {
         self.held = Held { active: Some(self.key(selection.active)), ranges, all: false };
     }
 
+    /// Selects one cell whose row is known by ID, loaded or not, as a
+    /// find over a paged source does: the selection goes with the row
+    /// when it arrives.
+    pub(crate) fn select_row_cell(&mut self, at: Cell, id: RowId) {
+        self.selection = Selection::at(at);
+        self.hold_selection();
+        let held = &mut self.held;
+        let keys = held.active.iter_mut().chain(held.ranges.iter_mut().flat_map(|(a, b)| [a, b]));
+        for key in keys.filter(|key| key.at == at) {
+            key.row = Some(id);
+        }
+    }
+
     /// Keeps an edit in progress on the active cell, wherever its row
     /// or column went; if the active cell is now on another row or
     /// column, the one edited is gone (filtered out, deleted, hidden)

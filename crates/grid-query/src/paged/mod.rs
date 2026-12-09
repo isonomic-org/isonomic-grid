@@ -5,7 +5,9 @@
 //! margin around them are fetched in blocks, kept up to a budget, and
 //! everything else is a placeholder.
 
+mod asks;
 mod cache;
+mod config;
 mod delayed;
 mod edits;
 
@@ -17,42 +19,12 @@ use grid_core::{
     RequestId, RowId, SourceError, SourceReply, SourceRequest, Value, ViewQuery,
 };
 
+pub use asks::Answer;
 use cache::Cache;
 pub use cache::PagedRow;
+pub use config::PagedConfig;
 pub use delayed::DelayedSource;
 pub use edits::Settled;
-
-/// How much a [`PagedRows`] fetches and keeps.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PagedConfig {
-    /// Rows in one block, and at most in one fetch.
-    pub block_rows: usize,
-    /// Rows fetched ahead of and behind the rows shown.
-    pub overscan_rows: usize,
-    /// The most rows kept. The rows shown and their margin are always
-    /// kept, even past this.
-    pub max_rows: usize,
-    /// The most bytes kept, by estimate, with the same exception.
-    pub max_bytes: usize,
-    /// The most fetches waiting for an answer at once.
-    pub max_fetches: usize,
-    /// How long after a failed fetch its rows are asked for again, in
-    /// milliseconds of the host's clock.
-    pub retry_ms: u64,
-}
-
-impl Default for PagedConfig {
-    fn default() -> Self {
-        Self {
-            block_rows: 200,
-            overscan_rows: 200,
-            max_rows: 20_000,
-            max_bytes: 64 << 20,
-            max_fetches: 4,
-            retry_ms: 2_000,
-        }
-    }
-}
 
 /// What a [`PagedRows::poll`] took in.
 #[derive(Debug, Default, PartialEq)]
@@ -66,12 +38,15 @@ pub struct Polled {
     /// Fetches that failed. Their rows stay placeholders and are
     /// asked for again later.
     pub errors: Vec<SourceError>,
+    /// Answers to facets, finds and gathers asked for.
+    pub answers: Vec<(RequestId, Answer)>,
 }
 
 impl Polled {
     /// Whether the poll took nothing in.
     pub fn is_empty(&self) -> bool {
-        !self.loaded && self.settled.is_empty() && self.changes.is_empty() && self.errors.is_empty()
+        let quiet = self.settled.is_empty() && self.changes.is_empty() && self.errors.is_empty();
+        !self.loaded && quiet && self.answers.is_empty()
     }
 }
 
@@ -148,6 +123,7 @@ pub struct PagedRows {
     sent: BTreeMap<RequestId, edits::Sent>,
     /// Refused cells kept on screen until put back.
     held: edits::Held,
+    asks: asks::Asks,
     next: u64,
     version: u64,
     now: u64,
@@ -178,6 +154,7 @@ impl PagedRows {
             failed: HashMap::new(),
             sent: BTreeMap::new(),
             held: edits::Held::default(),
+            asks: asks::Asks::default(),
             next: 0,
             version: 0,
             now: 0,
@@ -236,6 +213,7 @@ impl PagedRows {
         self.count = Count::Unknown;
         self.end = None;
         self.drop_fetches();
+        self.drop_gathers();
         self.version += 1;
         Ok(())
     }
@@ -442,6 +420,7 @@ impl PagedRows {
     /// stay until they have been fetched again; the rest go.
     pub fn reload(&mut self) {
         self.drop_fetches();
+        self.drop_gathers();
         let wanted = self.wanted.clone();
         self.cache.stale(|block| wanted.iter().any(|blocks| blocks.contains(&block)));
         self.unsure = false;
@@ -466,19 +445,20 @@ impl PagedRows {
         }
         for (id, reply) in self.source.poll() {
             match reply {
-                SourceReply::Page(page) => {
-                    if let Some(fetch) = self.fetches.remove(&id) {
-                        self.page(fetch, page, &mut polled);
-                    }
-                }
+                SourceReply::Page(page) => match self.fetches.remove(&id) {
+                    Some(fetch) => self.page(fetch, page, &mut polled),
+                    None => self.answer(id, SourceReply::Page(page), &mut polled),
+                },
                 SourceReply::Applied(outcome) => {
                     if let Some(sent) = self.sent.remove(&id) {
                         let settled = self.settle(id, sent, outcome);
                         polled.settled.push(settled);
                     }
                 }
+                other => self.answer(id, other, &mut polled),
             }
         }
+        polled.answers.append(&mut self.asks.ready);
         if !polled.is_empty() {
             self.version += 1;
         }

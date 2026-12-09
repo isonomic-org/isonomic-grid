@@ -4,11 +4,12 @@
 use std::rc::Rc;
 
 use grid_core::{
-    Capabilities, Change, ColumnSpec, Count, DataSource, Edit, Expansion, FetchRequest, Page,
-    PageRequest, PageRow, SourceError, Table, Value, ViewQuery,
+    Capabilities, Change, ColumnSpec, Count, DataSource, Edit, Expansion, Facet, FacetRequest,
+    FetchRequest, FindReply, FindRequest, Page, PageRequest, PageRow, SourceError, Table, Value,
+    ViewQuery,
 };
 
-use crate::{ViewResult, ViewRow, execute};
+use crate::{ViewResult, ViewRow, execute, facet_for, find_step};
 
 /// A data source over an in-memory table. It does everything itself.
 pub struct MemorySource {
@@ -105,6 +106,8 @@ impl DataSource for MemorySource {
             aggregate: true,
             edit: true,
             exact_count: true,
+            facet: true,
+            find: true,
         }
     }
 
@@ -193,6 +196,15 @@ impl DataSource for MemorySource {
                 Err(error)
             }
         }
+    }
+
+    fn facet(&mut self, request: &FacetRequest) -> Result<Facet, SourceError> {
+        facet_for(&self.table, request)
+    }
+
+    fn find(&mut self, request: &FindRequest) -> Result<FindReply, SourceError> {
+        let result = self.view(&request.query)?;
+        find_step(&self.table, &result.rows, request)
     }
 
     fn changes(&mut self) -> Vec<Change> {

@@ -25,4 +25,4 @@ The memory executor and every data source must agree. A source that cannot honor
 | Choices | Sort by the option order defined on the column, not by label. |
 | Group order | By the grouping column's own sort rule; the null group is last. |
 
-A reference test suite states these as cases. Both executors, and every source adapter, must pass it.
+A reference test suite states these as cases. Both executors, and every source adapter, must pass it. What a source answers for a filter menu's values and for find over rows not loaded is stated the same way (`grid_query::semantics::lookup_cases`): values in the column's sort order with not-a-number after the numbers, nulls counted apart, empty text apart from null, choices in option order, counts under the query's filter, a needle and find that ignore case and accents in text and choice labels, find in reading order through the query's sorted result, wrapping at either end.

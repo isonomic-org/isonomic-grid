@@ -31,6 +31,8 @@ pub(crate) struct Paged {
     refused: Option<String>,
     /// Undo and redo, by what the source took.
     pub(crate) log: PagedLog,
+    /// Facets, finds and gathers asked of the source.
+    pub(crate) asks: crate::paged_asks::Asks,
 }
 
 impl Paged {
@@ -93,7 +95,8 @@ impl GridState {
         // A refused cell shows what was refused, marked, until put back.
         rows.hold_refused(true);
         let log = PagedLog::default();
-        let paged = Paged { rows, tickets: HashMap::new(), told: None, refused, log };
+        let asks = Default::default();
+        let paged = Paged { rows, tickets: HashMap::new(), told: None, refused, log, asks };
         state.paged = Some(Box::new(paged));
         state
     }
@@ -150,9 +153,12 @@ impl GridState {
         if let Some(why) = paged.refused.take() {
             cx.emit(GridEvent::Refused(why));
         }
-        let polled = paged.rows.poll(now);
-        let waiting = paged.rows.is_loading() || paged.rows.unsettled() > 0;
+        let mut polled = paged.rows.poll(now);
+        let answers = std::mem::take(&mut polled.answers);
+        let rows = &paged.rows;
+        let waiting = rows.is_loading() || rows.unsettled() > 0 || rows.is_asking();
         if polled.is_empty() {
+            self.answered(answers, cx);
             return waiting;
         }
         if polled.loaded {
@@ -211,6 +217,7 @@ impl GridState {
             cx.emit(GridEvent::Refused(refusal));
         }
         self.changed(cx);
+        self.answered(answers, cx);
         waiting
     }
 

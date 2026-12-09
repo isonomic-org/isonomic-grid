@@ -80,7 +80,8 @@ impl<S: DataSource> DelayedSource<S> {
         self.inner.borrow_mut().latency = ms;
     }
 
-    /// Makes fetches fail with this reason, until `None`.
+    /// Makes fetches, facets and finds fail with this reason, until
+    /// `None`.
     pub fn fail_fetches(&self, reason: Option<&str>) {
         self.inner.borrow_mut().fetch_error = reason.map(str::to_owned);
     }
@@ -146,6 +147,14 @@ impl<S: DataSource> Inner<S> {
                 drop(self.source.changes());
                 SourceReply::Applied(applied)
             }
+            SourceRequest::Facet(request) => SourceReply::Facet(match &self.fetch_error {
+                Some(reason) => Err(SourceError::Failed(reason.clone())),
+                None => self.source.facet(&request),
+            }),
+            SourceRequest::Find(request) => SourceReply::Found(match &self.fetch_error {
+                Some(reason) => Err(SourceError::Failed(reason.clone())),
+                None => self.source.find(&request),
+            }),
         }
     }
 }

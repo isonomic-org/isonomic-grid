@@ -283,6 +283,9 @@ impl GridState {
         if cells > MOST_CELLS {
             return self.refuse(format!("{cells} cells is too many to clear at once"), cx);
         }
+        if self.refuse_unloaded(&self.selected_spans(), "clear", cx) {
+            return;
+        }
         let mut edits = Vec::new();
         for range in ranges {
             let (rows, columns) = self.targets(range);
@@ -301,8 +304,14 @@ impl GridState {
         }
     }
 
+    /// The rows of each selected range, top and bottom.
+    pub(crate) fn selected_spans(&self) -> Vec<(usize, usize)> {
+        self.selection.ranges.iter().map(CellRange::rows).collect()
+    }
+
     /// The rows and columns shown, in their order, as delimited text.
-    /// Group rows are left out.
+    /// Group rows are left out. Over a paged source this holds no rows:
+    /// [`export_text_with`](Self::export_text_with) fetches them.
     pub fn export_text(&mut self, options: ExportOptions) -> Export {
         let result = self.result();
         let rows = result.rows.iter().filter_map(|row| match row {

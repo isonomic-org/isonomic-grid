@@ -4,7 +4,9 @@
 use std::fmt;
 use std::ops::Range;
 
-use crate::{ColumnId, ColumnSpec, RowId, Value, ViewQuery};
+use crate::{
+    ColumnId, ColumnSpec, Facet, FacetRequest, FindReply, FindRequest, RowId, Value, ViewQuery,
+};
 
 /// What a source can do itself. A view asks the source for what it
 /// supports and does the rest locally, or turns the feature off.
@@ -24,6 +26,12 @@ pub struct Capabilities {
     pub edit: bool,
     /// Whether row counts are exact.
     pub exact_count: bool,
+    /// Answers [`DataSource::facet`]: a column's distinct values over
+    /// the whole result, for filter menus.
+    pub facet: bool,
+    /// Answers [`DataSource::find`]: the next cell holding a text over
+    /// the whole result.
+    pub find: bool,
 }
 
 /// Which rows of a level a fetch wants.
@@ -274,4 +282,16 @@ pub trait DataSource {
     fn apply(&mut self, edits: &[Edit]) -> Result<Vec<Change>, SourceError>;
     /// Changes made since the last call, including other parties'.
     fn changes(&mut self) -> Vec<Change>;
+    /// A column's distinct values with their counts over the whole
+    /// result. A source that does not count them says so, and a view
+    /// counts the rows it has loaded, or shows no checklist.
+    fn facet(&mut self, _request: &FacetRequest) -> Result<Facet, SourceError> {
+        Err(SourceError::Unsupported("facets"))
+    }
+    /// The next cell holding a text, over the whole result. A source
+    /// that does not look says so, and a view looks in the rows it has
+    /// loaded.
+    fn find(&mut self, _request: &FindRequest) -> Result<FindReply, SourceError> {
+        Err(SourceError::Unsupported("find"))
+    }
 }

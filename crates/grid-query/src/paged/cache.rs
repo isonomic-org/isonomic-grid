@@ -40,7 +40,7 @@ fn value_bytes(value: &Value) -> usize {
     size_of::<Value>() + heap
 }
 
-fn row_bytes(row: &PagedRow) -> usize {
+pub(super) fn row_bytes(row: &PagedRow) -> usize {
     size_of::<PagedRow>() + row.values.iter().map(value_bytes).sum::<usize>()
 }
 
@@ -87,6 +87,18 @@ impl Cache {
 
     pub fn row(&self, position: usize) -> Option<&PagedRow> {
         self.blocks.get(&(position / self.block_rows))?.rows.get(position % self.block_rows)
+    }
+
+    /// The loaded rows' positions, in order.
+    pub fn positions(&self) -> Vec<usize> {
+        let mut blocks: Vec<(usize, usize)> =
+            self.blocks.iter().map(|(index, block)| (*index, block.rows.len())).collect();
+        blocks.sort_unstable();
+        let size = self.block_rows;
+        blocks
+            .into_iter()
+            .flat_map(|(index, rows)| (0..rows).map(move |i| index * size + i))
+            .collect()
     }
 
     /// Where a row is, if it is loaded.

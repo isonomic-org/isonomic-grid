@@ -2,24 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use grid_core::limits::MAX_FIND_MATCHES;
-use grid_core::{Column, ColumnId, ColumnType, RowId, SourceError, Table, fold};
+use grid_core::{
+    Column, ColumnId, ColumnSpec, ColumnType, FindMatch, FindReply, FindRequest, FindStep, RowId,
+    SourceError, Table, Value, fold,
+};
 
 use crate::ViewRow;
 use crate::filter::text_matches;
-
-/// One cell find matched: by row ID and column ID, which outlast the
-/// view, and by its place in the view it was found in.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FindMatch {
-    /// The row.
-    pub id: RowId,
-    /// The column.
-    pub column: ColumnId,
-    /// Position among the view's rows, group rows included.
-    pub row: usize,
-    /// Position among the searched columns.
-    pub column_at: usize,
-}
 
 /// The cells that hold the text, in reading order: row by row, and
 /// across the columns within a row.
@@ -66,10 +55,107 @@ pub fn find(
     columns: &[ColumnId],
     needle: &str,
 ) -> Result<Found, SourceError> {
-    let needle = fold(needle.trim());
     let mut found = Found::default();
+    each_match(table, rows, columns, needle, |id, row, column_at| {
+        if found.matches.len() == MAX_FIND_MATCHES {
+            found.truncated = true;
+            return false;
+        }
+        let column = columns[column_at].clone();
+        found.matches.push(FindMatch { id, column, row, column_at });
+        true
+    })?;
+    Ok(found)
+}
+
+/// Answers a [`FindRequest`] over the rows of its query's result: the
+/// cell it moves to, where that lies among every match and how many
+/// there are, counted in full however many there are. The cells
+/// matched are those [`find`] matches.
+pub fn find_step(
+    table: &Table,
+    rows: &[ViewRow],
+    request: &FindRequest,
+) -> Result<FindReply, SourceError> {
+    let at = request.from;
+    let (mut total, mut before, mut here) = (0, 0, false);
+    let (mut first, mut last, mut after, mut prior) = (None, None, None, None);
+    each_match(table, rows, &request.columns, &request.needle, |id, row, column_at| {
+        let cell = || FindMatch { id, column: request.columns[column_at].clone(), row, column_at };
+        total += 1;
+        if first.is_none() {
+            first = Some(cell());
+        }
+        last = Some((id, row, column_at));
+        match at.map(|at| (row, column_at).cmp(&at)) {
+            Some(std::cmp::Ordering::Less) => {
+                before += 1;
+                prior = Some((id, row, column_at));
+            }
+            Some(std::cmp::Ordering::Equal) => {
+                here = true;
+                if request.step == FindStep::Here {
+                    after.get_or_insert_with(cell);
+                }
+            }
+            _ if request.step != FindStep::Previous || at.is_none() => {
+                after.get_or_insert_with(cell);
+            }
+            _ => {}
+        }
+        true
+    })?;
+    let cell = |(id, row, column_at): (RowId, usize, usize)| FindMatch {
+        id,
+        column: request.columns[column_at].clone(),
+        row,
+        column_at,
+    };
+    let (hit, ordinal) = match (request.step, at) {
+        (FindStep::Previous, None) => (last.map(cell), total),
+        (FindStep::Previous, Some(_)) => match prior {
+            Some(prior) => (Some(cell(prior)), before),
+            None => (last.map(cell), total),
+        },
+        (step, _) => match after {
+            Some(after) => {
+                let skipped = before + usize::from(here && step == FindStep::Next);
+                (Some(after), skipped + 1)
+            }
+            None => (first, 1),
+        },
+    };
+    let ordinal = hit.as_ref().map(|_| ordinal);
+    Ok(FindReply { hit, ordinal, total: Some(total) })
+}
+
+/// Whether a cell's value holds a needle already folded (see
+/// [`grid_core::fold`]), as [`find`] matches it: text, and a choice's
+/// label, ignoring case and accents. An empty needle holds nothing.
+pub fn value_holds(value: &Value, spec: &ColumnSpec, needle: &str) -> bool {
+    let label = match value {
+        Value::Text(text) => &**text,
+        Value::Choice(choice) => match spec.choices.get(*choice as usize) {
+            Some(label) => label.as_str(),
+            None => return false,
+        },
+        _ => return false,
+    };
+    !needle.is_empty() && text_matches(label, needle, false)
+}
+
+/// Calls `found` with each matching cell, in reading order, until it
+/// says to stop.
+fn each_match(
+    table: &Table,
+    rows: &[ViewRow],
+    columns: &[ColumnId],
+    needle: &str,
+    mut found: impl FnMut(RowId, usize, usize) -> bool,
+) -> Result<(), SourceError> {
+    let needle = fold(needle.trim());
     if needle.is_empty() {
-        return Ok(found);
+        return Ok(());
     }
     // For each column, which of its distinct texts hold the needle.
     let mut hits: Vec<Option<(usize, Vec<bool>)>> = Vec::with_capacity(columns.len());
@@ -96,24 +182,17 @@ pub fn find(
             let code = match data {
                 Column::Text(text) if text.is_valid(row) => text.codes().get(row).copied(),
                 Column::Int(values, valid) if valid.get(row) == Some(&true) => {
-                    u32::try_from(values[row]).ok()
+                    values.get(row).and_then(|value| u32::try_from(*value).ok())
                 }
                 _ => None,
             };
             if !code.is_some_and(|code| matched.get(code as usize) == Some(&true)) {
                 continue;
             }
-            if found.matches.len() == MAX_FIND_MATCHES {
-                found.truncated = true;
-                return Ok(found);
+            if !found(*id, at, column_at) {
+                return Ok(());
             }
-            found.matches.push(FindMatch {
-                id: *id,
-                column: columns[column_at].clone(),
-                row: at,
-                column_at,
-            });
         }
     }
-    Ok(found)
+    Ok(())
 }

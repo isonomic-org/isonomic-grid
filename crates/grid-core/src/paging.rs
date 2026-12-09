@@ -7,7 +7,10 @@
 
 use std::collections::VecDeque;
 
-use crate::{Capabilities, Change, ColumnSpec, DataSource, Edit, FetchRequest, Page, SourceError};
+use crate::{
+    Capabilities, Change, ColumnSpec, DataSource, Edit, Facet, FacetRequest, FetchRequest,
+    FindReply, FindRequest, Page, SourceError,
+};
 
 /// Names one request to a [`PagedSource`], so its answer is known
 /// when it comes.
@@ -21,6 +24,12 @@ pub enum SourceRequest {
     Fetch(Box<FetchRequest>),
     /// Edits to apply in order, all or nothing.
     Apply(Vec<Edit>),
+    /// A column's distinct values with their counts. Asked only of a
+    /// source whose capabilities say `facet`.
+    Facet(Box<FacetRequest>),
+    /// The next cell holding a text. Asked only of a source whose
+    /// capabilities say `find`.
+    Find(Box<FindRequest>),
 }
 
 /// A [`PagedSource`]'s answer to a [`SourceRequest`].
@@ -30,6 +39,10 @@ pub enum SourceReply {
     Page(Result<Page, SourceError>),
     /// What a batch of edits changed, or why it changed nothing.
     Applied(Result<Vec<Change>, SourceError>),
+    /// A column's values, or why there are none.
+    Facet(Result<Facet, SourceError>),
+    /// The cell found, or why none was looked for.
+    Found(Result<FindReply, SourceError>),
 }
 
 /// Where a grid's rows come from when fetching them takes time: a
@@ -44,6 +57,10 @@ pub enum SourceReply {
 /// nulls sort last in both directions, not-a-number sorts after
 /// numbers and before nulls, ties break by row ID, search ignores
 /// case and accents. Row IDs are stable and never reused.
+///
+/// Facets and find are asked only of a source whose capabilities say
+/// so; a source that gets one anyway answers it with
+/// [`SourceError::Unsupported`].
 pub trait PagedSource {
     /// The columns, in order.
     fn schema(&self) -> &[ColumnSpec];
@@ -108,6 +125,8 @@ impl<S: DataSource> PagedSource for Immediate<S> {
                 drop(self.source.changes());
                 SourceReply::Applied(applied)
             }
+            SourceRequest::Facet(request) => SourceReply::Facet(self.source.facet(&request)),
+            SourceRequest::Find(request) => SourceReply::Found(self.source.find(&request)),
         };
         self.answers.push_back((id, reply));
     }

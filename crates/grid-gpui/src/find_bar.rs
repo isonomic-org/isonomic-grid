@@ -28,18 +28,24 @@ pub(crate) struct FindBar {
     pub(crate) total: (usize, bool),
     /// The text those figures are for.
     pub(crate) text: String,
+    /// A paged source has been asked and has not answered.
+    pub(crate) waiting: bool,
+    /// Only the loaded rows of a paged grid were looked through.
+    pub(crate) loaded_only: bool,
 }
 
 impl FindBar {
     fn label(&self) -> String {
         let (total, more) = self.total;
         let total = if more { format!("{total}+") } else { total.to_string() };
-        match self.place {
+        let label = match self.place {
+            _ if self.waiting => return "Finding…".to_owned(),
             _ if self.total.0 == 0 => "No matches".to_owned(),
             Some(place) => format!("{place} of {total}"),
             None if self.total.0 == 1 => "1 match".to_owned(),
             None => format!("{total} matches"),
-        }
+        };
+        if self.loaded_only { format!("{label} in loaded rows") } else { label }
     }
 }
 
@@ -60,6 +66,8 @@ impl GridView {
                     place: None,
                     total: (0, false),
                     text: String::new(),
+                    waiting: false,
+                    loaded_only: false,
                 });
                 input
             }
@@ -77,6 +85,7 @@ impl GridView {
         if let Some(find) = &mut self.find {
             find.open = false;
         }
+        self.state.update(cx, |state, _| state.forget_find());
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -103,14 +112,34 @@ impl GridView {
             (true, false) => state.find_first(&text, cx),
             _ => state.find_step(&text, backward, cx),
         });
-        if let Some(find) = &mut self.find {
+        let waiting = self.state.read(cx).find_waiting();
+        if let Some(find) = &mut self.find
+            && !waiting
+        {
             find.place = hit.map(|(_, place, _)| place);
             find.total.0 = hit.map_or(0, |(_, _, total)| total);
         }
         if let Some((cell, _, _)) = hit {
             self.reveal(cell, cx);
         }
+        self.sync_find(cx);
         cx.notify();
+    }
+
+    /// Takes in what a find over a paged grid came to: the figures, and
+    /// the cell to bring into view once the source has answered.
+    pub(crate) fn sync_find(&mut self, cx: &mut Context<Self>) {
+        let (found, waiting) =
+            self.state.update(cx, |state, _| (state.take_paged_found(), state.find_waiting()));
+        let Some(find) = &mut self.find else { return };
+        find.waiting = waiting;
+        let Some(found) = found else { return };
+        find.place = found.place;
+        find.total = found.total;
+        find.loaded_only = found.loaded_only;
+        if let Some(cell) = found.reveal {
+            self.reveal(cell, cx);
+        }
     }
 
     fn find_typed(
@@ -132,6 +161,7 @@ impl GridView {
                     find.total = total;
                     find.text = text;
                 }
+                self.sync_find(cx);
                 cx.notify();
             }
             InputEvent::PressEnter { shift, .. } => self.find_move(*shift, cx),
@@ -141,8 +171,10 @@ impl GridView {
 
     /// The bar, while it is open.
     pub(crate) fn find_bar(&mut self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        self.sync_find(cx);
         let find = self.find.as_ref().filter(|find| find.open)?;
-        let (input, label, none) = (find.input.clone(), find.label(), find.total.0 == 0);
+        let none = find.total.0 == 0 && !find.waiting;
+        let (input, label) = (find.input.clone(), find.label());
         let theme = cx.theme();
         let step = |id: &'static str, icon: IconName, name: &'static str, backward: bool| {
             Button::new(id)

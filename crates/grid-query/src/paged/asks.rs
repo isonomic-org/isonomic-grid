@@ -1,0 +1,284 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What a view asks of a paged source besides the rows on screen: a
+//! column's facet, the next cell holding a text, and every row of a
+//! span gathered for a copy or an export. Each is answered by a later
+//! poll, like a fetch.
+
+use std::collections::{BTreeMap, HashMap};
+use std::ops::Range;
+
+use grid_core::{
+    Count, Facet, FacetRequest, FetchRequest, FindReply, FindRequest, Page, PageRequest, PageRow,
+    RequestId, SourceError, SourceReply, SourceRequest, Value,
+};
+
+use super::cache::{PagedRow, row_bytes};
+use super::{PagedRows, Polled};
+
+/// A source's answer to something asked with [`PagedRows::ask_facet`],
+/// [`PagedRows::ask_find`] or [`PagedRows::gather`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum Answer {
+    /// A column's values with their counts.
+    Facet(Result<Facet, SourceError>),
+    /// The cell a find moved to.
+    Found(Result<FindReply, SourceError>),
+    /// Every row of the span gathered, in order, as the view shows
+    /// them; or why not one is given.
+    Rows(Result<Vec<PagedRow>, SourceError>),
+}
+
+/// Rows being gathered: the pages asked for and those in.
+struct Gathering {
+    span: Range<usize>,
+    /// Pages in, by their first row.
+    pages: BTreeMap<usize, Vec<PagedRow>>,
+    /// Pages asked for and not in: their first row and how many.
+    waiting: HashMap<RequestId, (usize, usize)>,
+    /// The next row to ask for.
+    next: usize,
+    /// The rest of pages that came back short, to ask for again.
+    again: Vec<(usize, usize)>,
+    bytes: usize,
+}
+
+#[derive(Default)]
+pub(super) struct Asks {
+    /// Facets and finds waiting for their answer.
+    lookups: HashMap<RequestId, ()>,
+    gathers: BTreeMap<RequestId, Gathering>,
+    /// Which gather each page fetch belongs to.
+    pages: HashMap<RequestId, RequestId>,
+    /// Answers known without the source, for the next poll.
+    pub(super) ready: Vec<(RequestId, Answer)>,
+}
+
+impl Asks {
+    pub(super) fn is_empty(&self) -> bool {
+        self.lookups.is_empty() && self.gathers.is_empty() && self.ready.is_empty()
+    }
+}
+
+/// Why a gather stopped: the rows moved under it.
+const MOVED: &str = "the rows changed while they were being gathered";
+
+impl PagedRows {
+    /// Asks the source for a column's distinct values with their
+    /// counts, over the whole result of the request's query. Refused
+    /// at once when the source's capabilities do not say `facet`.
+    pub fn ask_facet(&mut self, request: FacetRequest) -> Result<RequestId, SourceError> {
+        if !self.capabilities().facet {
+            return Err(SourceError::Unsupported("listing a column's values"));
+        }
+        self.check(&request.query)?;
+        let id = self.id();
+        self.asks.lookups.insert(id, ());
+        self.source.start(id, SourceRequest::Facet(Box::new(request)));
+        Ok(id)
+    }
+
+    /// Asks the source for the next cell, in reading order, whose
+    /// text holds the request's needle, over the whole result of its
+    /// query. Refused at once when the source's capabilities do not
+    /// say `find`.
+    pub fn ask_find(&mut self, request: FindRequest) -> Result<RequestId, SourceError> {
+        if !self.capabilities().find {
+            return Err(SourceError::Unsupported("finding in rows not loaded"));
+        }
+        self.check(&request.query)?;
+        let id = self.id();
+        self.asks.lookups.insert(id, ());
+        self.source.start(id, SourceRequest::Find(Box::new(request)));
+        Ok(id)
+    }
+
+    /// Asks the source for every row of a span of the current query,
+    /// in pages of a block, a few at a time. The answer is all of them
+    /// or an error: a page refused, the rows' bytes past the cache's
+    /// budget, or a new query or reload meanwhile. A cell changed
+    /// elsewhere on a row already gathered keeps its gathered value. A span
+    /// past the end ends at it. Refused at once past
+    /// [`PagedConfig::max_gather_rows`](super::PagedConfig::max_gather_rows).
+    pub fn gather(&mut self, span: Range<usize>) -> Result<RequestId, SourceError> {
+        if span.len() > self.config.max_gather_rows {
+            return Err(SourceError::Limit("rows gathered at once"));
+        }
+        let id = self.id();
+        let gathering = Gathering {
+            next: span.start,
+            span,
+            pages: BTreeMap::new(),
+            waiting: HashMap::new(),
+            again: Vec::new(),
+            bytes: 0,
+        };
+        if gathering.span.is_empty() {
+            self.asks.ready.push((id, Answer::Rows(Ok(Vec::new()))));
+            return Ok(id);
+        }
+        self.asks.gathers.insert(id, gathering);
+        self.gather_more(id);
+        Ok(id)
+    }
+
+    /// The answer to something asked is no longer wanted.
+    pub fn forget(&mut self, id: RequestId) {
+        if self.asks.lookups.remove(&id).is_some() {
+            self.source.cancel(id);
+        }
+        if let Some(gathering) = self.asks.gathers.remove(&id) {
+            for page in gathering.waiting.into_keys() {
+                self.asks.pages.remove(&page);
+                self.source.cancel(page);
+            }
+        }
+    }
+
+    /// The most rows [`gather`](Self::gather) takes at once.
+    pub fn max_gather_rows(&self) -> usize {
+        self.config.max_gather_rows
+    }
+
+    /// The positions of the rows loaded, in order, within the rows
+    /// laid out.
+    pub fn loaded_positions(&self) -> Vec<usize> {
+        let rows = self.row_count();
+        let mut positions = self.cache.positions();
+        positions.retain(|at| *at < rows);
+        positions
+    }
+
+    /// Whether anything asked is still waiting for its answer.
+    pub fn is_asking(&self) -> bool {
+        !self.asks.is_empty()
+    }
+
+    /// Every gather fails, at the next poll: the rows it counted on
+    /// have moved.
+    pub(super) fn drop_gathers(&mut self) {
+        let ids: Vec<RequestId> = self.asks.gathers.keys().copied().collect();
+        for id in ids {
+            self.forget(id);
+            let moved = Answer::Rows(Err(SourceError::Failed(MOVED.to_owned())));
+            self.asks.ready.push((id, moved));
+        }
+    }
+
+    /// Takes in an answer that is not to a fetch of the rows shown.
+    pub(super) fn answer(&mut self, id: RequestId, reply: SourceReply, polled: &mut Polled) {
+        let answer = match reply {
+            SourceReply::Facet(facet) => Answer::Facet(facet),
+            SourceReply::Found(found) => Answer::Found(found),
+            SourceReply::Page(page) => return self.gathered(id, page, polled),
+            SourceReply::Applied(_) => return,
+        };
+        if self.asks.lookups.remove(&id).is_some() {
+            polled.answers.push((id, answer));
+        }
+    }
+
+    fn gathered(&mut self, page: RequestId, reply: Result<Page, SourceError>, polled: &mut Polled) {
+        let Some(id) = self.asks.pages.remove(&page) else { return };
+        let width = self.source.schema().len();
+        let budget = self.config.max_bytes;
+        let Some(gathering) = self.asks.gathers.get_mut(&id) else { return };
+        let Some((start, asked)) = gathering.waiting.remove(&page) else { return };
+        let failed = |why: SourceError| Some(Err(why));
+        let outcome = match reply {
+            Err(error) => failed(error),
+            Ok(page) => {
+                let mut rows = Vec::with_capacity(page.rows.len().min(asked));
+                let mut flat = true;
+                for row in page.rows.into_iter().take(asked) {
+                    match row {
+                        PageRow::Data { id, mut values } => {
+                            values.resize(width, Value::Null);
+                            rows.push(PagedRow { id, values });
+                        }
+                        PageRow::Group { .. } => flat = false,
+                    }
+                }
+                let end = match page.count {
+                    Count::Exact(total) => total,
+                    _ if rows.len() < asked => start + rows.len(),
+                    _ => usize::MAX,
+                };
+                gathering.bytes += rows.iter().map(row_bytes).sum::<usize>();
+                if !flat {
+                    failed(SourceError::Unsupported("group rows in a page of flat rows"))
+                } else if gathering.bytes > budget {
+                    failed(SourceError::Limit("bytes gathered at once"))
+                } else if rows.is_empty() && start < end.min(gathering.span.end) {
+                    failed(SourceError::Failed("a page of rows came back empty".to_owned()))
+                } else {
+                    let got = rows.len();
+                    if got < asked && start + got < end {
+                        // Pages may be sized by bytes: ask for the rest.
+                        gathering.again.push((start + got, asked - got));
+                    }
+                    gathering.span.end = gathering.span.end.min(end);
+                    gathering.pages.insert(start, rows);
+                    None
+                }
+            }
+        };
+        if let Some(outcome) = outcome {
+            self.forget(id);
+            polled.answers.push((id, Answer::Rows(outcome)));
+            return;
+        }
+        self.gather_more(id);
+        let Some(gathering) = self.asks.gathers.get(&id) else { return };
+        let done = gathering.waiting.is_empty() && gathering.again.is_empty();
+        if done && gathering.next >= gathering.span.end {
+            let Some(gathering) = self.asks.gathers.remove(&id) else { return };
+            let mut rows: Vec<PagedRow> = gathering.pages.into_values().flatten().collect();
+            rows.truncate(gathering.span.len());
+            // A loaded row shows the edits that wait on it.
+            for row in &mut rows {
+                if let Some(at) = self.position_of(row.id)
+                    && let Some(loaded) = self.row(at)
+                {
+                    row.values.clone_from(&loaded.values);
+                }
+            }
+            polled.answers.push((id, Answer::Rows(Ok(rows))));
+        }
+    }
+
+    /// Asks for the gather's next pages, up to the fetches allowed.
+    fn gather_more(&mut self, id: RequestId) {
+        let size = self.config.block_rows;
+        loop {
+            let Some(gathering) = self.asks.gathers.get_mut(&id) else { return };
+            if gathering.waiting.len() >= self.config.max_fetches {
+                return;
+            }
+            let (next, asked) = match gathering.again.pop() {
+                Some(rest) => rest,
+                None if gathering.next < gathering.span.end => {
+                    let next = gathering.next;
+                    let asked = (gathering.span.end - next).min(size);
+                    gathering.next = next + asked;
+                    (next, asked)
+                }
+                None => return,
+            };
+            let page = self.id();
+            if let Some(gathering) = self.asks.gathers.get_mut(&id) {
+                gathering.waiting.insert(page, (next, asked));
+            }
+            self.asks.pages.insert(page, id);
+            self.source.start(
+                page,
+                SourceRequest::Fetch(Box::new(FetchRequest {
+                    query: self.query.clone(),
+                    group_path: Vec::new(),
+                    page: PageRequest::Range(next..next + asked),
+                })),
+            );
+        }
+    }
+}
