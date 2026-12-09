@@ -6,6 +6,8 @@
 
 - `PagedRows::is_fresh`: whether a loaded row is current, not waiting to be fetched again after a reload.
 - `Editing::is_shown`: whether the edited row is loaded, so the editor is drawn in its cell.
+- Undo and redo of row inserts, deletes and moves over a paged source. The step is what the source answered; undo sends the inverse through the same source, so a deleted row comes back under its ID where it was. While the source has not answered a row change, undoing it is refused with the reason, and undo and redo go one at a time; a refused undo keeps its step, and so does a refused redo unless a new edit came after it.
+- `PagedRows::hold_refused`, `is_held` and `release`: refused cells that keep the values refused until put back, typed again or given a value by the source.
 - Facets and find over rows not loaded: `SourceRequest::Facet` and `Find`, `SourceReply::Facet` and `Found`, `FacetRequest`, `FindRequest`, `FindStep`, `FindReply`, and `Capabilities::facet` and `find` (off by default). `DataSource::facet` and `find` default to `Unsupported`; `Immediate`, `DelayedSource` and `MemorySource` answer them.
 - `grid_query::facet_for`, `find_step` and `value_holds`; `semantics::lookup_cases` and `check_lookups`, the shared cases for both.
 - `PagedRows::ask_facet`, `ask_find`, `gather`, `forget`, `is_asking`, `loaded_positions` and `max_gather_rows`; `Polled::answers` and `Answer`; `PagedConfig::max_gather_rows`.
@@ -13,6 +15,8 @@
 
 ### Changed
 
+- Over a paged source, a refused batch of cell edits leaves its cells on the values refused, marked failed with the source's reason, until dismissed (`dismiss_failure`, `dismiss_failures`, or the menu's "Put back the saved value"), typed again or given a value by the source, as over a table saved with `send_changes`. Before, the old values came back at once. A host that wants that calls `dismiss_failures` on the `GridEvent::Refused`. `PagedRows` on its own still puts them back at once unless `hold_refused` is on.
+- Over a paged source, a refused edit and a row change no longer clear undo: the refused batch is not a step, and the steps after it that set the same cell go back to what the source holds.
 - Over a paged source, an open editor whose row is not loaded after a new query or after scrolling keeps its text and comes back on its row when it is loaded again, instead of closing. It closes, writing nothing, when the source deletes the row, or when every row of the query is loaded without it. A commit while the row is not loaded is refused with `GridEvent::Refused` ("the row being edited is not loaded").
 - The sum and average of a duration column are durations, shown in the column's own form, instead of floats of microseconds; the average is rounded to the microsecond. The selection summary totals durations the same way.
 - A selection that mixes durations with other numbers shows its count only in the status bar: a length of time and a plain number are neither added nor compared.

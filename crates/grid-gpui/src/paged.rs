@@ -9,15 +9,15 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use grid_core::{
-    Capabilities, Change, ColumnSpec, Count, DataSource, Edit, FetchRequest, FilterTree, Page,
-    PagedSource, RequestId, RowId, SourceError, Table, Value,
+    Change, Count, Edit, FilterTree, PagedSource, RequestId, RowId, SourceError, Table, Value,
 };
-use grid_interact::{CellMarks, EditLog, Ticket};
+use grid_interact::{CellMarks, Ticket};
 use grid_query::{PagedConfig, PagedRows};
 use ui::Context;
 
+use crate::paged_undo::PagedLog;
 use crate::rows::MOST_ROWS;
-use crate::state::{GridEvent, GridState, UNDO_STEPS};
+use crate::state::{GridEvent, GridState};
 
 /// The rows of a grid whose data is paged from a source.
 pub(crate) struct Paged {
@@ -29,32 +29,21 @@ pub(crate) struct Paged {
     told: Option<String>,
     /// Why the source's columns were refused, said on the first poll.
     refused: Option<String>,
+    /// Undo and redo, by what the source took.
+    pub(crate) log: PagedLog,
     /// Facets, finds and gathers asked of the source.
     pub(crate) asks: crate::paged_asks::Asks,
 }
 
-/// Sends edits to the paged source in the shape the edit log takes:
-/// what the batch shows at once is what undo takes back.
-struct Outbound<'a> {
-    paged: &'a mut Paged,
-    marks: &'a mut CellMarks,
-}
-
-impl DataSource for Outbound<'_> {
-    fn schema(&self) -> &[ColumnSpec] {
-        self.paged.rows.schema()
-    }
-
-    fn capabilities(&self) -> Capabilities {
-        self.paged.rows.capabilities()
-    }
-
-    fn fetch(&mut self, _: &FetchRequest) -> Result<Page, SourceError> {
-        Err(SourceError::Unsupported("fetching through the edit log"))
-    }
-
-    fn apply(&mut self, edits: &[Edit]) -> Result<Vec<Change>, SourceError> {
-        let (id, shown) = self.paged.rows.send(edits)?;
+impl Paged {
+    /// Sends a batch to the source and marks its cells pending.
+    /// Returns the batch's ID and the cells it shows at once.
+    pub(crate) fn send(
+        &mut self,
+        marks: &mut CellMarks,
+        edits: &[Edit],
+    ) -> Result<(RequestId, Vec<Change>), SourceError> {
+        let (id, shown) = self.rows.send(edits)?;
         let old = |row: RowId, column: &grid_core::ColumnId| {
             let before = shown.iter().find_map(|change| match change {
                 Change::Cell { row: at, column: c, old, .. } if *at == row && c == column => {
@@ -64,13 +53,9 @@ impl DataSource for Outbound<'_> {
             });
             before.unwrap_or(Value::Null)
         };
-        let ticket = self.marks.send(edits, old);
-        self.paged.tickets.insert(id, ticket);
-        Ok(shown)
-    }
-
-    fn changes(&mut self) -> Vec<Change> {
-        Vec::new()
+        let ticket = marks.send(edits, old);
+        self.tickets.insert(id, ticket);
+        Ok((id, shown))
     }
 }
 
@@ -106,9 +91,12 @@ impl GridState {
             }
         };
         let mut state = Self::new(table, cx);
-        let rows = PagedRows::new(source, config);
+        let mut rows = PagedRows::new(source, config);
+        // A refused cell shows what was refused, marked, until put back.
+        rows.hold_refused(true);
+        let log = PagedLog::default();
         let asks = Default::default();
-        let paged = Paged { rows, tickets: HashMap::new(), told: None, refused, asks };
+        let paged = Paged { rows, tickets: HashMap::new(), told: None, refused, log, asks };
         state.paged = Some(Box::new(paged));
         state
     }
@@ -147,10 +135,15 @@ impl GridState {
     /// arrived, edits it took or refused, and changes others made,
     /// which flash from `now`, the host's clock in milliseconds. The
     /// host calls this when its source has something. A refused batch
-    /// of edits puts the cells back, clears undo and says why with a
-    /// [`GridEvent::Refused`]; so does a failure to load rows, once,
-    /// and, on the first call, a source with more columns than the
-    /// column limit, whose columns are not shown.
+    /// of edits says why with a [`GridEvent::Refused`]: its cells stay
+    /// on the values refused, marked failed with the source's reason,
+    /// until [`dismiss_failure`](Self::dismiss_failure) puts back what
+    /// the source holds, or the cell is typed again or given a value
+    /// by the source; rows it would have added, deleted or moved were
+    /// never shown. A refused undo or redo puts its step back where it
+    /// was. A failure to load rows is said once, and, on the first
+    /// call, a source with more columns than the column limit, whose
+    /// columns are not shown.
     ///
     /// Says whether the source still owes an answer, so the host
     /// knows to call again.
@@ -180,14 +173,33 @@ impl GridState {
             }
         }
         for settled in &polled.settled {
+            let outcome = settled.outcome.as_ref().map(drop).map_err(ToString::to_string);
             if let Some(ticket) = paged.tickets.remove(&settled.id) {
-                // The cells are back as they were, so no mark stays.
-                self.marks.settle(ticket, Ok(()));
+                // The rows put back values themselves: what the marks
+                // would have the view write is not needed.
+                drop(self.marks.settle(ticket, outcome));
             }
+            let taken = settled.outcome.as_deref().map_err(drop);
+            let step = paged.log.answered(settled.id, taken, &settled.shown);
             if let Err(error) = &settled.outcome {
-                refusals.push(format!("not saved: {error}"));
-                // The steps name values the source never took.
-                self.log = EditLog::new(UNDO_STEPS);
+                let what = match step {
+                    Some(true) => "could not undo",
+                    Some(false) => "could not redo",
+                    None => "not saved",
+                };
+                refusals.push(format!("{what}: {error}"));
+            }
+            for change in settled.outcome.iter().flatten() {
+                if let Change::Deleted { row, .. } = change {
+                    self.marks.forget(*row);
+                }
+            }
+        }
+        // A failure whose cell the rows no longer hold, as when the
+        // source gave it a value, goes.
+        for (row, column) in self.marks.failed_cells() {
+            if !paged.rows.is_held(row, &column) {
+                drop(self.marks.dismiss(row, &column));
             }
         }
         self.marks.flash(&polled.changes, now);
@@ -248,31 +260,6 @@ impl GridState {
             self.query = kept;
             cx.emit(GridEvent::Refused(error.to_string()));
         }
-    }
-
-    /// Sends edits to the paged source as one step of undo.
-    pub(crate) fn send_paged(&mut self, edits: &[Edit]) -> Option<Result<(), SourceError>> {
-        let paged = self.paged.as_deref_mut()?;
-        let mut outbound = Outbound { paged, marks: &mut self.marks };
-        let sent = self.log.apply(&mut outbound, edits).map(drop);
-        if sent.is_ok() && edits.iter().any(Edit::is_structural) {
-            // Rows come and go when the source says so, which no
-            // step here can take back: undo starts again from here,
-            // and never reaches past a row change to an older edit.
-            self.log = EditLog::new(UNDO_STEPS);
-        }
-        Some(sent)
-    }
-
-    /// Undoes or redoes a step against the paged source.
-    pub(crate) fn step_paged(&mut self, undo: bool) -> Option<Result<bool, SourceError>> {
-        let paged = self.paged.as_deref_mut()?;
-        let mut outbound = Outbound { paged, marks: &mut self.marks };
-        let done = match undo {
-            true => self.log.undo(&mut outbound),
-            false => self.log.redo(&mut outbound),
-        };
-        Some(done.map(|step| step.is_some()))
     }
 
     /// The loaded rows within spans of view rows, in order, by ID.

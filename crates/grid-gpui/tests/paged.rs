@@ -250,7 +250,7 @@ fn an_edit_is_pending_until_the_source_takes_it_and_undo_goes_the_same_way(
 }
 
 #[ui::test]
-fn a_refused_batch_goes_back_whole_and_says_why(cx: &mut TestAppContext) {
+fn a_refused_batch_is_marked_failed_whole_and_says_why(cx: &mut TestAppContext) {
     let (source, view, cx) = open(cx, 1_000);
     pump(&source, &view, cx);
     let seen = events(&view, cx);
@@ -262,13 +262,18 @@ fn a_refused_batch_goes_back_whole_and_says_why(cx: &mut TestAppContext) {
     });
     assert_eq!((text(&view, cx, 0, 2), text(&view, cx, 1, 2)), ("5".into(), "6".into()));
     pump(&source, &view, cx);
-    assert_eq!((text(&view, cx, 0, 2), text(&view, cx, 1, 2)), ("1000".into(), "999".into()));
     assert_eq!(refusals(&seen), ["not saved: the source failed: the table is locked"]);
     assert_eq!((stored(&source, 0), stored(&source, 1)), (Value::Int(1_000), Value::Int(999)));
-    // No mark stays, and there is nothing to undo.
-    let (mark, undo) =
-        with(&view, cx, |state, _| (state.cell_mark(0, 2).is_some(), state.can_undo()));
-    assert_eq!((mark, undo), (false, false));
+    // Both cells keep the refused values, marked failed, until put
+    // back; there is nothing to undo.
+    let failed = |cx: &mut VisualTestContext, row| {
+        with(&view, cx, |state, _| matches!(state.cell_mark(row, 2), Some(Mark::Failed(_))))
+    };
+    assert!(failed(cx, 0) && failed(cx, 1));
+    assert!(!with(&view, cx, |state, _| state.can_undo()));
+    assert_eq!(with(&view, cx, |state, cx| state.dismiss_failures(cx)), 2);
+    assert_eq!((text(&view, cx, 0, 2), text(&view, cx, 1, 2)), ("1000".into(), "999".into()));
+    source.fail_edits(None);
     // A rule is checked before anything is sent.
     let sent = source.started().len();
     let wrong = with(&view, cx, |state, cx| state.set_cell_text(0, 2, "not a number", cx));
@@ -354,24 +359,6 @@ fn the_selection_finds_its_row_again_when_a_sort_brings_it_back(cx: &mut TestApp
     pump(&source, &view, cx);
     let row = common::active(&view, cx).row;
     assert_eq!((row, with(&view, cx, |state, _| state.row_id(row))), (146, id));
-}
-
-#[ui::test]
-fn undo_never_reaches_past_a_row_change(cx: &mut TestAppContext) {
-    let (source, view, cx) = open(cx, 300);
-    pump(&source, &view, cx);
-    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "5", cx)).unwrap();
-    pump(&source, &view, cx);
-    assert!(with(&view, cx, |state, _| state.can_undo()));
-    with(&view, cx, |state, cx| {
-        state.click(Cell { row: 4, column: 0 }, false, false, cx);
-        state.delete_rows(cx)
-    });
-    pump(&source, &view, cx);
-    // The delete is the source's; undo does not take back the older
-    // edit in its place.
-    assert!(!with(&view, cx, |state, _| state.can_undo()));
-    assert_eq!((text(&view, cx, 0, 2), stored(&source, 0)), ("5".into(), Value::Int(5)));
 }
 
 #[ui::test]

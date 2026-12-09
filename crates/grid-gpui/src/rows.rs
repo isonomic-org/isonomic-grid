@@ -148,7 +148,9 @@ impl GridState {
         let edits: Vec<Edit> = rows.iter().map(|row| Edit::DeleteRow { row: *row }).collect();
         match self.apply(&edits, cx) {
             Ok(()) => {
-                for row in &rows {
+                // A paged source's rows go, and their marks with them,
+                // when it confirms.
+                for row in rows.iter().filter(|_| self.paged.is_none()) {
                     self.marks.forget(*row);
                 }
                 rows.len()
