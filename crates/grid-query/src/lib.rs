@@ -94,6 +94,7 @@ mod radix;
 pub mod semantics;
 mod summary;
 mod text_order;
+mod tree;
 
 pub use aggregate::aggregate;
 pub use bitmap::Bitmap;
@@ -107,3 +108,4 @@ pub use paged::{
     Answer, DelayedSource, PagedConfig, PagedGroup, PagedRow, PagedRows, Polled, Settled,
 };
 pub use summary::{Block, RowStatus, Summary, row_status, summarize};
+pub use tree::TreeNode;

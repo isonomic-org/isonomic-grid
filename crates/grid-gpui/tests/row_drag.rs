@@ -247,7 +247,7 @@ fn a_sorted_or_grouped_view_refuses(cx: &mut TestAppContext) {
         release(cx, at);
         assert_eq!(names(&view, cx), before);
     }
-    let why = "rows can be moved only while the view is not sorted or grouped".to_owned();
+    let why = "rows can be moved only while the view is not sorted, grouped or a tree".to_owned();
     assert_eq!(*refused.borrow(), [why.clone(), why]);
 }
 

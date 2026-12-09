@@ -109,6 +109,7 @@ mod scroll;
 mod search;
 mod state;
 mod status_bar;
+mod tree_view;
 mod view;
 mod view_state;
 

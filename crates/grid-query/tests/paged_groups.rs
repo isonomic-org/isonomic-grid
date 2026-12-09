@@ -93,7 +93,7 @@ fn read(
             })
             .sum(),
     };
-    Ok(ViewResult { rows, matched, totals: paged.totals().to_vec() })
+    Ok(ViewResult { rows, matched, totals: paged.totals().to_vec(), tree: Vec::new() })
 }
 
 fn immediate(table: &Table, query: &ViewQuery, block: usize) -> Result<ViewResult, SourceError> {

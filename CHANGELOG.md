@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- Tree data: `ViewQuery::tree` (`TreeSpec { parent }`) shows the rows under the rows a column of references names, siblings in the query's sort, a kept row bringing its ancestors; loops and missing parents end at a root. `ViewResult::tree` and `grid_query::TreeNode` say which rows have rows under them and whether they are open (by `[Value::Ref(id)]` in the expansion). In the view, `GridState::set_tree`, `tree_node` and `set_row_open`: the first cell is indented with an arrow that a press, or Alt+Right and Alt+Left, opens and closes (`ExpandRow`, `CollapseRow`). Rows are not moved in a tree view, as in a sorted or grouped one.
+
+### Changed
+
+- `ViewQuery` and `ViewResult` have a new field, `tree`; a literal of either names it or, for `ViewQuery`, ends in `..Default::default()`. A paged source is not asked for a tree: it is refused with "the source does not support tree data".
+
 ### Fixed
 
 - The menu opened from the keyboard closes when focus moves elsewhere, as by the host's own code; before, only a click outside closed it, and focus moved in code left it open and drawn without the keyboard. A window going to the back leaves it open. `GridView::is_key_menu_open`.

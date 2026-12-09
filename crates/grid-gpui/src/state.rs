@@ -130,7 +130,12 @@ impl GridState {
             outbox: Vec::new(),
             paged: None,
             sent: HashMap::new(),
-            shown: Rc::new(ViewResult { rows: Vec::new(), matched: 0, totals: Vec::new() }),
+            shown: Rc::new(ViewResult {
+                rows: Vec::new(),
+                matched: 0,
+                totals: Vec::new(),
+                tree: Vec::new(),
+            }),
         };
         state.hold_selection();
         state
@@ -165,7 +170,12 @@ impl GridState {
     /// The rows to show, in order. Cached until data or query change.
     pub fn result(&mut self) -> Rc<ViewResult> {
         let result = self.source.view(&self.query).unwrap_or_else(|_| {
-            Rc::new(ViewResult { rows: Vec::new(), matched: 0, totals: Vec::new() })
+            Rc::new(ViewResult {
+                rows: Vec::new(),
+                matched: 0,
+                totals: Vec::new(),
+                tree: Vec::new(),
+            })
         });
         self.shown = result.clone();
         result
@@ -206,6 +216,11 @@ impl GridState {
     /// aggregates over that column, named: "Sum 1,250 · Max 90".
     pub fn cell_text(&mut self, row: usize, column: usize) -> String {
         let mut text = self.text_as(row, column, display_value);
+        if column == 0
+            && let Some(prefix) = self.tree_prefix(row)
+        {
+            text = format!("{prefix}{text}");
+        }
         if let Some(figures) = self.group_figures(row, column) {
             text = if text.is_empty() { figures } else { format!("{text}  {figures}") };
         }

@@ -67,7 +67,12 @@ fn paged_fetches_pass_every_case() {
                 }
             }
         }
-        Ok(ViewResult { rows, matched: whole.matched, totals: whole.totals.clone() })
+        Ok(ViewResult {
+            rows,
+            matched: whole.matched,
+            totals: whole.totals.clone(),
+            tree: Vec::new(),
+        })
     });
     assert!(failures.is_empty(), "{failures:#?}");
 }

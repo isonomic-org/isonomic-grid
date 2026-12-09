@@ -340,6 +340,10 @@ impl GridView {
                 self.drag = Some(Drag::Column { column, from: event.position.x, moved: false });
             }
             Hit::Cell { row, column } => {
+                if !extend && !add && self.on_tree_arrow(row, column, event.position, window, cx) {
+                    self.state.update(cx, |state, cx| state.toggle_group(row, cx));
+                    return;
+                }
                 let boxed =
                     !extend && !add && self.on_check_box(row, column, event.position, window);
                 let group = self.state.update(cx, |state, cx| {
