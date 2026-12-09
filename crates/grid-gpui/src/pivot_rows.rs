@@ -1,0 +1,118 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A pivot shown in a grid: its row groups as a tree under the row of
+//! the next field out, each opened and closed in the grid, with the
+//! arrow in the column of the row's own key.
+
+use grid_core::{ColumnId, Expansion, OpenGroups, TreeSpec, Value};
+use grid_query::ViewRow;
+use ui::Context;
+
+use crate::pivot_table::{PIVOT_PARENT, PivotTable};
+use crate::state::GridState;
+
+/// What a grid on a pivot keeps of it: each table row's path of keys
+/// (`None` for the row of totals) and how many fields go down the side.
+pub(crate) struct PivotRows {
+    paths: Vec<Option<Vec<Value>>>,
+    /// Whether each table row has rows under it.
+    has_rows: Vec<bool>,
+    pub(crate) fields: usize,
+}
+
+impl GridState {
+    /// A grid on a pivot: its table titled by the innermost keys, with
+    /// the outer keys in levels of column groups above them, and its
+    /// row groups as a tree, each open or closed as the pivot's query
+    /// says, opened and closed as a tree's rows are
+    /// ([`toggle_group`](Self::toggle_group), the arrow, Left and
+    /// Right). The column of parents is not shown.
+    pub fn from_pivot(pivot: &PivotTable, cx: &mut Context<Self>) -> Self {
+        let (table, groups) = pivot.grouped();
+        let parent = ColumnId::new(PIVOT_PARENT);
+        let parent_at = table.column_index(&parent);
+        let ids = table.row_ids().to_vec();
+        let mut state = Self::new(table, cx);
+        state.column_groups = groups;
+        let Some(parent_at) = parent_at else { return state };
+        if let Some(at) = state.columns.iter().position(|column| *column == parent_at) {
+            state.columns.remove(at);
+            state.widths.remove(at);
+        }
+        let fields = pivot.spec().map_or(0, |spec| spec.rows.len());
+        let paths: Vec<Option<Vec<Value>>> =
+            (0..ids.len()).map(|row| pivot.path(row).map(<[_]>::to_vec)).collect();
+        let mut has_rows = vec![false; ids.len()];
+        for parent in pivot.parents().into_iter().flatten() {
+            if let Some(has) = has_rows.get_mut(parent) {
+                *has = true;
+            }
+        }
+        let expanded = OpenGroups::new(&pivot.query().expanded);
+        let closed: Vec<Vec<Value>> = ids
+            .iter()
+            .enumerate()
+            .filter(|(row, _)| has_rows[*row])
+            .filter(|(row, _)| paths[*row].as_ref().is_some_and(|path| !expanded.is_open(path)))
+            .map(|(_, id)| vec![Value::Ref(id.0)])
+            .collect();
+        state.query.tree = Some(TreeSpec { parent });
+        state.query.expanded =
+            if closed.is_empty() { Expansion::All } else { Expansion::AllExcept(closed) };
+        state.pivot = Some(Box::new(PivotRows { paths, has_rows, fields }));
+        state
+    }
+
+    /// A view row's path of keys in the pivot the grid shows: `None`
+    /// for the row of totals, past the end, or a grid not on a pivot.
+    pub fn pivot_path(&mut self, row: usize) -> Option<Vec<Value>> {
+        let id = self.row_id(row)?;
+        let at = self.table().row_of(id)?;
+        self.pivot.as_ref()?.paths.get(at)?.clone()
+    }
+
+    /// Which row groups of the pivot the grid shows open, by path of
+    /// keys, to lay the pivot out again with: `None` for a grid not on
+    /// a pivot or one no longer shown as its tree. When the grid was
+    /// given every row group, the closed ones are named; otherwise the
+    /// open ones, so a group the grid was not given counts as closed.
+    pub fn pivot_expanded(&mut self) -> Option<Expansion> {
+        self.query.tree.as_ref().filter(|tree| tree.parent.as_str() == PIVOT_PARENT)?;
+        let pivot = self.pivot.as_ref()?;
+        let ids = self.table().row_ids();
+        let shown = OpenGroups::new(&self.query.expanded);
+        let (mut open, mut closed, mut whole) = (Vec::new(), Vec::new(), true);
+        for (at, path) in pivot.paths.iter().enumerate() {
+            let Some(path) = path.as_ref().filter(|path| path.len() < pivot.fields) else {
+                continue;
+            };
+            whole &= pivot.has_rows[at];
+            let is_open = pivot.has_rows[at]
+                && ids.get(at).is_some_and(|id| shown.is_open(&[Value::Ref(id.0)]));
+            if is_open { &mut open } else { &mut closed }.push(path.clone());
+        }
+        Some(match (whole, closed.is_empty()) {
+            (true, true) => Expansion::All,
+            (true, false) => Expansion::AllExcept(closed),
+            (false, _) => Expansion::Only(open),
+        })
+    }
+
+    /// Whether a shown column is the one a tree row's arrow is in: the
+    /// first, or on a pivot the column of the row's own key.
+    pub(crate) fn is_tree_column(&mut self, row: usize, column: usize) -> bool {
+        if self.pivot.is_none() {
+            return column == 0;
+        }
+        let Some(level) = self.spec(column).and_then(|spec| key_level(spec.id.as_str())) else {
+            return false;
+        };
+        matches!(self.result().rows.get(row), Some(ViewRow::Data { depth, .. }) if *depth == level)
+    }
+}
+
+/// The level of a pivot's column of keys, by its ID.
+fn key_level(id: &str) -> Option<usize> {
+    id.strip_prefix("pivot-row:")?.parse().ok()
+}

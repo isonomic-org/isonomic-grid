@@ -71,7 +71,7 @@ pub(crate) struct Asks {
     gather: Option<(RequestId, Gather)>,
     /// A pivot asked of the source, with its query and what runs when
     /// it is in.
-    pub(crate) pivot: Option<(RequestId, ViewQuery, crate::pivot_ask::PivotDone)>,
+    pub(crate) pivot: Option<crate::pivot_ask::PivotAsk>,
 }
 
 impl GridState {

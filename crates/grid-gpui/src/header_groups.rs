@@ -43,15 +43,6 @@ impl GridState {
         &self.column_groups
     }
 
-    /// A grid on a pivot: its table titled by the innermost keys, with
-    /// the outer keys in levels of column groups above them.
-    pub fn from_pivot(pivot: &crate::PivotTable, cx: &mut Context<Self>) -> Self {
-        let (table, groups) = pivot.grouped();
-        let mut state = Self::new(table, cx);
-        state.column_groups = groups;
-        state
-    }
-
     /// How many rows of groups the header has above its titles.
     pub(crate) fn header_levels(&self) -> usize {
         self.column_groups.len()
