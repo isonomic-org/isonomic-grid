@@ -256,3 +256,45 @@ fn offsets_too_long_or_out_of_range_are_refused() {
     let short = parse(ty, "2020-01-01T00:00+5:30").unwrap();
     assert_eq!(format(ty, &short), "2019-12-31T18:30:00Z");
 }
+
+#[test]
+fn years_outside_four_digits_are_written_with_a_sign() {
+    round_trip(ColumnType::Date, Value::Date(-719_529), "-0001-12-31");
+    round_trip(ColumnType::Date, Value::Date(-800_000), "-0221-09-04");
+    round_trip(ColumnType::Date, Value::Date(2_932_897), "+10000-01-01");
+    round_trip(ColumnType::Date, Value::Date(i32::MAX), "+5881580-07-11");
+    round_trip(ColumnType::Date, Value::Date(i32::MIN), "-5877641-06-23");
+    round_trip(ColumnType::DateTime, Value::DateTime(i64::MIN), "-290308-12-21T19:59:05.224192Z");
+    round_trip(ColumnType::DateTime, Value::DateTime(i64::MAX), "+294247-01-10T04:00:54.775807Z");
+    // A sign may also lead a year inside four digits.
+    assert_eq!(parse(ColumnType::Date, "+2026-01-01"), parse(ColumnType::Date, "2026-01-01"));
+    assert_eq!(parse(ColumnType::Date, "-0000-01-01"), Ok(Value::Date(-719_528)));
+    // A signed year has four digits or more; days past the range and
+    // signs inside the date are refused, and nothing panics.
+    refused(
+        ColumnType::Date,
+        &[
+            "-221-09-04",
+            "+999-01-01",
+            "+5881580-07-12",
+            "-5877641-06-22",
+            "+999999999999-01-01",
+            "+9999999999999-01-01",
+            "-+2026-01-01",
+            "+-2026-01-01",
+            "2026-+1-01",
+            "2026-01--1",
+            "+",
+        ],
+    );
+    refused(
+        ColumnType::DateTime,
+        &[
+            "+294247-01-10T04:00:54.775808Z",
+            "-290308-12-21T19:59:05.224191Z",
+            "+5881580-07-11T00:00",
+        ],
+    );
+    assert_eq!(micros_from_datetime(i32::MAX, 23, 59, 59, 999_999), None);
+    assert_eq!(micros_from_datetime(i32::MIN, 0, 0, 0, 0), None);
+}

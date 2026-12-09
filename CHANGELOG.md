@@ -4,6 +4,8 @@
 
 ### Added
 
+- `Table::try_new` and `Table::try_with_limits`, which refuse a schema past the column limit with `SourceError::Limit("columns")`.
+
 - Dragging rows: a handle beside the active row moves the selected rows to a line drawn between rows, scrolling when held past an edge, as one step of undo; Escape lets go. `GridState::is_read_only`, `row_move_refusal` and `moves_nothing`.
 - The typed clipboard payload. Copy and cut put, beside the tab-separated text, the copied values with their columns' types, formats and choices; a paste prefers them when they were copied with the text on the clipboard, so durations, decimals, empty text and choices whose labels hold `;` come back exactly, and choices go by label into another grid. `grid_formats::Clip`, `ClipColumn`, `ClipError`, `clip_value`, `clip_edits` and `Pasted`; `GridState::copy_cells` (a `Copied`), `paste` and `paste_clip`.
 - `grid_formats::import_delimited_with` and `ImportOptions`: import into declared columns (IDs, types, formats, choices, rules), each found by position or by header, with types inferred where asked, text with or without a header line, and an `ImportError` that says what is wrong.
@@ -18,6 +20,10 @@
 
 ### Changed
 
+- Import makes a column for every field of the widest line, titling one past the header by its position; a blank line in text one column wide is a row with an empty cell, so a one-column file ending in a blank line gains an empty last row. Text wider than the column limit is refused instead of cut (`SourceError::Limit("columns")`, or `ImportError::TooManyColumns` from `import_delimited_with` with no columns given).
+- Type inference makes a column with an integer too long for 64 bits a decimal (or text), not a float, and keeps `nan`, `inf` and `Infinity` as text.
+- The plain form of a date or date-time whose year is outside 0 to 9999 has a sign and at least four digits, and reads back.
+
 - On a read-only table, adding, deleting and filling rows are refused with the reason, from the keys, the state's calls and the fill handle, as moving rows is; the menu shows those entries disabled.
 - `GridState::move_rows`, and the keys that move rows, refuse on a read-only table and, over a paged source, next to a row not loaded yet or past the last row while the count is not exact; a move that leaves the rows in place is not made and is no step of undo.
 - Escape lets go of a held fill handle without filling.
@@ -30,6 +36,9 @@
 
 ### Fixed
 
+- A percentage too large for the arithmetic shows as a percent, not as the plain number.
+- `CellRange::cell_count` no longer overflows over a range of every position.
+- `micros_from_datetime` gives `None` instead of overflowing at the ends of the range.
 - Sum and average of a choice, date, date-time or yes-or-no column are empty (null), as for text, instead of adding up option positions, day counts or ticks.
 - Filters compare an integer with a float exactly: 2^53 + 1 no longer equals the float 2^53, on integer columns and on float columns. `grid_core::compare_whole_float`, and `Value::as_whole`.
 - "Less than", "greater than" and the other order tests on a text column take about as long as "equal to": the text is placed among the column's ranked distinct values once, instead of each row's text being compared.

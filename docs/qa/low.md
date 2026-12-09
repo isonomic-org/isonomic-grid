@@ -10,6 +10,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** 2,000 columns kept, the rest silently gone; `import_delimited` does the same with a wide header.
 - **Where:** `crates/grid-core/src/table.rs:55`; `crates/grid-formats/src/import.rs:39`.
 - **Test:** `stress.rs`, `a_wide_table_sorts_filters_and_groups_on_its_last_column`, which records the current behavior.
+- **Status:** fixed. `Table::try_new` and `Table::try_with_limits` refuse a schema past the limit with `SourceError::Limit("columns")`; `import_delimited` refuses text wider than the limit the same way, and `import_delimited_with` with no columns given refuses it with `ImportError::TooManyColumns`. `Table::new` and `Table::with_limits` still keep the first so many columns, as documented, so existing callers build unchanged. Tests: the stress test above, now checking the refusal, and `the_checked_constructors_refuse_columns_past_the_limit` in `crates/grid-core/tests/table.rs`.
 
 ### QA-009: offsets over a day and minutes past 59 are accepted
 
@@ -29,6 +30,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** `ParseError`; a copy and paste of such a cell is refused.
 - **Where:** `crates/grid-formats/src/text.rs:135` (`date_text`) against `text.rs:31` (four-digit years only).
 - **Test:** `stress_io.rs`, `every_date_and_date_time_reads_back_from_its_plain_form`.
+- **Status:** fixed for dates and date-times. A year outside 0 to 9999 is written with a sign and at least four digits (`-0221-09-04`, `+10000-01-01`) and reads back; `micros_from_datetime` no longer overflows at the ends of the range. The test runs in CI, with `years_outside_four_digits_are_written_with_a_sign` in `crates/grid-formats/tests/dates.rs`. Decimals with a scale above 28 (#59) are left open.
 
 ### QA-011: a percent too large to scale is shown as a plain number
 
@@ -38,6 +40,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** `170141183460469231731687303715884105727`: no percent sign and not multiplied by 100, so it reads as a value a hundred times smaller.
 - **Where:** `crates/grid-formats/src/display.rs:109`; the fallback after it is `format_value`.
 - **Test:** `stress_io.rs`, `a_percent_that_cannot_be_scaled_still_reads_as_a_percent`.
+- **Status:** fixed. A number whose percentage does not fit in the arithmetic shows its digits with the point moved two places and the percent sign, exactly; the test runs in CI.
 
 ### QA-015: sum and average of choices, dates and booleans give numbers
 
@@ -87,6 +90,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** "attempt to add with overflow" in debug; `bottom - top + 1` is not saturated, though the product after it is.
 - **Where:** `crates/grid-interact/src/selection.rs:48`.
 - **Test:** `crates/grid-interact/tests/sequences.rs`, `a_range_over_every_position_counts_without_overflow`.
+- **Status:** fixed. Both sides of the count saturate; the test runs in CI.
 
 ### QA-020: fields past the header and blank lines are dropped silently on import
 
@@ -95,6 +99,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Expected:** a column for every field, or a notice of what was left out; a blank line in a one-column file is a row with an empty cell.
 - **Actual:** dropped without a word. #37 covers the round trip of a row with one empty field.
 - **Where:** `crates/grid-formats/src/import.rs:39`; `crates/grid-formats/src/delimited.rs:36`.
+- **Status:** fixed. Import makes a column for every field of the widest line; one past the header is titled by its position (`Column 3`). A blank line in text one column wide is a row with an empty cell; in wider text it is skipped. `import_delimited_with` finds a position on any line, not only the header line. Tests: `fields_past_the_header_get_columns_of_their_own` and `a_blank_line_in_one_column_is_an_empty_row` in `crates/grid-formats/tests/import_with.rs`. `read_delimited` still skips blank lines, so #37 stays open for it.
 
 ### QA-021: type inference turns long integers into floats and a few words into numbers
 
@@ -103,3 +108,4 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Expected:** exact numbers stay exact (a decimal column, or text); words stay text.
 - **Actual:** digits lost, and words read as numbers.
 - **Where:** `crates/grid-formats/src/import.rs:10`, `infer_type` tries `Float` straight after `Int`, and Rust's float parser accepts `nan` and `inf`.
+- **Status:** fixed. A column with an integer too long for 64 bits is a decimal when every field is a number in plain notation, else text; a float field must write a digit, so `nan`, `inf` and `Infinity` stay text. A declared float column still reads them. Tests: `inference_picks_the_narrowest_type` in `crates/grid-formats/tests/delimited_edges.rs` and `long_integers_stay_exact_and_words_stay_text` in `crates/grid-formats/tests/import_with.rs`.

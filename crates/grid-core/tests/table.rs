@@ -168,6 +168,19 @@ fn the_column_limit_truncates_the_schema() {
 }
 
 #[test]
+fn the_checked_constructors_refuse_columns_past_the_limit() {
+    let specs = people().specs().to_vec();
+    let two = Limits { columns: 2, ..Limits::default() };
+    let err = Table::try_with_limits(specs.clone(), two).unwrap_err();
+    assert_eq!(err, SourceError::Limit("columns"));
+    let exact = Limits { columns: specs.len(), ..Limits::default() };
+    assert_eq!(Table::try_with_limits(specs.clone(), exact).unwrap().specs().len(), specs.len());
+    assert_eq!(Table::try_new(specs.clone()).unwrap().specs().len(), specs.len());
+    let none = Limits { columns: 0, ..Limits::default() };
+    assert!(Table::try_with_limits(Vec::new(), none).unwrap().specs().is_empty());
+}
+
+#[test]
 fn the_cell_size_limit_is_inclusive_and_counts_bytes() {
     let limits = Limits { cell_bytes: 4, ..Limits::default() };
     let specs = vec![

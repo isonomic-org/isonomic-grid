@@ -11,7 +11,8 @@ use grid_core::{
     ColumnId, ColumnSpec, ColumnType, Format, Limits, SourceError, Table, Value, fold,
 };
 
-use crate::{ParseError, infer_format, infer_type, parse_value, read_delimited};
+use crate::delimited::read_import;
+use crate::{ParseError, infer_format, infer_type, parse_value};
 
 /// Where an imported column's fields come from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -209,18 +210,24 @@ fn positions(
 }
 
 /// Reads delimited text into a table, as the options say. Columns not
-/// given are left out; short lines are padded with nulls. Column rules
+/// given are left out; short lines are padded with nulls. A position
+/// is found when any line, the header line too, has a field there.
+/// Blank lines are skipped, except in text one column wide, where
+/// each is a row with an empty field. With no columns given, text
+/// wider than the column limit is refused with
+/// [`ImportError::TooManyColumns`]. Column rules
 /// are not checked: they hold users' edits, and imported data is
 /// loaded as it is.
 pub fn import_delimited_with(text: &str, options: &ImportOptions) -> Result<Table, ImportError> {
-    let mut lines = read_delimited(text, options.delimiter);
-    let header = if options.headers && !lines.is_empty() { Some(lines.remove(0)) } else { None };
-    let width = match &header {
-        Some(header) => header.len(),
-        None => lines.iter().map(Vec::len).max().unwrap_or(0),
-    };
+    let (header, lines, width) = read_import(text, options.delimiter, options.headers);
     let columns = if options.columns.is_empty() {
-        (0..width.min(options.limits.columns))
+        // Refused before a column is built, so very wide text costs no
+        // memory for columns it will not keep.
+        if width > options.limits.columns {
+            let (given, most) = (width, options.limits.columns);
+            return Err(ImportError::TooManyColumns { given, most });
+        }
+        (0..width)
             .map(|at| {
                 ImportColumn::at(at, ColumnSpec::new(&format!("c{at}"), "", ColumnType::Text))
                     .inferred()

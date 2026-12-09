@@ -17,8 +17,9 @@ pub struct RowId(pub u64);
 pub struct Limits {
     /// The most rows; ten million by default.
     pub rows: usize,
-    /// The most columns; 2,000 by default. Columns past it are
-    /// dropped when the table is made.
+    /// The most columns; 2,000 by default. [`Table::try_with_limits`]
+    /// and import refuse a schema past it; [`Table::with_limits`] keeps
+    /// the first so many columns.
     pub columns: usize,
     /// The largest text, JSON or bytes value, in bytes; 1 MiB by
     /// default.
@@ -67,14 +68,35 @@ fn unique_ids(specs: &mut [ColumnSpec]) {
 }
 
 impl Table {
-    /// An empty table with the default [`Limits`].
+    /// An empty table with the default [`Limits`]; columns past the
+    /// column limit are dropped ([`Table::try_new`] refuses them).
     pub fn new(specs: Vec<ColumnSpec>) -> Self {
         Self::with_limits(specs, Limits::default())
     }
 
+    /// An empty table with the default [`Limits`], or
+    /// `SourceError::Limit("columns")` when there are more columns
+    /// than the limit.
+    pub fn try_new(specs: Vec<ColumnSpec>) -> Result<Self, SourceError> {
+        Self::try_with_limits(specs, Limits::default())
+    }
+
+    /// An empty table with the given limits, or
+    /// `SourceError::Limit("columns")` when there are more columns
+    /// than `limits.columns`. Column IDs are made unique as
+    /// [`Table::with_limits`] makes them.
+    pub fn try_with_limits(specs: Vec<ColumnSpec>, limits: Limits) -> Result<Self, SourceError> {
+        if specs.len() > limits.columns {
+            return Err(SourceError::Limit("columns"));
+        }
+        Ok(Self::with_limits(specs, limits))
+    }
+
     /// An empty table with the given limits. Column IDs are made
     /// unique: a repeated ID gets the first free suffix of ` 2`, ` 3`
-    /// and so on, so every column can be named.
+    /// and so on, so every column can be named. Columns past
+    /// `limits.columns` are dropped; [`Table::try_with_limits`]
+    /// refuses them instead.
     pub fn with_limits(mut specs: Vec<ColumnSpec>, limits: Limits) -> Self {
         specs.truncate(limits.columns);
         unique_ids(&mut specs);

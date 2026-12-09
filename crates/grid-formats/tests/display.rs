@@ -104,8 +104,9 @@ fn currency_and_percent() {
     assert_eq!(shown(&Value::Int(12), Format::Percent { decimals: 0 }), "1,200%");
     assert_eq!(shown(&Value::Float(-0.256), Format::Percent { decimals: 1 }), "-25.6%");
     assert_eq!(shown(&dec(1, 3), Format::Percent { decimals: 2 }), "0.10%");
-    // A percentage too large to shift shows the plain form.
-    assert_eq!(shown(&dec(i128::MAX, 0), Format::Percent { decimals: 0 }), i128::MAX.to_string());
+    // A percentage too large to shift in an integer still shows as one.
+    let huge = shown(&dec(i128::MAX, 0), Format::Percent { decimals: 0 });
+    assert_eq!(huge, "17,014,118,346,046,923,173,168,730,371,588,410,572,700%");
 }
 
 #[test]
@@ -117,12 +118,16 @@ fn what_a_format_does_not_cover_shows_plain() {
         assert_eq!(shown(&Value::Float(f64::NAN), format.clone()), "NaN");
         assert_eq!(shown(&Value::Float(f64::INFINITY), format.clone()), "inf");
     }
-    // A percentage that leaves the float range shows the plain form.
+    // A percentage that leaves the float range still shows as one: the
+    // float's digits with the point moved.
     let spec = ColumnSpec::new("v", "V", ColumnType::Float);
-    assert_eq!(
-        shown(&Value::Float(f64::MAX), Format::Percent { decimals: 0 }),
-        format_value(&Value::Float(f64::MAX), &spec)
+    let plain = format_value(&Value::Float(f64::MAX), &spec);
+    let percent = shown(&Value::Float(f64::MAX), Format::Percent { decimals: 0 });
+    assert!(
+        percent.starts_with("17,976,931,348,623,157") && percent.ends_with("800%"),
+        "{percent}"
     );
+    assert_eq!(percent.trim_end_matches('%').replace(',', "").len(), plain.len() + 2);
 }
 
 #[test]

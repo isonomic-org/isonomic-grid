@@ -5,9 +5,19 @@
 
 pub(crate) const MICROS_PER_DAY: i64 = 86_400_000_000;
 
-/// Days since 1970-01-01 for a calendar date, if the date exists.
+/// Days since 1970-01-01 for a calendar date, if the date exists and
+/// its year is within -9999 to 9999.
 pub fn days_from_date(year: i32, month: u32, day: u32) -> Option<i32> {
-    if !(1..=12).contains(&month) || day == 0 || !(-9999..=9999).contains(&year) {
+    if !(-9999..=9999).contains(&year) {
+        return None;
+    }
+    days_from_any_date(i64::from(year), month, day)
+}
+
+/// Days since 1970-01-01 for a calendar date of any year, if the date
+/// exists and its day count fits.
+pub(crate) fn days_from_any_date(year: i64, month: u32, day: u32) -> Option<i32> {
+    if !(1..=12).contains(&month) || day == 0 || year.unsigned_abs() > 1 << 40 {
         return None;
     }
     let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
@@ -20,13 +30,13 @@ pub fn days_from_date(year: i32, month: u32, day: u32) -> Option<i32> {
     if day > length {
         return None;
     }
-    let y = i64::from(if month <= 2 { year - 1 } else { year });
+    let y = if month <= 2 { year - 1 } else { year };
     let era = y.div_euclid(400);
     let year_of_era = y.rem_euclid(400);
     let shifted = i64::from(if month > 2 { month - 3 } else { month + 9 });
     let day_of_year = (153 * shifted + 2) / 5 + i64::from(day) - 1;
     let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    Some((era * 146_097 + day_of_era - 719_468) as i32)
+    i32::try_from(era * 146_097 + day_of_era - 719_468).ok()
 }
 
 /// The calendar date for a day count.
@@ -44,7 +54,8 @@ pub fn date_from_days(days: i32) -> (i32, u32, u32) {
     (year as i32, month, day)
 }
 
-/// Microseconds since the epoch for a UTC date and time of day.
+/// Microseconds since the epoch for a UTC date and time of day;
+/// `None` for a time that does not exist or does not fit.
 pub fn micros_from_datetime(
     days: i32,
     hour: u32,
@@ -56,7 +67,9 @@ pub fn micros_from_datetime(
         return None;
     }
     let time = (i64::from(hour) * 3_600 + i64::from(minute) * 60 + i64::from(second)) * 1_000_000;
-    Some(i64::from(days) * MICROS_PER_DAY + time + i64::from(micros))
+    let total =
+        i128::from(days) * i128::from(MICROS_PER_DAY) + i128::from(time + i64::from(micros));
+    i64::try_from(total).ok()
 }
 
 /// The UTC day count and the microseconds into that day.
