@@ -214,7 +214,11 @@ impl GridView {
                 .on_action(cx.listener(|this, _: &Cancel, window, cx| this.close_find(window, cx)))
                 .on_action(cx.listener(|this, _: &FindNext, _, cx| this.find_move(false, cx)))
                 .on_action(cx.listener(|this, _: &FindPrevious, _, cx| this.find_move(true, cx)))
-                .child(div().w_48().child(Input::new(&input).appearance(false)))
+                .child(
+                    div()
+                        .w_48()
+                        .child(Input::new(&input).appearance(false).aria_label("Find in table")),
+                )
                 .child(div().text_sm().text_color(theme.muted_foreground).child(label))
                 .child(step("find-previous", IconName::ChevronUp, "Previous match", true))
                 .child(step("find-next", IconName::ChevronDown, "Next match", false))

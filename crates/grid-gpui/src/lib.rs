@@ -68,6 +68,7 @@
 // under this name.
 extern crate ui as gpui;
 
+mod a11y;
 mod actions;
 mod builder;
 mod builder_focus;
@@ -84,6 +85,7 @@ mod filter_menu;
 mod filter_menu_view;
 mod filters;
 mod find_bar;
+mod frame;
 mod groups;
 mod held;
 mod input;
@@ -110,6 +112,7 @@ mod status_bar;
 mod view;
 mod view_state;
 
+pub use a11y::{AccessibleNode, AccessibleRole};
 pub use actions::*;
 pub use builder::BUILDER_DEPTH;
 pub use clipboard::Copied;

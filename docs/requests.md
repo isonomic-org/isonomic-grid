@@ -18,6 +18,30 @@ What Isonomic Grid needs from repositories it does not own. Each is written to b
 
 **Today.** A scrolling menu always scrolls as it opens so that its first checked entry (after the first) is the top one, as a picker opens on its current value. On a column sorted descending in a short window, the grid's menu opens with "Sort ascending" scrolled out above, until the user scrolls back. The grid keeps the entries checked so that assistive technology hears the current sort.
 
+### G6. Synthetic nodes that hold nodes
+
+**Need.** A way for an element's synthetic accessibility children to have children of their own, so a drawn grid can give rows that hold their cells, as table and grid roles expect.
+
+**Today.** `A11ySubtreeBuilder::push_child` adds leaves only. The grid gives its titles and cells as leaves under its own node, each with its row and column index, and no rows.
+
+### G7. A synthetic node as the active descendant
+
+**Need.** A way to name a synthetic child as the focused element's active descendant, as `aria_active_descendant` does for a real element, so a screen reader follows the active cell of a drawn grid.
+
+**Today.** The grid sets the active-descendant property on its own node, which is not the focused one, and says the active cell as the focused frame's value.
+
+### G8. Open a context menu from the keyboard
+
+**Need.** A way to open the menu that `ContextMenuExt::context_menu` attaches, at a given point, from code, so Shift+F10 and the Menu key open the same menu as a secondary click.
+
+**Today.** The menu opens on a secondary click or a long press only. The grid builds a second `PopupMenu` from the same entries and hangs it under the active cell itself.
+
+### G9. Accessibility in test windows
+
+**Need.** A way to turn accessibility on in test windows and read the tree a frame built, as `debug_a11y_tree_json` gives once a platform has activated it.
+
+**Today.** The test platform never activates accessibility, so the tree is not built in tests. The grid keeps a description of the nodes it gives, on request, and tests read that.
+
 ## To the SDK
 
 ### G4. Reserve a `grid` module in the app crate

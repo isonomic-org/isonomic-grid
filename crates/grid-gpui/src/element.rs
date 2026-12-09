@@ -4,19 +4,15 @@
 //! The one element that paints a grid. It asks the layout which rows
 //! and columns are visible, reads just those cells, and paints them.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use grid_interact::{Cell, Mark};
 use grid_layout::{Axis, Band, GridLayout, Viewport};
 use ui::{
     App, Bounds, ContentMask, CursorStyle, DispatchPhase, Element, ElementId, Entity,
     GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, Style, Window, fill, point, px, quad, relative,
-    size,
+    MouseMoveEvent, MouseUpEvent, Pixels, Style, Window, fill, point, px, quad, relative, size,
 };
 
-use crate::lines::{Face, LineCache};
+use crate::lines::Face;
 use crate::paint::{Brush, paint_band};
 use crate::state::GridState;
 
@@ -30,30 +26,9 @@ const NEW_LINES_PER_FRAME: usize = 256;
 /// Cell padding, as a share of the root font size.
 pub(crate) const PADDING_REMS: f32 = 0.375;
 
-/// What the last frame laid out, kept for hit testing and paging.
-#[derive(Default)]
-pub struct Frame {
-    pub layout: Option<GridLayout>,
-    pub viewport: Option<Viewport>,
-    pub origin: Point<Pixels>,
-    /// Where the grid was drawn in the window, header included.
-    pub bounds: Bounds<Pixels>,
-    /// Cells painted, header included.
-    pub painted: usize,
-    /// Rows in the scrolling band.
-    pub page: usize,
-    /// The yes-or-no cells drawn as boxes, by view position, and
-    /// whether each was checked.
-    pub checks: Vec<(Cell, bool)>,
-    /// Shaped cell text, kept between frames.
-    pub lines: LineCache,
-    /// The lines under rows, one per row.
-    rules: Vec<Bounds<Pixels>>,
-}
+pub use crate::frame::{Frame, SharedFrame};
 
-pub type SharedFrame = Rc<RefCell<Frame>>;
-
-pub(crate) use crate::painted::{Colors, EditPaint, Painted, Tint};
+pub(crate) use crate::painted::{Colors, EditPaint, Painted, Tint, slots};
 
 pub struct GridElement {
     pub view: Entity<crate::view::GridView>,
@@ -78,26 +53,26 @@ impl IntoElement for GridElement {
     }
 }
 
-/// The cells of each band along one axis: index, start and size.
-fn slots(band: &Band, axis: &Axis) -> Vec<(usize, f32, f32, bool)> {
-    let mut at = band.start;
-    band.indices
-        .clone()
-        .map(|index| {
-            let size = axis.size(index);
-            let slot = (index, at, size, band.pinned);
-            at += size;
-            slot
-        })
-        .collect()
-}
-
 impl Element for GridElement {
     type RequestLayoutState = ();
     type PrepaintState = (Vec<Painted>, Hitbox);
 
     fn id(&self) -> Option<ElementId> {
-        None
+        // An ID and a role put the cells in the accessibility tree.
+        Some("cells".into())
+    }
+
+    fn a11y_role(&self) -> Option<ui::Role> {
+        Some(ui::Role::Grid)
+    }
+
+    fn a11y_synthetic_children(
+        &mut self,
+        _: &mut Self::PrepaintState,
+        builder: &mut ui::A11ySubtreeBuilder,
+    ) {
+        let frame = self.frame.borrow();
+        crate::a11y::give(&frame.nodes, frame.counts, frame.scale, builder);
     }
 
     fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
@@ -294,7 +269,11 @@ impl Element for GridElement {
                             within: clip(*column_pinned, *row_pinned),
                             selected: !*group && selection.contains(cell),
                             tint: u8::from(*group && self.tint.group == Some(*row)),
-                            active: !*group && selection.active == cell,
+                            // A group row shows focus on its whole row.
+                            active: match *group {
+                                true => position == 0 && selection.active.row == *row,
+                                false => selection.active == cell,
+                            },
                         });
                     }
                 }
@@ -356,11 +335,22 @@ impl Element for GridElement {
         );
         self.scroll.record(body, &layout, &viewport);
         frame.painted = cells.len();
+        frame.outline =
+            cells.iter().find(|cell| cell.active && cell.editing.is_none()).map(|cell| cell.bounds);
         frame.checks = boxes;
         frame.rules = rules;
         frame.page = page;
         frame.origin = bounds.origin;
         frame.bounds = bounds;
+        frame.nodes.clear();
+        if window.is_a11y_active() || frame.describe {
+            frame.nodes = self
+                .state
+                .update(cx, |state, _| state.accessible_nodes(&layout, &viewport, bounds.origin));
+            frame.counts =
+                self.state.update(cx, |state, _| (state.row_count(), state.column_count()));
+        }
+        frame.scale = window.scale_factor();
         frame.layout = Some(layout);
         frame.viewport = Some(viewport);
         (cells, window.insert_hitbox(bounds, HitboxBehavior::Normal))

@@ -120,7 +120,10 @@ impl GridView {
             kind => {
                 let field = |input: &Entity<_>, which: &'static str| {
                     let selector = format!("builder-{which}-{at}");
-                    div().w_24().debug_selector(move || selector).child(Input::new(input).xsmall())
+                    div()
+                        .w_24()
+                        .debug_selector(move || selector)
+                        .child(Input::new(input).xsmall().aria_label("Condition value"))
                 };
                 if operand_count(kind) >= 1 {
                     row = row.child(field(&rule.first, "first"));
