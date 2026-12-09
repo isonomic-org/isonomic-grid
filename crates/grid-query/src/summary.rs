@@ -14,11 +14,13 @@ pub struct Summary {
     pub cells: usize,
     /// Of those, the cells that are not null.
     pub values: usize,
-    /// Of those, the numbers: integers, decimals and floats that are
-    /// not not-a-number. The figures below are over these.
+    /// Of those, the numbers: integers, decimals, durations and
+    /// floats that are not not-a-number, as [`crate::aggregate`]
+    /// sums them. The figures below are over these.
     pub numbers: usize,
     /// Exact while every number is an integer or a decimal and the
-    /// sum fits; a float otherwise. Null with no numbers.
+    /// sum fits; a float otherwise, as with a duration among them (in
+    /// microseconds, as the column's sum is). Null with no numbers.
     pub sum: Value,
     /// The mean of the numbers, as a float; null with none.
     pub average: Value,
@@ -98,6 +100,7 @@ pub fn summarize(
                         Some(*d)
                     }
                     Value::Float(x) if !x.is_nan() => None,
+                    Value::Duration(_) => None,
                     _ => continue,
                 };
                 summary.numbers += 1;

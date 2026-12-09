@@ -11,6 +11,7 @@
 //! ```
 
 mod cases;
+mod exact;
 
 use grid_core::{RowId, SourceError, Table, Value, ViewQuery};
 
