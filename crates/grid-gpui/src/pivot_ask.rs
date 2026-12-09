@@ -73,7 +73,10 @@ impl GridState {
         let Some((_, query, done, every)) = paged.asks.pivot.take_if(|(at, ..)| *at == id) else {
             return;
         };
-        if every && matches!(answer, Err(SourceError::Limit("pivot cells"))) {
+        if every
+            && query.expanded != grid_core::Expansion::All
+            && matches!(answer, Err(SourceError::Limit("pivot cells")))
+        {
             return self.ask_pivot(query, done, false, cx);
         }
         let Some(paged) = self.paged.as_deref_mut() else { return };

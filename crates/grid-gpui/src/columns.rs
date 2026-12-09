@@ -32,7 +32,7 @@ impl GridState {
     pub fn hidden_columns(&self) -> Vec<ColumnId> {
         let specs = self.table().specs();
         (0..specs.len())
-            .filter(|index| !self.columns.contains(index))
+            .filter(|index| !self.columns.contains(index) && !self.is_pivot_parent(*index))
             .map(|index| specs[index].id.clone())
             .collect()
     }
@@ -74,12 +74,23 @@ impl GridState {
         self.columns_changed(cx);
     }
 
+    /// Whether a column is a pivot's column of parents, which a grid on
+    /// the pivot never shows.
+    fn is_pivot_parent(&self, index: usize) -> bool {
+        self.pivot.is_some()
+            && self
+                .table()
+                .specs()
+                .get(index)
+                .is_some_and(|spec| spec.id.as_str() == crate::PIVOT_PARENT)
+    }
+
     /// Shows a hidden column at a place among the shown ones, at its
-    /// starting width. Nothing happens for a column already shown or
-    /// one the table does not have.
+    /// starting width. Nothing happens for a column already shown, one
+    /// the table does not have, or a pivot's column of parents.
     pub fn show_column(&mut self, id: &ColumnId, at: usize, cx: &mut Context<Self>) {
         let Some(index) = self.table().column_index(id) else { return };
-        if self.columns.contains(&index) {
+        if self.columns.contains(&index) || self.is_pivot_parent(index) {
             return;
         }
         let at = at.min(self.columns.len());

@@ -74,21 +74,28 @@ impl GridState {
 
     /// Which row groups of the pivot the grid shows open, by path of
     /// keys, to lay the pivot out again with: `None` for a grid not on
-    /// a pivot. A group whose rows the grid was not given is closed.
+    /// a pivot or one no longer shown as its tree. When the grid was
+    /// given every row group, the closed ones are named; otherwise the
+    /// open ones, so a group the grid was not given counts as closed.
     pub fn pivot_expanded(&mut self) -> Option<Expansion> {
+        self.query.tree.as_ref().filter(|tree| tree.parent.as_str() == PIVOT_PARENT)?;
         let pivot = self.pivot.as_ref()?;
         let ids = self.table().row_ids();
-        let closed: Vec<Vec<Value>> = (0..pivot.paths.len())
-            .filter_map(|at| {
-                let path = pivot.paths[at].as_ref()?;
-                let open = pivot.has_rows[at]
-                    && ids
-                        .get(at)
-                        .is_some_and(|id| self.query.expanded.is_open(&[Value::Ref(id.0)]));
-                (path.len() < pivot.fields && !open).then(|| path.clone())
-            })
-            .collect();
-        Some(if closed.is_empty() { Expansion::All } else { Expansion::AllExcept(closed) })
+        let (mut open, mut closed, mut whole) = (Vec::new(), Vec::new(), true);
+        for (at, path) in pivot.paths.iter().enumerate() {
+            let Some(path) = path.as_ref().filter(|path| path.len() < pivot.fields) else {
+                continue;
+            };
+            whole &= pivot.has_rows[at];
+            let is_open = pivot.has_rows[at]
+                && ids.get(at).is_some_and(|id| self.query.expanded.is_open(&[Value::Ref(id.0)]));
+            if is_open { &mut open } else { &mut closed }.push(path.clone());
+        }
+        Some(match (whole, closed.is_empty()) {
+            (true, true) => Expansion::All,
+            (true, false) => Expansion::AllExcept(closed),
+            (false, _) => Expansion::Only(open),
+        })
     }
 
     /// The shown column a tree row's arrow is in: the first, or on a

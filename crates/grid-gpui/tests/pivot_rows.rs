@@ -177,3 +177,87 @@ fn a_paged_source_gives_every_row_group_to_open(cx: &mut TestAppContext) {
     let (shown, cx) = show(pivot, cx);
     assert_eq!(keys_shown(&shown, cx), pairs(&[("▸ a", ""), ("▸ b", ""), ("   Total", "")]));
 }
+
+fn three_deep() -> (Table, ViewQuery) {
+    let mut table = Table::new(vec![
+        ColumnSpec::new("region", "Region", ColumnType::Text),
+        ColumnSpec::new("city", "City", ColumnType::Text),
+        ColumnSpec::new("shop", "Shop", ColumnType::Int),
+        ColumnSpec::new("amount", "Amount", ColumnType::Int),
+    ]);
+    for (region, city, shop) in [("a", "x", 1), ("a", "x", 2), ("a", "y", 3)] {
+        table
+            .push(&[Value::text(region), Value::text(city), Value::Int(shop), Value::Int(shop)])
+            .unwrap();
+    }
+    let spec = PivotSpec {
+        rows: vec![PivotField::new("region"), PivotField::new("city"), PivotField::new("shop")],
+        columns: Vec::new(),
+        values: vec![Aggregate { column: ColumnId::new("amount"), function: AggregateFn::Sum }],
+        totals: PivotTotals::default(),
+    };
+    (table, ViewQuery { pivot: Some(spec), ..ViewQuery::default() })
+}
+
+#[ui::test]
+fn a_group_of_the_second_field_has_its_arrow_in_its_own_column(cx: &mut TestAppContext) {
+    let (table, query) = three_deep();
+    let (view, cx) = show(PivotTable::new(&table, &query).unwrap(), cx);
+    // a, a/x, a/x/1, a/x/2, a/y, a/y/3, Total.
+    assert_eq!(text(&view, cx, 1, 1), "▾ x");
+    assert_eq!(text(&view, cx, 1, 0), "a");
+    assert_eq!(text(&view, cx, 2, 2), "1");
+    view.update(cx, |view, cx| view.describe_for_assistive_technology(true, cx));
+    settle(cx);
+    let nodes = view.read_with(cx, |view, _| view.accessible_nodes());
+    let at = |row, column| {
+        nodes.iter().find(|node| node.row == Some(row) && node.column == column).unwrap().expanded
+    };
+    assert_eq!((at(1, 0), at(1, 1), at(2, 2)), (None, Some(true), None));
+    with(&view, cx, |state, cx| state.toggle_group(1, cx));
+    settle(cx);
+    assert_eq!(text(&view, cx, 1, 1), "▸ x");
+    assert_eq!(text(&view, cx, 2, 1), "▾ y");
+    let x = vec![Value::text("a"), Value::text("x")];
+    assert_eq!(
+        with(&view, cx, |state, _| state.pivot_expanded()),
+        Some(Expansion::AllExcept(vec![x]))
+    );
+    // The column of parents is never offered.
+    assert!(with(&view, cx, |state, _| state.hidden_columns()).is_empty());
+    with(&view, cx, |state, cx| state.show_column(&ColumnId::new(grid_gpui::PIVOT_PARENT), 0, cx));
+    assert_eq!(text(&view, cx, 0, 0), "▾ a");
+    // Shown flat, the grid gives no expansion of the pivot.
+    with(&view, cx, |state, cx| state.set_tree(None, cx));
+    assert_eq!(with(&view, cx, |state, _| state.pivot_expanded()), None);
+}
+
+#[ui::test]
+fn past_the_cell_limit_only_the_groups_shown_are_laid_out(cx: &mut TestAppContext) {
+    let mut table = Table::new(vec![
+        ColumnSpec::new("region", "Region", ColumnType::Int),
+        ColumnSpec::new("city", "City", ColumnType::Int),
+        ColumnSpec::new("day", "Day", ColumnType::Int),
+    ]);
+    // 5 regions of 1,000 cities over 800 days: every group would be
+    // 5,006 rows of 801 columns, past the limit.
+    for city in 0..5_000i64 {
+        table.push(&[Value::Int(city % 5), Value::Int(city), Value::Int(city % 800)]).unwrap();
+    }
+    let spec = PivotSpec {
+        rows: vec![PivotField::new("region"), PivotField::new("city")],
+        columns: vec![PivotField::new("day")],
+        values: vec![Aggregate { column: ColumnId::new("day"), function: AggregateFn::Count }],
+        totals: PivotTotals::default(),
+    };
+    let every = ViewQuery { pivot: Some(spec), ..ViewQuery::default() };
+    let refused = PivotTable::new(&table, &every).unwrap_err();
+    assert_eq!(refused, SourceError::Limit("pivot cells"));
+    let closed = ViewQuery { expanded: Expansion::None, ..every };
+    let pivot = PivotTable::new(&table, &closed).unwrap();
+    assert_eq!(pivot.table.len(), 6, "five regions and the totals");
+    let (view, cx) = show(pivot, cx);
+    // A group the grid was not given has no arrow and counts as closed.
+    assert_eq!(text(&view, cx, 0, 0), "   0");
+    assert_eq!(with(&view, cx, |state, _| state.pivot_expanded()), Some(Expansion::Only(vec![])));
+}

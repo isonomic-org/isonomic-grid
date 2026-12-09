@@ -44,7 +44,9 @@ impl PivotTable {
     /// only those the expansion shows are laid out.
     pub fn new(source: &Table, query: &ViewQuery) -> Result<Self, SourceError> {
         let result = match pivot(source, &every_row(query)) {
-            Err(SourceError::Limit("pivot cells")) => pivot(source, query)?,
+            Err(SourceError::Limit("pivot cells")) if query.expanded != Expansion::All => {
+                pivot(source, query)?
+            }
             other => other?,
         };
         Self::from_result(source.specs(), query, result)
