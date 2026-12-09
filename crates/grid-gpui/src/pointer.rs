@@ -244,7 +244,7 @@ impl GridView {
                     .state
                     .read(cx)
                     .editing()
-                    .is_some_and(|edit| edit.cell == Cell { row, column }) =>
+                    .is_some_and(|edit| edit.is_shown() && edit.cell == Cell { row, column }) =>
             {
                 CursorStyle::IBeam
             }

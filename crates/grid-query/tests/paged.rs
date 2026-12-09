@@ -358,3 +358,17 @@ fn an_empty_page_after_the_end_does_not_move_it_out() {
     assert_eq!(source.waiting(), 0);
     assert!(paged.row(450).is_none());
 }
+
+#[test]
+fn rows_waiting_to_be_fetched_again_are_not_fresh() {
+    let (source, mut paged) = open(450, config(100));
+    show(&source, &mut paged, 0..30);
+    assert!(paged.row(5).is_some() && paged.is_fresh(5));
+    paged.reload();
+    // The old rows still show until the new ones arrive, but they are
+    // no longer known to be current.
+    assert!(paged.row(5).is_some() && !paged.is_fresh(5));
+    show(&source, &mut paged, 0..30);
+    assert!(paged.is_fresh(5));
+    assert!(!paged.is_fresh(10_000));
+}

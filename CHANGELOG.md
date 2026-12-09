@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- `PagedRows::is_fresh`: whether a loaded row is current, not waiting to be fetched again after a reload.
+- `Editing::is_shown`: whether the edited row is loaded, so the editor is drawn in its cell.
+
 ### Changed
 
+- Over a paged source, an open editor whose row is not loaded after a new query or after scrolling keeps its text and comes back on its row when it is loaded again, instead of closing. It closes, writing nothing, when the source deletes the row, or when every row of the query is loaded without it. A commit while the row is not loaded is refused with `GridEvent::Refused` ("the row being edited is not loaded").
 - The sum and average of a duration column are durations, shown in the column's own form, instead of floats of microseconds; the average is rounded to the microsecond. The selection summary totals durations the same way.
 - A selection that mixes durations with other numbers shows its count only in the status bar: a length of time and a plain number are neither added nor compared.
 
