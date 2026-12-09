@@ -105,6 +105,9 @@ impl PagedRows {
         if span.len() > self.config.max_gather_rows {
             return Err(SourceError::Limit("rows gathered at once"));
         }
+        if self.groups.is_some() {
+            return Err(SourceError::Unsupported("gathering rows of a grouped view"));
+        }
         let id = self.id();
         let gathering = Gathering {
             next: span.start,

@@ -103,5 +103,7 @@ pub use filter::{matching, search};
 pub use find::{Found, find, find_step, value_holds};
 pub use grid_core::{Facet, FindMatch};
 pub use memory::MemorySource;
-pub use paged::{Answer, DelayedSource, PagedConfig, PagedRow, PagedRows, Polled, Settled};
+pub use paged::{
+    Answer, DelayedSource, PagedConfig, PagedGroup, PagedRow, PagedRows, Polled, Settled,
+};
 pub use summary::{Block, RowStatus, Summary, row_status, summarize};

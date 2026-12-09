@@ -106,6 +106,10 @@ pub struct Page {
     pub rows: Vec<PageRow>,
     /// How many rows the level holds in all.
     pub count: Count,
+    /// The query's aggregates over every data row of the level, in
+    /// order: for the top level, the view's totals; for a group, the
+    /// group's own figures. Empty when the query asks for none.
+    pub totals: Vec<Value>,
 }
 
 /// One edit against a source.
