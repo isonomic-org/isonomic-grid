@@ -10,6 +10,17 @@ Newest first.
 - **Tests.** The example's tests (6): a frame reads the same cells at 2,000 and 20,000 rows over the same offsets; the top of the view reads 120 rows of the 20 columns that fill it, and their text; a paste and a fill write 1,000 cells, no new rows, the view is worked out after each and after its undo, and undo puts every value back; an edit moves its row in the view it gives back; a new word after a first sort makes the next text sort rank the words again; the reference sums every number.
 - **Code and specification.** `docs/spec/view.md` (B16) named `cargo xtask report`, which did not exist; it now names `cargo xtask perf` and the baseline.
 
+## 2026-12-09: a title's point with no rows; detail bands on a pivot
+
+- **The view.** `GridView::header_point(column)` places the point from the columns in view, not the first row's cell, so it is on its column over an empty table too, and `None` for a column scrolled out of view.
+- **Tests.** `tests/columns.rs`: a title's point is on its column with rows or none, and a press there sorts it. `tests/detail_pivot.rs`: on a pivot of three row fields, a row whose tree arrow is in a later column keeps the detail arrow's whole press area, its first cell says nothing of the tree and its key column says it is open.
+
+## 2026-12-09: cells of rows loaded after their edit
+
+- **Headless** (`grid-query/src/paged/edits.rs`). `PagedRows::send_known` keeps a pending patch for a cell of a row not loaded, with the old value it was given, as for a loaded cell. A block that loads before the source answers shows the edit; a refusal is held as a loaded cell's is, so the block shows the value refused and the grid keeps the cell marked failed until it is dismissed, which puts back what the source holds. A gather pairs the end it finds with the request of the page that found it, so pages that come back out of order cannot take an older end for a newer one.
+- **Tests.** `crates/grid-gpui/tests/paged_unloaded_edits.rs` (13): a refused clear of a whole column, scrolled to the end, shows the last row's value refused, marked failed with the reason, and dismissing puts back the source's value (fails before this change). `grid-query/tests/paged_held.rs`: a row that loads before the source answers shows the edit, and the batch lists the cell with the old value given; two refused batches of 20,000 cells of rows not loaded settle quickly, each patch found by its cell, not by a search of every batch.
+- **Code and specification.** `docs/integration-paged.md` says what is built.
+
 ## 2026-12-09: the component library at 94ece24
 
 - `crates/ui` and the one-copy host in `qa/host` pin the component library at 94ece24, five commits past ef4cf32: the former component names are gone (`Clipboard`, `Kbd`, `Sheet` and the window's sheet methods), with text roles added. The grid named none of the removed ones, so no code changed. `qa/host/check.sh` finds one copy of the library.
