@@ -34,7 +34,7 @@ impl MemorySource {
     pub fn view(&mut self, query: &ViewQuery) -> Result<Rc<ViewResult>, SourceError> {
         if let Some((version, cached, result)) = &self.cache
             && *version == self.table.version()
-            && cached == query
+            && cached.same_as(query)
         {
             return Ok(result.clone());
         }
