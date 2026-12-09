@@ -90,7 +90,15 @@ impl PagedRows {
             let seek = seek && at.path.len() == tree.depth && !at.unkeyed.contains(&block);
             let page = level_page(at, block, size, asked, seek);
             let by_place = matches!(page, PageRequest::Range(_));
-            if seek && by_place && place >= tree.shown && waits(tree, level, block) {
+            let coming = |near: usize| {
+                let on_way = |fetch: &GroupFetch| {
+                    fetch.block == near && Value::same_path(&fetch.path, &at.path)
+                };
+                tree.fetches.values().any(on_way) || asks.iter().any(on_way)
+            };
+            let next = [block.checked_sub(1), block.checked_add(1)];
+            let waits = next.into_iter().flatten().any(coming);
+            if seek && by_place && place >= tree.shown && waits {
                 continue;
             }
             asks.push(GroupFetch { path: at.path.clone(), block, asked, page });
@@ -198,16 +206,4 @@ fn level_page(at: &Level, block: usize, size: usize, asked: usize, seek: bool) -
         }
     }
     PageRequest::Range(start..start + asked)
-}
-
-/// Whether a block of the margin waits for a block next to it in the
-/// same level, wanted and still to come, to be asked next to its rows.
-fn waits(tree: &Tree, level: usize, block: usize) -> bool {
-    let at = &tree.levels[level];
-    let size = tree.block;
-    let next = [block.checked_sub(1), block.checked_add(1)];
-    next.into_iter().flatten().any(|near| {
-        let wanted = tree.wanted.contains(&(level, near));
-        wanted && at.fresh_rows(near, size) < at.expected(near, size)
-    })
 }

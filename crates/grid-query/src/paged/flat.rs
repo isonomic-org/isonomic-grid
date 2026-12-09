@@ -87,18 +87,27 @@ impl PagedRows {
         }
     }
 
-    /// Whether a block of the margin waits for a block next to it,
-    /// wanted and still to come, so that it can be asked next to its
-    /// rows rather than by position.
+    /// Whether a block of the margin waits for a block next to it
+    /// that is being fetched, so that it can be asked next to its rows
+    /// rather than by position. A neighbour not on its way, failed or
+    /// short, is not waited for.
     fn wait_for_neighbour(&self, block: usize) -> bool {
-        if !self.source.capabilities().seek || self.unkeyed.contains(&block) {
+        if !self.seeks() || self.unkeyed.contains(&block) {
             return false;
         }
-        let ready = |block: usize| {
-            !self.cache.is_stale(block) && self.cache.have(block) >= self.expected(block)
-        };
         let next = [block.checked_sub(1), block.checked_add(1)];
-        next.into_iter().flatten().any(|at| self.wanted[0].contains(&at) && !ready(at))
+        let coming = |at: usize| self.fetches.values().any(|fetch| fetch.block == at);
+        next.into_iter().flatten().any(coming)
+    }
+
+    /// Whether blocks are asked next to loaded rows: the source
+    /// prefers keys, and no edit that may move rows waits for its
+    /// answer, since the rows loaded may no longer be where the
+    /// source has them.
+    fn seeks(&self) -> bool {
+        self.source.capabilities().seek
+            && !self.unsure
+            && !self.sent.values().any(|sent| sent.moves(self.reorders()))
     }
 
     /// How to ask for a block's rows from `have` on: next to a loaded
@@ -108,7 +117,7 @@ impl PagedRows {
         let size = self.config.block_rows;
         let start = block * size + have;
         let range = (PageRequest::Range(start..start + asked), false);
-        if !self.source.capabilities().seek || self.unkeyed.contains(&block) {
+        if !self.seeks() || self.unkeyed.contains(&block) {
             return range;
         }
         let fresh = |block: usize| !self.cache.is_stale(block);
