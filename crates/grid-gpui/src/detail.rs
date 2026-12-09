@@ -95,6 +95,13 @@ impl GridState {
         self.details.drawn_result.as_ref().map_or(0, |(_, generation)| *generation)
     }
 
+    /// Lets go of the result held for the cells, as over a paged
+    /// source, which has none; the count is 0 then.
+    pub(crate) fn forget_drawn_result(&mut self) -> u64 {
+        self.details.drawn_result = None;
+        0
+    }
+
     /// Bumped whenever a band opens or closes.
     pub(crate) fn details_version(&self) -> u64 {
         self.details.version

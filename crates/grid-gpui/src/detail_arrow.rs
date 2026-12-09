@@ -50,7 +50,7 @@ impl GridState {
     /// Whether the rows have arrows of a tree of their own: a tree or
     /// a pivot's row groups. The detail arrow is then drawn hollow, so
     /// the two are told apart.
-    pub(crate) fn has_tree_arrows(&self) -> bool {
+    fn has_tree_arrows(&self) -> bool {
         self.query.tree.is_some() || self.pivot.is_some()
     }
 
@@ -92,7 +92,7 @@ impl GridState {
     pub(crate) fn shown_version(&mut self) -> u64 {
         let data = self.data_version();
         let result = match self.is_paged() {
-            true => 0,
+            true => self.forget_drawn_result(),
             false => {
                 let result = self.result();
                 self.result_generation(result)

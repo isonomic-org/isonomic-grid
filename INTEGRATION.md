@@ -121,7 +121,7 @@ view.update(cx, |view, _| view.set_detail(|id, window, cx| order_lines(id, windo
 state.update(cx, |state, cx| state.set_detail_rems(Some(12.0), cx));
 ```
 
-Rows then show an arrow at the start of their first cell; a press on it, Alt+Enter, or Alt+Right / Alt+Left on a row with no tree of its own opens the band under the row, with the host's element for that row's ID in it. `set_detail_open(id, open, cx)`, `is_detail_open(id)` and `toggle_detail(row, cx)` do the same from code. The band is held by row ID, so it stays with its row through sorting and filtering; pinned rows show none. The grid names the band's region for assistive technology; the element inside it describes itself.
+Rows then show an arrow at the start of their first cell (not where it is a yes-or-no box); a press on it, Alt+Enter, or Alt+Right / Alt+Left on a row with no tree of its own opens the band under the row, with the host's element for that row's ID in it. `set_detail_open(id, open, cx)`, `is_detail_open(id)` and `toggle_detail(row, cx)` do the same from code. The band is held by row ID, so it stays with its row through sorting and filtering; pinned rows show none. The grid names the band's region for assistive technology; the element inside it describes itself.
 
 ## Rows that live elsewhere
 
