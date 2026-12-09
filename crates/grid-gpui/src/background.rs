@@ -51,15 +51,11 @@ pub(crate) struct Background {
     pivot: Option<PivotJob>,
     /// The number the next piece of work goes by.
     next: u64,
-    /// A row added while the rows were worked out, to make active once
-    /// it shows, and the row that was active then: if another is
-    /// active by then, the selection was moved and stays.
-    go_to: Option<(RowId, Option<RowId>)>,
 }
 
 impl Default for Background {
     fn default() -> Self {
-        Self { rows: Some(BACKGROUND_ROWS), running: None, pivot: None, next: 0, go_to: None }
+        Self { rows: Some(BACKGROUND_ROWS), running: None, pivot: None, next: 0 }
     }
 }
 
@@ -104,18 +100,12 @@ impl GridState {
     }
 
     /// Works the rows out at once if they are being worked out in the
-    /// background, for what must find rows in them now, such as a saved
-    /// view's selection.
+    /// background, for what must find rows in them now: a saved view's
+    /// selection, or a row just added, made active to type in.
     pub(crate) fn rows_now(&mut self, cx: &mut Context<Self>) {
         if self.waiting_result().is_some() {
             self.cancel_running(cx);
         }
-    }
-
-    /// Makes a row added meanwhile active once the rows are in.
-    pub(crate) fn go_to_later(&mut self, id: RowId) {
-        let active = self.row_id(self.selection.active.row);
-        self.background.go_to = Some((id, active));
     }
 
     /// Puts the rows shown in step with the table as edited, while the
@@ -177,11 +167,13 @@ impl GridState {
     }
 
     /// The rows to show while the query is being worked out: the ones
-    /// shown last. `None` when the result is to be had at once.
+    /// shown last. `None` when the result is to be had at once. Work
+    /// over an older version of the table still counts: an edit starts
+    /// it again, and one refused (rolled back) is noticed when the work
+    /// ends, so the rows are never worked out here meanwhile.
     pub(crate) fn waiting_result(&self) -> Option<Rc<ViewResult>> {
         let running = self.background.running.as_ref()?;
-        let current =
-            running.version == self.table().version() && running.query.same_as(&self.query);
+        let current = running.query.same_as(&self.query);
         (current && self.source.cached(&self.query).is_none()).then(|| self.shown.clone())
     }
 
@@ -263,7 +255,11 @@ impl GridState {
         // A query that is refused shows no rows, as at once.
         let result = match answer {
             Ok(Some(result)) => result,
-            Ok(None) => return cx.emit(GridEvent::Computing(Computing::Cancelled)),
+            Ok(None) => {
+                cx.emit(GridEvent::Computing(Computing::Cancelled));
+                self.start_background(cx);
+                return cx.notify();
+            }
             Err(_) => ViewResult::default(),
         };
         let wanted = running.query.same_as(&self.query)
@@ -272,11 +268,6 @@ impl GridState {
         cx.emit(GridEvent::Computing(done));
         // Shows the new rows, or starts the work for the rows wanted.
         self.changed(cx);
-        if let Some((id, active)) = self.background.go_to.take_if(|_| wanted)
-            && self.row_id(self.selection.active.row) == active
-        {
-            self.go_to_row(id, cx);
-        }
     }
 
     /// Lays out a pivot of a big table in the background, then gives
@@ -287,7 +278,12 @@ impl GridState {
         done: PivotDone,
         cx: &mut Context<Self>,
     ) {
-        self.drop_waiting_pivot(cx);
+        // The older is told after the newer is in its place, so a pivot
+        // asked from its `done` takes the place in turn.
+        let older = self.background.pivot.take();
+        if older.is_some() {
+            cx.emit(GridEvent::Computing(Computing::Cancelled));
+        }
         let (id, version, table) =
             (self.next_job(), self.table().version(), self.source.snapshot());
         let work = cx.background_spawn({
@@ -300,6 +296,9 @@ impl GridState {
         });
         self.background.pivot = Some(PivotJob { id, version, query, done, _task: task });
         cx.emit(GridEvent::Computing(Computing::Started));
+        if let Some(older) = older {
+            (older.done)(Err("a newer pivot was asked".to_owned()), cx);
+        }
     }
 
     /// Gives a pivot that waits an error, for a newer one asked.

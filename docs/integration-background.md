@@ -10,6 +10,7 @@ let busy = state.read(cx).is_computing();
 cx.subscribe(&state, |_, event: &GridEvent, _| {
     if let GridEvent::Computing(computing) = event {
         // Computing::Started, Finished or Cancelled; match with `_ =>` too.
+        // A query and a pivot may run at once: read is_computing() for a busy state.
         let _ = computing;
     }
 })

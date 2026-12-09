@@ -115,11 +115,9 @@ impl GridState {
     }
 
     /// Makes a row's cell in the active column active, if the row is
-    /// shown; while a big table's rows are worked out, once they are in.
-    pub(crate) fn go_to_row(&mut self, id: RowId, cx: &mut Context<Self>) {
-        if self.waiting_result().is_some() {
-            return self.go_to_later(id);
-        }
+    /// shown. A big table's rows are worked out at once for it.
+    fn go_to_row(&mut self, id: RowId, cx: &mut Context<Self>) {
+        self.rows_now(cx);
         let result = self.result();
         let found = result
             .rows

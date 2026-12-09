@@ -158,7 +158,9 @@ pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceErr
 
 /// Runs a query against a table as [`execute`] does, giving up between
 /// its stages once `cancel` is set: then `Ok(None)`. A run that
-/// finishes gives exactly what [`execute`] gives, refusals included.
+/// finishes gives exactly what [`execute`] gives, refusals included;
+/// one stopped gives `Ok(None)` even for a query `execute` refuses
+/// past that stage, so [`check`](crate::check) a query first.
 pub fn execute_until(
     table: &Table,
     query: &ViewQuery,

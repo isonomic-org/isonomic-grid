@@ -79,6 +79,20 @@ fn a_change_from_elsewhere_shows_and_flashes_until_the_clock_passes(cx: &mut Tes
 }
 
 #[ui::test]
+fn a_newer_value_is_told_for_the_editors_own_row_when_rows_move(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 3);
+    let seen = events(&view, cx);
+    let (first, edited) = with(&view, cx, |state, _| (state.row_id(0), state.row_id(1)));
+    click(&view, cx, 1, 2, Modifiers::none());
+    cx.simulate_input("7");
+    settle(cx);
+    // The row above goes, so the edited row moves up as its cell changes.
+    let edits = [Edit::DeleteRow { row: first.unwrap() }, set_n(edited.unwrap(), 50)];
+    with(&view, cx, |state, cx| state.receive(&edits, 0, cx));
+    assert!(seen.borrow().iter().any(|e| matches!(e, GridEvent::Notice(_))));
+}
+
+#[ui::test]
 fn an_open_editor_is_not_overwritten_and_the_user_chooses(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 3);
     let seen = events(&view, cx);

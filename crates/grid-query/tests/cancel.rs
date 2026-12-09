@@ -50,7 +50,7 @@ fn a_run_not_stopped_gives_what_execute_gives() {
 }
 
 #[test]
-fn a_run_stopped_gives_nothing_and_a_refusal_still_comes() {
+fn a_run_stopped_gives_nothing_and_a_refusal_before_it_still_comes() {
     let cancel = Cancel::new();
     let copy = cancel.clone();
     copy.cancel();
