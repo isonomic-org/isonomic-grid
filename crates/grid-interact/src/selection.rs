@@ -42,10 +42,10 @@ impl CellRange {
         (top..=bottom).contains(&cell.row) && (left..=right).contains(&cell.column)
     }
 
-    /// How many cells the range holds.
+    /// How many cells the range holds, saturating at `usize::MAX`.
     pub fn cell_count(&self) -> usize {
         let ((top, bottom), (left, right)) = (self.rows(), self.columns());
-        (bottom - top + 1).saturating_mul(right - left + 1)
+        (bottom - top).saturating_add(1).saturating_mul((right - left).saturating_add(1))
     }
 }
 

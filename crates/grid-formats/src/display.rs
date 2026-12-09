@@ -25,7 +25,17 @@ fn fixed_decimal(value: Decimal, decimals: u8, shift: u8) -> Option<Fixed> {
     if scale >= shift {
         scale -= shift;
     } else {
-        digits = digits.checked_mul(power(shift - scale)?)?;
+        // Moving the point past the last digit appends zeros, written
+        // out when the product would not fit.
+        let zeros = shift - scale;
+        match power(zeros).and_then(|factor| digits.checked_mul(factor)) {
+            Some(product) => digits = product,
+            None => {
+                let whole = format!("{digits}{}", "0".repeat(zeros as usize));
+                let fraction = "0".repeat(usize::from(decimals));
+                return Some((value.mantissa < 0, whole, fraction));
+            }
+        }
         scale = 0;
     }
     let decimals = u32::from(decimals);
@@ -48,10 +58,16 @@ fn fixed_decimal(value: Decimal, decimals: u8, shift: u8) -> Option<Fixed> {
 
 /// Rounds from the binary value; an exact tie goes to the even digit.
 fn fixed_float(value: f64, decimals: u8, shift: u8) -> Option<Fixed> {
-    let value = value * 10f64.powi(i32::from(shift));
     if !value.is_finite() {
         return None;
     }
+    let scaled = value * 10f64.powi(i32::from(shift));
+    if !scaled.is_finite() {
+        // Too large to scale as a float: shift the point in its digits.
+        let text = format!("{:.0}{}", value.abs(), "0".repeat(usize::from(shift)));
+        return Some((value < 0.0, text, "0".repeat(usize::from(decimals))));
+    }
+    let value = scaled;
     let text = format!("{:.*}", usize::from(decimals), value.abs());
     let (whole, fraction) = text.split_once('.').unwrap_or((&text, ""));
     let nonzero = text.bytes().any(|byte| byte.is_ascii_digit() && byte != b'0');

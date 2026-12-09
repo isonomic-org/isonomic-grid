@@ -78,8 +78,11 @@ fn hostile_delimited_text_is_read_without_panic_or_blowup() {
         let rows = read_delimited(text, ',');
         let fields: usize = rows.iter().map(Vec::len).sum();
         assert!(fields <= text.len() + 1);
-        let table = import_delimited(text, ',', Limits::default()).unwrap();
-        assert!(table.specs().len() <= Limits::default().columns);
+        // A table within the column limit, or an error that says so.
+        match import_delimited(text, ',', Limits::default()) {
+            Ok(table) => assert!(table.specs().len() <= Limits::default().columns),
+            Err(error) => assert_eq!(error, SourceError::Limit("columns")),
+        }
     }
     // Every delimiter a host might choose, over text holding it.
     for delimiter in [',', '\t', ';', '|', '"', '\n', '\r', 'a', 'é'] {
@@ -210,7 +213,6 @@ fn an_offset_out_of_range_is_refused() {
 }
 
 #[test]
-#[ignore = "QA-010: dates outside the years 0 to 9999 export in a form that does not read back"]
 fn every_date_and_date_time_reads_back_from_its_plain_form() {
     let date = spec(ColumnType::Date);
     for days in [i32::MIN, -800_000, -719_529, 2_932_897, i32::MAX] {
@@ -225,11 +227,25 @@ fn every_date_and_date_time_reads_back_from_its_plain_form() {
 }
 
 #[test]
-#[ignore = "QA-011: a percent too large to scale is shown as a plain number without its sign"]
 fn a_percent_that_cannot_be_scaled_still_reads_as_a_percent() {
     let percent = spec(ColumnType::Decimal).format(Format::Percent { decimals: 0 });
     let huge = Value::Decimal(Decimal { mantissa: i128::MAX, scale: 0 });
-    assert!(display_value(&huge, &percent).ends_with('%'));
+    assert_eq!(
+        display_value(&huge, &percent),
+        "17,014,118,346,046,923,173,168,730,371,588,410,572,700%"
+    );
+    let low = Value::Decimal(Decimal { mantissa: i128::MIN, scale: 1 });
+    let two = spec(ColumnType::Decimal).format(Format::Percent { decimals: 2 });
+    assert_eq!(
+        display_value(&low, &two),
+        "-1,701,411,834,604,692,317,316,873,037,158,841,057,280.00%"
+    );
+    // Floats too large to scale shift their digits the same way.
+    let float = spec(ColumnType::Float).format(Format::Percent { decimals: 1 });
+    let shown = display_value(&Value::Float(-f64::MAX), &float);
+    assert!(shown.starts_with("-17,976,931,348,623,157") && shown.ends_with("00.0%"), "{shown}");
+    // Values that scale show as before.
+    assert_eq!(display_value(&Value::Float(0.125), &float), "12.5%");
 }
 
 #[test]

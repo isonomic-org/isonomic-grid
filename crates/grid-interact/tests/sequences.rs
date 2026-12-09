@@ -275,9 +275,14 @@ fn navigation_on_a_huge_view_stays_in_bounds() {
 }
 
 #[test]
-#[ignore = "QA-019: counting the cells of a range that spans every position overflows"]
 fn a_range_over_every_position_counts_without_overflow() {
     use grid_interact::{Cell, CellRange};
     let range = CellRange { anchor: Cell::default(), head: Cell { row: usize::MAX, column: 3 } };
     assert_eq!(range.cell_count(), usize::MAX);
+    let column = CellRange { anchor: Cell::default(), head: Cell { row: usize::MAX, column: 0 } };
+    assert_eq!(column.cell_count(), usize::MAX);
+    let wide = CellRange { anchor: Cell::default(), head: Cell { row: 0, column: usize::MAX } };
+    assert_eq!(wide.cell_count(), usize::MAX);
+    let one = CellRange { anchor: Cell { row: 7, column: 2 }, head: Cell { row: 7, column: 2 } };
+    assert_eq!(one.cell_count(), 1);
 }

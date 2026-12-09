@@ -202,9 +202,11 @@ fn a_wide_table_sorts_filters_and_groups_on_its_last_column() {
     let result = execute(&table, &query).unwrap();
     let expected = (0..300i64).filter(|row| (row * (width as i64 - 1)) % 17 > 3).count();
     assert_eq!(result.matched, expected);
-    // A table past the column limit keeps the limit's worth.
+    // A schema past the column limit is refused by the checked
+    // constructor; the unchecked one keeps the limit's worth.
     let over: Vec<ColumnSpec> =
         (0..width + 5).map(|at| ColumnSpec::new(&format!("c{at}"), "C", ColumnType::Int)).collect();
+    assert_eq!(Table::try_new(over.clone()).unwrap_err(), SourceError::Limit("columns"));
     assert_eq!(Table::new(over).specs().len(), width);
 }
 

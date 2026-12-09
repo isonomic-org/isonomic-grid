@@ -74,7 +74,7 @@ fn large_input_reads_without_loss() {
 #[test]
 fn inference_picks_the_narrowest_type() {
     use ColumnType::*;
-    let cases: [(&[&str], ColumnType); 14] = [
+    let cases: [(&[&str], ColumnType); 20] = [
         (&[], Text),
         (&["", "  ", "\t"], Text),
         (&["1", "0", ""], Int),
@@ -82,8 +82,16 @@ fn inference_picks_the_narrowest_type() {
         (&["TRUE", "No", " false "], Bool),
         (&[" 7 ", "-3", "+4"], Int),
         (&["9223372036854775807"], Int),
-        (&["9223372036854775808"], Float),
+        // Past 64 bits an integer stays exact: a decimal, or text.
+        (&["9223372036854775808", "1"], Decimal),
+        (&["-9223372036854775809", "2.5"], Decimal),
+        (&["9223372036854775808", "1e3"], Text),
+        (&["1234567890123456789012345678901234567890"], Text),
         (&["1", "2.5", "1e3"], Float),
+        // Words a float parser takes are text.
+        (&["nan", "inf", "Infinity"], Text),
+        (&["1.5", "-inf"], Text),
+        (&["NaN"], Text),
         (&["2024-02-29", ""], Date),
         (&["2023-02-29"], Text),
         (&["2024-01-01T00:00", "2024-01-01 10:30:15.5Z"], DateTime),
@@ -104,33 +112,44 @@ fn import_names_pads_cuts_and_limits() {
     assert!(table.specs().iter().all(|spec| spec.ty == ColumnType::Text));
     assert_eq!(table.len(), 0);
 
-    // Short rows are padded, long rows cut, and the cut fields do not sway the type.
+    // Short rows are padded, and fields past the header get columns
+    // of their own, titled by position.
     let table =
         import_delimited("n,d\n1\n2,2024-01-01,extra\n,,\n3,,x,y\n", ',', Limits::default())
             .unwrap();
-    assert_eq!(table.specs().len(), 2);
+    let titles: Vec<&str> = table.specs().iter().map(|spec| spec.title.as_str()).collect();
+    assert_eq!(titles, ["n", "d", "Column 3", "Column 4"]);
     assert_eq!((table.specs()[0].ty, table.specs()[1].ty), (ColumnType::Int, ColumnType::Date));
     assert_eq!(table.len(), 4);
-    assert_eq!(table.row(0), [Value::Int(1), Value::Null]);
-    assert_eq!(table.row(1), [Value::Int(2), Value::Date(19_723)]);
-    assert_eq!(table.row(2), [Value::Null, Value::Null]);
-    assert_eq!(table.row(3), [Value::Int(3), Value::Null]);
+    assert_eq!(table.row(0), [Value::Int(1), Value::Null, Value::Null, Value::Null]);
+    assert_eq!(
+        table.row(1),
+        [Value::Int(2), Value::Date(19_723), Value::text("extra"), Value::Null]
+    );
+    assert_eq!(table.row(2), [Value::Null, Value::Null, Value::Null, Value::Null]);
+    assert_eq!(table.row(3), [Value::Int(3), Value::Null, Value::text("x"), Value::text("y")]);
 
     // Same titles get distinct column IDs.
     let table = import_delimited("x,x\n1,a\n", ',', Limits::default()).unwrap();
     assert_ne!(table.specs()[0].id, table.specs()[1].id);
 
-    // Columns past the limit are dropped; the row limit is exact.
+    // Columns past the limit refuse the import, from the header or
+    // from a longer line; the row limit is exact.
     let limits = Limits { rows: 2, columns: 2, ..Limits::default() };
-    let table = import_delimited("a,b,c\n1,2,3\n4,5,6\n", ',', limits).unwrap();
+    let refused = import_delimited("a,b,c\n1,2,3\n4,5,6\n", ',', limits.clone()).unwrap_err();
+    assert_eq!(refused, SourceError::Limit("columns"));
+    let refused = import_delimited("a,b\n1,2,3\n", ',', limits.clone()).unwrap_err();
+    assert_eq!(refused, SourceError::Limit("columns"));
+    let table = import_delimited("a,b\n1,2\n4,5\n", ',', limits).unwrap();
     assert_eq!((table.specs().len(), table.len()), (2, 2));
     assert_eq!(table.row(1), [Value::Int(4), Value::Int(5)]);
     let none = Limits { rows: 0, ..Limits::default() };
     assert_eq!(import_delimited("a\n", ',', none.clone()).unwrap().len(), 0);
     assert_eq!(import_delimited("a\n1\n", ',', none).unwrap_err(), SourceError::Limit("rows"));
     let no_columns = Limits { columns: 0, ..Limits::default() };
-    let table = import_delimited("a,b\n1,2\n", ',', no_columns).unwrap();
-    assert_eq!((table.specs().len(), table.len()), (0, 1));
+    let refused = import_delimited("a,b\n1,2\n", ',', no_columns.clone()).unwrap_err();
+    assert_eq!(refused, SourceError::Limit("columns"));
+    assert_eq!(import_delimited("\n\n", ',', no_columns).unwrap().specs().len(), 0);
 
     // A cell over the size limit refuses the import; one at the limit is kept.
     let small = Limits { cell_bytes: 4, ..Limits::default() };
@@ -240,7 +259,7 @@ fn a_bad_cell_anywhere_fails_the_whole_paste() {
 
 #[test]
 fn imported_amounts_show_the_places_they_were_written_with() {
-    let csv = "amount\n1250.50\n320.00\n89.9\n2400\n610.25\n-0.5\n\n";
+    let csv = "amount\n1250.50\n320.00\n89.9\n2400\n610.25\n-0.5\n";
     let table = import_delimited(csv, ',', Limits::default()).unwrap();
     let spec = &table.specs()[0];
     // The values stay floats; only what is shown changes.
@@ -278,8 +297,9 @@ fn imported_amounts_show_the_places_they_were_written_with() {
     let number = |decimals| Format::Number { decimals, grouped: false };
     assert_eq!(places(&["1", "2.5", "1e3"]), (ColumnType::Float, number(1)));
     assert_eq!(places(&["1.5e3", "2.125", "+.5"]), (ColumnType::Float, number(3)));
-    assert_eq!(places(&["1e3", "inf"]), (ColumnType::Float, Format::Plain));
-    assert_eq!(places(&["9223372036854775808"]), (ColumnType::Float, Format::Plain));
+    assert_eq!(places(&["1e3", "-2"]), (ColumnType::Float, Format::Plain));
+    assert_eq!(places(&["1e3", "inf"]), (ColumnType::Text, Format::Plain));
+    assert_eq!(places(&["9223372036854775808"]), (ColumnType::Decimal, Format::Plain));
     assert_eq!(places(&["12", "7"]), (ColumnType::Int, Format::Plain));
     assert_eq!(places(&["1.50", "x"]), (ColumnType::Text, Format::Plain));
     let long = format!("0.{}", "1".repeat(40));

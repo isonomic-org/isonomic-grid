@@ -148,3 +148,63 @@ fn any_input_gives_a_table_or_an_error() {
         }
     }
 }
+
+#[test]
+fn fields_past_the_header_get_columns_of_their_own() {
+    let csv = "a,b\n1,2,3,4\n5,6\n";
+    let table = import_delimited(csv, ',', Limits::default()).unwrap();
+    let titles: Vec<&str> = table.specs().iter().map(|spec| spec.title.as_str()).collect();
+    assert_eq!(titles, ["a", "b", "Column 3", "Column 4"]);
+    assert_eq!(table.row(0), [Value::Int(1), Value::Int(2), Value::Int(3), Value::Int(4)]);
+    assert_eq!(table.row(1), [Value::Int(5), Value::Int(6), Value::Null, Value::Null]);
+    // Declared and inferred imports agree, and a position past the
+    // header is found when a line has a field there.
+    let inferred = import_delimited_with(csv, &ImportOptions::new(',')).unwrap();
+    assert_eq!(inferred.specs(), table.specs());
+    let options = ImportOptions::new(',')
+        .columns(vec![ImportColumn::at(3, ColumnSpec::new("d", "", ColumnType::Int))]);
+    let fourth = import_delimited_with(csv, &options).unwrap();
+    assert_eq!(fourth.specs()[0].title, "Column 4");
+    assert_eq!((fourth.get(0, 0), fourth.get(1, 0)), (Value::Int(4), Value::Null));
+    let options = ImportOptions::new(',')
+        .columns(vec![ImportColumn::at(4, ColumnSpec::new("e", "", ColumnType::Int))]);
+    assert_eq!(import_delimited_with(csv, &options).unwrap_err(), ImportError::NoField(4));
+    // Wider than the limit is refused, not cut.
+    let limits = Limits { columns: 3, ..Limits::default() };
+    let options = ImportOptions { limits: limits.clone(), ..ImportOptions::new(',') };
+    assert_eq!(
+        import_delimited_with(csv, &options).unwrap_err(),
+        ImportError::TooManyColumns { given: 4, most: 3 }
+    );
+    assert_eq!(import_delimited(csv, ',', limits).unwrap_err(), SourceError::Limit("columns"));
+}
+
+#[test]
+fn a_blank_line_in_one_column_is_an_empty_row() {
+    let table = import_delimited("a\n1\n\n2\n", ',', Limits::default()).unwrap();
+    let values: Vec<Value> = (0..table.len()).map(|row| table.get(row, 0)).collect();
+    assert_eq!(values, [Value::Int(1), Value::Null, Value::Int(2)]);
+    // Blank lines before the header are not rows; one at the end is.
+    let table = import_delimited("\n\nname\nAda\n\n", ',', Limits::default()).unwrap();
+    assert_eq!(table.specs()[0].title, "name");
+    assert_eq!(table.len(), 2);
+    assert_eq!((table.get(0, 0), table.get(1, 0)), (Value::text("Ada"), Value::Null));
+    // Without a header line too.
+    let options = ImportOptions { headers: false, ..ImportOptions::new(',') };
+    let table = import_delimited_with("x\n\ny\n", &options).unwrap();
+    assert_eq!(table.len(), 3);
+    // In a wider file a blank line is skipped.
+    let table = import_delimited("a,b\n1,2\n\n3,4\n", ',', Limits::default()).unwrap();
+    assert_eq!(table.len(), 2);
+}
+
+#[test]
+fn long_integers_stay_exact_and_words_stay_text() {
+    let table =
+        import_delimited("big,word\n9223372036854775808,nan\n1,inf\n", ',', Limits::default())
+            .unwrap();
+    assert_eq!((table.specs()[0].ty, table.specs()[1].ty), (ColumnType::Decimal, ColumnType::Text));
+    let big = Decimal { mantissa: 9_223_372_036_854_775_808, scale: 0 };
+    assert_eq!(table.get(0, 0), Value::Decimal(big));
+    assert_eq!(table.get(1, 1), Value::text("inf"));
+}

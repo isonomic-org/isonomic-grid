@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use grid_core::{ColumnSpec, ColumnType, Decimal, Value, fold};
 
-use crate::date::{date_from_days, datetime_from_micros, days_from_date, micros_from_datetime};
+use crate::date::{date_from_days, datetime_from_micros, days_from_any_date, micros_from_datetime};
 
 /// Cell text that is not a value of the column's type.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,13 +25,28 @@ impl fmt::Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
+/// `2026-11-25`. A year outside 0 to 9999 is written with a sign and
+/// at least four digits, `-0221-09-04` or `+10000-01-01`, so every
+/// date reads back; a year inside it has exactly four digits.
 fn parse_date(text: &str) -> Option<i32> {
-    let mut parts = text.splitn(3, '-');
+    let (negative, signed, rest) = match text.as_bytes().first()? {
+        b'-' => (true, true, &text[1..]),
+        b'+' => (false, true, &text[1..]),
+        _ => (false, false, text),
+    };
+    let mut parts = rest.splitn(3, '-');
     let (year, month, day) = (parts.next()?, parts.next()?, parts.next()?);
-    if year.len() != 4 || month.len() != 2 || day.len() != 2 {
+    let digits = |part: &str| part.bytes().all(|b| b.is_ascii_digit());
+    let year_fits = if signed { (4..=12).contains(&year.len()) } else { year.len() == 4 };
+    if !year_fits || month.len() != 2 || day.len() != 2 || !digits(year) {
         return None;
     }
-    days_from_date(year.parse().ok()?, month.parse().ok()?, day.parse().ok()?)
+    if !digits(month) || !digits(day) {
+        return None;
+    }
+    let magnitude: i64 = year.parse().ok()?;
+    let year = if negative { -magnitude } else { magnitude };
+    days_from_any_date(year, month.parse().ok()?, day.parse().ok()?)
 }
 
 /// `2026-11-25T14:30`, with optional seconds, fraction and offset.
@@ -147,7 +162,12 @@ pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
 
 fn date_text(days: i32) -> String {
     let (year, month, day) = date_from_days(days);
-    format!("{year:04}-{month:02}-{day:02}")
+    if (0..=9999).contains(&year) {
+        format!("{year:04}-{month:02}-{day:02}")
+    } else {
+        let sign = if year < 0 { '-' } else { '+' };
+        format!("{sign}{:04}-{month:02}-{day:02}", year.unsigned_abs())
+    }
 }
 
 /// The text form of a value, which [`parse_value`] reads back.

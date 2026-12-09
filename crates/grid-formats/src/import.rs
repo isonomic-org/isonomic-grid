@@ -3,25 +3,48 @@
 
 use grid_core::{ColumnSpec, ColumnType, Format, Limits, SourceError, Table, Value};
 
-use crate::read_delimited;
+use crate::delimited::read_import;
 use crate::text::parse_value;
 
-/// The narrowest type every non-empty field of a column fits.
+/// An integer in plain notation: an optional sign and digits.
+fn plain_integer(field: &str) -> bool {
+    let unsigned = field.strip_prefix(['-', '+']).unwrap_or(field);
+    !unsigned.is_empty() && unsigned.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// The narrowest type every non-empty field of a column fits:
+/// integer, float, yes-or-no, date, date-time, else text. An integer
+/// too long for 64 bits is never made a float, which would lose its
+/// digits: such a column is a decimal when every field is a number in
+/// plain notation that a decimal holds, else text. A float field
+/// writes a digit, so `nan`, `inf` and `Infinity` stay text.
 pub fn infer_type<'a>(fields: impl Iterator<Item = &'a str> + Clone) -> ColumnType {
-    let candidates = [
-        ColumnType::Int,
-        ColumnType::Float,
-        ColumnType::Bool,
-        ColumnType::Date,
-        ColumnType::DateTime,
-    ];
-    let filled = || fields.clone().filter(|field| !field.trim().is_empty());
+    let filled = || fields.clone().map(str::trim).filter(|field| !field.is_empty());
     if filled().next().is_none() {
         return ColumnType::Text;
     }
-    for ty in candidates {
+    let fits = |ty: ColumnType| {
         let spec = ColumnSpec::new("", "", ty);
-        if filled().all(|field| parse_value(field, &spec).is_ok()) {
+        filled().all(|field| parse_value(field, &spec).is_ok())
+    };
+    if fits(ColumnType::Int) {
+        return ColumnType::Int;
+    }
+    let long = filled().any(|field| plain_integer(field) && field.parse::<i64>().is_err());
+    if long {
+        let plain = filled().all(|field| written_places(field).is_some());
+        return if plain && fits(ColumnType::Decimal) {
+            ColumnType::Decimal
+        } else {
+            ColumnType::Text
+        };
+    }
+    let has_digit = || filled().all(|field| field.bytes().any(|b| b.is_ascii_digit()));
+    if has_digit() && fits(ColumnType::Float) {
+        return ColumnType::Float;
+    }
+    for ty in [ColumnType::Bool, ColumnType::Date, ColumnType::DateTime] {
+        if fits(ty) {
             return ty;
         }
     }
@@ -64,26 +87,31 @@ pub fn infer_format<'a>(fields: impl Iterator<Item = &'a str>, ty: ColumnType) -
 }
 
 /// Reads delimited text with a header row into a table, inferring
-/// each column's type. Rows past the row limit are an error; short
-/// rows are padded with nulls and long rows are cut.
+/// each column's type. There is a column for every field of the
+/// widest line: one past the header is titled by its position. More
+/// columns than the column limit, or rows past the row limit, are an
+/// error. Short rows are padded with nulls. Blank lines are skipped,
+/// except in text one column wide, where each is a row with an empty
+/// cell.
 pub fn import_delimited(text: &str, delimiter: char, limits: Limits) -> Result<Table, SourceError> {
-    let mut rows = read_delimited(text, delimiter).into_iter();
-    let header = rows.next().unwrap_or_default();
-    let rows: Vec<Vec<String>> = rows.collect();
-    let mut specs = Vec::new();
-    for (index, title) in header.iter().enumerate().take(limits.columns) {
+    let (header, rows, width) = read_import(text, delimiter, true);
+    let header = header.unwrap_or_default();
+    if width > limits.columns {
+        return Err(SourceError::Limit("columns"));
+    }
+    let mut specs = Vec::with_capacity(width);
+    for index in 0..width {
         let fields = rows.iter().map(move |row| row.get(index).map_or("", String::as_str));
-        let title = if title.trim().is_empty() {
-            format!("Column {}", index + 1)
-        } else {
-            title.trim().to_owned()
+        let title = match header.get(index).map(|title| title.trim()) {
+            Some(title) if !title.is_empty() => title.to_owned(),
+            _ => format!("Column {}", index + 1),
         };
         let ty = infer_type(fields.clone());
         let spec =
             ColumnSpec::new(&format!("c{index}"), &title, ty).format(infer_format(fields, ty));
         specs.push(spec);
     }
-    let mut table = Table::with_limits(specs, limits);
+    let mut table = Table::try_with_limits(specs, limits)?;
     for row in rows {
         let values: Vec<Value> = table
             .specs()
