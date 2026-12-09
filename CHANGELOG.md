@@ -4,13 +4,14 @@
 
 ### Added
 
+- Row density: `GridState::set_density(Density, cx)` with `grid_core::Density` (`Compact`, `Normal`, `Comfortable`), kept by `GridViewState::density`; text and boxes sit in the middle of the row.
 - Tree data over a paged source: `Capabilities::tree`, `Page::tree` with a `TreePlace { depth, children, open }` per row, answered by `MemorySource::fetch`; `PagedRow::tree`; the grid draws and opens a paged tree as over a table.
 - A saved view keeps the selected ranges, the pinned rows and where the view is scrolled: `GridViewState::selection` (`RangeRef`), `pinned_top`, `pinned_bottom` and `scroll_anchor`, found again by row and column IDs; `Skipped::Selection` for a range corner or anchor that is gone.
 
 ### Changed
 
 - `Page` has a new field, `tree`, and `Capabilities` one, `tree`; `PagedRow` one, `tree`: literals name them or end in `..Default::default()` where they can.
-- `GridViewState` has new fields, `selection`, `pinned_top`, `pinned_bottom` and `scroll_anchor`: a `GridViewState` written field by field names them or ends in `..Default::default()`. Restoring a view now sets the pinned rows (a view saved before has none).
+- `GridViewState` has a new field, `density`. `GridViewState` has new fields, `selection`, `pinned_top`, `pinned_bottom` and `scroll_anchor`: a `GridViewState` written field by field names them or ends in `..Default::default()`. Restoring a view now sets the pinned rows (a view saved before has none).
 
 ## 1.0.0-rc.8, 9 December 2026
 

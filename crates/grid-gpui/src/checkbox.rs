@@ -6,7 +6,7 @@
 //! undo, like any edit.
 
 use grid_core::{ColumnType, Value};
-use ui::{Bounds, Pixels, Point, point, size};
+use ui::{Bounds, Pixels, Point, point, px, size};
 
 use crate::state::GridState;
 
@@ -17,9 +17,10 @@ pub(crate) fn mark(check: Option<bool>) -> String {
 }
 
 /// Where a yes-or-no cell's box is drawn: a square as tall as a line
-/// of text, at the cell's padding.
+/// of text, at the cell's padding from its left, in its middle.
 pub(crate) fn check_box(cell: Bounds<Pixels>, padding: Pixels, line: Pixels) -> Bounds<Pixels> {
-    Bounds::new(cell.origin + point(padding, padding), size(line, line))
+    let top = ((cell.size.height - line) / 2.).max(px(0.));
+    Bounds::new(cell.origin + point(padding, top), size(line, line))
 }
 
 /// Whether a point lies on a yes-or-no cell's box.

@@ -102,7 +102,8 @@ impl Element for GridElement {
         cx: &mut App,
     ) -> (Vec<Painted>, Hitbox) {
         let rem = f32::from(window.rem_size());
-        let row_height = f32::from(window.line_height()) + 2.0 * PADDING_REMS * rem;
+        let padding = self.state.read(cx).row_padding_rems();
+        let row_height = f32::from(window.line_height()) + 2.0 * padding * rem;
         let at = |x: f32, y: f32, w: f32, h: f32| {
             Bounds::new(bounds.origin + point(px(x), px(y)), size(px(w), px(h)))
         };
