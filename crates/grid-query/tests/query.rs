@@ -224,28 +224,26 @@ fn the_memory_source_pages_groups_and_rows() {
         expanded: Expansion::None,
         ..Default::default()
     };
-    let top =
-        FetchRequest { query: query.clone(), group_path: vec![], page: PageRequest::Range(0..10) };
+    let top = FetchRequest::new(query.clone(), vec![], PageRequest::Range(0..10));
     let page = source.fetch(&top).unwrap();
     assert_eq!(page.count, Count::Exact(4));
     assert!(
         matches!(&page.rows[0], PageRow::Group { key, count: 3, .. } if *key == Value::text("apps"))
     );
-    let apps = FetchRequest {
-        query: query.clone(),
-        group_path: vec![Value::text("apps")],
-        page: PageRequest::Range(0..2),
-    };
+    let apps =
+        FetchRequest::new(query.clone(), vec![Value::text("apps")], PageRequest::Range(0..2));
     let page = source.fetch(&apps).unwrap();
     assert_eq!(page.count, Count::Exact(3));
     let PageRow::Data { id, values } = &page.rows[1] else { panic!() };
     assert_eq!(values, &[Value::text("Carol"), Value::Int(42)]);
-    let after = FetchRequest { page: PageRequest::After { row: *id, limit: 5 }, ..apps.clone() };
+    let mut after = apps.clone();
+    after.page = PageRequest::After { row: *id, limit: 5 };
     let page = source.fetch(&after).unwrap();
     assert!(
         matches!(&page.rows[..], [PageRow::Data { values, .. }] if values[0] == Value::text("Zoë"))
     );
-    let before = FetchRequest { page: PageRequest::Before { row: *id, limit: 5 }, ..apps };
+    let mut before = apps;
+    before.page = PageRequest::Before { row: *id, limit: 5 };
     assert_eq!(source.fetch(&before).unwrap().rows.len(), 1);
 }
 

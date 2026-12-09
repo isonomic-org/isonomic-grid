@@ -145,8 +145,8 @@ fn main() {
     // The same pivot, its rows ordered by the grand total, largest first.
     let mut ordered = asked.clone();
     if let Some(spec) = ordered.pivot.as_mut() {
-        let grand = PivotColumn { path: Vec::new(), value: 0 };
-        spec.row_order = Some(PivotOrder { column: grand, direction: Direction::Descending });
+        let grand = PivotColumn::new(Vec::new(), 0);
+        spec.row_order = Some(PivotOrder::new(grand, Direction::Descending));
     }
     let started = Instant::now();
     let laid = pivot(&decade, &ordered).expect("pivot");

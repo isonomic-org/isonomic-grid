@@ -149,12 +149,7 @@ impl GridState {
             seen_first: None,
             anchor: None,
             density: grid_core::Density::Normal,
-            shown: Rc::new(ViewResult {
-                rows: Vec::new(),
-                matched: 0,
-                totals: Vec::new(),
-                tree: Vec::new(),
-            }),
+            shown: Rc::new(ViewResult::default()),
         };
         state.hold_selection();
         state
@@ -188,14 +183,8 @@ impl GridState {
 
     /// The rows to show, in order. Cached until data or query change.
     pub fn result(&mut self) -> Rc<ViewResult> {
-        let result = self.source.view(&self.query).unwrap_or_else(|_| {
-            Rc::new(ViewResult {
-                rows: Vec::new(),
-                matched: 0,
-                totals: Vec::new(),
-                tree: Vec::new(),
-            })
-        });
+        let result =
+            self.source.view(&self.query).unwrap_or_else(|_| Rc::new(ViewResult::default()));
         self.shown = result.clone();
         result
     }

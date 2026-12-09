@@ -14,6 +14,7 @@ fn row_padding_rems(density: Density) -> f32 {
         Density::Compact => 0.125,
         Density::Normal => crate::element::PADDING_REMS,
         Density::Comfortable => 0.625,
+        _ => crate::element::PADDING_REMS,
     }
 }
 

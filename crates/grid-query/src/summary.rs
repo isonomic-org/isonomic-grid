@@ -10,6 +10,7 @@ use crate::{ViewResult, ViewRow};
 
 /// What the status bar says about the selected cells.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Summary {
     /// Data cells selected; group rows are not counted.
     pub cells: usize,
@@ -159,6 +160,7 @@ fn add_exact(a: Decimal, b: Decimal) -> Option<Decimal> {
 
 /// What the status bar says about the rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RowStatus {
     /// Rows in the table.
     pub total: usize,

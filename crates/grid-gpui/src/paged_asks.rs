@@ -131,7 +131,7 @@ impl GridState {
             self.combined(&others, self.builder.as_ref(), self.filter_context.as_ref()).ok()?;
         let query = ViewQuery { filter, search: self.query.search.clone(), ..ViewQuery::default() };
         let needle = needle.to_owned();
-        Some(FacetRequest { query, column: id, needle, limit: MAX_FACET_VALUES })
+        Some(FacetRequest::new(query, id, &needle, MAX_FACET_VALUES))
     }
 
     /// Takes in what a paged source answered besides rows and edits.
@@ -323,7 +323,7 @@ impl GridState {
                 })
                 .collect(),
         };
-        let export = Export { text, rows: rows.len(), truncated: cut };
+        let export = Export::new(text, rows.len(), cut);
         Copied { export, clip: Some(clip) }
     }
 
@@ -344,7 +344,7 @@ impl GridState {
             };
             columns.iter().map(text).collect::<Vec<String>>()
         }));
-        Export { text: write_delimited(lines, options.delimiter), rows: rows.len(), truncated: cut }
+        Export::new(write_delimited(lines, options.delimiter), rows.len(), cut)
     }
 }
 

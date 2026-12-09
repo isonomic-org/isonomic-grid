@@ -37,8 +37,7 @@ impl GridState {
         if let Some(paged) = &self.paged {
             // A paged source says where its loaded rows sit.
             let place = paged.rows.row(row)?.tree?;
-            return (place.children > 0)
-                .then_some(TreeNode { children: place.children, open: place.open });
+            return (place.children > 0).then_some(TreeNode::new(place.children, place.open));
         }
         *self.result().tree.get(row)?
     }

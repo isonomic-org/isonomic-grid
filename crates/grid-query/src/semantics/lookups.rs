@@ -77,7 +77,7 @@ impl LookupCase {
 
 fn values(column: &str, query: ViewQuery, needle: &str) -> Ask {
     let column = ColumnId::new(column);
-    Ask::Facet(FacetRequest { query, column, needle: needle.to_owned(), limit: MAX_FACET_VALUES })
+    Ask::Facet(FacetRequest::new(query, column, needle, MAX_FACET_VALUES))
 }
 
 fn find(query: ViewQuery, columns: &[&str], needle: &str, from: Option<(usize, usize)>) -> Ask {
@@ -92,7 +92,7 @@ fn find_step(
     step: FindStep,
 ) -> Ask {
     let columns = columns.iter().map(|name| ColumnId::new(name)).collect();
-    Ask::Find(FindRequest { query, columns, needle: needle.to_owned(), from, step })
+    Ask::Find(FindRequest::new(query, columns, needle, from, step))
 }
 
 /// A table of a text column `t` and a choice column `c`.

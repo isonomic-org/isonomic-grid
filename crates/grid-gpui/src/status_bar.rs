@@ -23,6 +23,7 @@ use crate::view::GridView;
 
 /// The status bar's text.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct StatusText {
     /// "30 rows", or "10 of 30 rows" while a filter or search narrows
     /// them. Counts are grouped by thousands: "14,225 of 100,000 rows".

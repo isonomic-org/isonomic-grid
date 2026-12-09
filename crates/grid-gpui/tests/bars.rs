@@ -46,10 +46,8 @@ fn at(row: usize, column: usize) -> Cell {
 fn the_status_bar_counts_rows_and_selected_cells(cx: &mut TestAppContext) {
     // Twelve rows: teams core, apps, infra in turn; n from 12 down to 1.
     let (view, cx) = open(cx, 12);
-    assert_eq!(
-        status(&view, cx),
-        StatusText { rows: "12 rows".into(), filter: None, figures: Vec::new() }
-    );
+    let shown = status(&view, cx);
+    assert_eq!((shown.rows.as_str(), shown.filter, shown.figures.len()), ("12 rows", None, 0));
 
     // Four numbers in one column.
     click(&view, cx, 0, 2, Modifiers::default());
@@ -86,10 +84,8 @@ fn the_status_bar_counts_rows_and_selected_cells(cx: &mut TestAppContext) {
     // A search narrows the rows too, and names no column.
     with(&view, cx, |state, cx| state.clear_filters(cx));
     with(&view, cx, |state, cx| state.set_search("infra", cx));
-    assert_eq!(
-        status(&view, cx),
-        StatusText { rows: "4 of 12 rows".into(), filter: None, figures: Vec::new() }
-    );
+    let shown = status(&view, cx);
+    assert_eq!((shown.rows.as_str(), shown.filter, shown.figures.len()), ("4 of 12 rows", None, 0));
 }
 
 #[ui::test]

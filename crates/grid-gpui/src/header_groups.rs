@@ -13,12 +13,20 @@ use crate::state::GridState;
 /// A group of columns in a level of the header: its title over the
 /// columns it holds, by ID.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ColumnGroup {
     /// What the span shows.
     pub title: String,
     /// The columns it holds. Shown next to each other, they share one
     /// span; apart, as after a move, each stretch has its own.
     pub columns: Vec<ColumnId>,
+}
+
+impl ColumnGroup {
+    /// A group titled `title` over the columns with these IDs.
+    pub fn new(title: &str, columns: Vec<ColumnId>) -> Self {
+        Self { title: title.to_owned(), columns }
+    }
 }
 
 /// One span drawn: its title and where it runs.

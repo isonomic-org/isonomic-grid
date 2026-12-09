@@ -33,6 +33,7 @@ pub(crate) struct PivotRows {
 /// What a pivot's figure is made of: where it is, and the flat query
 /// whose rows make it.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct DrillThrough {
     /// The keys of its row group, outermost first; empty on the row of
     /// totals.
@@ -201,7 +202,7 @@ impl GridState {
         if let Some(spec) = query.pivot.as_mut() {
             let order = order.filter(|(column, _)| spec.can_order_by(column, schema));
             spec.row_order =
-                order.map(|(column, direction)| grid_core::PivotOrder { column, direction });
+                order.map(|(column, direction)| grid_core::PivotOrder::new(column, direction));
         }
         Some(ViewQuery { expanded, ..query })
     }

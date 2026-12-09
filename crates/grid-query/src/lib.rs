@@ -67,11 +67,7 @@
 //!     aggregates: vec![Aggregate { column: ColumnId::new("score"), function: AggregateFn::Sum }],
 //!     ..Default::default()
 //! };
-//! let page = source.fetch(&FetchRequest {
-//!     query: grouped,
-//!     group_path: Vec::new(),
-//!     page: PageRequest::Range(0..10),
-//! })?;
+//! let page = source.fetch(&FetchRequest::new(grouped, Vec::new(), PageRequest::Range(0..10)))?;
 //! assert_eq!(
 //!     page.rows[0],
 //!     PageRow::Group { key: Value::text("core"), count: 2, aggregates: vec![Value::Int(16)] },

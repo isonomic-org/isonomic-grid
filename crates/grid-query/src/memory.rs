@@ -118,6 +118,7 @@ impl MemorySource {
                 let end = at(*row).ok_or(SourceError::UnknownRow(*row))?;
                 end.saturating_sub(*limit)..end
             }
+            _ => return Err(SourceError::Unsupported("this kind of page")),
         };
         let mut wanted = Vec::new();
         for id in &request.query.columns {
@@ -135,13 +136,10 @@ impl MemorySource {
             };
             rows.push(PageRow::Data { id: *id, values });
             let node = result.tree.get(at).copied().flatten();
-            tree.push(TreePlace {
-                depth: *depth,
-                children: node.map_or(0, |node| node.children),
-                open: node.is_some_and(|node| node.open),
-            });
+            let children = node.map_or(0, |node| node.children);
+            tree.push(TreePlace::new(*depth, children, node.is_some_and(|node| node.open)));
         }
-        Ok(Page { rows, count: Count::Exact(len), totals: result.totals.clone(), tree })
+        Ok(Page::new(rows, Count::Exact(len)).with_totals(result.totals.clone()).with_tree(tree))
     }
 }
 
@@ -222,6 +220,7 @@ impl DataSource for MemorySource {
                 let end = at(*row).ok_or(SourceError::UnknownRow(*row))?;
                 end.saturating_sub(*limit)..end
             }
+            _ => return Err(SourceError::Unsupported("this kind of page")),
         };
         let mut wanted = Vec::new();
         for id in &query.columns {
@@ -246,7 +245,7 @@ impl DataSource for MemorySource {
                 }
             })
             .collect();
-        Ok(Page { rows, count: Count::Exact(level.len()), totals, tree: Vec::new() })
+        Ok(Page::new(rows, Count::Exact(level.len())).with_totals(totals))
     }
 
     fn apply(&mut self, edits: &[Edit]) -> Result<Vec<Change>, SourceError> {

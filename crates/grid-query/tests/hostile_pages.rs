@@ -19,7 +19,7 @@ fn source(rows: i64) -> MemorySource {
 }
 
 fn fetch(source: &mut MemorySource, page: PageRequest) -> Result<Page, SourceError> {
-    source.fetch(&FetchRequest { query: ViewQuery::default(), group_path: vec![], page })
+    source.fetch(&FetchRequest::new(ViewQuery::default(), vec![], page))
 }
 
 fn unique(source: &MemorySource) -> bool {

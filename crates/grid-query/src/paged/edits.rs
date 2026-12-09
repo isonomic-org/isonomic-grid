@@ -53,6 +53,7 @@ pub(super) struct Held {
 
 /// The source's answer to a batch of edits.
 #[derive(Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Settled {
     /// The batch, as [`PagedRows::send`] named it.
     pub id: RequestId,

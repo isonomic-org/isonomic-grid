@@ -77,6 +77,7 @@ pub struct GridViewState {
 /// Read capitalised or in lower case; a density this version does not
 /// know reads as normal, so a view from a newer one still restores.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum Density {
     /// Rows as tight as reads well, for many at once.
     #[serde(alias = "compact")]
@@ -102,6 +103,7 @@ pub struct RangeRef {
 
 /// A row of a pivot shown in a grid, by what it is rather than its ID.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum PivotRowRef {
     /// A row group, by its keys from the outermost field down.
     Group(Vec<crate::Value>),

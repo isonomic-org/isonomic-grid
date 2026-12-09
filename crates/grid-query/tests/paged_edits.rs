@@ -37,7 +37,9 @@ fn a_cell_edit_shows_at_once_and_the_source_takes_it_later() {
     assert_eq!((n(&paged, 3), stored(&source, 3)), (Some(77), Value::Int(3)));
     assert_eq!(paged.unsettled(), 1);
     let answers = settled(settle(&source, &mut paged));
-    assert_eq!(answers, vec![Settled { id, shown, outcome: Ok(vec![change]) }]);
+    assert_eq!(answers.len(), 1);
+    let Settled { id: answered, shown: back, outcome, .. } = &answers[0];
+    assert_eq!((*answered, back, outcome), (id, &shown, &Ok(vec![change])));
     assert_eq!(
         (n(&paged, 3), stored(&source, 3), paged.unsettled()),
         (Some(77), Value::Int(77), 0)
@@ -262,7 +264,7 @@ fn pages_a_source_should_not_send_are_cut_to_fit() {
         let mut rows = data(range.start..range.end + 5);
         rows[0] = PageRow::Data { id: RowId(range.start as u64 + 1), values: Vec::new() };
         rows[1] = PageRow::Data { id: RowId(range.start as u64 + 2), values: vec![Value::Null; 9] };
-        Ok(Page { rows, count: Count::Exact(25), totals: Vec::new(), tree: Vec::new() })
+        Ok(Page::new(rows, Count::Exact(25)))
     });
     assert!(drive(&mut paged, 0..25).is_empty());
     assert_eq!((paged.row_count(), paged.cached_rows()), (25, 25));
@@ -274,7 +276,7 @@ fn pages_a_source_should_not_send_are_cut_to_fit() {
     // Group rows where flat rows were asked for.
     let mut paged = odd(|_| {
         let group = PageRow::Group { key: Value::Null, count: 3, aggregates: Vec::new() };
-        Ok(Page { rows: vec![group], count: Count::Exact(3), totals: Vec::new(), tree: Vec::new() })
+        Ok(Page::new(vec![group], Count::Exact(3)))
     });
     let errors = drive(&mut paged, 0..3);
     assert!(matches!(errors[..], [SourceError::Unsupported(_)]));
@@ -282,14 +284,7 @@ fn pages_a_source_should_not_send_are_cut_to_fit() {
 
     // A count with no rows behind it is asked about once, not on
     // every frame.
-    let mut paged = odd(|_| {
-        Ok(Page {
-            rows: Vec::new(),
-            count: Count::Exact(1_000_000),
-            totals: Vec::new(),
-            tree: Vec::new(),
-        })
-    });
+    let mut paged = odd(|_| Ok(Page::new(Vec::new(), Count::Exact(1_000_000))));
     assert!(drive(&mut paged, 0..30).is_empty());
     assert_eq!((paged.row_count(), paged.cached_rows()), (1_000_000, 0));
 
@@ -297,12 +292,7 @@ fn pages_a_source_should_not_send_are_cut_to_fit() {
     let mut paged = odd(|range| {
         let count = if range.start == 0 { 40 } else { 12 };
         let end = range.end.min(count);
-        Ok(Page {
-            rows: data(range.start.min(end)..end),
-            count: Count::Exact(count),
-            totals: Vec::new(),
-            tree: Vec::new(),
-        })
+        Ok(Page::new(data(range.start.min(end)..end), Count::Exact(count)))
     });
     drive(&mut paged, 0..30);
     assert_eq!((paged.row_count(), paged.cached_rows()), (12, 12));
@@ -313,12 +303,7 @@ fn a_page_shorter_than_asked_is_topped_up_when_the_count_is_exact() {
     // Three rows a page, as a source that sizes pages by bytes does.
     let mut paged = odd(|range| {
         let end = range.end.min(range.start + 3).min(25);
-        Ok(Page {
-            rows: data(range.start.min(end)..end),
-            count: Count::Exact(25),
-            totals: Vec::new(),
-            tree: Vec::new(),
-        })
+        Ok(Page::new(data(range.start.min(end)..end), Count::Exact(25)))
     });
     drive(&mut paged, 0..10);
     assert!((0..20).all(|row| n(&paged, row) == Some(row as i64)));
