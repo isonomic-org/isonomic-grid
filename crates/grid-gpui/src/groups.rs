@@ -1,0 +1,154 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Group rows and aggregates, over a table or a paged source: the
+//! text of a group row, opening and closing groups, and the figures
+//! of the query's aggregates.
+
+use grid_core::{AggregateFn, ColumnSpec, Expansion, Value};
+use grid_formats::display_value;
+use grid_query::ViewRow;
+use ui::Context;
+
+use crate::state::GridState;
+
+impl GridState {
+    pub(crate) fn text_as(
+        &mut self,
+        row: usize,
+        column: usize,
+        write: fn(&Value, &ColumnSpec) -> String,
+    ) -> String {
+        if let Some(group) = self.paged.as_ref().and_then(|paged| paged.rows.group(row)) {
+            if column != 0 {
+                return String::new();
+            }
+            let (depth, open, count) = (group.depth, group.open, group.count);
+            return self.group_text(depth, group.path.last(), open, count, write);
+        }
+        let schema = self.columns.get(column).copied();
+        if let Some(value) = schema.and_then(|schema| self.paged_value(row, schema)) {
+            // A row not loaded yet has no text.
+            let text = value.zip(self.spec(column)).map(|(value, spec)| write(value, spec));
+            return text.unwrap_or_default();
+        }
+        let result = self.result();
+        match result.rows.get(row) {
+            Some(ViewRow::Data { row, .. }) => {
+                let Some(schema) = self.columns.get(column).copied() else { return String::new() };
+                let value = self.table().get(*row as usize, schema);
+                self.spec(column).map(|spec| write(&value, spec)).unwrap_or_default()
+            }
+            Some(ViewRow::Group { path, count, open, depth, .. }) if column == 0 => {
+                let (depth, open, count) = (*depth, *open, *count);
+                self.group_text(depth, path.last(), open, count, write)
+            }
+            _ => String::new(),
+        }
+    }
+
+    /// A group row's first cell: its key in the format of the column
+    /// grouped by, and its row count.
+    fn group_text(
+        &self,
+        depth: usize,
+        key: Option<&Value>,
+        open: bool,
+        count: usize,
+        write: fn(&Value, &ColumnSpec) -> String,
+    ) -> String {
+        let column = self.query.group_by.get(depth).and_then(|id| self.table().column_index(id));
+        let spec = column.and_then(|index| self.table().specs().get(index));
+        let key = match (key, spec) {
+            (Some(Value::Null) | None, _) => "(empty)".to_owned(),
+            (Some(value), Some(spec)) => write(value, spec),
+            (Some(value), None) => format!("{value:?}"),
+        };
+        let arrow = if open { "▾" } else { "▸" };
+        format!("{}{arrow} {key} ({count})", "  ".repeat(depth))
+    }
+
+    /// Whether a view row is a group's header.
+    pub fn is_group(&mut self, row: usize) -> bool {
+        if let Some(paged) = &self.paged {
+            return paged.rows.group(row).is_some();
+        }
+        matches!(self.result().rows.get(row), Some(ViewRow::Group { .. }))
+    }
+
+    /// The text of one of the query's aggregates on a group row, in
+    /// the format of the column it reads, as its cells show; counts
+    /// show as plain numbers. `None` for a row that is not a loaded
+    /// group row, or past the aggregates.
+    pub fn aggregate_text(&mut self, row: usize, index: usize) -> Option<String> {
+        let value = match &self.paged {
+            Some(paged) => paged.rows.group(row)?.aggregates.get(index)?.clone(),
+            None => match self.result().rows.get(row)? {
+                ViewRow::Group { aggregates, .. } => aggregates.get(index)?.clone(),
+                ViewRow::Data { .. } => return None,
+            },
+        };
+        self.figure(index, &value)
+    }
+
+    /// The text of one of the query's aggregates over every row of
+    /// the view, formatted as [`aggregate_text`](Self::aggregate_text)
+    /// is. Over a paged source, the figures are the source's, and
+    /// `None` until it has answered.
+    pub fn total_text(&mut self, index: usize) -> Option<String> {
+        let value = match &self.paged {
+            Some(paged) => paged.rows.totals().get(index)?.clone(),
+            None => self.result().totals.get(index)?.clone(),
+        };
+        self.figure(index, &value)
+    }
+
+    fn figure(&self, index: usize, value: &Value) -> Option<String> {
+        let aggregate = self.query.aggregates.get(index)?;
+        let counted = matches!(
+            aggregate.function,
+            AggregateFn::Count | AggregateFn::CountValues | AggregateFn::CountDistinct
+        );
+        if counted || value.is_null() {
+            return Some(match value {
+                Value::Int(count) => count.to_string(),
+                _ => String::new(),
+            });
+        }
+        let column = self.table().column_index(&aggregate.column)?;
+        Some(display_value(value, self.table().specs().get(column)?))
+    }
+
+    /// Opens or closes the group at a view row.
+    /// Over a paged source the group is found by its path of keys:
+    /// opening it fetches its rows, closing it drops them.
+    pub fn toggle_group(&mut self, row: usize, cx: &mut Context<Self>) {
+        let (path, open) = match &self.paged {
+            Some(paged) => {
+                let Some(group) = paged.rows.group(row) else { return };
+                (group.path, group.open)
+            }
+            None => {
+                let result = self.result();
+                let Some(ViewRow::Group { path, open, .. }) = result.rows.get(row) else { return };
+                (path.clone(), *open)
+            }
+        };
+        // Paths are matched as groups are, so a not-a-number key is
+        // found again though it is not equal to itself.
+        let without = |list: &[Vec<Value>]| {
+            list.iter().filter(|p| !Value::same_path(p, &path)).cloned().collect()
+        };
+        let with = |list: &[Vec<Value>]| list.iter().cloned().chain([path.clone()]).collect();
+        self.query.expanded = match (&self.query.expanded, open) {
+            (Expansion::All, true) => Expansion::AllExcept(vec![path.clone()]),
+            (Expansion::AllExcept(closed), true) => Expansion::AllExcept(with(closed)),
+            (Expansion::AllExcept(closed), false) => Expansion::AllExcept(without(closed)),
+            (Expansion::None, false) => Expansion::Only(vec![path.clone()]),
+            (Expansion::Only(opened), false) => Expansion::Only(with(opened)),
+            (Expansion::Only(opened), true) => Expansion::Only(without(opened)),
+            (other, _) => other.clone(),
+        };
+        self.changed(cx);
+    }
+}

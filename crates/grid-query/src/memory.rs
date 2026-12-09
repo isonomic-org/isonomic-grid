@@ -34,7 +34,7 @@ impl MemorySource {
     pub fn view(&mut self, query: &ViewQuery) -> Result<Rc<ViewResult>, SourceError> {
         if let Some((version, cached, result)) = &self.cache
             && *version == self.table.version()
-            && cached == query
+            && cached.same_as(query)
         {
             return Ok(result.clone());
         }
@@ -123,12 +123,18 @@ impl DataSource for MemorySource {
         let groups = query.group_by.len();
         let mut current: &[Value] = &[];
         let mut level: Vec<&ViewRow> = Vec::new();
+        // The level's figures: the totals at the top, a group's own
+        // below it; none for a group that is not there.
+        let mut totals = if depth == 0 { result.totals.clone() } else { Vec::new() };
         for row in &result.rows {
             match row {
-                ViewRow::Group { depth: at, path, .. } => {
+                ViewRow::Group { depth: at, path, aggregates, .. } => {
                     current = path;
                     if *at == depth && Value::same_path(&path[..depth], &request.group_path) {
                         level.push(row);
+                    }
+                    if *at + 1 == depth && Value::same_path(path, &request.group_path) {
+                        totals = aggregates.clone();
                     }
                 }
                 ViewRow::Data { .. } => {
@@ -180,7 +186,7 @@ impl DataSource for MemorySource {
                 }
             })
             .collect();
-        Ok(Page { rows, count: Count::Exact(level.len()) })
+        Ok(Page { rows, count: Count::Exact(level.len()), totals })
     }
 
     fn apply(&mut self, edits: &[Edit]) -> Result<Vec<Change>, SourceError> {

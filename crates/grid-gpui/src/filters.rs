@@ -191,7 +191,7 @@ impl GridState {
         self.column_filters = filters;
         self.builder = builder;
         self.filter_context = context;
-        if self.query != query {
+        if !self.query.same_as(&query) {
             self.query = query;
             self.changed(cx);
         }

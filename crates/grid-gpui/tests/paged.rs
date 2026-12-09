@@ -176,11 +176,6 @@ fn the_source_sorts_filters_and_searches(cx: &mut TestAppContext) {
     with(&view, cx, |state, cx| state.set_search("ROW 00012", cx));
     pump(&source, &view, cx);
     assert_eq!(rows_text(&view, cx), "3 rows");
-    // Grouping is not asked of a paged source: refused, view kept.
-    let seen = events(&view, cx);
-    with(&view, cx, |state, cx| state.group_by(vec![ColumnId::new("team")], cx));
-    assert_eq!(refusals(&seen), ["the source does not support grouping on a paged source"]);
-    assert!(with(&view, cx, |state, _| state.query().group_by.is_empty()));
 }
 
 #[ui::test]
@@ -375,7 +370,7 @@ fn pinned_rows_load_wherever_the_view_is_scrolled(cx: &mut TestAppContext) {
     assert_eq!(text(&view, cx, 49_999, 0), "row 049999");
 }
 
-/// A source that cannot sort.
+/// A source that cannot sort or group.
 struct Unsorted(Source);
 
 impl PagedSource for Unsorted {
@@ -383,7 +378,7 @@ impl PagedSource for Unsorted {
         self.0.schema()
     }
     fn capabilities(&self) -> Capabilities {
-        Capabilities { sort: false, ..self.0.capabilities() }
+        Capabilities { sort: false, group: false, ..self.0.capabilities() }
     }
     fn start(&mut self, id: RequestId, request: SourceRequest) {
         self.0.start(id, request);
@@ -402,6 +397,9 @@ fn a_stage_the_source_cannot_run_is_refused_and_the_view_kept(cx: &mut TestAppCo
     with(&view, cx, |state, cx| state.sort_by(2, cx));
     assert_eq!(refusals(&seen), ["the source does not support sorting"]);
     assert!(with(&view, cx, |state, _| state.query().sort.is_empty()));
+    with(&view, cx, |state, cx| state.group_by(vec![ColumnId::new("team")], cx));
+    assert_eq!(refusals(&seen)[1..], ["the source does not support grouping"]);
+    assert!(with(&view, cx, |state, _| state.query().group_by.is_empty()));
     assert_eq!((source.waiting(), text(&view, cx, 0, 0)), (0, "row 000000".into()));
 }
 

@@ -226,7 +226,7 @@ fn what_the_source_cannot_run_is_refused() {
         (ViewQuery { sort, ..Default::default() }, "sorting"),
         (ViewQuery { search: "x".into(), ..Default::default() }, "search"),
         (ViewQuery { filter, ..Default::default() }, "filters"),
-        (ViewQuery { group_by: vec![column], ..Default::default() }, "grouping on a paged source"),
+        (ViewQuery { group_by: vec![column], ..Default::default() }, "grouping"),
     ] {
         assert_eq!(paged.set_query(query), Err(SourceError::Unsupported(what)));
     }

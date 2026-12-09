@@ -84,6 +84,7 @@ mod filter_menu;
 mod filter_menu_view;
 mod filters;
 mod find_bar;
+mod groups;
 mod held;
 mod input;
 mod key_actions;

@@ -66,9 +66,10 @@ impl GridState {
     /// The source is asked for the rows on screen and a margin around
     /// them, and never waited for: rows not yet loaded draw as
     /// placeholders. The host calls [`poll_source`](Self::poll_source)
-    /// when the source has answers. Filter, search and sort are run
-    /// by the source; edits go to it and are pending until it
-    /// answers.
+    /// when the source has answers. Filter, search, sort, grouping and
+    /// aggregates are run by the source, and a group's rows are
+    /// fetched when it is opened; edits go to it and are pending
+    /// until it answers.
     pub fn paged(source: Box<dyn PagedSource>, cx: &mut Context<Self>) -> Self {
         Self::paged_with(source, PagedConfig::default(), cx)
     }

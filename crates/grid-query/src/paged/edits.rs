@@ -64,11 +64,14 @@ impl PagedRows {
     /// [`poll`](Self::poll) under the ID returned.
     ///
     /// Refused, with nothing shown or sent: a source that takes no
-    /// edits, an unknown column, a value of the wrong type, and a
-    /// cell of a row that is not loaded.
+    /// edits, a grouped view, an unknown column, a value of the wrong
+    /// type, and a cell of a row that is not loaded.
     pub fn send(&mut self, edits: &[Edit]) -> Result<(RequestId, Vec<Change>), SourceError> {
         if !self.source.capabilities().edit {
             return Err(SourceError::Unsupported("edits"));
+        }
+        if self.groups.is_some() {
+            return Err(SourceError::Unsupported("edits in a grouped view"));
         }
         let schema = self.source.schema();
         let typed = |values: &[Value]| {

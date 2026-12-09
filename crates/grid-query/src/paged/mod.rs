@@ -10,13 +10,16 @@ mod cache;
 mod config;
 mod delayed;
 mod edits;
+mod flat;
+mod grouped;
+mod groups;
 
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 
 use grid_core::{
-    Capabilities, Change, ColumnSpec, Count, FetchRequest, Page, PageRequest, PageRow, PagedSource,
-    RequestId, RowId, SourceError, SourceReply, SourceRequest, Value, ViewQuery,
+    Capabilities, Change, ColumnSpec, Count, PagedSource, RequestId, RowId, SourceError,
+    SourceReply, Value, ViewQuery,
 };
 
 pub use asks::Answer;
@@ -25,6 +28,7 @@ pub use cache::PagedRow;
 pub use config::PagedConfig;
 pub use delayed::DelayedSource;
 pub use edits::Settled;
+pub use groups::PagedGroup;
 
 /// What a [`PagedRows::poll`] took in.
 #[derive(Debug, Default, PartialEq)]
@@ -124,6 +128,10 @@ pub struct PagedRows {
     /// Refused cells kept on screen until put back.
     held: edits::Held,
     asks: asks::Asks,
+    /// The levels of a grouped query; `None` when it groups nothing.
+    groups: Option<groups::Tree>,
+    /// The view's totals, from the last page of a flat query.
+    totals: Vec<Value>,
     next: u64,
     version: u64,
     now: u64,
@@ -155,6 +163,8 @@ impl PagedRows {
             sent: BTreeMap::new(),
             held: edits::Held::default(),
             asks: asks::Asks::default(),
+            groups: None,
+            totals: Vec::new(),
             next: 0,
             version: 0,
             now: 0,
@@ -189,11 +199,11 @@ impl PagedRows {
         if !query.sort.is_empty() && !can.sort {
             return refuse("sorting");
         }
-        if !query.group_by.is_empty() {
-            return refuse("grouping on a paged source");
+        if !query.group_by.is_empty() && !can.group {
+            return refuse("grouping");
         }
-        if !query.aggregates.is_empty() {
-            return refuse("aggregates on a paged source");
+        if !query.aggregates.is_empty() && !can.aggregate {
+            return refuse("aggregates");
         }
         Ok(())
     }
@@ -203,7 +213,15 @@ impl PagedRows {
     /// source cannot run is refused and nothing changes.
     pub fn set_query(&mut self, query: ViewQuery) -> Result<(), SourceError> {
         self.check(&query)?;
-        if query == self.query {
+        if query.same_as(&self.query) {
+            return Ok(());
+        }
+        let same = ViewQuery { expanded: self.query.expanded.clone(), ..query.clone() };
+        if let Some(tree) = self.groups.as_mut().filter(|_| same.same_as(&self.query)) {
+            // Only groups opened or closed: the rows loaded stay.
+            tree.expand(&query.expanded);
+            self.query = query;
+            self.version += 1;
             return Ok(());
         }
         self.carried = self.row_count();
@@ -214,6 +232,7 @@ impl PagedRows {
         self.end = None;
         self.drop_fetches();
         self.drop_gathers();
+        self.regroup();
         self.version += 1;
         Ok(())
     }
@@ -222,8 +241,10 @@ impl PagedRows {
     /// count, that many. Otherwise the rows known of and one more
     /// block, until a page comes back short and shows the end.
     pub fn row_count(&self) -> usize {
-        if !self.answered {
-            return self.carried;
+        match &self.groups {
+            Some(tree) if tree.answered() => return tree.lines(),
+            _ if !self.answered => return self.carried,
+            _ => {}
         }
         let least = match (self.count, self.end) {
             (Count::Exact(rows), _) => return rows,
@@ -237,6 +258,9 @@ impl PagedRows {
     /// What is known of the row count: exact once the source says so
     /// or the end was reached.
     pub fn count(&self) -> Count {
+        if let Some(tree) = &self.groups {
+            return tree.count();
+        }
         match (self.answered, self.count, self.end) {
             (false, ..) => Count::Unknown,
             (_, Count::Exact(rows), _) | (_, _, Some(rows)) => Count::Exact(rows),
@@ -250,6 +274,9 @@ impl PagedRows {
 
     /// The row at a position, if it is loaded.
     pub fn row(&self, position: usize) -> Option<&PagedRow> {
+        if let Some(tree) = &self.groups {
+            return tree.row(position);
+        }
         self.cache.row(position).filter(|_| position < self.row_count())
     }
 
@@ -266,6 +293,9 @@ impl PagedRows {
 
     /// Where a row is, if it is loaded.
     pub fn position_of(&self, id: RowId) -> Option<usize> {
+        if let Some(tree) = &self.groups {
+            return tree.position_of(id);
+        }
         self.cache.position_of(id)
     }
 
@@ -278,11 +308,17 @@ impl PagedRows {
     /// Whether the row at a position is loaded and its block is not
     /// waiting to be fetched again after [`reload`](Self::reload).
     pub fn is_fresh(&self, position: usize) -> bool {
+        if let Some(tree) = &self.groups {
+            return tree.is_fresh(position);
+        }
         self.row(position).is_some() && !self.cache.is_stale(position / self.config.block_rows)
     }
 
     /// Whether a fetch is waiting for its answer.
     pub fn is_loading(&self) -> bool {
+        if let Some(tree) = &self.groups {
+            return tree.is_loading();
+        }
         !self.fetches.is_empty()
             || !self.answered
             || self.failed.keys().any(|block| self.is_wanted(*block))
@@ -307,12 +343,12 @@ impl PagedRows {
 
     /// How many rows are held.
     pub fn cached_rows(&self) -> usize {
-        self.cache.rows()
+        self.groups.as_ref().map_or_else(|| self.cache.rows(), groups::Tree::cached_rows)
     }
 
     /// Roughly how many bytes the held rows take.
     pub fn cached_bytes(&self) -> usize {
-        self.cache.bytes()
+        self.groups.as_ref().map_or_else(|| self.cache.bytes(), groups::Tree::cached_bytes)
     }
 
     /// Says which rows are on screen, at `now` on the host's clock in
@@ -336,71 +372,10 @@ impl PagedRows {
     }
 
     fn request(&mut self) {
-        let size = self.config.block_rows;
-        let rows = self.row_count();
-        // Shown blocks first, then the margin after, then before.
-        let mut order: Vec<usize> = Vec::new();
-        if !self.answered || rows == 0 {
-            order.push(0);
-            self.wanted = [0..1, 0..0, 0..0];
+        if self.groups.is_some() {
+            self.request_grouped();
         } else {
-            let start = self.shown.start.min(rows - 1);
-            let end = self.shown.end.clamp(start + 1, rows);
-            let first = start / size;
-            let last = (end - 1) / size;
-            let low = start.saturating_sub(self.config.overscan_rows) / size;
-            let high = (end.saturating_add(self.config.overscan_rows).min(rows) - 1) / size;
-            order.extend(first..=last);
-            order.extend(last + 1..=high);
-            // Pinned rows come right after the rows shown.
-            let top = 0..self.pins.0.min(rows).div_ceil(size);
-            let bottom = (rows - self.pins.1.min(rows)) / size..(rows - 1) / size + 1;
-            // Until the end is known, the last rows are not: the rows
-            // laid out run one block past those loaded, and that block
-            // moves with every page. Trailing pins stay placeholders.
-            let ended = matches!(self.count, Count::Exact(_)) || self.end.is_some();
-            let bottom = if self.pins.1 == 0 || !ended { 0..0 } else { bottom };
-            let pinned: Vec<usize> = top.clone().chain(bottom.clone()).collect();
-            order.splice(last + 1 - first..last + 1 - first, pinned);
-            order.extend((low..first).rev());
-            self.wanted = [low..high + 1, top, bottom];
-        }
-        let stray: Vec<RequestId> = self
-            .fetches
-            .iter()
-            .filter(|(_, fetch)| !self.is_wanted(fetch.block))
-            .map(|(id, _)| *id)
-            .collect();
-        for id in stray {
-            self.fetches.remove(&id);
-            self.source.cancel(id);
-        }
-        for block in order {
-            self.cache.touch(block);
-            let stale = self.cache.is_stale(block);
-            let have = if stale { 0 } else { self.cache.have(block) };
-            let expected = if self.answered { self.expected(block) } else { size };
-            if have >= expected
-                || self.fetches.values().any(|fetch| fetch.block == block)
-                || self.failed.get(&block).is_some_and(|retry| *retry > self.now)
-            {
-                continue;
-            }
-            if self.fetches.len() >= self.config.max_fetches {
-                break;
-            }
-            let start = block * size + have;
-            let asked = expected - have;
-            let id = self.id();
-            self.fetches.insert(id, Fetching { block, offset: have, asked });
-            self.source.start(
-                id,
-                SourceRequest::Fetch(Box::new(FetchRequest {
-                    query: self.query.clone(),
-                    group_path: Vec::new(),
-                    page: PageRequest::Range(start..start + asked),
-                })),
-            );
+            self.request_flat();
         }
     }
 
@@ -410,7 +385,8 @@ impl PagedRows {
     }
 
     fn drop_fetches(&mut self) {
-        for (id, _) in self.fetches.drain() {
+        let grouped = self.groups.iter_mut().flat_map(|tree| tree.fetches.drain());
+        for id in self.fetches.drain().map(|(id, _)| id).chain(grouped.map(|(id, _)| id)) {
             self.source.cancel(id);
         }
         self.failed.clear();
@@ -421,6 +397,9 @@ impl PagedRows {
     pub fn reload(&mut self) {
         self.drop_fetches();
         self.drop_gathers();
+        if let Some(tree) = &mut self.groups {
+            return tree.reload();
+        }
         let wanted = self.wanted.clone();
         self.cache.stale(|block| wanted.iter().any(|blocks| blocks.contains(&block)));
         self.unsure = false;
@@ -439,16 +418,26 @@ impl PagedRows {
         self.now = self.now.max(now);
         let mut polled = Polled::default();
         let changes = self.source.changes();
-        if !changes.is_empty() {
+        if !changes.is_empty() && self.groups.is_some() {
+            self.reload();
+            polled.changes = changes;
+        } else if !changes.is_empty() {
             self.changed_elsewhere(&changes);
             polled.changes = changes;
         }
         for (id, reply) in self.source.poll() {
             match reply {
-                SourceReply::Page(page) => match self.fetches.remove(&id) {
-                    Some(fetch) => self.page(fetch, page, &mut polled),
-                    None => self.answer(id, SourceReply::Page(page), &mut polled),
-                },
+                SourceReply::Page(page) => {
+                    let mut page = Some(page);
+                    if self.page_grouped(id, &mut page, &mut polled) {
+                        continue;
+                    }
+                    let page = page.unwrap_or(Err(SourceError::Unsupported("a page")));
+                    match self.fetches.remove(&id) {
+                        Some(fetch) => self.page(fetch, page, &mut polled),
+                        None => self.answer(id, SourceReply::Page(page), &mut polled),
+                    }
+                }
                 SourceReply::Applied(outcome) => {
                     if let Some(sent) = self.sent.remove(&id) {
                         let settled = self.settle(id, sent, outcome);
@@ -464,63 +453,5 @@ impl PagedRows {
         }
         self.request();
         polled
-    }
-
-    fn fail(&mut self, block: usize, error: Option<SourceError>, polled: &mut Polled) {
-        self.failed.insert(block, self.now.saturating_add(self.config.retry_ms));
-        polled.errors.extend(error);
-    }
-
-    fn page(&mut self, fetch: Fetching, page: Result<Page, SourceError>, polled: &mut Polled) {
-        let page = match page {
-            Ok(page) => page,
-            Err(error) => return self.fail(fetch.block, Some(error), polled),
-        };
-        let width = self.source.schema().len();
-        let mut rows = Vec::with_capacity(page.rows.len().min(fetch.asked));
-        for row in page.rows.into_iter().take(fetch.asked) {
-            let PageRow::Data { id, mut values } = row else {
-                let error = SourceError::Unsupported("group rows in a page of flat rows");
-                return self.fail(fetch.block, Some(error), polled);
-            };
-            values.resize(width, Value::Null);
-            rows.push(PagedRow { id, values });
-        }
-        let start = fetch.block * self.config.block_rows + fetch.offset;
-        self.answered = true;
-        self.count = page.count;
-        polled.loaded = true;
-        match page.count {
-            Count::Exact(total) => {
-                self.end = None;
-                rows.truncate(total.saturating_sub(start));
-                self.cache.truncate(total);
-                if rows.is_empty() && start < total {
-                    // The source says there are rows here and gave
-                    // none: ask again later, not on every frame.
-                    return self.fail(fetch.block, None, polled);
-                }
-            }
-            _ if rows.len() < fetch.asked => {
-                // Rows that came back move the end to where they stop.
-                // An empty page only says nothing is from there on, so
-                // an end found before it, by another page, stands.
-                let end = match self.end {
-                    Some(end) if rows.is_empty() => end.min(start),
-                    _ => start + rows.len(),
-                };
-                self.end = Some(end);
-                self.cache.truncate(end);
-            }
-            _ if self.end.is_some_and(|end| end < start + rows.len()) => self.end = None,
-            _ => {}
-        }
-        self.failed.remove(&fetch.block);
-        if self.cache.put(fetch.block, fetch.offset, rows) {
-            self.overlay(fetch.block);
-        }
-        let wanted = self.wanted.clone();
-        let keep = |block| wanted.iter().any(|blocks| blocks.contains(&block));
-        self.cache.evict(self.config.max_rows, self.config.max_bytes, keep);
     }
 }
