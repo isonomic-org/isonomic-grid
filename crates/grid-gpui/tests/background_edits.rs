@@ -47,3 +47,31 @@ fn a_stream_of_edits_does_not_keep_the_rows_from_ever_coming(cx: &mut TestAppCon
     let finished = seen.borrow().iter().filter(|c| **c == Computing::Finished).count();
     assert_eq!(finished, 2, "{:?}", seen.borrow());
 }
+
+#[ui::test]
+fn a_read_only_table_says_so_first_while_its_rows_are_worked_out(cx: &mut TestAppContext) {
+    use ui::AppContext as _;
+    let plain = table();
+    let specs = plain.specs().iter().cloned().map(|spec| spec.read_only(true)).collect();
+    let mut locked = Table::new(specs);
+    for row in 0..plain.len() {
+        let values: Vec<Value> = (0..plain.specs().len()).map(|at| plain.get(row, at)).collect();
+        locked.push(&values).unwrap();
+    }
+    let state = cx.new(|cx| grid_gpui::GridState::new(locked, cx));
+    state.update(cx, |state, cx| state.set_background_rows(Some(1), cx));
+    cx.run_until_parked();
+    // A filter being worked out: the lasting reason is the one given.
+    let filtered = ViewQuery { search: "a".into(), ..Default::default() };
+    set(cx, &state, &filtered);
+    assert!(state.read_with(cx, |state, _| state.is_computing()));
+    assert_eq!(
+        state.read_with(cx, |state, _| state.row_move_refusal()),
+        Some("the table is read-only")
+    );
+    cx.run_until_parked();
+    assert_eq!(
+        state.read_with(cx, |state, _| state.row_move_refusal()),
+        Some("the table is read-only")
+    );
+}

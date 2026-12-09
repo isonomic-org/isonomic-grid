@@ -5,6 +5,7 @@
 ### Fixed
 
 - Over a big table, edits faster than a run of the query start it again twice at most; then it ends over the table it began with, its rows are shown in step with the table, and it runs again, so the rows are never held back for good.
+- `row_move_refusal` gives the lasting reason first: a read-only table says so before "rows cannot be moved while they are being worked out", and so does a sorted, grouped or tree view.
 
 ### Changed
 

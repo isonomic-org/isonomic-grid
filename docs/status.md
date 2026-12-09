@@ -5,7 +5,8 @@ Newest first.
 ## 2026-12-09: a big table's rows keep up with edits
 
 - **The view** (`background.rs`). An edit that starts a run of the query again counts as a restart; past two (`MOST_RESTARTS`), further edits let the run under way end over the table it began with. Its rows are then shown in step with the table as it is (each row where it is now, rows deleted left out, edited cells showing their values; rows added wait for the next run), `Computing::Finished` is emitted, and the run starts again for the table as edited. Before, edits faster than a run kept it from ever finishing.
-- **Tests.** `tests/background_edits.rs`: six edits not waited for cancel the run twice, not five; once parked, the rows equal those worked out at once, and two runs finished.
+- **Refusals.** `row_move_refusal` gives a lasting reason before a passing one: the table is read-only, then the view is sorted, grouped or a tree, and only then its rows are being worked out. A row drag on a read-only big table during a background filter said the rows were being worked out, as if it would work later.
+- **Tests.** `tests/background_edits.rs`: a read-only table says so while its rows are worked out and after; six edits not waited for cancel the run twice, not five; once parked, the rows equal those worked out at once, and two runs finished.
 - **Code and specification.** `docs/spec/background.md` (Said) says what is built.
 
 ## 2026-12-09: the component library at 94ece24
