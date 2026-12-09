@@ -79,7 +79,11 @@ impl GridState {
     }
 
     /// The marks, to record edits sent to a source that answers later
-    /// ([`CellMarks::send`] and [`CellMarks::settle`]).
+    /// ([`CellMarks::send`] and [`CellMarks::settle`]). A host saves
+    /// through [`send_changes`](Self::send_changes) and
+    /// [`settle_changes`](Self::settle_changes), which keep the marks in
+    /// step with the edits the grid sent; marks changed here are not.
+    #[doc(hidden)]
     pub fn marks_mut(&mut self) -> &mut CellMarks {
         &mut self.marks
     }

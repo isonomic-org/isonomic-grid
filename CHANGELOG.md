@@ -6,11 +6,13 @@
 
 - Examples that run as tests on `Table`, `ViewQuery`, `PagedSource`, `GridViewState`, `MemorySource`, `DelayedSource`, `GridState::new`, `GridState::paged`, `GridView::new` and `GridTheme`; the view's run in a headless window.
 - A Stability section in `README.md`: what 1.0 promises and what it does not.
+- A saved view as 1.0 writes it, kept in the tests, so a later version that reads it differently fails them.
 
 ### Changed
 
 - `GridView::painted_cells`, `take_line_counts`, `take_line_peak` and `deferred_lines`, which count what the renderer shaped and painted for timing it, are hidden from the documentation and not covered by the stability promise. They still work.
 - `grid_layout::SumsBox`, the opaque prefix sums inside `Axis::Variable`, is hidden from the documentation.
+- `GridState::marks_mut` is hidden from the documentation and not covered by the stability promise: marks changed through it fall out of step with the edits the grid sent. Save through `send_changes` and `settle_changes`.
 
 ## 1.0.0-rc.13, 9 December 2026
 

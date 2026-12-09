@@ -1,0 +1,92 @@
+{
+  "columns": [
+    {
+      "column": "n",
+      "width": 6.5
+    },
+    {
+      "column": "name",
+      "width": 12.0
+    }
+  ],
+  "pinned_left": 1,
+  "pinned_right": 0,
+  "query": {
+    "columns": [],
+    "filter": null,
+    "search": "ro",
+    "sort": [
+      {
+        "column": "n",
+        "direction": "Descending"
+      }
+    ],
+    "group_by": [
+      "team"
+    ],
+    "aggregates": [],
+    "expanded": {
+      "AllExcept": [
+        [
+          {
+            "Text": "core"
+          }
+        ]
+      ]
+    },
+    "tree": null,
+    "pivot": null
+  },
+  "column_filters": [
+    {
+      "column": "n",
+      "condition": {
+        "AtLeast": {
+          "Int": 2
+        }
+      }
+    }
+  ],
+  "filter_tree": {
+    "Filter": {
+      "Is": {
+        "column": "name",
+        "compare": "StartsWith",
+        "value": {
+          "Text": "row"
+        }
+      }
+    }
+  },
+  "active": {
+    "row": 7,
+    "column": "n"
+  },
+  "active_pivot_row": {
+    "Group": [
+      {
+        "Text": "north"
+      },
+      "Null"
+    ]
+  },
+  "selection": [
+    {
+      "anchor": {
+        "row": 7,
+        "column": "n"
+      },
+      "head": {
+        "row": 9,
+        "column": "name"
+      }
+    }
+  ],
+  "pinned_top": 1,
+  "pinned_bottom": 2,
+  "scroll_anchor": {
+    "row": 3,
+    "column": "name"
+  },
+  "density": "Compact"
+}

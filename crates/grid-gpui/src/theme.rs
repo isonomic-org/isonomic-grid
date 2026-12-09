@@ -18,8 +18,6 @@ use crate::view::GridView;
 /// a color added later does not break it.
 ///
 /// ```
-/// extern crate ui as gpui;
-///
 /// use grid_core::{ColumnSpec, ColumnType, Table};
 /// use grid_gpui::{GridState, GridTheme, GridView};
 /// use ui::{AppContext as _, TestAppContext, hsla};

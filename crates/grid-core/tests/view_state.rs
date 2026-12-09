@@ -80,3 +80,12 @@ fn what_a_restore_left_out_reads_plainly() {
     );
     assert_eq!(Skipped::Active.to_string(), "the active cell is not there");
 }
+
+/// A view saved by 1.0, kept as written then: every later version
+/// reads it as the same view. A field renamed or a form changed since
+/// fails here.
+#[test]
+fn a_view_saved_by_1_0_reads_the_same() {
+    let saved = include_str!("data/view_state_1_0.json");
+    assert_eq!(serde_json::from_str::<GridViewState>(saved).unwrap(), full());
+}
