@@ -80,7 +80,6 @@ fn a_read_only_table_says_so_first_while_its_rows_are_worked_out(cx: &mut TestAp
 fn the_row_selected_stays_selected_when_rows_run_behind_are_shown(cx: &mut TestAppContext) {
     use grid_gpui::GridEvent;
     use std::{cell::RefCell, rc::Rc};
-    use ui::AppContext as _;
     let behind = grid(cx, Some(1));
     set(cx, &behind, &sorted());
     cx.run_until_parked();
@@ -93,13 +92,12 @@ fn the_row_selected_stays_selected_when_rows_run_behind_are_shown(cx: &mut TestA
     let finished = Rc::new(RefCell::new(0));
     let (into, count) = (at_change.clone(), finished.clone());
     cx.update(|cx| {
-        cx.subscribe(&behind, move |state, event: &GridEvent, cx| match event {
-            GridEvent::Computing(Computing::Finished) => {
+        cx.subscribe(&behind, move |state, event: &GridEvent, cx| {
+            if *event == GridEvent::Computing(Computing::Finished) {
                 let id = state.update(cx, |state, _| state.row_id(state.selection().active.row));
                 into.borrow_mut().push(id);
                 *count.borrow_mut() += 1;
             }
-            _ => {}
         })
         .detach();
     });
