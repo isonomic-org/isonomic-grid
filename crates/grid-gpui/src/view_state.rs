@@ -10,7 +10,6 @@ use grid_core::{
 };
 use grid_interact::{Cell, CellRange, Selection};
 use grid_layout::Pins;
-use grid_query::ViewRow;
 use ui::Context;
 
 use crate::state::{COLUMN_REMS, GridEvent, GridState, MAX_COLUMN_REMS, MIN_COLUMN_REMS};
@@ -256,6 +255,12 @@ impl GridState {
             }
         }
         if !ranges.is_empty() {
+            // An active cell that is gone goes to the last range's end.
+            if skipped.contains(&Skipped::Active)
+                && let Some(last) = ranges.last()
+            {
+                self.selection.active = last.head;
+            }
             self.selection.ranges = ranges;
         }
         let rows = self.row_count();
@@ -279,19 +284,15 @@ impl GridState {
         skipped
     }
 
-    /// Where a cell held by ID is shown now, if it is.
+    /// Where a cell held by ID is shown now, if it is: over a paged
+    /// source, among the rows loaded.
     fn find_cell(&mut self, cell: &CellRef) -> Option<Cell> {
         let specs = self.table().specs();
         let column = self
             .columns
             .iter()
             .position(|index| specs.get(*index).is_some_and(|spec| spec.id == cell.column))?;
-        let result = self.result();
-        let row = result
-            .rows
-            .iter()
-            .position(|row| matches!(row, ViewRow::Data { id, .. } if *id == cell.row))?;
-        Some(Cell { row, column })
+        Some(Cell { row: self.row_position(cell.row)?, column })
     }
 }
 

@@ -87,3 +87,31 @@ fn a_range_whose_rows_are_gone_is_said(cx: &mut TestAppContext) {
     let pins = with(&view, cx, |state, _| state.pins().1);
     assert_eq!((pins.leading, pins.trailing), (40, 10));
 }
+
+#[ui::test]
+fn a_view_saved_before_the_next_frame_keeps_the_scroll_asked_for(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 500);
+    with(&view, cx, |state, cx| state.scroll_to(0.0, 2_000.0, cx));
+    let saved = with(&view, cx, |state, _| state.view_state());
+    with(&view, cx, |state, cx| state.scroll_to(0.0, 0.0, cx));
+    // Restored and saved again at once, as a host does on `Changed`,
+    // with no frame drawn in between.
+    let again = view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| {
+            drop(state.set_view_state(&saved, cx));
+            state.view_state()
+        })
+    });
+    assert_eq!(again.scroll_anchor, saved.scroll_anchor);
+    // An active cell that is gone goes to the end of the last range.
+    let mut lost = with(&view, cx, |state, cx| {
+        state.click(Cell { row: 3, column: 0 }, false, false, cx);
+        state.click(Cell { row: 5, column: 1 }, true, false, cx);
+        state.view_state()
+    });
+    lost.active = Some(CellRef { row: RowId(9_999), column: ColumnId::new("name") });
+    let skipped = with(&view, cx, |state, cx| state.set_view_state(&lost, cx));
+    assert_eq!(skipped, [Skipped::Active]);
+    let active = with(&view, cx, |state, _| state.selection().active);
+    assert_eq!(active, Cell { row: 5, column: 1 });
+}
