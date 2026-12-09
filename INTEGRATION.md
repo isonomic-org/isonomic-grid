@@ -14,9 +14,35 @@ grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", rev = "<com
 # grid-interact (selection types), grid-layout (geometry).
 ```
 
-- **One component library.** `grid-gpui` reaches Isonomic UI through the `ui` crate, pinned at one revision in `crates/ui/Cargo.toml`. The app must build with the same revision, or Cargo builds two copies of it and the grid's types do not match the app's.
+- **One component library.** `grid-gpui` reaches Isonomic UI through the `ui` crate, pinned at one revision in `crates/ui/Cargo.toml`, by the library's address `https://github.com/isonomic-org/isonomic-ui-kit`. The app must build with the same revision from the same address, or Cargo builds two copies of it (or refuses to build) and the grid's types do not match the app's. See [One copy of the component library](#one-copy-of-the-component-library).
 - **Faster backend.** The `fast` feature of `grid-gpui` builds on the component library's optional faster backend. Turn it on for the whole build or not at all.
 - **System packages.** On Linux the view needs the usual windowing, font and Vulkan development packages. The headless crates need none.
+
+## One copy of the component library
+
+Cargo tells sources apart by their address and patches only the address a patch names. The library's earlier address, `https://github.com/isonomic-org/isonomic-ui`, is another source to Cargo though it leads to the same repository, and a patch cannot point an address at itself.
+
+Name the library by its current address at the grid's revision (the `rev` in `crates/ui/Cargo.toml` of the grid's commit), and, for as long as any dependency still names the earlier address, patch that address to the same revision:
+
+```toml
+[dependencies]
+isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "<the grid's ui revision>" }
+
+[patch."https://github.com/isonomic-org/isonomic-ui"]
+isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "<the grid's ui revision>" }
+```
+
+To build the library at another revision than the grid's, or from a checkout of one's own, point both addresses at the same place, which then must not be either address itself, such as a local checkout:
+
+```toml
+[patch."https://github.com/isonomic-org/isonomic-ui-kit"]
+isonomic-ui = { path = "../isonomic-ui-kit/crates/ui" }
+
+[patch."https://github.com/isonomic-org/isonomic-ui"]
+isonomic-ui = { path = "../isonomic-ui-kit/crates/ui" }
+```
+
+`cargo tree -e normal --prefix none --no-dedupe | grep '^isonomic-ui v' | sort -u` then shows one line. `qa/host/` is such a host, with a dependency that still names the earlier address; `qa/host/check.sh` checks it builds one copy, and CI runs it.
 
 ## Put a grid on screen
 

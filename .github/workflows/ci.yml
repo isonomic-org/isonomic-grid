@@ -28,6 +28,8 @@ jobs:
       - run: cargo test --locked
       - run: cargo xtask deps
       - run: cargo xtask sizes
+      # A host as INTEGRATION.md has it builds one copy of the component library.
+      - run: qa/host/check.sh
 
   # The shared Rust checks the organization requires on every repository.
   rust:

@@ -1,0 +1,19 @@
+# A host app as small as it gets, for qa/host/check.sh: it depends on the
+# grid, on the component library at the grid's revision by its address, and
+# on a crate that still names the library's earlier address. The patch below
+# is the one INTEGRATION.md gives hosts.
+[package]
+name = "grid-host-check"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+grid-gpui = { path = "../../crates/grid-gpui" }
+older = { path = "older" }
+isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "ef4cf325862c22bded4d4383eb85e8f59514e955" }
+
+[patch."https://github.com/isonomic-org/isonomic-ui"]
+isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "ef4cf325862c22bded4d4383eb85e8f59514e955" }

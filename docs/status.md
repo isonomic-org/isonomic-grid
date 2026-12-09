@@ -10,6 +10,11 @@ Newest first.
 - **Pipeline.** `bench` (1,000,000 rows, release, this machine): the pivot with one field each way 138 ms, and with its rows ordered by the grand total 146 ms, against a 250 ms budget; no query 31 ms, group by city 53 ms.
 - **Tests.** `crates/grid-query/tests/pivot_order.rs` (6): groups under each parent follow the grand total either way, ties in key order, every row keeping its figures; an empty figure last either way; a figure of only skipped values (not-a-number, null) empty and last; a column the pivot does not make leaves key order; the smallest text refused; an order read back and a spec without one still read. `crates/grid-gpui/tests/pivot_order.rs`: a pivot ordered by a figure shows sorted with the arrow, and the grid's order goes into and out of `pivot_query`.
 
+## 2026-12-09: one copy of the component library in a host
+
+- **Docs** (`INTEGRATION.md`). A new section gives the stanzas a host needs to build one copy of the component library: the library named by its current address at the grid's revision, and a patch of its earlier address to the same revision while any dependency still names it; for another revision or a checkout of one's own, both addresses patched to that one place (a patch cannot point an address at itself).
+- **Check** (`qa/host/`). A host as small as it gets, with a dependency still naming the earlier address; `qa/host/check.sh` checks its revision is the grid's and that `cargo tree` shows one copy of the library. CI's headless job runs it.
+
 ## 2026-12-09: 1.0.0-rc.7
 
 - The workspace is at version `1.0.0-rc.7`; `CHANGELOG.md` says what changed since 1.0.0-rc.6. The sections for 1.0.0-rc.3 and 1.0.0-rc.4 move to `docs/changelog-1.0.0-rc.4.md`, to stay under the size limit.
