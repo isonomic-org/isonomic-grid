@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: a title's point with no rows; detail bands on a pivot
+
+- **The view.** `GridView::header_point(column)` places the point from the columns in view, not the first row's cell, so it is on its column over an empty table too, and `None` for a column scrolled out of view.
+- **Tests.** `tests/columns.rs`: a title's point is on its column with rows or none, and a press there sorts it. `tests/detail_pivot.rs`: on a pivot of three row fields, a row whose tree arrow is in a later column keeps the detail arrow's whole press area, its first cell says nothing of the tree and its key column says it is open.
+
 ## 2026-12-09: the component library at 94ece24
 
 - `crates/ui` and the one-copy host in `qa/host` pin the component library at 94ece24, five commits past ef4cf32: the former component names are gone (`Clipboard`, `Kbd`, `Sheet` and the window's sheet methods), with text roles added. The grid named none of the removed ones, so no code changed. `qa/host/check.sh` finds one copy of the library.

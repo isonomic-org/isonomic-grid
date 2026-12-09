@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- `GridView::header_point` gives the middle of the column's title with no rows too, and `None` for a column not in view; it used the first row's cell, and the grid's left edge without one.
+
 ### Changed
 
 - The component library is at 94ece24, past the removal of its former component names (none of which the grid used). Hosts move both revisions in their stanzas, as `INTEGRATION.md` says.
