@@ -18,7 +18,7 @@ use crate::state::{GridEvent, GridState};
 pub const MOST_ROWS: usize = 100_000;
 
 /// Why a read-only table refuses an action on its rows.
-const READ_ONLY: &str = "the table is read-only";
+pub(crate) const READ_ONLY: &str = "the table is read-only";
 
 impl GridState {
     /// The data rows the selection touches, in view order, by ID.

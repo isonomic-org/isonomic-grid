@@ -89,6 +89,11 @@ impl GridState {
 
     fn check_edits(&self, edits: &[Edit]) -> Result<(), String> {
         let specs = self.table().specs();
+        // Rows are added, deleted and moved only on a table that takes
+        // edits, whatever the action that asks.
+        if edits.iter().any(Edit::is_structural) && self.is_read_only() {
+            return Err(crate::rows::READ_ONLY.to_owned());
+        }
         for edit in edits {
             let Edit::SetCell { row, column, .. } = edit else { continue };
             if self.locked.contains(&(*row, column.clone())) {

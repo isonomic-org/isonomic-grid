@@ -4,6 +4,14 @@
 
 Nothing yet.
 
+## 1.0.0-rc.4, 9 December 2026
+
+A fix to 1.0.0-rc.3 for read-only tables.
+
+### Fixed
+
+- A read-only table (every column read-only, or a source that takes no edits) refuses a paste with `GridEvent::Refused("the table is read-only")`, as it refuses adding, deleting and filling rows; before, a paste past the last row added its extra lines as new, empty rows, which `take_changes` handed on. Every batch that adds, deletes or moves rows is checked the same way, whatever action makes it, and the menu's Paste entry is disabled on such a table. A cut there still copies and changes nothing.
+
 ## 1.0.0-rc.3, 9 December 2026
 
 The third release candidate for 1.0.0, for apps to integrate against. It brings paging by key, grouping over a paged source made whole (budget, edits, figures), and accessibility, and it opens the enums a host matches on to new variants (`#[non_exhaustive]`), so later candidates can add reasons, changes, requests and events without breaking a host. Pin it by commit or tag.
