@@ -4,9 +4,9 @@ Newest first.
 
 ## 2026-12-09: enums open to new variants
 
-- **The contract.** `SourceError`, `Change`, `Edit`, `SourceRequest` and `SourceReply` (`grid-core`), `ImportError` and `BadField` (`grid-formats`), `Answer` (`grid-query`), and `GridEvent` and `Lookup` (`grid-gpui`) are `#[non_exhaustive]`, before any host matches on them, so a new reason, change, request or event is not a breaking change. Data enums a host builds and reads in full (`Value`, `ColumnType`, `Count`, `PageRequest`, `PageRow`, `Filter` and the rest) stay exhaustive.
-- **Inside the workspace.** `DelayedSource` answers a request of a kind it does not know with `Unsupported("this request")`; `PagedRows::send` refuses an edit of a kind it does not know with `Unsupported("this kind of edit")`; a reply of a kind the window does not know is dropped.
-- **Tests.** Doc tests on `SourceError` (a match with a wildcard compiles; one naming every variant does not) and on `GridEvent` (one naming every variant does not compile).
+- **The contract.** `SourceError`, `Change`, `Edit`, `SourceRequest`, `SourceReply` and `Skipped` (`grid-core`), `ImportError` and `BadField` (`grid-formats`), `Answer` (`grid-query`), and `GridEvent` and `Lookup` (`grid-gpui`) are `#[non_exhaustive]`, before any host matches on them, so a new reason, change, request or event is not a breaking change. Data enums a host builds and reads in full (`Value`, `ColumnType`, `Count`, `PageRequest`, `PageRow`, `Filter` and the rest) stay exhaustive.
+- **Inside the workspace.** `DelayedSource` answers a request of a kind it does not know with `Unsupported("this request")`; `PagedRows::send` refuses an edit of a kind it does not know with `Unsupported("this kind of edit")`; a reply of another kind than its request waits for (as a source answers a request it does not know) becomes that request's failure, so no fetch, facet, find, gather or edit waits for good.
+- **Tests.** `crates/grid-query/tests/paged_odd_replies.rs`: a page in answer to a facet, a find and an edit fails each, with nothing left waiting (fails on the code before). Doc tests on `SourceError` (a match with a wildcard compiles; one naming every variant does not) and on `GridEvent` (one naming every variant does not compile).
 - Pipeline: the executor is unchanged.
 
 ## 2026-12-09: find, copy and undo over a paged source, when things change while the source answers

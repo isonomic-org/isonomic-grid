@@ -29,7 +29,7 @@ pub(crate) const UNDO_STEPS: usize = 200;
 /// What a [`GridState`] tells its observers. More events may come in
 /// later versions, so a host's match ends with a wildcard.
 ///
-/// ```compile_fail
+/// ```compile_fail,E0004
 /// fn name(event: &grid_gpui::GridEvent) -> &'static str {
 ///     use grid_gpui::GridEvent::*;
 ///     match event {

@@ -48,7 +48,8 @@ struct Gathering {
 #[derive(Default)]
 pub(super) struct Asks {
     /// Facets and finds waiting for their answer.
-    lookups: HashMap<RequestId, ()>,
+    /// Facets and finds waiting, each with whether it is a find.
+    lookups: HashMap<RequestId, bool>,
     gathers: BTreeMap<RequestId, Gathering>,
     /// Which gather each page fetch belongs to.
     pages: HashMap<RequestId, RequestId>,
@@ -75,7 +76,7 @@ impl PagedRows {
         }
         self.check(&request.query)?;
         let id = self.id();
-        self.asks.lookups.insert(id, ());
+        self.asks.lookups.insert(id, false);
         self.source.start(id, SourceRequest::Facet(Box::new(request)));
         Ok(id)
     }
@@ -90,7 +91,7 @@ impl PagedRows {
         }
         self.check(&request.query)?;
         let id = self.id();
-        self.asks.lookups.insert(id, ());
+        self.asks.lookups.insert(id, true);
         self.source.start(id, SourceRequest::Find(Box::new(request)));
         Ok(id)
     }
@@ -174,14 +175,42 @@ impl PagedRows {
         }
     }
 
+    /// A reply in the shape the request under its ID waits for: one
+    /// of another kind, as a source answers a request it does not
+    /// know, becomes that request's failure, so nothing waits for good.
+    pub(super) fn reshape(&self, id: RequestId, reply: SourceReply) -> SourceReply {
+        let error = match &reply {
+            SourceReply::Page(Err(error))
+            | SourceReply::Applied(Err(error))
+            | SourceReply::Facet(Err(error))
+            | SourceReply::Found(Err(error)) => error.clone(),
+            _ => SourceError::Unsupported("a reply of another kind"),
+        };
+        let fetched = self.fetches.contains_key(&id)
+            || self.asks.pages.contains_key(&id)
+            || self.groups.as_ref().is_some_and(|tree| tree.fetches.contains_key(&id));
+        match (&reply, self.asks.lookups.get(&id)) {
+            (SourceReply::Page(_), _) if fetched => reply,
+            _ if fetched => SourceReply::Page(Err(error)),
+            (SourceReply::Applied(_), _) if self.sent.contains_key(&id) => reply,
+            _ if self.sent.contains_key(&id) => SourceReply::Applied(Err(error)),
+            (SourceReply::Facet(_), Some(false)) | (SourceReply::Found(_), Some(true)) => reply,
+            (_, Some(false)) => SourceReply::Facet(Err(error)),
+            (_, Some(true)) => SourceReply::Found(Err(error)),
+            (_, None) => reply,
+        }
+    }
+
     /// Takes in an answer that is not to a fetch of the rows shown.
     pub(super) fn answer(&mut self, id: RequestId, reply: SourceReply, polled: &mut Polled) {
         let answer = match reply {
             SourceReply::Facet(facet) => Answer::Facet(facet),
             SourceReply::Found(found) => Answer::Found(found),
             SourceReply::Page(page) => return self.gathered(id, page, polled),
-            // Edits are settled elsewhere; a reply of a kind this
-            // window does not know is not for it.
+            // Edits are settled in `poll`. A reply of a kind added to
+            // the contract later is routed here once this window asks
+            // for it; until then `reshape` has made any reply to a
+            // request waiting here one of the kind it waits for.
             _ => return,
         };
         if self.asks.lookups.remove(&id).is_some() {

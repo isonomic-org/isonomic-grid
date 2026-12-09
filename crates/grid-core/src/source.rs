@@ -262,7 +262,7 @@ impl Change {
 ///
 /// A match without one does not compile:
 ///
-/// ```compile_fail
+/// ```compile_fail,E0004
 /// use grid_core::SourceError;
 ///
 /// fn name(error: &SourceError) -> &'static str {
