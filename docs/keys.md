@@ -17,6 +17,8 @@
 | Shift with Space | Select the active cell's row |
 | Control with Space | Select the active cell's column |
 | Command with A | Select everything |
+| Alt with Right, Alt with Left | Open or close the active row: a group, a tree row with rows under it, or else its detail band |
+| Alt with Enter | Open or close the active row's detail band, in a tree too; not while a cell is being edited |
 
 ## Editing
 
@@ -56,9 +58,6 @@ A cell of a choice column, or of a column of several choices, lists the column's
 | Command with Alt and Up or Down | Move the selected rows up or down one row; refused while the view is sorted or grouped, on a read-only table, and next to a row of a paged source not loaded yet |
 | Command with D | Fill down: copy the selection's top row into the rest, or, with one row selected, copy the row above |
 | Command with R | Fill right: the same from the first column, or the column before |
-| Alt with Right, Alt with Left | Open or close the active row: a group, a tree row with rows under it, or else its detail band |
-| Alt with Enter | Open or close the active row's detail band, in a tree too; not while a cell is being edited |
-| Click a row's arrow | Open or close the group, tree row or detail band it belongs to; a detail band's arrow is the first thing in the row's first cell, hollow (▹ ▿) in a tree or pivot, so it is told apart from the tree's own |
 
 Each is one step of undo, and undo puts deleted and moved rows back where they were. A value a column's rules refuse (it may not be empty, it must be at least or at most a value, it takes so many characters) refuses the edit, paste, fill or clear with the rule's reason; in the editor the cell stays open with it. A cell the host made read-only takes no edit, a clear passes over it, and its row is not deleted.
 
@@ -93,6 +92,7 @@ When a cell being edited changes elsewhere, the editor keeps what was typed. The
 | Click | Make a cell active; with Shift extend the range to it; with Command start another range |
 | Drag from a cell | Select a range; held past an edge, scroll that way |
 | Double click a cell | Open it with its own text |
+| Click a row's arrow | Open or close the group, tree row or detail band it belongs to; a detail band's arrow is the first thing in the row's first cell, hollow (▹ ▿) in a tree or pivot, so it is told apart from the tree's own |
 | Click a yes-or-no cell's box | Flip it, as Space does; with Shift or Command the click only selects |
 | Click a choice or a day under an editor | Commit it; the arrows by the month's name go a month back or on |
 | Drag the square on the selection's corner | Fill: down, up, left or right to the cell let go over, each column or row continuing its own series. The cells it would reach are outlined while it is held; one step of undo. Hidden while a cell is edited |

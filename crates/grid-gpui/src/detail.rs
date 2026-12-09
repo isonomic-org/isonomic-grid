@@ -43,6 +43,10 @@ pub(crate) struct Details {
     /// The open rows' places, for the result and version they were
     /// found for, so a frame does not look for them again.
     places: Option<(Rc<grid_query::ViewResult>, u64, Vec<usize>)>,
+    /// The result the last frame's cells were drawn from, held so a
+    /// new one is never taken for it, and a count bumped for each new
+    /// one.
+    drawn_result: Option<(Rc<grid_query::ViewResult>, u64)>,
 }
 
 /// After a frame laid the rows out: when the bands moved, the view
@@ -80,6 +84,17 @@ impl GridState {
         }
     }
 
+    /// A count that changes whenever the result does: the result is
+    /// held, so a new one never sits where it was.
+    pub(crate) fn result_generation(&mut self, result: Rc<grid_query::ViewResult>) -> u64 {
+        match &mut self.details.drawn_result {
+            Some((held, _)) if Rc::ptr_eq(held, &result) => {}
+            Some((held, generation)) => (*held, *generation) = (result, *generation + 1),
+            None => self.details.drawn_result = Some((result, 1)),
+        }
+        self.details.drawn_result.as_ref().map_or(0, |(_, generation)| *generation)
+    }
+
     /// Bumped whenever a band opens or closes.
     pub(crate) fn details_version(&self) -> u64 {
         self.details.version
@@ -101,11 +116,12 @@ impl GridState {
     }
 
     /// Opens or closes the detail band of a view row, when rows have
-    /// one and it is a data row; whether it did.
+    /// one and it is a data row that is not pinned; whether it did.
     pub fn toggle_detail(&mut self, row: usize, cx: &mut Context<Self>) -> bool {
-        let Some(id) = self.row_id(row).filter(|_| self.details.rems.is_some()) else {
+        if !self.can_show_detail(row) {
             return false;
-        };
+        }
+        let Some(id) = self.row_id(row) else { return false };
         let open = !self.is_detail_open(id);
         self.set_detail_open(id, open, cx);
         true
@@ -240,7 +256,8 @@ impl GridView {
         };
         let rem = f32::from(window.rem_size());
         let (layout, drawn) = self.state.update(cx, |state, _| {
-            let layout = GridLayout { rows: state.row_axis(row_height, rem), ..layout };
+            let rows = state.row_axis(row_height, rem);
+            let layout = GridLayout { rows, row_pins: state.row_pins, ..layout };
             let view = grid_layout::Viewport { scroll_y: state.scroll.1, ..view };
             let shown = layout.visible_rows(&view);
             let drawn: Vec<_> = (slots(&shown[1], &layout.rows).into_iter())

@@ -31,6 +31,13 @@ impl GridState {
         (lead..tail).contains(&row)
     }
 
+    /// Whether a view row's first cell draws the detail arrow: the row
+    /// can show a band and the cell is not a yes-or-no box, which is
+    /// drawn where the arrow would be. Such a row's band opens by key.
+    fn shows_detail_arrow(&mut self, row: usize) -> bool {
+        !self.is_check(0) && self.can_show_detail(row)
+    }
+
     /// Whether a view row's band is open, for a row that can show one.
     pub(crate) fn detail_open(&mut self, row: usize) -> Option<bool> {
         if !self.can_show_detail(row) {
@@ -43,15 +50,16 @@ impl GridState {
     /// Whether the rows have arrows of a tree of their own: a tree or
     /// a pivot's row groups. The detail arrow is then drawn hollow, so
     /// the two are told apart.
-    fn has_tree_arrows(&self) -> bool {
+    pub(crate) fn has_tree_arrows(&self) -> bool {
         self.query.tree.is_some() || self.pivot.is_some()
     }
 
     /// What a cell shows before its text: in the first column the
     /// detail arrow, then a tree row's indent and arrow.
     pub(crate) fn row_prefix(&mut self, row: usize, column: usize) -> Option<String> {
-        let detail = match (column, self.detail_open(row)) {
-            (0, Some(open)) => match (self.has_tree_arrows(), open) {
+        let shown = column == 0 && self.shows_detail_arrow(row);
+        let detail = match (shown, self.detail_open(row)) {
+            (true, Some(open)) => match (self.has_tree_arrows(), open) {
                 (false, false) => "▸ ",
                 (false, true) => "▾ ",
                 (true, false) => "▹ ",
@@ -72,7 +80,7 @@ impl GridState {
     /// How far a tree's arrow in this cell is pushed right by a detail
     /// arrow before it, in rems.
     pub(crate) fn detail_arrow_rems(&mut self, row: usize, column: usize) -> f32 {
-        match column == 0 && self.can_show_detail(row) {
+        match column == 0 && self.shows_detail_arrow(row) {
             true => DETAIL_ARROW_DRAWN_REMS,
             false => 0.0,
         }
@@ -85,7 +93,10 @@ impl GridState {
         let data = self.data_version();
         let result = match self.is_paged() {
             true => 0,
-            false => std::rc::Rc::as_ptr(&self.result()) as usize as u64,
+            false => {
+                let result = self.result();
+                self.result_generation(result)
+            }
         };
         let rems = self.detail_rems().map_or(0, |rems| u64::from(rems.to_bits()));
         let mut hash = 0xcbf2_9ce4_8422_2325_u64;
@@ -112,7 +123,8 @@ impl GridView {
             return false;
         }
         let (can, tree) = self.state.update(cx, |state, _| {
-            (state.can_show_detail(row), state.has_tree_arrows() && state.tree_node(row).is_some())
+            let tree = state.is_tree_column(row, 0) && state.tree_node(row).is_some();
+            (state.shows_detail_arrow(row), tree)
         });
         let Some(cell) = self.cell_bounds(row, column).filter(|_| can) else { return false };
         // Where a tree's arrow follows, the press is the detail
@@ -123,7 +135,8 @@ impl GridView {
     }
 
     /// Opens or closes the detail band of the active row, as Alt with
-    /// Enter does; nothing while a cell is being edited.
+    /// Enter does; nothing while a cell is being edited or on a row that
+    /// shows no band.
     pub(crate) fn toggle_active_detail(&mut self, cx: &mut Context<Self>) {
         self.state.update(cx, |state, cx| {
             if state.editing().is_none() {

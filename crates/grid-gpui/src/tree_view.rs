@@ -94,7 +94,7 @@ impl GridState {
             Some(_) => {}
             // A data row opens and closes its detail band, if rows have one.
             None => {
-                if let Some(id) = self.row_id(row).filter(|_| self.detail_rems().is_some()) {
+                if let Some(id) = self.row_id(row).filter(|_| self.can_show_detail(row)) {
                     self.set_detail_open(id, open, cx);
                 }
             }

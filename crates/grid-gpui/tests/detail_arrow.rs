@@ -218,3 +218,55 @@ fn a_band_stays_under_its_row_in_the_frame_a_row_above_is_deleted(cx: &mut TestA
         assert!((f32::from(band.origin.y) - under).abs() < 1.0, "{band:?} {under}");
     }
 }
+
+#[ui::test]
+fn a_yes_or_no_first_column_keeps_its_box_and_the_band_opens_by_key(cx: &mut TestAppContext) {
+    let mut table = Table::new(vec![
+        ColumnSpec::new("done", "Done", ColumnType::Bool),
+        ColumnSpec::new("name", "Name", ColumnType::Text),
+    ]);
+    for name in ["a", "b"] {
+        table.push(&[Value::Bool(false), Value::text(name)]).unwrap();
+    }
+    let (view, cx) = open_table(cx, table);
+    give_bands(&view, cx);
+    let id = with(&view, cx, |state, _| state.row_id(0)).unwrap();
+    let cell = view.read_with(cx, |view, _| view.cell_bounds(0, 0)).unwrap();
+    cx.simulate_click(cell.origin + point(px(8.), px(8.)), Modifiers::none());
+    settle(cx);
+    // The press flips the box and opens no band.
+    assert_eq!(with(&view, cx, |state, _| state.cell_text(0, 0)), "true");
+    assert!(!with(&view, cx, |state, _| state.is_detail_open(id)));
+    keys(cx, "alt-enter");
+    assert!(with(&view, cx, |state, _| state.is_detail_open(id)));
+}
+
+#[ui::test]
+fn a_pinned_row_shows_no_band_and_its_keys_open_none(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 5);
+    give_bands(&view, cx);
+    with(&view, cx, |state, cx| state.pin_rows(1, 0, cx));
+    let id = with(&view, cx, |state, _| state.row_id(0)).unwrap();
+    keys(cx, "alt-enter");
+    keys(cx, "alt-right");
+    assert!(!with(&view, cx, |state, _| state.is_detail_open(id)));
+    assert!(!with(&view, cx, |state, cx| state.toggle_detail(0, cx)));
+}
+
+#[ui::test]
+fn a_row_says_it_is_expanded_by_its_tree_first_and_else_by_its_band(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, family());
+    give_bands(&view, cx);
+    with(&view, cx, |state, cx| state.set_tree(Some(ColumnId::new("parent")), cx));
+    view.update(cx, |view, cx| view.describe_for_assistive_technology(true, cx));
+    // a has b under it, open; its band is closed. b has nothing under it.
+    let b = with(&view, cx, |state, _| state.row_id(1)).unwrap();
+    with(&view, cx, |state, cx| state.set_detail_open(b, true, cx));
+    let nodes = view.read_with(cx, |view, _| view.accessible_nodes());
+    let first = |row: usize| {
+        nodes.iter().find(|node| node.row == Some(row) && node.column == 0).unwrap().clone()
+    };
+    assert_eq!((first(0).expanded, first(0).details), (Some(true), Some(false)));
+    assert_eq!((first(1).expanded, first(1).details), (Some(true), Some(true)));
+    assert_eq!((first(2).expanded, first(2).details), (Some(false), Some(false)));
+}

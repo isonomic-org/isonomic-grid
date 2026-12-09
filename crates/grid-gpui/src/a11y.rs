@@ -51,12 +51,12 @@ pub struct AccessibleNode {
     /// The active cell.
     pub active: bool,
     /// Whether a group row, or a tree row with rows under it, is open;
-    /// `None` for other nodes.
+    /// on the first cell of a row with no tree of its own, whether its
+    /// detail band is; `None` for other nodes.
     pub expanded: Option<bool>,
     /// Whether a row's detail band is open, on the first cell of a row
     /// that can show one; `None` for other nodes. Told as the cell's
-    /// description, and as the row's expanded state where the row has
-    /// no tree of its own to open.
+    /// description.
     pub details: Option<bool>,
     /// How a column's title is sorted, if it is.
     pub sorted: Option<Direction>,
@@ -165,10 +165,12 @@ impl GridState {
                     value: self.text_as(*row, *column, grid_formats::display_value),
                     selected: selection.contains(cell),
                     active: selection.active == cell,
-                    // A tree row with rows under it says if it is open.
-                    expanded: match self.is_tree_column(*row, *column) {
-                        true => self.tree_node(*row).map(|node| node.open),
-                        false => None,
+                    // A tree row with rows under it says if it is open;
+                    // a row with no tree of its own, if its band is.
+                    expanded: match (self.tree_node(*row), *column) {
+                        (Some(node), _) if self.is_tree_column(*row, *column) => Some(node.open),
+                        (None, 0) => self.detail_open(*row),
+                        _ => None,
                     },
                     details: match *column {
                         0 => self.detail_open(*row),
@@ -219,7 +221,7 @@ pub(crate) fn give(
             bounds = Some(bounds.map_or(node.bounds, |b| b.union(&node.bounds)));
             // A group row, or the cell of a tree row's arrow, says
             // whether the row is open, on the row as well.
-            if let Some(open) = node.expanded.or(node.details) {
+            if let Some(open) = node.expanded {
                 row_node.set_expanded(open);
             }
             cells.push(SyntheticNode::new(node.column, cell_node(node, index, rect(node.bounds))));
@@ -262,7 +264,7 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
     if node.role == AccessibleRole::Cell {
         given.set_selected(node.selected);
     }
-    if let Some(open) = node.expanded.or(node.details) {
+    if let Some(open) = node.expanded {
         given.set_expanded(open);
     }
     match node.sorted {
