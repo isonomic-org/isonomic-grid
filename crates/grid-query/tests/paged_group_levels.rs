@@ -114,8 +114,12 @@ fn the_levels_of_a_group_that_vanished_go() {
 
 #[test]
 fn many_open_groups_lay_out_and_find_their_rows() {
-    let config =
-        PagedConfig { block_rows: 500, overscan_rows: 0, max_fetches: 50, ..PagedConfig::default() };
+    let config = PagedConfig {
+        block_rows: 500,
+        overscan_rows: 0,
+        max_fetches: 50,
+        ..PagedConfig::default()
+    };
     let (source, mut paged) = window(nested(1, 1, 2_000, 1), config);
     paged.set_query(grouped(&["c"], Expansion::All)).unwrap();
     load_all(&source, &mut paged);
@@ -157,7 +161,8 @@ fn a_group_of_groups_opens_in_one_step() {
     load_all(&source, &mut paged);
     // a0 closed; a1 open with 3 groups of 2 groups of 2 rows.
     assert_eq!(paged.row_count(), 2 + 3 + 6 + 12);
-    let counts = counts_while_opening(&source, &mut paged, grouped(&["a", "b", "c"], Expansion::All));
+    let counts =
+        counts_while_opening(&source, &mut paged, grouped(&["a", "b", "c"], Expansion::All));
     // Before, then at once with every level under a0 laid out: its 3
     // groups, each with 2 groups of 2 rows.
     assert_eq!(counts, [23, 23 + 3 * (1 + 2 * 3)], "the rows shifted more than once");
