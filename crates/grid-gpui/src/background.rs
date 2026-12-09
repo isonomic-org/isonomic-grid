@@ -226,6 +226,24 @@ impl GridState {
         cx.emit(GridEvent::Refused(format!("could not {what}: {error}")));
     }
 
+    /// Whether a group or tree row is open as the query's expansion has
+    /// it, which the rows shown may not show yet while a big table's
+    /// rows are worked out. `None` over a paged source or for a row
+    /// that opens nothing.
+    pub(crate) fn open_by_query(&mut self, row: usize) -> Option<bool> {
+        if self.paged.is_some() {
+            return None;
+        }
+        let path = match self.tree_path(row) {
+            Some((path, _)) => path,
+            None => match self.result().rows.get(row)? {
+                ViewRow::Group { path, .. } => path.clone(),
+                ViewRow::Data { .. } => return None,
+            },
+        };
+        Some(grid_core::OpenGroups::new(&self.query.expanded).is_open(&path))
+    }
+
     /// After an edit the table refused, which may have moved its
     /// version on in rolling back, starts the work for the table as it
     /// is, so the rows are not worked out on the window's thread.

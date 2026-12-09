@@ -20,9 +20,11 @@ impl GridState {
     /// and the commit asks the user to choose.
     pub fn receive(&mut self, edits: &[Edit], now: u64, cx: &mut Context<Self>) {
         self.now = self.now.max(now);
+        let version = self.table().version();
         let changes = match self.apply_outside(edits) {
             Ok(changes) => changes,
             Err(error) => {
+                self.after_refused(version, cx);
                 cx.emit(GridEvent::Refused(format!("a change from elsewhere failed: {error}")));
                 return;
             }

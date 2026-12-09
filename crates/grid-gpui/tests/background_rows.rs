@@ -231,3 +231,35 @@ fn events_refused(
     });
     seen
 }
+
+#[ui::test]
+fn a_group_opened_twice_meanwhile_stays_open(cx: &mut TestAppContext) {
+    let behind = grid(cx, Some(1));
+    let closed = ViewQuery { expanded: Expansion::None, ..grouped(Vec::new()) };
+    set(cx, &behind, &closed);
+    cx.run_until_parked();
+    let path = behind.update(cx, |state, _| match state.result().rows.first() {
+        Some(grid_query::ViewRow::Group { path, open: false, .. }) => path.clone(),
+        other => panic!("a closed group first: {other:?}"),
+    });
+    behind.update(cx, |state, cx| state.set_row_open(0, true, cx));
+    behind.update(cx, |state, cx| state.set_row_open(0, true, cx));
+    assert!(behind.read_with(cx, |state, _| state.is_computing()));
+    let expanded = behind.read_with(cx, |state, _| state.query().expanded.clone());
+    assert!(OpenGroups::new(&expanded).is_open(&path), "{expanded:?}");
+    cx.run_until_parked();
+    let open = behind.update(cx, |state, _| state.result().rows.first().cloned());
+    assert!(matches!(open, Some(grid_query::ViewRow::Group { open: true, .. })));
+}
+
+#[ui::test]
+fn tree_rows_shown_keep_their_indent_after_the_tree_is_taken_out(cx: &mut TestAppContext) {
+    let behind = grid(cx, Some(1));
+    let tree = ViewQuery { tree: Some(TreeSpec { parent: col("parent") }), ..Default::default() };
+    set(cx, &behind, &tree);
+    cx.run_until_parked();
+    let before = texts(cx, &behind);
+    set(cx, &behind, &ViewQuery::default());
+    assert!(behind.read_with(cx, |state, _| state.is_computing()));
+    assert_eq!(texts(cx, &behind), before);
+}

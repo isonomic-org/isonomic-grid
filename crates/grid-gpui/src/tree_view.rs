@@ -33,7 +33,7 @@ impl GridState {
     /// The tree node a view row is: `None` for a row with nothing under
     /// it, a group row, or a view that is not a tree.
     pub fn tree_node(&mut self, row: usize) -> Option<TreeNode> {
-        self.query.tree.as_ref()?;
+        self.shown_query().tree.as_ref()?;
         if let Some(paged) = &self.paged {
             // A paged source says where its loaded rows sit.
             let place = paged.rows.row(row)?.tree?;
@@ -45,7 +45,7 @@ impl GridState {
     /// How deep a tree row is: `None` for a group row, a row not loaded
     /// or a view that is not a tree.
     pub(crate) fn tree_depth(&mut self, row: usize) -> Option<usize> {
-        self.query.tree.as_ref()?;
+        self.shown_query().tree.as_ref()?;
         if let Some(paged) = &self.paged {
             return Some(paged.rows.row(row)?.tree?.depth);
         }
@@ -89,6 +89,8 @@ impl GridState {
             Some((_, is_open)) => Some(is_open),
             None => self.group_open(row),
         };
+        // As the query has it, as a toggle goes by it.
+        let is_open = is_open.and_then(|is_open| self.open_by_query(row).or(Some(is_open)));
         match is_open {
             Some(is_open) if is_open != open => self.toggle_group(row, cx),
             Some(_) => {}
