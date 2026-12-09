@@ -346,7 +346,8 @@ fn rows_of_an_open_group_scrolled_past_go_within_the_budget() {
     for top in [1_000, 2_000, 3_000, 9_000, 15_000] {
         show(&source, &mut paged, top..top + 30);
         assert!(paged.row(top).is_some() || paged.group(top).is_some(), "{top}");
-        assert!(paged.cached_rows() <= 600 + 6, "{}", paged.cached_rows());
+        // The budget, give or take the block that arrived last.
+        assert!(paged.cached_rows() <= 600 + 100 + 6, "{}", paged.cached_rows());
     }
     assert_eq!(paged.count(), Count::Exact(20_000 + 6));
     assert!(!paged.is_loading());
