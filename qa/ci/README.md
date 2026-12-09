@@ -119,7 +119,7 @@ runners it may use).
 
 ## Extra steps
 
-A job can run steps kept outside this repository
+A listed machine's job and the report can run steps kept outside this repository (GitHub's machines never do)
 (`.github/actions/extra-steps`): one before the run and one after it, given
 the run's output folder and name. A step before the run may set up the
 reviewer by writing `ISONOMIC_QA_REVIEWER` to `$GITHUB_ENV`. They run only

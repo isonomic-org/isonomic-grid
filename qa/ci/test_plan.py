@@ -85,7 +85,7 @@ class Hosted(unittest.TestCase):
         self.assertEqual(got["machines"], "[]")
         self.assertEqual(got["scenarios"], "all")
 
-    def test_a_listed_system_needs_no_stand_in(self):
+    def test_a_listed_linux_needs_no_stand_in_and_windows_always_runs(self):
         got = self.plan(ISONOMIC_QA_EVENT="schedule", ISONOMIC_QA_MACHINES=LINUX)
         self.assertEqual(json.loads(got["hosted"]), ["windows-latest"])
         got = self.plan(ISONOMIC_QA_EVENT="schedule", ISONOMIC_QA_MACHINES=BOTH)
@@ -98,8 +98,17 @@ class Hosted(unittest.TestCase):
         self.assertEqual(json.loads(got["hosted"])[-1], "macos-latest")
         got = self.plan(ISONOMIC_QA_EVENT="schedule", ISONOMIC_QA_MACOS="true")
         self.assertNotIn("macos-latest", json.loads(got["hosted"]))
+        got = self.plan(
+            ISONOMIC_QA_EVENT="workflow_dispatch",
+            ISONOMIC_QA_HOSTED="true",
+            ISONOMIC_QA_MACOS="true",
+            ISONOMIC_QA_MACHINES=BOTH,
+        )
+        self.assertEqual(
+            json.loads(got["hosted"]), ["ubuntu-latest", "windows-latest", "macos-latest"]
+        )
 
-    def test_by_hand_hosted_adds_both(self):
+    def test_by_hand_hosted_adds_linux(self):
         got = self.plan(
             ISONOMIC_QA_EVENT="workflow_dispatch",
             ISONOMIC_QA_HOSTED="true",
