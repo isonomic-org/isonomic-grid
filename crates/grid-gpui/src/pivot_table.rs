@@ -7,13 +7,17 @@
 //! last row of totals.
 
 use grid_core::{
-    AggregateFn, ColumnId, ColumnSpec, ColumnType, Format, PivotSpec, SourceError, Table, Value,
-    ViewQuery,
+    AggregateFn, ColumnId, ColumnSpec, ColumnType, Expansion, Format, PivotSpec, SourceError,
+    Table, Value, ViewQuery,
 };
 use grid_formats::display_value;
 use grid_query::{PivotResult, pivot};
 
 use crate::header_groups::ColumnGroup;
+
+/// The ID of the column [`PivotTable::grouped`] adds last, holding each
+/// row's parent row: the row of the next field out that it is under.
+pub const PIVOT_PARENT: &str = "pivot-parent";
 
 /// A pivot as a table, with what each of its rows and columns is.
 #[derive(Debug)]
@@ -33,13 +37,24 @@ pub struct PivotTable {
 
 impl PivotTable {
     /// Lays out a query's pivot over a table. Refused as
-    /// [`grid_query::pivot`] refuses.
+    /// [`grid_query::pivot`] refuses. Every row group is laid out, so
+    /// a grid can open each; the query's expansion says which a grid
+    /// of it shows open ([`GridState::from_pivot`](crate::GridState::from_pivot)).
+    /// When every row group would pass [`grid_core::MAX_PIVOT_CELLS`],
+    /// only those the expansion shows are laid out.
     pub fn new(source: &Table, query: &ViewQuery) -> Result<Self, SourceError> {
-        let result = pivot(source, query)?;
+        let result = match pivot(source, &every_row(query)) {
+            Err(SourceError::Limit("pivot cells")) if query.expanded != Expansion::All => {
+                pivot(source, query)?
+            }
+            other => other?,
+        };
         Self::from_result(source.specs(), query, result)
     }
 
-    /// Lays out a pivot a source gave, over the source's columns.
+    /// Lays out a pivot a source gave, over the source's columns. A
+    /// row group the result has no rows under cannot be opened in a
+    /// grid of it; [`every_row`] gives the query to ask with.
     pub fn from_result(
         schema: &[ColumnSpec],
         query: &ViewQuery,
@@ -138,9 +153,44 @@ impl PivotTable {
         self.query.pivot.as_ref()
     }
 
+    /// The query the pivot was laid out for; its expansion says which
+    /// row groups a grid of it shows open.
+    pub fn query(&self) -> &ViewQuery {
+        &self.query
+    }
+
+    /// A table row's path of keys, outermost first: `None` for the
+    /// row of totals or past the end.
+    pub fn path(&self, row: usize) -> Option<&[Value]> {
+        let at = (*self.rows.get(row)?)?;
+        Some(&self.result.rows.get(at)?.path)
+    }
+
+    /// Each table row's parent: the nearest row above it one level
+    /// out, `None` at the outermost level and for the row of totals.
+    pub(crate) fn parents(&self) -> Vec<Option<usize>> {
+        let mut last_at: Vec<usize> = Vec::new();
+        let mut out = Vec::with_capacity(self.rows.len());
+        for (row, at) in self.rows.iter().enumerate() {
+            let Some(depth) = at.and_then(|at| self.result.rows.get(at)).map(|row| row.depth)
+            else {
+                out.push(None);
+                continue;
+            };
+            last_at.truncate(depth);
+            out.push(depth.checked_sub(1).and_then(|up| last_at.get(up).copied()));
+            if last_at.len() == depth {
+                last_at.push(row);
+            }
+        }
+        out
+    }
+
     /// The same table with its columns titled by their innermost key
     /// alone (or their figure, with several), and the levels of column
-    /// groups that hold the outer keys, to draw above them.
+    /// groups that hold the outer keys, to draw above them. A last
+    /// column, [`PIVOT_PARENT`], holds each row's parent, for a grid to
+    /// show the rows as a tree whose groups open and close.
     pub fn grouped(&self) -> (Table, Vec<Vec<ColumnGroup>>) {
         let Some(spec) = self.spec() else { return (self.table.clone(), Vec::new()) };
         let values = spec.values.len();
@@ -185,12 +235,23 @@ impl PivotTable {
                 (false, _) => made.title.clone(),
             };
         }
+        specs.push(ColumnSpec::new(PIVOT_PARENT, "Parent", ColumnType::Ref).read_only(true));
         let mut table = Table::new(specs);
-        for row in 0..self.table.len() {
-            drop(table.push(&self.table.row(row)));
+        let mut ids = Vec::with_capacity(self.table.len());
+        for (row, parent) in self.parents().into_iter().enumerate() {
+            let mut values = self.table.row(row);
+            let parent = parent.and_then(|up| ids.get(up).copied().flatten());
+            values.push(parent.map_or(Value::Null, |id: grid_core::RowId| Value::Ref(id.0)));
+            ids.push(table.push(&values).ok());
         }
         (table, groups)
     }
+}
+
+/// The query to ask a pivot with so that every row group is laid out:
+/// `query` with every group open.
+pub fn every_row(query: &ViewQuery) -> ViewQuery {
+    ViewQuery { expanded: Expansion::All, ..query.clone() }
 }
 
 /// A row's key at a level: its own and its parents', none below it.

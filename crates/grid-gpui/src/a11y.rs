@@ -151,9 +151,9 @@ impl GridState {
                     selected: selection.contains(cell),
                     active: selection.active == cell,
                     // A tree row with rows under it says if it is open.
-                    expanded: match *column {
-                        0 => self.tree_node(*row).map(|node| node.open),
-                        _ => None,
+                    expanded: match self.is_tree_column(*row, *column) {
+                        true => self.tree_node(*row).map(|node| node.open),
+                        false => None,
                     },
                     sorted: None,
                     read_only: read_only || !self.is_cell_editable(*row, *column),
@@ -197,11 +197,9 @@ pub(crate) fn give(
         let mut cells = Vec::with_capacity(end - at);
         for node in &nodes[at..end] {
             bounds = Some(bounds.map_or(node.bounds, |b| b.union(&node.bounds)));
-            // A group row, or a tree row's first cell, says whether the
-            // row is open, on the row as well.
-            if let Some(open) =
-                node.expanded.filter(|_| node.column == 0 || node.role == AccessibleRole::GroupRow)
-            {
+            // A group row, or the cell of a tree row's arrow, says
+            // whether the row is open, on the row as well.
+            if let Some(open) = node.expanded {
                 row_node.set_expanded(open);
             }
             cells.push(SyntheticNode::new(node.column, cell_node(node, index, rect(node.bounds))));

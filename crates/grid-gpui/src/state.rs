@@ -102,6 +102,8 @@ pub struct GridState {
     pub(crate) shown: Rc<ViewResult>,
     /// Levels of column groups drawn above the titles.
     pub(crate) column_groups: Vec<Vec<crate::ColumnGroup>>,
+    /// The pivot the grid is on, when it is.
+    pub(crate) pivot: Option<Box<crate::pivot_rows::PivotRows>>,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -133,6 +135,7 @@ impl GridState {
             paged: None,
             sent: HashMap::new(),
             column_groups: Vec::new(),
+            pivot: None,
             shown: Rc::new(ViewResult {
                 rows: Vec::new(),
                 matched: 0,
@@ -219,7 +222,7 @@ impl GridState {
     /// aggregates over that column, named: "Sum 1,250 · Max 90".
     pub fn cell_text(&mut self, row: usize, column: usize) -> String {
         let mut text = self.text_as(row, column, display_value);
-        if column == 0
+        if self.is_tree_column(row, column)
             && let Some(prefix) = self.tree_prefix(row)
         {
             text = format!("{prefix}{text}");
