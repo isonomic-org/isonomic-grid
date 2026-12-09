@@ -127,8 +127,8 @@ impl GridState {
     }
 
     /// What the figure at a view row and shown column is made of:
-    /// `None` on a column of keys, past the end, or a grid not on a
-    /// pivot.
+    /// `None` on a column of keys, a group row, past the end, or a grid
+    /// not on a pivot.
     pub fn drill_through(&mut self, row: usize, column: usize) -> Option<DrillThrough> {
         let id = self.spec(column)?.id.clone();
         let rows = match self.row_id(row) {

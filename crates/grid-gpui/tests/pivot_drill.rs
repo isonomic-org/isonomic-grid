@@ -172,3 +172,43 @@ fn a_grid_not_on_a_pivot_never_drills(cx: &mut TestAppContext) {
     );
     assert!(view.read_with(cx, |view, cx| view.state().read(cx).editing().is_some()));
 }
+
+#[ui::test]
+fn a_sorted_grid_and_a_closed_group_drill_by_their_own_keys(cx: &mut TestAppContext) {
+    let (view, _seen, cx) = on_pivot(cx);
+    let with = |cx: &mut VisualTestContext,
+                f: &dyn Fn(&mut GridState, &mut ui::Context<GridState>)| {
+        view.update(cx, |view, cx| view.state().update(cx, |state, cx| f(state, cx)))
+    };
+    let find = |cx: &mut VisualTestContext, path: Vec<Value>| -> usize {
+        view.update(cx, |view, cx| {
+            view.state().update(cx, |state, _| {
+                let rows = state.result().rows.len();
+                (0..rows).find(|row| state.pivot_path(*row).as_ref() == Some(&path)).unwrap()
+            })
+        })
+    };
+    let drill = |cx: &mut VisualTestContext, row: usize| -> DrillThrough {
+        view.update(cx, |view, cx| view.state().update(cx, |state, _| state.drill_through(row, 3)))
+            .unwrap()
+    };
+    // Sorted by 2025, smallest first: a/y comes before a/x.
+    with(cx, &|state, cx| state.sort(3, Some(Direction::Ascending), cx));
+    settle(cx);
+    let (y, x) = (
+        find(cx, vec![Value::text("a"), Value::text("y")]),
+        find(cx, vec![Value::text("a"), Value::text("x")]),
+    );
+    assert!(y < x);
+    let at_y = drill(cx, y);
+    assert_eq!(at_y.rows, [Value::text("a"), Value::text("y")]);
+    assert_eq!(amounts(&at_y.query), [Value::Int(2)]);
+    // A closed group drills to all its rows.
+    let a = find(cx, vec![Value::text("a")]);
+    with(cx, &|state, cx| state.toggle_group(a, cx));
+    settle(cx);
+    let a = find(cx, vec![Value::text("a")]);
+    let mut kept = amounts(&drill(cx, a).query);
+    kept.sort_by_key(|value| if let Value::Int(n) = value { *n } else { 0 });
+    assert_eq!(kept, [Value::Int(2), Value::Int(8)]);
+}
