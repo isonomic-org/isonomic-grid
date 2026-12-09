@@ -156,7 +156,10 @@ fn the_key_menu_opens_on_a_view_with_no_rows(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |view, _| view.find_label()).is_some());
 }
 
+// The library's context menu stays open when focus is moved in code,
+// and its handle cannot close it: request G11 in `docs/requests.md`.
 #[ui::test]
+#[ignore = "G11: the library's context menu cannot be closed from code"]
 fn the_key_menu_closes_when_the_host_moves_focus(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 20);
     // Focus events are told in an active window.

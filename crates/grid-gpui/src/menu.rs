@@ -12,17 +12,13 @@ use grid_interact::Cell;
 use grid_layout::Hit;
 use ui::component::ActiveTheme as _;
 use ui::component::menu::PopupMenu;
-use ui::{
-    AnyElement, App, Context, DismissEvent, Entity, Focusable as _, MouseDownEvent, Pixels, Window,
-    px,
-};
+use ui::{App, Context, Entity, MouseDownEvent, Pixels, Window, px};
 
 use crate::actions::{
     BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteRows, DismissFailure,
     FillDown, FilterColumn, FitColumn, HideColumn, InsertRowAbove, InsertRowBelow, OpenMenu, Paste,
     PinThroughColumn, ShowAllColumns, SortAscending, SortDescending, UnpinColumns,
 };
-use crate::placement::place;
 use crate::view::GridView;
 
 impl GridView {
@@ -175,70 +171,28 @@ impl GridView {
         });
     }
 
-    /// Opens the menu from the keyboard, under the active cell, with
-    /// its column entries for the active cell's column. Its entries
-    /// act on the grid, and the keyboard comes back to the grid when it
-    /// closes.
+    /// Opens the menu from the keyboard, under the active cell (under
+    /// the titles with no row to show), with its column entries for the
+    /// active cell's column: the same menu a secondary click opens,
+    /// which takes the keyboard and gives it back when it closes.
     pub(crate) fn open_key_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.menu_column = None;
-        let view = cx.entity();
-        // Built once this update is done: the menu reads the view.
-        window.defer(cx, move |window, cx| {
-            let reads = view.clone();
-            let menu = PopupMenu::build(window, cx, move |menu, window, cx| {
-                GridView::build_menu(&reads, menu, window, cx)
-            });
-            menu.focus_handle(cx).focus(window, cx);
-            view.update(cx, |this, cx| {
-                let closed =
-                    cx.subscribe_in(&menu, window, |this, _, _: &DismissEvent, window, cx| {
-                        this.key_menu = None;
-                        // The menu gives the keyboard back to the grid,
-                        // unless the entry chosen opened a panel that took
-                        // it; only with nothing focused is it taken back.
-                        if window.focused(cx).is_none() {
-                            window.focus(&this.focus, cx);
-                        }
-                        cx.notify();
-                    });
-                // Focus taken elsewhere, by a click or by the host's own
-                // code, closes it too.
-                let handle = menu.focus_handle(cx);
-                let left = cx.on_focus_out(&handle, window, |this, _, window, cx| {
-                    // A window going to the back is no focus moved: the
-                    // menu keeps the keyboard for when it comes back.
-                    if !window.is_window_active() {
-                        return;
-                    }
-                    this.key_menu = None;
-                    cx.notify();
-                });
-                this.key_menu = Some((menu, [closed, left]));
-                cx.notify();
-            });
-        });
-    }
-
-    /// The menu opened from the keyboard, hung under the active cell.
-    pub(crate) fn key_menu_panel(&self, window: &Window, cx: &App) -> Option<AnyElement> {
-        let (menu, _) = self.key_menu.as_ref()?;
         let active = self.state.read(cx).selection().active;
-        // Under the active cell, or under the titles with no row to show.
-        let titles = || {
-            let grid = self.bounds();
-            let header =
-                self.frame.borrow().layout.as_ref().map_or(px(0.), |layout| px(layout.header));
-            ui::Bounds::new(grid.origin, ui::size(grid.size.width, header))
+        let at = match self.cell_bounds(active.row, active.column) {
+            Some(cell) => cell.bottom_left(),
+            None => {
+                let header =
+                    self.frame.borrow().layout.as_ref().map_or(0.0, |layout| layout.header);
+                self.bounds().origin + ui::point(px(0.), px(header))
+            }
         };
-        let cell = self.cell_bounds(active.row, active.column).unwrap_or_else(titles);
-        let spacing = cx.theme().semantic_tokens().spacing;
-        let placement = place(cell, window.viewport_size(), spacing.xs, spacing.sm);
-        Some(placement.hang(menu.clone()))
+        self.menu_handle.open_at(at, window, cx);
     }
 
-    /// Whether the menu opened from the keyboard is open.
+    /// Whether the menu is open, opened from the keyboard or by a
+    /// secondary click.
     pub fn is_key_menu_open(&self) -> bool {
-        self.key_menu.is_some()
+        self.menu_handle.is_open()
     }
 
     /// Answers the keys that open the menu.
