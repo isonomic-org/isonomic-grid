@@ -238,3 +238,44 @@ fn a_columns_id_is_stable_and_a_spec_reads_back() {
     let back: ViewQuery = serde_json::from_str(&text).unwrap();
     assert!(back.same_as(&asked));
 }
+
+#[test]
+fn figures_hold_with_two_fields_across_subtotals_and_float_keys() {
+    let table = sales();
+    let values =
+        vec![sum("amount"), Aggregate { column: col("amount"), function: AggregateFn::Average }];
+    let mut across = spec(&["score"], &["year", "region"], values.clone());
+    across.totals.column_subtotals = true;
+    let asked = query(across);
+    let result = pivot(&table, &asked).unwrap();
+    assert!(result.columns.iter().any(|column| column.path.len() == 1), "subtotals are there");
+    for row in &result.rows {
+        for (column, cell) in result.columns.iter().zip(&row.cells) {
+            let drill = asked.drill_through(&row.path, &column.path).unwrap();
+            let flat = ViewQuery { aggregates: vec![values[column.value].clone()], ..drill };
+            let whole = execute(&table, &flat).unwrap();
+            assert!(whole.totals[0].same_key(cell), "{:?} {:?}", row.path, column.path);
+        }
+    }
+    // Negative zero and zero are one key, shown as zero, whichever
+    // row comes first.
+    let zero = result.rows.iter().find(|row| row.path[0].same_key(&Value::Float(0.0))).unwrap();
+    assert_eq!(format!("{:?}", zero.path[0]), format!("{:?}", Value::Float(0.0)));
+}
+
+#[test]
+fn many_groups_lay_out_in_time() {
+    let mut table = Table::new(vec![
+        ColumnSpec::new("id", "ID", ColumnType::Int),
+        ColumnSpec::new("k", "K", ColumnType::Int),
+        ColumnSpec::new("n", "N", ColumnType::Int),
+    ]);
+    for at in 0..40_000i64 {
+        table.push(&[Value::Int(at), Value::Int(at % 3), Value::Int(1)]).unwrap();
+    }
+    let rows = query(spec(&["id", "k"], &[], vec![sum("n")]));
+    assert_eq!(pivot(&table, &rows).unwrap().rows.len(), 80_000);
+    // Columns past the limit are refused before they are laid out.
+    let columns = query(spec(&[], &["id", "k"], vec![sum("n")]));
+    assert_eq!(pivot(&table, &columns), Err(SourceError::Limit("pivot columns")));
+}
