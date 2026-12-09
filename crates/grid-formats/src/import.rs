@@ -40,10 +40,15 @@ fn written_places(field: &str) -> Option<usize> {
         .then_some(fraction.len())
 }
 
+/// The most places an inferred float column shows: more than a float
+/// holds would show digits that were never written.
+const MAX_PLACES: usize = 15;
+
 /// The format an inferred column shows its values with. A float column
 /// whose fields write decimal places shows every value with as many
-/// places as the field that writes the most (at most 28), ungrouped,
-/// so `1250.50` beside `89.9` reads `1250.50` and `89.90`. Every other
+/// places as the field that writes the most (at most 15, past which a
+/// float would show digits it does not hold), ungrouped, so `1250.50`
+/// beside `89.9` reads `1250.50` and `89.90`. Every other
 /// column, and a float column written without places, is plain. The
 /// format changes only what is shown: the values, their order and
 /// their export are those of the plain floats.
@@ -52,7 +57,7 @@ pub fn infer_format<'a>(fields: impl Iterator<Item = &'a str>, ty: ColumnType) -
         return Format::Plain;
     }
     let places = fields.filter_map(written_places).max().unwrap_or(0);
-    match u8::try_from(places.min(28)) {
+    match u8::try_from(places.min(MAX_PLACES)) {
         Ok(decimals) if decimals > 0 => Format::Number { decimals, grouped: false },
         _ => Format::Plain,
     }

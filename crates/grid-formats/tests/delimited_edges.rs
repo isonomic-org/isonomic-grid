@@ -283,7 +283,10 @@ fn imported_amounts_show_the_places_they_were_written_with() {
     assert_eq!(places(&["12", "7"]), (ColumnType::Int, Format::Plain));
     assert_eq!(places(&["1.50", "x"]), (ColumnType::Text, Format::Plain));
     let long = format!("0.{}", "1".repeat(40));
-    assert_eq!(places(&[long.as_str()]), (ColumnType::Float, number(28)));
+    assert_eq!(places(&[long.as_str()]), (ColumnType::Float, number(15)));
+    // Fifteen places show a float with no digit it does not hold.
+    let tenth = import_delimited(&format!("a\n0.1\n{long}\n"), ',', Limits::default()).unwrap();
+    assert_eq!(display_value(&tenth.get(0, 0), &tenth.specs()[0]), "0.100000000000000");
 
     // Import into declared columns infers a plain format, keeps a given one.
     let currency = Format::Currency { symbol: "$".into(), decimals: 0 };

@@ -92,6 +92,7 @@ mod menu;
 mod paged;
 mod paint;
 mod painted;
+mod placement;
 mod pointer;
 mod row_actions;
 mod row_drag;

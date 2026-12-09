@@ -17,6 +17,9 @@ use crate::state::{GridEvent, GridState};
 /// The most rows one delete or one move may take.
 pub const MOST_ROWS: usize = 100_000;
 
+/// Why a read-only table refuses an action on its rows.
+const READ_ONLY: &str = "the table is read-only";
+
 impl GridState {
     /// The data rows the selection touches, in view order, by ID.
     pub fn selected_rows(&mut self) -> Vec<RowId> {
@@ -60,8 +63,12 @@ impl GridState {
     /// back. The row it goes before must be loaded: when the active row
     /// or, adding below, the row after it is still a placeholder, the
     /// insert is refused ([`GridEvent::Refused`]) rather than sent
-    /// without a place, which would put the row at the end.
+    /// without a place, which would put the row at the end. On a
+    /// read-only table ([`GridState::is_read_only`]) it is refused too.
     pub fn insert_row(&mut self, below: bool, cx: &mut Context<Self>) -> Option<RowId> {
+        if self.refuse_read_only(cx) {
+            return None;
+        }
         let active = self.selection.active;
         if self.is_paged() && !self.paged_neighbour_loaded(active.row, below) {
             let why = "the row to add next to is not loaded yet";
@@ -122,8 +129,11 @@ impl GridState {
     }
 
     /// Deletes every data row the selection touches, as one step.
-    /// Says how many went.
+    /// Says how many went. Refused on a read-only table.
     pub fn delete_rows(&mut self, cx: &mut Context<Self>) -> usize {
+        if self.refuse_read_only(cx) {
+            return 0;
+        }
         let rows = self.selected_rows();
         if rows.len() > MOST_ROWS {
             let count = rows.len();
@@ -169,13 +179,23 @@ impl GridState {
         !edits || self.table().specs().iter().all(|spec| !spec.editable)
     }
 
+    /// Refuses ([`GridEvent::Refused`]) an action that adds, deletes
+    /// or fills rows when the table is read-only. Says whether it did.
+    pub(crate) fn refuse_read_only(&mut self, cx: &mut Context<Self>) -> bool {
+        let read_only = self.is_read_only();
+        if read_only {
+            cx.emit(GridEvent::Refused(READ_ONLY.to_owned()));
+        }
+        read_only
+    }
+
     /// Why the rows cannot be moved now, if they cannot: the view is
     /// sorted or grouped, or the table is read-only.
     pub fn row_move_refusal(&self) -> Option<&'static str> {
         if !self.can_move_rows() {
             return Some("rows can be moved only while the view is not sorted or grouped");
         }
-        self.is_read_only().then_some("the table is read-only")
+        self.is_read_only().then_some(READ_ONLY)
     }
 
     /// Whether moving the selected rows to just above the view row
@@ -272,8 +292,11 @@ impl GridState {
     /// or below the range, else left or right. Each column, or each
     /// row, continues its own series (see [`continue_series`]). The
     /// selection grows to cover the cells filled. Says whether it
-    /// filled.
+    /// filled. Refused on a read-only table.
     pub fn fill_to(&mut self, to: Cell, cx: &mut Context<Self>) -> bool {
+        if self.refuse_read_only(cx) {
+            return false;
+        }
         let Some(range) = self.selection.ranges.last().copied() else { return false };
         let ((top, bottom), (left, right)) = (range.rows(), range.columns());
         let last_row = self.row_count().saturating_sub(1);
@@ -354,7 +377,8 @@ impl GridState {
     }
 
     /// Fills the selection from its top row, or, when one row is
-    /// selected, from the row above it. The seed is copied.
+    /// selected, from the row above it. The seed is copied. Refused on
+    /// a read-only table, as every fill is.
     pub fn fill_down(&mut self, cx: &mut Context<Self>) {
         self.fill_along(true, cx);
     }
@@ -366,6 +390,9 @@ impl GridState {
     }
 
     fn fill_along(&mut self, down: bool, cx: &mut Context<Self>) {
+        if self.refuse_read_only(cx) {
+            return;
+        }
         let Some(range) = self.selection.ranges.last().copied() else { return };
         let ((top, bottom), (left, right)) = (range.rows(), range.columns());
         let (anchor, head, to) = if down {
