@@ -70,7 +70,7 @@ pub use date::{date_from_days, datetime_from_micros, days_from_date, micros_from
 pub use delimited::{read_delimited, write_delimited};
 pub use display::display_value;
 pub use export::{Export, ExportOptions, export_delimited};
-pub use import::{import_delimited, infer_type};
+pub use import::{import_delimited, infer_format, infer_type};
 pub use import_with::{
     BadField, Field, ImportColumn, ImportError, ImportOptions, import_delimited_with,
 };

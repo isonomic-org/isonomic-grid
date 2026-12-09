@@ -47,6 +47,13 @@ pub fn demo(d: &mut Driver) -> Outcome {
     same!(d.rows(), 8, "orders loaded");
     let titles: Vec<String> = (0..6).map(|c| d.state(|s| s.header_text(c))).collect();
     same!(titles, ["order", "customer", "region", "amount", "placed", "paid"], "titles");
+    // Amounts read with the places they were written with.
+    let written: Vec<String> = (0..8).map(|r| d.text(r, AMOUNT)).collect();
+    same!(written[0], "1250.50", "the first amount");
+    ensure!(
+        written.iter().all(|t| t.split_once('.').is_some_and(|(_, places)| places.len() == 2)),
+        "amounts lost their two places: {written:?}"
+    );
 
     let title = d.read(|v, _| v.header_point(AMOUNT)).ok_or("the amount title is not drawn")?;
     d.click_at(title, 1, Modifiers::none(), "click the amount title");

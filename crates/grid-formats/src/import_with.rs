@@ -7,9 +7,11 @@
 use std::collections::HashSet;
 use std::fmt;
 
-use grid_core::{ColumnId, ColumnSpec, ColumnType, Limits, SourceError, Table, Value, fold};
+use grid_core::{
+    ColumnId, ColumnSpec, ColumnType, Format, Limits, SourceError, Table, Value, fold,
+};
 
-use crate::{ParseError, infer_type, parse_value, read_delimited};
+use crate::{ParseError, infer_format, infer_type, parse_value, read_delimited};
 
 /// Where an imported column's fields come from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,7 +32,8 @@ pub struct ImportColumn {
     /// Where its fields come from.
     pub from: Field,
     /// Whether its type is inferred from the fields instead of taken
-    /// from `spec`.
+    /// from `spec`; a plain format is then inferred too
+    /// ([`crate::infer_format`]).
     pub infer: bool,
 }
 
@@ -238,6 +241,9 @@ pub fn import_delimited_with(text: &str, options: &ImportOptions) -> Result<Tabl
             let mut spec = column.spec;
             if column.infer {
                 spec.ty = infer_type(lines.iter().map(move |line| field(line, at)));
+                if spec.format == Format::Plain {
+                    spec.format = infer_format(lines.iter().map(|line| field(line, at)), spec.ty);
+                }
             }
             if spec.title.trim().is_empty() {
                 let given = header.as_ref().and_then(|header| header.get(at));

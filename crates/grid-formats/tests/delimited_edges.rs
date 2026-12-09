@@ -3,7 +3,7 @@
 
 use grid_core::*;
 use grid_formats::*;
-use grid_query::MemorySource;
+use grid_query::{MemorySource, ViewRow};
 
 fn owned(rows: &[&[&str]]) -> Vec<Vec<String>> {
     rows.iter().map(|row| row.iter().map(|field| (*field).to_owned()).collect()).collect()
@@ -236,4 +236,67 @@ fn a_bad_cell_anywhere_fails_the_whole_paste() {
     assert_eq!(source.table().len(), 2);
     let after: Vec<Vec<Value>> = (0..2).map(|row| source.table().row(row)).collect();
     assert_eq!(after, before);
+}
+
+#[test]
+fn imported_amounts_show_the_places_they_were_written_with() {
+    let csv = "amount\n1250.50\n320.00\n89.9\n2400\n610.25\n-0.5\n\n";
+    let table = import_delimited(csv, ',', Limits::default()).unwrap();
+    let spec = &table.specs()[0];
+    // The values stay floats; only what is shown changes.
+    assert_eq!(spec.ty, ColumnType::Float);
+    assert_eq!(spec.format, Format::Number { decimals: 2, grouped: false });
+    let shown: Vec<String> =
+        (0..table.len()).map(|r| display_value(&table.get(r, 0), spec)).collect();
+    assert_eq!(shown, ["1250.50", "320.00", "89.90", "2400.00", "610.25", "-0.50"]);
+    // Export keeps the plain values.
+    let out = export_delimited(&table, [0, 1, 2], &[0], ExportOptions::file());
+    assert_eq!(out.text, "amount\n1250.5\n320\n89.9\n");
+
+    // Order is that of the numbers, not of the text shown.
+    let mut source = MemorySource::new(table);
+    let query = ViewQuery {
+        sort: vec![SortKey { column: ColumnId::new("c0"), direction: Direction::Descending }],
+        ..Default::default()
+    };
+    let view = source.view(&query).unwrap();
+    let order: Vec<usize> = view
+        .rows
+        .iter()
+        .filter_map(|row| match row {
+            ViewRow::Data { row, .. } => Some(*row as usize),
+            ViewRow::Group { .. } => None,
+        })
+        .collect();
+    assert_eq!(order, [3, 0, 4, 1, 2, 5]);
+
+    // The widest field sets the places; plain notation only counts.
+    let places = |fields: &[&str]| {
+        let ty = infer_type(fields.iter().copied());
+        (ty, infer_format(fields.iter().copied(), ty))
+    };
+    let number = |decimals| Format::Number { decimals, grouped: false };
+    assert_eq!(places(&["1", "2.5", "1e3"]), (ColumnType::Float, number(1)));
+    assert_eq!(places(&["1.5e3", "2.125", "+.5"]), (ColumnType::Float, number(3)));
+    assert_eq!(places(&["1e3", "inf"]), (ColumnType::Float, Format::Plain));
+    assert_eq!(places(&["9223372036854775808"]), (ColumnType::Float, Format::Plain));
+    assert_eq!(places(&["12", "7"]), (ColumnType::Int, Format::Plain));
+    assert_eq!(places(&["1.50", "x"]), (ColumnType::Text, Format::Plain));
+    let long = format!("0.{}", "1".repeat(40));
+    assert_eq!(places(&[long.as_str()]), (ColumnType::Float, number(15)));
+    // Fifteen places show a float with no digit it does not hold.
+    let tenth = import_delimited(&format!("a\n0.1\n{long}\n"), ',', Limits::default()).unwrap();
+    assert_eq!(display_value(&tenth.get(0, 0), &tenth.specs()[0]), "0.100000000000000");
+
+    // Import into declared columns infers a plain format, keeps a given one.
+    let currency = Format::Currency { symbol: "$".into(), decimals: 0 };
+    let declared = ColumnSpec::new("b", "B", ColumnType::Text).format(currency.clone());
+    let options = ImportOptions::new(',').columns(vec![
+        ImportColumn::at(0, ColumnSpec::new("a", "A", ColumnType::Text)).inferred(),
+        ImportColumn::at(0, declared).inferred(),
+    ]);
+    let table = import_delimited_with("amount\n12.50\n3\n", &options).unwrap();
+    assert_eq!(table.specs()[0].format, number(2));
+    assert_eq!(table.specs()[1].format, currency);
+    assert_eq!(display_value(&table.get(1, 0), &table.specs()[0]), "3.00");
 }

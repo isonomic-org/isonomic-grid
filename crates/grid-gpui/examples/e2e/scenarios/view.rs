@@ -116,12 +116,26 @@ pub fn sort(d: &mut Driver) -> Outcome {
 
 pub fn search(d: &mut Driver) -> Outcome {
     let zurich = data::rows().filter(|r| r[1] == Value::text("Zürich")).count();
+    let closed = d.read(|v, _| v.bounds());
     d.key("secondary-f");
     d.type_text("zurich");
     same!(d.rows(), zurich, "rows holding \"zurich\", accents ignored");
     for row in 0..20 {
         same!(d.text(row, 1), "Zürich", "row {row}'s city");
     }
+    // The bar takes a strip above the cells and covers none of them:
+    // the first row's last cell, reached by keys, is in view below it.
+    let open = d.read(|v, _| v.bounds());
+    ensure!(open.top() > closed.top(), "the cells do not start below the search bar");
+    let last = d.state(|s| s.column_count()) - 1;
+    d.click_cell(5, 0, Modifiers::none())?;
+    d.key("secondary-up secondary-right");
+    same!(d.active(), Cell { row: 0, column: last }, "the first row's last cell");
+    let cell =
+        d.read(|v, _| v.cell_bounds(0, last)).ok_or("the first row's last cell is not drawn")?;
+    ensure!(cell.top() >= open.top(), "the first row's last cell is under the bar: {cell:?}");
+    d.cell_point(0, last)?;
+    d.key("secondary-f");
     let status = d.state(|s| s.status());
     ensure!(status.rows.filtered, "the status bar does not say the rows are narrowed");
     d.look("A search bar holds \"zurich\"; every row shown is in Zürich; the status bar says how many of 100,000.");

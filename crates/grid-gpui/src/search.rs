@@ -116,6 +116,7 @@ impl GridView {
                 .bg(theme.popover)
                 .shadow_md()
                 .occlude()
+                .debug_selector(|| "search-bar".into())
                 .key_context(SEARCH_CONTEXT)
                 .on_action(
                     cx.listener(|this, _: &Cancel, window, cx| this.close_search(window, cx)),

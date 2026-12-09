@@ -30,6 +30,15 @@ example.
 - **File:** `crates/grid-formats/src/import.rs:10` (`infer_type`).
 - **Video:** [`docs/images/qa/demo-amounts-lose-places.mp4`](../images/qa/demo-amounts-lose-places.mp4)
   (the amount column throughout).
+- **Status:** fixed. Import gives a float column whose fields write decimal
+  places a fixed-places format with as many places as the field that writes
+  the most, ungrouped: the demo's amounts read `1250.50`, `89.90` and
+  `2400.00`. The values stay floats, so sorting, filters, sums and plain
+  export are unchanged; a declared column keeps its own format. The rule is
+  in `docs/spec/data.md` (B21, imported numbers). Tests:
+  `imported_amounts_show_the_places_they_were_written_with` in
+  `crates/grid-formats/tests/delimited_edges.rs`, and the `demo` scenario of
+  the end-to-end run, which reads every amount with two places.
 
 ## UI-3: the context menu runs past the bottom of a short window
 
@@ -73,6 +82,15 @@ example.
   absolutely just under the header, over the cells).
 - **Video:** [`docs/images/qa/search-bar-over-the-first-row.mp4`](../images/qa/search-bar-over-the-first-row.mp4)
   (two frames a second; the bar is open from 0:00.5 to 0:02).
+- **Status:** fixed. An open search or find bar takes a strip above the
+  header, at its right end, and the header and cells start below it, so no
+  cell lies under a bar; the active cell, reached by keys on the first row,
+  is drawn whole below the strip. Closing the bars gives the cells the strip
+  back. Tests: `the_search_and_find_bars_cover_no_cell` in
+  `crates/grid-gpui/tests/bars.rs` (sixteen columns wider than the window:
+  no shown cell meets either bar, before and after Command-Up and
+  Command-Right to the first row's last cell from three pages down), and the
+  `search` scenario of the end-to-end run.
 
 ## UI-1: row counts in the status bar are not grouped
 

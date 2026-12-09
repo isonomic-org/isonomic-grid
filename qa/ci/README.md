@@ -31,11 +31,11 @@ rows come from a fixed seed, so a run decides the same way every time.
 
 | Scenario | Covers |
 | --- | --- |
-| `demo` | the demo's steps by hand, in its window: load, sort, filter, select, edit, undo, the changes to save |
+| `demo` | the demo's steps by hand, in its window: load (amounts with their written places), sort, filter, select, edit, undo, the changes to save |
 | `load` | titles, first and last rows, row count, cells drawn for one screen only |
 | `scroll` | wheel, Command with End and Home, a wheel past the end, virtualization |
 | `sort` | title clicks through ascending, descending and none; ties by row; empty values last both ways |
-| `search` | the search bar, ignoring case and accents |
+| `search` | the search bar, ignoring case and accents; the cells start below it and the first row's last cell shows |
 | `filter` | the column menu opened and closed by keys; column conditions; clearing |
 | `find` | the find bar, Enter and F3 |
 | `group` | grouping by a column, opening and closing a group by click |

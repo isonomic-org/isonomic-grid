@@ -85,7 +85,7 @@ impl GridView {
     }
 
     /// Where the cells were last drawn in the window, header included:
-    /// the view less its status bar.
+    /// the view less its status bar and any open search or find bar.
     pub fn bounds(&self) -> Bounds<Pixels> {
         self.frame.borrow().bounds
     }
@@ -322,25 +322,33 @@ impl Render for GridView {
             )
             .context_menu(move |menu, window, cx| GridView::build_menu(&view, menu, window, cx));
         // The bars sit beside the cells, not inside them, so that keys
-        // typed in them are not also the grid's.
-        let bars = div()
-            .absolute()
-            .top(header)
-            .right_6()
-            .mt_2()
-            .flex()
-            .flex_col()
-            .items_end()
-            .gap_2()
-            .children(self.search_bar(cx))
-            .children(self.find_bar(cx));
+        // typed in them are not also the grid's. An open bar takes a
+        // strip above the header and the cells start below it, so it
+        // never covers a cell.
+        let (search, find) = (self.search_bar(cx), self.find_bar(cx));
+        let bars = (search.is_some() || find.is_some()).then(|| {
+            let theme = cx.theme();
+            div()
+                .debug_selector(|| "grid-bars".into())
+                .flex()
+                .flex_none()
+                .justify_end()
+                .items_center()
+                .gap_2()
+                .px_2()
+                .py_1()
+                .border_b_1()
+                .border_color(theme.border)
+                .bg(theme.background)
+                .children(search)
+                .children(find)
+        });
         let body = self
             .row_actions(self.filter_actions(div(), cx), cx)
             .relative()
             .flex_1()
             .min_h_0()
             .child(grid)
-            .child(bars)
             .children(self.filter_menu_panel(window, cx))
             .children(self.builder_panel(window, cx))
             .children(self.editor_panel(cx))
@@ -348,6 +356,6 @@ impl Render for GridView {
             .children(self.fill_handle(cx))
             .children(self.row_drop(cx))
             .children(self.row_handle(cx));
-        div().flex().flex_col().size_full().child(body).child(self.status_bar(cx))
+        div().flex().flex_col().size_full().children(bars).child(body).child(self.status_bar(cx))
     }
 }
