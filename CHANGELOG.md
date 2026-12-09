@@ -2,11 +2,20 @@
 
 ## Unreleased
 
+## 1.0.0-rc.2, 9 December 2026
+
+The second release candidate for 1.0.0, for apps to integrate against. This section also holds what 1.0.0-rc.1 (8 December) brought, as that tag had no section of its own; the version number goes from `1.0.0` at 1.0.0-rc.1 to `1.0.0-rc.2`, so pin this release by commit or tag, not by a `1` requirement.
+
+Since 1.0.0-rc.1:
+
+- Changes callers may notice: text wider than the column limit is refused instead of cut (`Table::try_new`, `try_with_limits`), and import makes a column for every field; sum and average of choice, date, date-time and yes-or-no columns are empty instead of adding up positions or day counts; "contains" and "starts with" on a choice column match its labels; integers, references and floats compare exactly everywhere; the selection summary counts durations.
+- A read-only table refuses adding, deleting and filling rows; the filter menu and the filter builder stay inside the window; the search and find bars cover no cell; a fill drag and an open editor stay on their row.
+- Imported amounts keep their written places, long integers stay exact, generated column titles are unique and every date reads back from its plain form; an oversized typed clipboard payload is refused while it is read.
+
 ### Added
 
 - `GridView::drawn_check`: whether the last frame drew a cell as a yes-or-no box, and whether it was checked.
 - `Table::try_new` and `Table::try_with_limits`, which refuse a schema past the column limit with `SourceError::Limit("columns")`.
-
 - Dragging rows: a handle beside the active row moves the selected rows to a line drawn between rows, scrolling when held past an edge, as one step of undo; Escape lets go. `GridState::is_read_only`, `row_move_refusal` and `moves_nothing`.
 - The typed clipboard payload. Copy and cut put, beside the tab-separated text, the copied values with their columns' types, formats and choices; a paste prefers them when they were copied with the text on the clipboard, so durations, decimals, empty text and choices whose labels hold `;` come back exactly, and choices go by label into another grid. `grid_formats::Clip`, `ClipColumn`, `ClipError`, `clip_value`, `clip_edits` and `Pasted`; `GridState::copy_cells` (a `Copied`), `paste` and `paste_clip`.
 - `grid_formats::import_delimited_with` and `ImportOptions`: import into declared columns (IDs, types, formats, choices, rules), each found by position or by header, with types inferred where asked, text with or without a header line, and an `ImportError` that says what is wrong.
@@ -33,11 +42,9 @@
 - A typed clipboard payload with more columns or rows than its caps is refused as soon as reading reaches past them, not after the whole payload is read.
 - `ImportError::NoField` says its position counts from 0.
 - A grid over a paged source whose schema is past the column limit shows no column and reports the refusal on the first `poll_source`, instead of cutting the columns.
-
 - Import makes a column for every field of the widest line, titling one past the header by its position; a blank line in text one column wide is a row with an empty cell, so a one-column file ending in a blank line gains an empty last row. Text wider than the column limit is refused instead of cut (`SourceError::Limit("columns")`, or `ImportError::TooManyColumns` from `import_delimited_with` with no columns given).
 - Type inference makes a column with an integer too long for 64 bits a decimal (or text), not a float, and keeps `nan`, `inf` and `Infinity` as text.
 - The plain form of a date or date-time whose year is outside 0 to 9999 has a sign and at least four digits, and reads back.
-
 - On a read-only table, adding, deleting and filling rows are refused with the reason, from the keys, the state's calls and the fill handle, as moving rows is; the menu shows those entries disabled.
 - `GridState::move_rows`, and the keys that move rows, refuse on a read-only table and, over a paged source, next to a row not loaded yet or past the last row while the count is not exact; a move that leaves the rows in place is not made and is no step of undo.
 - Escape lets go of a held fill handle without filling.
@@ -47,6 +54,7 @@
 - `CellMarks::settle` leaves no failure on a cell a later ticket also set, and the value dismissal puts back is the one the source holds, in any order of answers. A failure dismissed while earlier batches over the cell are unanswered leaves the cell pending, and `settle` returns the edits that give it the value of one of them saved later.
 - Column widths set or restored are at most 500 rems.
 - `GridState::take_changes` drops the pending and failed marks of the cells it hands over: the host saves them without a ticket, so answers to batches sent before them no longer mark or change those cells.
+- Resizing an item of a uniform `Axis` keeps it uniform, with the item as an exception (`grid_layout::Resized`); the axis becomes variable once more than an eighth of its items are resized. `Axis::Uniform` gains a `resized` field: build the variant with `Axis::uniform`.
 
 ### Fixed
 
@@ -72,10 +80,6 @@
 - A column whose ID an earlier column has is renamed to the first free ID of `a 2`, `a 3` and so on; before, it could not be named.
 - A closed group whose key is not-a-number opens again.
 - `GridState::set_query` and `GridState::group_by` refuse a query naming a column the table lacks with `GridEvent::Refused` and keep the view; before, the grid went empty without a word.
-
-### Changed
-
-- Resizing an item of a uniform `Axis` keeps it uniform, with the item as an exception (`grid_layout::Resized`); the axis becomes variable once more than an eighth of its items are resized. `Axis::Uniform` gains a `resized` field: build the variant with `Axis::uniform`.
 
 ## 1.0.0
 
