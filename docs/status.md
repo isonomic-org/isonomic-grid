@@ -9,6 +9,12 @@ Newest first.
 - **Requests.** `docs/requests.md` G10: the accessibility node types under the library's own names. There is no such re-export yet, so the grid still reaches them through the framework's re-export of the crate underneath.
 - **Docs.** `docs/PROGRESS.md` (M6) and `qa/ci/README.md` no longer speak of listed machines for the workflow.
 
+## 2026-12-09: a read-only table takes no paste; 1.0.0-rc.4
+
+- **The view** (`grid-gpui`, `clipboard.rs`, `edit.rs`, `menu.rs`). A paste on a read-only table is refused with "the table is read-only" before anything is laid out; before, its lines past the last row became new rows, empty since every column was read-only, and were handed on by `take_changes` with no refusal. The check every edit goes through refuses a batch that adds, deletes or moves rows on a read-only table, whatever the action. The menu's Paste entry is disabled there. Cut still copies and passes over read-only cells, as before. Import builds a new table and does not reach a grid's rows, so it has no such path.
+- **Tests.** `crates/grid-gpui/tests/read_only_paste.rs` (2): a paste past the last row of a read-only table adds no rows, says why and hands on nothing (fails on 1.0.0-rc.3); a paste on a table with a read-only column passes over that column, on the rows there and the rows it adds. `read_only.rs`: the Paste entry is disabled; a paste on a read-only table, and over a source that takes no edits, says the table is read-only.
+- The workspace is at version `1.0.0-rc.4`.
+
 ## 2026-12-09: the grid QA on GitHub's Linux and Windows machines
 
 - **The workflow** (`.github/workflows/grid-qa.yml`). A thin caller of the organisation's shared UI QA workflow, pinned to a full commit: the plan's tests, the workspace's tests and every end-to-end scenario (`qa/ci/run.sh runs/grid/hosted`) on GitHub's Linux and Windows machines, nightly and by hand; macOS off. No keys and no extra steps: the extra-steps action is gone. Each system's `runs/grid/hosted` is its artifact.

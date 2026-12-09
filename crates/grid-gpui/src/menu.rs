@@ -134,7 +134,7 @@ impl GridView {
             .separator()
             .menu("Cut", Box::new(Cut))
             .menu("Copy", Box::new(Copy))
-            .menu("Paste", Box::new(Paste))
+            .menu_with_disabled("Paste", Box::new(Paste), read_only)
             .separator()
             .menu_with_disabled("Insert row above", Box::new(InsertRowAbove), read_only)
             .menu_with_disabled("Insert row below", Box::new(InsertRowBelow), read_only)

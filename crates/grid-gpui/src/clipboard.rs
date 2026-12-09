@@ -119,6 +119,10 @@ impl GridState {
     }
 
     fn paste_cells(&mut self, mut pasted: Pasted, cx: &mut Context<Self>) {
+        // A read-only table takes no paste, nor the rows one would add.
+        if self.refuse_read_only(cx) {
+            return;
+        }
         let Some(range) = self.selection.ranges.last().copied() else { return };
         let active = self.selection.active;
         let (range, fill) = if pasted.is_single() && range.cell_count() > 1 {

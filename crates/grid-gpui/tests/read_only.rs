@@ -237,7 +237,10 @@ fn the_menu_entries_for_rows_and_fills_are_disabled(cx: &mut TestAppContext) {
     let (view, cx) = open_table(cx, locked(5));
     let before = cells(&view, cx);
     let refused = refusals(&view, cx);
-    for label in ["Insert row above", "Insert row below", "Delete rows", "Fill down"] {
+    // Something to paste, so that an enabled Paste would be refused.
+    let clip = ClipboardItem::new_string("a\tb\t1".to_owned());
+    cx.update(|_, cx| cx.write_to_clipboard(clip));
+    for label in ["Insert row above", "Insert row below", "Delete rows", "Fill down", "Paste"] {
         press_entry(&view, cx, label);
     }
     assert_eq!(cells(&view, cx), before);
@@ -273,16 +276,17 @@ fn cells_take_no_edits_and_copying_still_works(cx: &mut TestAppContext) {
     keys(cx, "secondary-x");
     let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
     assert_eq!(copied.as_deref(), Some("row 000001\tapps\t3\nrow 000002\tinfra\t2\n"));
-    // A paste writes nothing.
+    // None of these is refused for the table: cutting a read-only cell
+    // leaves it and copies it.
+    assert!(refused.borrow().iter().all(|why| why != WHY), "{:?}", refused.borrow());
+    // A paste writes nothing, and says the table is read-only.
     let clip = ClipboardItem::new_string("a\tb\t1\nc\td\t2".to_owned());
     cx.update(|_, cx| cx.write_to_clipboard(clip));
     keys(cx, "secondary-v");
     with(&view, cx, |state, cx| state.paste_text("9", cx));
     assert_eq!(cells(&view, cx), before);
     assert!(!can_undo(&view, cx));
-    // None of these is a row action, so none says the table is
-    // read-only.
-    assert!(refused.borrow().iter().all(|why| why != WHY), "{:?}", refused.borrow());
+    assert_eq!(refused.borrow().iter().filter(|why| *why == WHY).count(), 2);
 }
 
 type Source = DelayedSource<MemorySource>;
@@ -338,11 +342,11 @@ fn a_source_that_takes_no_edits_is_read_only(cx: &mut TestAppContext) {
         keys(cx, key);
     }
     assert_eq!(*refused.borrow(), vec![WHY.to_owned(); 4]);
-    // A paste is refused by the source's own rule, as before.
+    // A paste is refused as the rows are, before anything is sent.
     click(&view, cx, 1, 0, Modifiers::none());
     with(&view, cx, |state, cx| state.paste_text("x", cx));
     let last = refused.borrow().last().cloned();
-    assert_eq!(last.as_deref(), Some("the source does not support edits"));
+    assert_eq!(last.as_deref(), Some(WHY));
     let edits = source.started().into_iter().skip(sent);
     assert_eq!(edits.filter(|(_, request)| matches!(request, SourceRequest::Apply(_))).count(), 0);
     assert_eq!(text(&view, cx, 1, 0), "row 000001");
