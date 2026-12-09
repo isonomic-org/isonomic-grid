@@ -26,7 +26,7 @@ fn table(specs: Vec<ColumnSpec>, rows: &[&[Value]]) -> Table {
 }
 
 /// A table of one column, `v`.
-fn column(ty: ColumnType, values: &[Value]) -> Table {
+pub(super) fn column(ty: ColumnType, values: &[Value]) -> Table {
     let rows: Vec<&[Value]> = values.iter().map(std::slice::from_ref).collect();
     table(vec![ColumnSpec::new("v", "V", ty)], &rows)
 }
@@ -37,15 +37,15 @@ fn sort(keys: &[(&str, Direction)]) -> ViewQuery {
     ViewQuery { sort: sort.collect(), ..ViewQuery::default() }
 }
 
-fn filter(filter: Filter) -> ViewQuery {
+pub(super) fn filter(filter: Filter) -> ViewQuery {
     ViewQuery { filter: Some(filter), ..ViewQuery::default() }
 }
 
-fn is(compare: Compare, value: Value) -> Filter {
+pub(super) fn is(compare: Compare, value: Value) -> Filter {
     Filter::Is { column: id("v"), compare, value }
 }
 
-fn totals(functions: &[AggregateFn]) -> ViewQuery {
+pub(super) fn totals(functions: &[AggregateFn]) -> ViewQuery {
     let aggregates =
         functions.iter().map(|function| Aggregate { column: id("v"), function: *function });
     ViewQuery { aggregates: aggregates.collect(), ..ViewQuery::default() }
@@ -55,7 +55,7 @@ fn groups() -> ViewQuery {
     ViewQuery { group_by: vec![id("v")], expanded: Expansion::None, ..ViewQuery::default() }
 }
 
-fn text(text: &str) -> Value {
+pub(super) fn text(text: &str) -> Value {
     Value::text(text)
 }
 
@@ -63,12 +63,12 @@ fn dec(mantissa: i128, scale: u8) -> Value {
     Value::Decimal(Decimal { mantissa, scale })
 }
 
-fn texts(values: &[Option<&str>]) -> Table {
+pub(super) fn texts(values: &[Option<&str>]) -> Table {
     let values: Vec<Value> = values.iter().map(|value| value.map_or(Value::Null, text)).collect();
     column(ColumnType::Text, &values)
 }
 
-fn choice(labels: &[&str], values: &[Value]) -> Table {
+pub(super) fn choice(labels: &[&str], values: &[Value]) -> Table {
     let rows: Vec<&[Value]> = values.iter().map(std::slice::from_ref).collect();
     table(vec![ColumnSpec::new("v", "V", ColumnType::Choice).choices(labels)], &rows)
 }
@@ -399,4 +399,7 @@ pub fn cases() -> Vec<Case> {
             rows(vec![3, 0, 4, 2, 1]),
         ),
     ]
+    .into_iter()
+    .chain(super::exact::cases())
+    .collect()
 }
