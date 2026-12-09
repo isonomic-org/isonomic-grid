@@ -13,8 +13,7 @@ use std::ops::Range;
 use grid_core::{Count, Expansion, PageRequest, RequestId, RowId, Value, path_hash};
 
 use super::PagedRow;
-use super::cache::row_bytes;
-pub(super) use super::level::{Entry, Level};
+pub(super) use super::level::{Entry, Level, entry_bytes};
 
 /// A group's header in a grouped paged view.
 #[derive(Clone, Debug, PartialEq)]
@@ -76,6 +75,8 @@ pub(super) struct Tree {
     pub shown: usize,
     /// Group rows came since levels were last pruned.
     regrouped: bool,
+    /// The last view row wanted, shown or in the margin.
+    horizon: usize,
 }
 
 /// A group row's path: its level's path and its key.
@@ -100,6 +101,7 @@ impl Tree {
             wanted: Vec::new(),
             shown: 0,
             regrouped: false,
+            horizon: 0,
         };
         tree.reindex();
         tree
@@ -180,7 +182,7 @@ impl Tree {
         // its rows come in at once, not level by level.
         if level > 0 && !at.laid && at.path.len() < self.depth {
             let mut waiting = Vec::new();
-            self.unanswered(level, &mut waiting);
+            self.unanswered(level, *line, &mut waiting);
             if !waiting.is_empty() {
                 out.pending.extend(waiting.into_iter().map(|child| (child, *line)));
                 return;
@@ -207,18 +209,26 @@ impl Tree {
     }
 
     /// The open groups of groups under a level, through those that
-    /// have answered, that have not answered yet.
-    fn unanswered(&self, level: usize, out: &mut Vec<usize>) {
+    /// have answered, that have not answered yet, as far as the rows
+    /// wanted reach from `line`, where the level would start: those
+    /// further down move only rows out of view. One whose first fetch
+    /// failed is not waited for.
+    fn unanswered(&self, level: usize, mut line: usize, out: &mut Vec<usize>) {
         let at = &self.levels[level];
         if at.path.len() + 1 >= self.depth {
             return;
         }
         for entry in at.rows.range(..at.len(self.block)).map(|(_, entry)| entry) {
+            if line > self.horizon {
+                return;
+            }
+            line = line.saturating_add(1);
             let Entry::Group { key, .. } = entry else { continue };
             let Some(child) = self.find(&child_path(at, key)) else { continue };
-            if self.levels[child].answered {
-                self.unanswered(child, out);
-            } else {
+            let child_at = &self.levels[child];
+            if child_at.answered {
+                self.unanswered(child, line, out);
+            } else if !child_at.failed.contains_key(&0) {
                 out.push(child);
             }
         }
@@ -296,6 +306,7 @@ impl Tree {
     /// The blocks the view rows want, those shown first, then the
     /// margin, then levels not answered whose place is among them.
     pub fn want(&mut self, shown: Range<usize>, margin: Range<usize>) {
+        self.horizon = shown.end.max(margin.end);
         let mut wanted: Vec<(usize, usize)> = Vec::new();
         if !self.answered() {
             wanted.push((0, 0));
@@ -397,6 +408,12 @@ impl Tree {
                 continue;
             };
             let Some(parent) = self.find(parent).filter(|parent| keep[*parent]) else { continue };
+            // Only a level whose rows are all in and current says a
+            // group is gone: one not seen may be in a block to come.
+            if !self.levels[parent].is_whole(self.block) {
+                keep[at] = true;
+                continue;
+            }
             let rows = &self.levels[parent].rows;
             let named = keys[parent].get(&path_hash(std::slice::from_ref(key)));
             keep[at] = named.into_iter().flatten().any(|index| {
@@ -493,16 +510,4 @@ struct Walk {
     segs: Vec<Seg>,
     pending: Vec<(usize, usize)>,
     laid: Vec<usize>,
-}
-
-/// Roughly what a level's row takes in memory.
-fn entry_bytes(entry: &Entry) -> usize {
-    match entry {
-        Entry::Data(row) => row_bytes(row),
-        Entry::Group { key, aggregates, .. } => {
-            let values = std::iter::once(key).chain(aggregates);
-            let data = PagedRow { id: RowId(0), values: Vec::new() };
-            row_bytes(&data) + values.map(super::cache::value_bytes).sum::<usize>()
-        }
-    }
 }
