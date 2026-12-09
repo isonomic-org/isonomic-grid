@@ -2,10 +2,20 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.0-rc.12, 9 December 2026
+
+The twelfth release candidate for 1.0.0. It finishes master and detail: an arrow to press on a row that can show a band, Alt+Enter, a region named for its row for assistive technology, and no band under the wrong row after an insert or delete. Pin it by commit or tag.
+
 ### Added
 
 - A row that can show a detail band has an arrow at the start of its first cell (▸ ▾, hollow ▹ ▿ in a tree or pivot; none where that cell is a yes-or-no box); a press on it opens and closes the band. Pinned rows show no band, and `toggle_detail` opens none on them. Alt+Enter (`grid::ToggleDetail`) does so from the keyboard, in a tree view too, where Alt+Right and Alt+Left keep opening and closing tree rows.
 - The band's element sits in a region named for its row for assistive technology; `AccessibleNode::details` says whether a row's details are open, told as the first cell's description and, on a row with no tree of its own, as its expanded state.
+
+### Changed
+
+- The paged part of `INTEGRATION.md` is in `docs/integration-paged.md`, and B9 and B11 of the specification are in `docs/spec/interaction.md`; the text is the same.
 
 ### Fixed
 

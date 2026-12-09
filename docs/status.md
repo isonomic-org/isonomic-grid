@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: 1.0.0-rc.12
+
+- The workspace is at version `1.0.0-rc.12`; `CHANGELOG.md` says what changed since 1.0.0-rc.11.
+
 ## 2026-12-09: master and detail, finished
 
 - **The arrow** (`detail_arrow.rs`). A row that can show a detail band (rows have bands, it is a loaded data row, it is not pinned) shows ▸ or ▾ at the start of its first cell; in a tree or pivot the arrow is hollow (▹ ▿) and comes before the tree's own, whose press area moves right by it. A press on it opens and closes the band; one on the text selects as before. A yes-or-no first column keeps its box there and draws no arrow; its rows' bands open by key. A pinned row shows no band, and `toggle_detail`, Alt+Enter and Alt+Right open none on it.
