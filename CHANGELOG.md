@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- The component library is at 94ece24, past the removal of its former component names (none of which the grid used). Hosts move both revisions in their stanzas, as `INTEGRATION.md` says.
 
 ## 1.0.0-rc.13, 9 December 2026
 

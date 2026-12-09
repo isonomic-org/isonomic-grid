@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: the component library at 94ece24
+
+- `crates/ui` and the one-copy host in `qa/host` pin the component library at 94ece24, five commits past ef4cf32: the former component names are gone (`Clipboard`, `Kbd`, `Sheet` and the window's sheet methods), with text roles added. The grid named none of the removed ones, so no code changed. `qa/host/check.sh` finds one copy of the library.
+- **Code and specification.** No behavior changed.
+
 ## 2026-12-09: 1.0.0-rc.13
 
 - The workspace is at version `1.0.0-rc.13`; `CHANGELOG.md` says what changed since 1.0.0-rc.12.
