@@ -177,6 +177,7 @@ impl Level {
             _ if self.end.is_some_and(|end| end < from + got) => self.end = None,
             _ => {}
         }
+        self.failed.remove(&block);
         let have = offset.saturating_add(got);
         if have >= self.expected(block, size) {
             self.fresh.insert(block);
