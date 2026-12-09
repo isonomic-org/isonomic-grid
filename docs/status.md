@@ -8,7 +8,7 @@ Newest first.
 - **Selection summary** (`grid-query`, `grid-gpui`). A summary over durations totals them the same way. A selection of durations with integers, floats or decimals no longer adds microseconds to plain numbers or compares them: its sum, average, minimum and maximum are null, and the status bar shows its count only. Tests: `durations_and_plain_numbers_are_not_added_together`, `the_status_bar_totals_durations_as_durations`.
 - **Shared cases** (`grid_query::semantics`). The duration case now expects durations (`Duration(3)`, `Duration(2)`), and a new case checks that a negative mean rounds half away from zero. The memory executor is the only one that aggregates; a paged source refuses aggregates.
 - **Code and specification.** `docs/spec/data.md` (Aggregates) and `docs/spec/view.md` (Status bar) say the above; the specification did not say what a duration total is, and the code is changed to give a duration.
-- Pipeline: a duration column's sum and average take their own loop; numbers below.
+- Pipeline: a duration column's sum and average take their own loop; other columns take the same path as before. `bench`, before and after on the Linux machine: group by city with sum and average 51.7 and 54.5 ms, summary of a whole column 15.4 and 15.8 ms, no query 26.5 and 30.9 ms (run to run noise; the bench has no duration column).
 
 ## 2026-12-09: 1.0.0-rc.2
 
