@@ -4,7 +4,8 @@
 //! The fill handle: a small square on the corner of the selection.
 //! Dragging it down, up, left or right outlines the cells a fill would
 //! reach, and letting go fills them, each line continuing its own
-//! series, as one step of undo (see [`GridState::fill_to`]).
+//! series, as one step of undo (see [`GridState::fill_to`]). On a
+//! read-only table pressing it is refused, with the reason.
 
 use grid_interact::Cell;
 use grid_layout::Hit;
@@ -67,8 +68,13 @@ impl GridView {
                     MouseButton::Left,
                     cx.listener(|this, _: &MouseDownEvent, window, cx| {
                         window.focus(&this.focus, cx);
-                        this.drag = Some(Drag::Fill { to: None });
                         cx.stop_propagation();
+                        // A read-only table says so at once, and the
+                        // handle is not taken hold of.
+                        let refused = this.state.update(cx, GridState::refuse_read_only);
+                        if !refused {
+                            this.drag = Some(Drag::Fill { to: None });
+                        }
                         cx.notify();
                     }),
                 ),
