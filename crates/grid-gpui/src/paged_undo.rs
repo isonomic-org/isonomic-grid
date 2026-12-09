@@ -22,8 +22,10 @@ struct Step {
     /// What the step changed, as far as is known: the cells shown at
     /// once, and for rows, what the source answered.
     changes: Vec<Change>,
-    /// The batch that made the step, until the source answers it.
-    waiting: Option<RequestId>,
+    /// The batch that made the step.
+    id: RequestId,
+    /// The source has not answered that batch yet.
+    waiting: bool,
     /// The step adds, deletes or moves rows, so what it did is known
     /// only from the source's answer: it cannot be taken back before.
     rows: bool,
@@ -33,6 +35,8 @@ struct Step {
 /// that a refusal puts it back where it was.
 struct Back {
     changes: Vec<Change>,
+    /// The batch that made it.
+    id: RequestId,
     rows: bool,
     /// Taken from the steps to undo; else from those to redo.
     undo: bool,
@@ -62,7 +66,7 @@ impl PagedLog {
         if shown.is_empty() && !rows {
             return;
         }
-        self.done.push(Step { changes: shown, waiting: Some(id), rows });
+        self.done.push(Step { changes: shown, id, waiting: true, rows });
         self.undone.clear();
         if self.done.len() > UNDO_STEPS {
             self.done.remove(0);
@@ -73,7 +77,7 @@ impl PagedLog {
     /// step whose rows the source has not confirmed stays.
     fn take(&mut self, undo: bool) -> Result<Option<(Step, usize)>, &'static str> {
         let stack = if undo { &mut self.done } else { &mut self.undone };
-        if stack.last().is_some_and(|step| step.rows && step.waiting.is_some()) {
+        if stack.last().is_some_and(|step| step.rows && step.waiting) {
             return Err(WAITING);
         }
         let at = stack.len().saturating_sub(1);
@@ -89,7 +93,7 @@ impl PagedLog {
     /// The inverse of a step was sent: its result can be stepped back
     /// once more, and the step returns if the source refuses.
     fn stepped(&mut self, id: RequestId, shown: Vec<Change>, back: Back) {
-        let step = Step { changes: shown, waiting: Some(id), rows: back.rows };
+        let step = Step { changes: shown, id, waiting: true, rows: back.rows };
         match back.undo {
             true => self.undone.push(step),
             false => self.done.push(step),
@@ -115,7 +119,7 @@ impl PagedLog {
                 let Some((in_done, at)) = found else { return undo };
                 let stack = if in_done { &mut self.done } else { &mut self.undone };
                 let step = &mut stack[at];
-                step.waiting = None;
+                step.waiting = false;
                 if step.rows {
                     step.changes = changes.to_vec();
                     if step.changes.is_empty() {
@@ -128,11 +132,16 @@ impl PagedLog {
                     let stack = if in_done { &mut self.done } else { &mut self.undone };
                     stack.remove(at);
                 }
-                self.refused(shown);
+                self.refused(id, shown);
                 // A redo whose result is gone has nothing to come back
                 // to; an undo's step is still the source's.
                 if let Some(back) = back.filter(|back| found.is_some() || back.undo) {
-                    let step = Step { changes: back.changes, waiting: None, rows: back.rows };
+                    let step = Step {
+                        changes: back.changes,
+                        id: back.id,
+                        waiting: false,
+                        rows: back.rows,
+                    };
                     self.put(step, back.undo, back.at);
                 }
             }
@@ -143,17 +152,19 @@ impl PagedLog {
     /// Where the step a batch made is: on the steps to undo or not,
     /// and at what place.
     fn find(&self, id: RequestId) -> Option<(bool, usize)> {
-        let at = |stack: &[Step]| stack.iter().position(|step| step.waiting == Some(id));
+        let at = |stack: &[Step]| stack.iter().position(|step| step.waiting && step.id == id);
         at(&self.done).map(|at| (true, at)).or_else(|| at(&self.undone).map(|at| (false, at)))
     }
 
-    /// A refused batch's cells hold what they held before it: a later
-    /// step that went from a refused value goes from that instead.
-    fn refused(&mut self, shown: &[Change]) {
+    /// A refused batch's cells hold what they held before it: a step
+    /// made after it that went from a refused value goes from that
+    /// instead.
+    fn refused(&mut self, id: RequestId, shown: &[Change]) {
         for refused in shown {
             let Change::Cell { row, column, old, new } = refused else { continue };
             let steps = self.done.iter_mut().chain(&mut self.undone);
-            for change in steps.flat_map(|step| &mut step.changes) {
+            let later = steps.filter(|step| step.id > id);
+            for change in later.flat_map(|step| &mut step.changes) {
                 if let Change::Cell { row: at, column: c, old: from, .. } = change
                     && at == row
                     && c == column
@@ -201,11 +212,11 @@ impl GridState {
         }
         match paged.send(&mut self.marks, &edits) {
             Ok((id, shown)) => {
-                if let Some(waiting) = step.waiting {
+                if step.waiting {
                     // Its batch's answer no longer moves it.
-                    paged.log.backs.remove(&waiting);
+                    paged.log.backs.remove(&step.id);
                 }
-                let back = Back { changes: step.changes, rows: step.rows, undo, at };
+                let back = Back { changes: step.changes, id: step.id, rows: step.rows, undo, at };
                 paged.log.stepped(id, shown, back);
                 Some(Ok(true))
             }

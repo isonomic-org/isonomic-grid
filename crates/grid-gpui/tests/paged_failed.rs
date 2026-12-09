@@ -113,11 +113,19 @@ fn a_failed_cell_keeps_its_value_when_the_rows_are_fetched_again(cx: &mut TestAp
 fn a_deleted_row_takes_its_failures_with_it(cx: &mut TestAppContext) {
     let (source, view, cx) = open(cx, 1_000);
     refuse_a_paste(&source, &view, cx);
-    with(&view, cx, |state, cx| {
-        state.click(Cell { row: 0, column: 0 }, false, false, cx);
-        state.delete_rows(cx)
-    });
-    pump(&source, &view, cx);
+    let delete = |cx: &mut VisualTestContext| {
+        with(&view, cx, |state, cx| {
+            state.click(Cell { row: 0, column: 0 }, false, false, cx);
+            state.delete_rows(cx)
+        });
+        pump(&source, &view, cx);
+    };
+    // A delete the source refuses leaves the failure as it was.
+    source.fail_edits(Some("no"));
+    delete(cx);
+    source.fail_edits(None);
+    assert_eq!((text(&view, cx, 0, 2), failed(&view, cx, 0)), ("5".into(), true));
+    delete(cx);
     assert_eq!(text(&view, cx, 0, 2), "6");
     assert!(failed(&view, cx, 0));
     assert_eq!(with(&view, cx, |state, cx| state.dismiss_failures(cx)), 1);
