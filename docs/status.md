@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: 1.0.0-rc.7
+
+- The workspace is at version `1.0.0-rc.7`; `CHANGELOG.md` says what changed since 1.0.0-rc.6. The sections for 1.0.0-rc.3 and 1.0.0-rc.4 move to `docs/changelog-1.0.0-rc.4.md`, to stay under the size limit.
+
 ## 2026-12-09: a pivot's saved view restored over the pivot laid out again
 
 - **The view** (`view_state.rs`, `pivot_rows.rs`). On a grid on a pivot, `view_state()` saves the open row groups by their keys (as `pivot_expanded` gives them) rather than by row IDs, and `set_view_state` reads them back by keys, so a saved view restores over the pivot laid out again after the data changed. Columns (figures by their stable `PivotColumn::id`, keys by level), widths, pins and the order by a figure come back as saved. `GridState::pivot_query()` gives the pivot's query with the grid's expansion by keys: the host saves it with the view, lays the pivot out again from it (`PivotTable::new`, `GridState::from_pivot`) and restores the view over it. The active cell is still held by row ID: over a pivot laid out again it may name another row. A view of a grid on a pivot saved before this held its groups by row ID; it is read by keys, so its groups open. A grid flattened from its tree saves and restores its own expansion untouched.
