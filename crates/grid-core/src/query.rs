@@ -150,6 +150,17 @@ impl Expansion {
     }
 }
 
+impl ViewQuery {
+    /// Whether two queries ask the same: equal, or differing only in
+    /// that a not-a-number, in a group path or a filter, is not equal
+    /// to itself. A query is always the same as a copy of itself.
+    pub fn same_as(&self, other: &Self) -> bool {
+        // Float formatting is exact, and every not-a-number writes
+        // alike, so equal text is the same query.
+        self == other || format!("{self:?}") == format!("{other:?}")
+    }
+}
+
 /// Everything a view asks of its data, as plain serializable data: a
 /// saved view, an agent's request and a remote fetch are all this.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]

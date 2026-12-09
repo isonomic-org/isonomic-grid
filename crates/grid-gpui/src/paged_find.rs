@@ -105,7 +105,7 @@ impl GridState {
             return;
         };
         let reply = match reply {
-            Ok(reply) if request.query == self.query => reply,
+            Ok(reply) if request.query.same_as(&self.query) => reply,
             Ok(_) => return,
             Err(error) => {
                 paged.asks.found = Some(PagedFound { fresh: true, ..PagedFound::default() });

@@ -145,8 +145,11 @@ impl PagedRows {
     }
 
     /// The positions of the rows loaded, in order, within the rows
-    /// laid out.
+    /// laid out. In a grouped view, the data rows of open groups.
     pub fn loaded_positions(&self) -> Vec<usize> {
+        if let Some(tree) = &self.groups {
+            return tree.data_positions();
+        }
         let rows = self.row_count();
         let mut positions = self.cache.positions();
         positions.retain(|at| *at < rows);

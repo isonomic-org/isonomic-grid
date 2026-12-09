@@ -213,11 +213,11 @@ impl PagedRows {
     /// source cannot run is refused and nothing changes.
     pub fn set_query(&mut self, query: ViewQuery) -> Result<(), SourceError> {
         self.check(&query)?;
-        if query == self.query {
+        if query.same_as(&self.query) {
             return Ok(());
         }
         let same = ViewQuery { expanded: self.query.expanded.clone(), ..query.clone() };
-        if let Some(tree) = self.groups.as_mut().filter(|_| same == self.query) {
+        if let Some(tree) = self.groups.as_mut().filter(|_| same.same_as(&self.query)) {
             // Only groups opened or closed: the rows loaded stay.
             tree.expand(&query.expanded);
             self.query = query;

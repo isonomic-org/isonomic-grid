@@ -5,6 +5,7 @@
 ### Added
 
 - Grouping and aggregates over a paged source. With `group_by`, the top level is fetched as group rows (key, count, aggregates) and each open group's rows by its path of keys, windowed like flat rows; the groups open are the query's expansion, held by keys. `PagedRows::group` (and `PagedGroup`), `is_grouped` and `totals`.
+- `ViewQuery::same_as`: whether two queries ask the same, with a not-a-number equal to itself. A paged window and its find answers use it, so a query with a not-a-number group open is not taken for a new one.
 - `Page::totals`: the query's aggregates over the level's data rows, the view's totals at the top level. `MemorySource` fills it.
 - `GridState::aggregate_text` and `total_text`: a group row's aggregates and the view's totals in the format of the column each reads, durations as durations and counts plainly, over a table or a paged source.
 - `PagedRows::is_fresh`: whether a loaded row is current, not waiting to be fetched again after a reload.

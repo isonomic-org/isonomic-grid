@@ -280,6 +280,18 @@ impl Tree {
         })
     }
 
+    /// The view rows of every loaded data row, in order.
+    pub fn data_positions(&self) -> Vec<usize> {
+        let mut positions: Vec<usize> = (self.levels.iter().enumerate())
+            .flat_map(|(at, level)| {
+                let data = level.rows.iter().filter(|(_, entry)| matches!(entry, Entry::Data(_)));
+                data.filter_map(move |(index, _)| self.line_of(at, *index))
+            })
+            .collect();
+        positions.sort_unstable();
+        positions
+    }
+
     pub fn cached_rows(&self) -> usize {
         self.levels.iter().map(|level| level.rows.len()).sum()
     }

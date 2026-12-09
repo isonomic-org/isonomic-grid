@@ -352,3 +352,38 @@ fn rows_of_an_open_group_scrolled_past_go_within_the_budget() {
     assert_eq!(paged.count(), Count::Exact(20_000 + 6));
     assert!(!paged.is_loading());
 }
+
+#[test]
+fn the_same_query_with_a_not_a_number_group_open_keeps_its_rows() {
+    let (source, mut paged) = delayed(40, 10);
+    let query = ViewQuery {
+        group_by: vec![col("x")],
+        expanded: Expansion::Only(vec![vec![Value::Float(f64::NAN)]]),
+        ..ViewQuery::default()
+    };
+    paged.set_query(query.clone()).unwrap();
+    show(&source, &mut paged, 0..60);
+    let (rows, held, asked) = (paged.row_count(), paged.cached_rows(), source.started().len());
+    let open = (0..rows).find_map(|line| paged.group(line).filter(|group| group.open));
+    assert!(open.is_some_and(|group| group.path[0].same_key(&Value::Float(f64::NAN))));
+    assert!(held > rows / 2, "{held} of {rows}");
+    // A copy of the query asks nothing again and drops nothing.
+    let version = paged.version();
+    paged.set_query(query.clone()).unwrap();
+    show(&source, &mut paged, 0..60);
+    assert_eq!((paged.row_count(), paged.cached_rows()), (rows, held));
+    assert_eq!((source.started().len(), paged.version()), (asked, version));
+    assert!(query.same_as(&query.clone()) && query != query.clone());
+}
+
+#[test]
+fn the_loaded_rows_of_a_grouped_view_are_its_data_rows() {
+    let (source, mut paged) = delayed(14, 10);
+    let query = ViewQuery { group_by: vec![col("team")], ..ViewQuery::default() };
+    paged.set_query(query).unwrap();
+    show(&source, &mut paged, 0..60);
+    let loaded = paged.loaded_positions();
+    assert_eq!(loaded.len(), 14);
+    assert!(loaded.iter().all(|line| paged.row(*line).is_some()));
+    assert!(loaded.windows(2).all(|pair| pair[0] < pair[1]));
+}

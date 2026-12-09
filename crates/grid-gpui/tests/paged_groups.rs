@@ -10,7 +10,7 @@ extern crate ui as gpui;
 mod common;
 mod paged_support;
 
-use common::text;
+use common::{keys, settle, text};
 use grid_core::*;
 use grid_gpui::{GridState, GridView};
 use grid_query::{DelayedSource, MemorySource, PagedConfig};
@@ -35,12 +35,20 @@ fn open_paged(
     cx: &mut TestAppContext,
     table: Table,
 ) -> (paged_support::Source, Entity<GridView>, &mut VisualTestContext) {
+    let source = DelayedSource::new(MemorySource::new(table), LATENCY);
+    let (view, vcx) = open_on(cx, Box::new(source.clone()));
+    pump(&source, &view, vcx);
+    (source, view, vcx)
+}
+
+fn open_on(
+    cx: &mut TestAppContext,
+    boxed: Box<dyn PagedSource>,
+) -> (Entity<GridView>, &mut VisualTestContext) {
     cx.update(|cx| {
         ui::init(cx);
         grid_gpui::init(cx);
     });
-    let source = DelayedSource::new(MemorySource::new(table), LATENCY);
-    let boxed: Box<dyn PagedSource> = Box::new(source.clone());
     let config = PagedConfig { block_rows: 50, overscan_rows: 50, ..PagedConfig::default() };
     let (view, vcx) = cx.add_window_view(move |window, cx| {
         let state = cx.new(|cx| GridState::paged_with(boxed, config, cx));
@@ -49,9 +57,8 @@ fn open_paged(
         window.focus(&focus, cx);
         view
     });
-    common::settle(vcx);
-    pump(&source, &view, vcx);
-    (source, view, vcx)
+    settle(vcx);
+    (view, vcx)
 }
 
 fn query() -> ViewQuery {
@@ -132,4 +139,81 @@ fn a_group_opens_and_closes_by_its_keys(cx: &mut TestAppContext) {
     assert!(by_path);
     assert_eq!(with(&view, cx, |state, _| state.row_count()), 3 + 3_000);
     assert!(with(&view, cx, |state, _| state.row_id(1).is_some()));
+}
+
+/// Names, and a number that is not a number on every third row.
+fn odd_numbers(rows: usize) -> Table {
+    let mut table = Table::new(vec![
+        ColumnSpec::new("name", "Name", ColumnType::Text),
+        ColumnSpec::new("x", "X", ColumnType::Float),
+    ]);
+    for index in 0..rows {
+        let x = if index % 3 == 0 { f64::NAN } else { (index % 2) as f64 };
+        table.push(&[Value::text(&format!("row {index:03}")), Value::Float(x)]).unwrap();
+    }
+    table
+}
+
+fn nan_open() -> ViewQuery {
+    ViewQuery {
+        group_by: vec![ColumnId::new("x")],
+        expanded: Expansion::Only(vec![vec![Value::Float(f64::NAN)]]),
+        ..ViewQuery::default()
+    }
+}
+
+#[ui::test]
+fn an_open_not_a_number_group_settles_and_keeps_a_find(cx: &mut TestAppContext) {
+    let (source, view, cx) = open_paged(cx, odd_numbers(30));
+    with(&view, cx, |state, cx| state.set_query(nan_open(), cx));
+    // Rows settle: the same query again asks for nothing.
+    pump(&source, &view, cx);
+    let rows = with(&view, cx, |state, _| state.row_count());
+    assert_eq!(rows, 3 + 10);
+    let asked = source.started().len();
+    with(&view, cx, |state, cx| state.set_query(nan_open(), cx));
+    pump(&source, &view, cx);
+    assert_eq!(source.started().len(), asked);
+    // The source's answer to a find over this query is kept: rows
+    // 0, 3, 6 and 9 are in the open group.
+    keys(cx, "secondary-shift-f");
+    cx.simulate_input("row 00");
+    settle(cx);
+    pump(&source, &view, cx);
+    assert_eq!(view.read_with(cx, |view, _| view.find_label()).as_deref(), Some("4 matches"));
+}
+
+/// A source that does not find.
+struct NoFind(paged_support::Source);
+
+impl PagedSource for NoFind {
+    fn schema(&self) -> &[ColumnSpec] {
+        self.0.schema()
+    }
+    fn capabilities(&self) -> Capabilities {
+        Capabilities { find: false, ..self.0.capabilities() }
+    }
+    fn start(&mut self, id: RequestId, request: SourceRequest) {
+        self.0.start(id, request);
+    }
+    fn poll(&mut self) -> Vec<(RequestId, SourceReply)> {
+        self.0.poll()
+    }
+}
+
+#[ui::test]
+fn find_in_a_grouped_view_looks_through_its_loaded_rows(cx: &mut TestAppContext) {
+    let source = DelayedSource::new(MemorySource::new(odd_numbers(30)), LATENCY);
+    let (view, cx) = open_on(cx, Box::new(NoFind(source.clone())));
+    pump(&source, &view, cx);
+    with(&view, cx, |state, cx| state.set_query(nan_open(), cx));
+    pump(&source, &view, cx);
+    keys(cx, "secondary-shift-f");
+    cx.simulate_input("row 0");
+    settle(cx);
+    let label = view.read_with(cx, |view, _| view.find_label());
+    assert_eq!(label.as_deref(), Some("10 matches in loaded rows"));
+    keys(cx, "enter");
+    let at = with(&view, cx, |state, _| state.selection().active);
+    assert!(with(&view, cx, |state, _| state.row_id(at.row).is_some()), "{at:?}");
 }
