@@ -58,8 +58,8 @@ pub struct GridView {
     pub(crate) reveal_active: bool,
     /// What assistive technology calls the grid.
     accessible_name: ui::SharedString,
-    /// The menu opened from the keyboard, and what closes it.
-    pub(crate) key_menu: Option<(Entity<ui::component::menu::PopupMenu>, [Subscription; 2])>,
+    /// Opens the cell and column menu from the keyboard.
+    pub(crate) menu_handle: ui::component::menu::ContextMenuHandle,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
@@ -95,7 +95,7 @@ impl GridView {
             strip: false,
             reveal_active: false,
             accessible_name: "Table".into(),
-            key_menu: None,
+            menu_handle: ui::component::menu::ContextMenuHandle::new(),
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
@@ -414,7 +414,8 @@ impl Render for GridView {
                     .h(bar)
                     .child(Scrollbar::horizontal(&self.scroll).viewport_from_layout()),
             )
-            .context_menu(move |menu, window, cx| GridView::build_menu(&view, menu, window, cx));
+            .context_menu(move |menu, window, cx| GridView::build_menu(&view, menu, window, cx))
+            .handle(&self.menu_handle);
         let bars = strip.then(|| {
             let theme = cx.theme();
             div()
@@ -439,7 +440,6 @@ impl Render for GridView {
             .min_h_0()
             .child(grid)
             .children(self.filter_menu_panel(window, cx))
-            .children(self.key_menu_panel(window, cx))
             .children(self.builder_panel(window, cx))
             .children(self.editor_panel(cx))
             .children(self.fill_preview(cx))
