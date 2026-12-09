@@ -368,7 +368,7 @@ impl Render for GridView {
         let active = (window.is_a11y_active() || self.frame.borrow().describe)
             .then(|| self.state.update(cx, |state, _| crate::a11y::active_text(state)));
         let grid = div()
-            .id("isonomic-grid")
+            .id(("isonomic-grid", cx.entity_id()))
             .role(ui::a11y::Role::Group)
             .aria_label(self.accessible_name.clone())
             .when_some(active, |grid, active| grid.aria_value(active))
