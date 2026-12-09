@@ -142,14 +142,24 @@ impl GridState {
     /// pivot out again as it is shown: `None` for a grid not on a pivot.
     /// With [`view_state`](Self::view_state), what a host saves.
     pub fn pivot_query(&mut self) -> Option<ViewQuery> {
-        let expanded = self.pivot_expanded().unwrap_or_default();
-        Some(ViewQuery { expanded, ..self.pivot.as_ref()?.query.clone() })
+        let query = self.pivot.as_ref()?.query.clone();
+        let expanded = self.pivot_expanded().unwrap_or_else(|| query.expanded.clone());
+        Some(ViewQuery { expanded, ..query })
     }
 
     /// An expansion by keys, as saved, as the grid's tree holds it:
     /// by the IDs of its rows. `None` for a grid not on a pivot.
     pub(crate) fn pivot_expansion_by_ids(&self, by_keys: &Expansion) -> Option<Expansion> {
         let pivot = self.pivot.as_ref()?;
+        // A view saved before groups were saved by keys holds them by
+        // row ID, as the tree does: taken as it is.
+        let listed = match by_keys {
+            Expansion::Only(paths) | Expansion::AllExcept(paths) => paths.as_slice(),
+            Expansion::All | Expansion::None => &[],
+        };
+        if !listed.is_empty() && listed.iter().all(|path| matches!(path[..], [Value::Ref(_)])) {
+            return Some(by_keys.clone());
+        }
         let open = OpenGroups::new(by_keys);
         let ids = self.table().row_ids();
         let closed: Vec<Vec<Value>> = (0..pivot.paths.len())

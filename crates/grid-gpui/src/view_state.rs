@@ -20,7 +20,8 @@ impl GridState {
     /// and the filter tree make together. On a grid on a pivot, the
     /// open row groups are saved by their keys, as
     /// [`pivot_expanded`](Self::pivot_expanded) gives them, so the view
-    /// restores over the pivot laid out again.
+    /// restores over the pivot laid out again. The active cell is held
+    /// by row ID: over a pivot laid out again it may name another row.
     pub fn view_state(&mut self) -> GridViewState {
         let specs = self.table().specs();
         let columns = self
@@ -40,8 +41,8 @@ impl GridState {
         // On a pivot, open groups are saved by their keys, which a
         // pivot laid out again finds; its rows' IDs may differ.
         let mut query = self.query.clone();
-        if self.pivot.is_some() {
-            query.expanded = self.pivot_expanded().unwrap_or_default();
+        if let Some(expanded) = self.pivot_expanded() {
+            query.expanded = expanded;
         }
         GridViewState {
             columns,
@@ -126,7 +127,11 @@ impl GridState {
         }
         query.sort.retain(|key| known(&key.column));
         query.sort = self.totals_last(query.sort);
-        if let Some(expanded) = self.pivot_expansion_by_ids(&saved.query.expanded) {
+        let pivot_tree =
+            query.tree.as_ref().is_some_and(|tree| tree.parent.as_str() == crate::PIVOT_PARENT);
+        if let Some(expanded) =
+            self.pivot_expansion_by_ids(&saved.query.expanded).filter(|_| pivot_tree)
+        {
             query.expanded = expanded;
         }
         query.group_by.retain(|id| known(id));
