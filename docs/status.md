@@ -13,6 +13,12 @@ Newest first.
 - **Code and specification.** `docs/spec/view.md` B15 described a shadow of the library's table parts, one row element per row; what is built gives synthetic nodes from the drawn element, since the framework now has them, and B15 says so. `element.rs` keeps the frame in `frame.rs` to stay under the size limit.
 - Pipeline: the executor is unchanged.
 
+## 2026-12-09: enums open to new variants
+
+- **The contract.** `SourceError`, `Change`, `Edit`, `SourceRequest`, `SourceReply` and `Skipped` (`grid-core`), `ImportError` and `BadField` (`grid-formats`), `Answer` (`grid-query`), and `GridEvent` and `Lookup` (`grid-gpui`) are `#[non_exhaustive]`, before any host matches on them, so a new reason, change, request or event is not a breaking change. Data enums a host builds and reads in full (`Value`, `ColumnType`, `Count`, `PageRequest`, `PageRow`, `Filter` and the rest) stay exhaustive.
+- **Inside the workspace.** `DelayedSource` answers a request of a kind it does not know with `Unsupported("this request")`; `PagedRows::send` refuses an edit of a kind it does not know with `Unsupported("this kind of edit")`; a reply of another kind than its request waits for (as a source answers a request it does not know) becomes that request's failure, so no fetch, facet, find, gather or edit waits for good.
+- **Tests.** `crates/grid-query/tests/paged_odd_replies.rs`: a page in answer to a facet, a find and an edit fails each, with nothing left waiting (fails on the code before). Doc tests on `SourceError` (a match with a wildcard compiles; one naming every variant does not) and on `GridEvent` (one naming every variant does not compile).
+
 ## 2026-12-09: a vanished group's rows go at once
 
 - **The window** (`grid-query`, `paged/groups.rs`, `paged/level.rs`). Each layout notes every level it comes to, laid out, held back or waiting; a level it no longer reaches, as that of a group gone from its level's loaded rows, lets its rows go (`Level::release`), keeping its count and that it was shown, and is fetched again if its group comes back into view. The level itself still goes once its level of groups is all loaded and current. Before, in a level of groups larger than the window, or one without an exact count, a vanished group's rows stayed held until it was closed.

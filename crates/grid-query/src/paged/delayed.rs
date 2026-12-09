@@ -163,6 +163,9 @@ impl<S: DataSource> Inner<S> {
                 Some(reason) => Err(SourceError::Failed(reason.clone())),
                 None => self.source.find(&request),
             }),
+            // A request of a kind added later: refused, not answered
+            // as something else.
+            _ => SourceReply::Page(Err(SourceError::Unsupported("this request"))),
         }
     }
 }

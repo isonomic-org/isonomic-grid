@@ -476,7 +476,7 @@ impl PagedRows {
             polled.changes = changes;
         }
         for (id, reply) in self.source.poll() {
-            match reply {
+            match self.reshape(id, reply) {
                 SourceReply::Page(page) => {
                     let mut page = Some(page);
                     if self.page_grouped(id, &mut page, &mut polled) {

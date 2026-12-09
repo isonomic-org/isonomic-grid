@@ -60,6 +60,7 @@ pub struct GridViewState {
 /// Something a saved view named that the table could not take, left
 /// out when it was restored.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Skipped {
     /// A column the table does not have.
     Column(ColumnId),
