@@ -5,7 +5,8 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 
 use grid_core::{
-    Column, ColumnId, ColumnType, Compare, Filter, SourceError, Table, Value, compare, fold,
+    Column, ColumnId, ColumnType, Compare, Filter, SourceError, Table, Value, compare,
+    compare_whole_float, fold,
 };
 
 use grid_core::limits::MAX_FILTER_DEPTH;
@@ -83,10 +84,31 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
             })
         }
         (Column::Int(data, valid), Value::Float(wanted)) if !textual => {
+            // Exact: neither side is rounded to the other's type.
             let unsigned = spec.ty == ColumnType::Ref;
             Bitmap::from_fn(len, |row| {
-                let cell = if unsigned { data[row] as u64 as f64 } else { data[row] as f64 };
-                valid[row] && holds(total(cell, *wanted), test)
+                let cell =
+                    if unsigned { i128::from(data[row] as u64) } else { i128::from(data[row]) };
+                valid[row] && holds(compare_whole_float(cell, *wanted), test)
+            })
+        }
+        (Column::Int(data, valid), Value::Text(wanted))
+            if textual && spec.ty == ColumnType::Choice =>
+        {
+            // A text test on choices tests their labels, as search does.
+            let needle = fold(wanted);
+            let prefix = test == Compare::StartsWith;
+            let hits: Vec<bool> =
+                spec.choices.iter().map(|label| text_matches(label, &needle, prefix)).collect();
+            Bitmap::from_fn(len, |row| {
+                let label = usize::try_from(data[row]).ok().and_then(|at| hits.get(at));
+                valid[row] && label.copied().unwrap_or(false)
+            })
+        }
+        (Column::Float(data, valid), _) if !textual && value.as_whole().is_some() => {
+            let wanted = value.as_whole().unwrap_or(0);
+            Bitmap::from_fn(len, |row| {
+                valid[row] && holds(compare_whole_float(wanted, data[row]).reverse(), test)
             })
         }
         (Column::Float(data, valid), _) if !textual && value.as_f64().is_some() => {
@@ -114,6 +136,15 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
                 }
                 None => Bitmap::from_fn(len, |row| valid[row] && !equal),
             }
+        }
+        (Column::Text(text), Value::Text(wanted)) => {
+            // Order tests: placed among the dictionary's ranks once.
+            let hits: Vec<bool> = crate::text_order::orderings(text, wanted)
+                .into_iter()
+                .map(|ordering| holds(ordering, test))
+                .collect();
+            let (codes, valid) = (text.codes(), text.validity());
+            Bitmap::from_fn(len, |row| valid[row] && hits[codes[row] as usize])
         }
         _ => {
             let numeric = value.as_f64().is_some();
