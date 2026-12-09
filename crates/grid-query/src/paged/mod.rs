@@ -281,6 +281,26 @@ impl PagedRows {
         }
     }
 
+    /// Notes that the rows run to `rows` at least, as a find's match
+    /// past those known says, so they are laid out and fetched. Says
+    /// whether it was taken: not over a count the source gave exactly,
+    /// a grouped view, or before the first answer.
+    pub fn know_rows(&mut self, rows: usize) -> bool {
+        if self.groups.is_some() || !self.answered || matches!(self.count, Count::Exact(_)) {
+            return false;
+        }
+        if self.end.is_some_and(|end| end < rows) {
+            self.end = None;
+        }
+        let least = match self.count {
+            Count::AtLeast(known) => known.max(rows),
+            _ => rows,
+        };
+        self.count = Count::AtLeast(least);
+        self.version += 1;
+        true
+    }
+
     /// The row at a position, if it is loaded.
     pub fn row(&self, position: usize) -> Option<&PagedRow> {
         if let Some(tree) = &self.groups {

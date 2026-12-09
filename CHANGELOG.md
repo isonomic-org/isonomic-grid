@@ -4,6 +4,7 @@
 
 ### Added
 
+- `PagedRows::know_rows`: the rows run at least this far, as a find's match past those known says.
 - A group row shows the query's aggregates in the cells of the columns they read, named and in the column's format ("Sum 1,250 · Max 90"), over a table or a paged source; its first cell runs up to the first of them.
 - Cell edits in a grouped view over a paged source: shown at once, sent, kept over the blocks that arrive while they wait, held when refused, and followed by a fetch of every level once taken, as a cell can move its row to another group. A copy of loaded rows in a grouped paged view, group rows included, is made at once without a fetch.
 - `SourceError::Refused`: refused by the grid in this view, whatever the source can do, with the reason as its text.
@@ -38,6 +39,7 @@
 
 ### Fixed
 
+- Over a paged source, a copy or export that fetches rows copies the columns shown when it was asked, and a find's match lands on its own column, when columns are moved or hidden before the source answers. A match past the rows known under a count not known is gone to and loaded instead of refused. A find the source cannot answer says why in the find bar. An edit refused while its undo waits leaves no step of undo or redo that changes nothing.
 - In a grouped paged view, a block that came back with fewer rows than its level's count says it holds is asked again for the rest; before, a row past the count first given never loaded.
 - In a grouped paged view, data rows not wanted are let go past the byte budget as well as the row budget; the levels of a group that vanished from the source go with it; a group of groups opens in one step instead of shifting its rows as each level under it arrives; and laying out many open groups no longer takes time in the square of their number.
 - On a paged grid, find found nothing and the filter menu's checklist was empty; both now work over every row of the query, loaded or not. A paste over placeholder rows no longer lands its lines on the loaded rows after them.

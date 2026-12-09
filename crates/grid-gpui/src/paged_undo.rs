@@ -48,6 +48,9 @@ struct Back {
     /// A redo with a new edit made after it: refused, it does not come
     /// back, as nothing can be redone past a new edit.
     passed: bool,
+    /// The batch that made it was refused: it changed nothing, so it
+    /// does not come back.
+    gone: bool,
 }
 
 /// The steps of undo and redo over a paged source.
@@ -152,9 +155,8 @@ impl PagedLog {
                 self.refused(id, shown);
                 // A redo whose result is gone has nothing to come back
                 // to; an undo's step is still the source's.
-                if let Some(back) =
-                    back.filter(|back| !back.passed && (found.is_some() || back.undo))
-                {
+                let back = back.filter(|back| !back.gone && !back.passed);
+                if let Some(back) = back.filter(|back| found.is_some() || back.undo) {
                     let step = Step {
                         changes: back.changes,
                         id: back.id,
@@ -179,6 +181,10 @@ impl PagedLog {
     /// made after it that went from a refused value goes from that
     /// instead, and so does one waiting to come back.
     fn refused(&mut self, id: RequestId, shown: &[Change]) {
+        // A step being taken back that this batch made changed nothing.
+        for back in self.backs.values_mut().filter(|back| back.id == id) {
+            back.gone = true;
+        }
         for refused in shown {
             let Change::Cell { row, column, old, new } = refused else { continue };
             let steps = self.done.iter_mut().chain(&mut self.undone);
@@ -195,6 +201,17 @@ impl PagedLog {
                 }
             }
         }
+        // Steps made after it that now go from a value to itself, as
+        // the undo of the refused batch does, change nothing either.
+        let idle = |step: &Step| {
+            step.id > id
+                && !step.rows
+                && step.changes.iter().all(
+                    |change| matches!(change, Change::Cell { old, new, .. } if old.same_key(new)),
+                )
+        };
+        self.done.retain(|step| !idle(step));
+        self.undone.retain(|step| !idle(step));
     }
 }
 
@@ -240,6 +257,7 @@ impl GridState {
                     undo,
                     at,
                     passed: false,
+                    gone: false,
                 };
                 paged.log.stepped(id, shown, back);
                 Some(Ok(true))

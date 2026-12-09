@@ -27,6 +27,8 @@ pub(crate) struct PagedFound {
     pub(crate) reveal: Option<Cell>,
     /// Not yet read by the find bar.
     pub(crate) fresh: bool,
+    /// Why the source was not asked, or could not answer.
+    pub(crate) refused: Option<String>,
 }
 
 impl GridState {
@@ -59,11 +61,21 @@ impl GridState {
                 None
             }
             Err(SourceError::Unsupported(_)) => self.find_loaded(&request, moves),
-            Err(_) => {
-                paged.asks.found = Some(PagedFound { fresh: true, ..PagedFound::default() });
+            Err(error) => {
+                // Said in the find bar, and to the host when it moves.
+                let refused = Some(error.to_string());
+                paged.asks.found = Some(PagedFound { fresh: true, refused, ..Default::default() });
+                if moves {
+                    paged.asks.refusal = Some(format!("could not find: {error}"));
+                }
                 None
             }
         }
+    }
+
+    /// Says why a find was refused before the source was asked, once.
+    pub(crate) fn take_find_refusal(&mut self) -> Option<String> {
+        self.paged.as_deref_mut()?.asks.refusal.take()
     }
 
     /// Drops a find that waits for the source: its answer no longer
@@ -108,7 +120,8 @@ impl GridState {
             Ok(reply) if request.query.same_as(&self.query) => reply,
             Ok(_) => return,
             Err(error) => {
-                paged.asks.found = Some(PagedFound { fresh: true, ..PagedFound::default() });
+                let refused = Some(error.to_string());
+                paged.asks.found = Some(PagedFound { fresh: true, refused, ..Default::default() });
                 cx.notify();
                 return self.refuse(format!("could not find: {error}"), cx);
             }
@@ -116,11 +129,21 @@ impl GridState {
         let total = reply.total.map_or((reply.ordinal.unwrap_or(0), true), |total| (total, false));
         let mut found = PagedFound { total, fresh: true, ..PagedFound::default() };
         if let (true, Some(hit)) = (moves, &reply.hit) {
-            if hit.row >= self.row_count() {
+            // A match past the rows known says there are rows up to it.
+            let known = hit.row < self.row_count()
+                || self.paged.as_deref_mut().is_some_and(|paged| paged.rows.know_rows(hit.row + 1));
+            if !known {
                 paged_found(self, found);
                 return self.refuse("the match lies past the rows known so far".to_owned(), cx);
             }
-            let cell = Cell { row: hit.row, column: hit.column_at };
+            // The match's column by its ID: columns may have been moved
+            // or hidden since the find was asked. One no longer shown
+            // keeps the active column.
+            let specs = self.table().specs();
+            let shown = (self.columns.iter())
+                .position(|at| specs.get(*at).is_some_and(|spec| spec.id == hit.column));
+            let column = shown.unwrap_or(self.selection.active.column);
+            let cell = Cell { row: hit.row, column };
             self.select_row_cell(cell, hit.id);
             found.place = reply.ordinal;
             found.reveal = Some(cell);

@@ -51,6 +51,10 @@ pub struct GridView {
     pub(crate) over_group: bool,
     /// Whether the last render had the strip of bars above the header.
     strip: bool,
+    /// Bring the active cell into view in the next frame, with that
+    /// frame's layout: a find's match may lie past the rows the last
+    /// frame laid out.
+    pub(crate) reveal_active: bool,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
@@ -84,6 +88,7 @@ impl GridView {
             hovered: Hit::Outside,
             over_group: false,
             strip: false,
+            reveal_active: false,
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
@@ -303,7 +308,7 @@ impl Render for GridView {
         let (search, find) = (self.search_bar(cx), self.find_bar(cx));
         let strip = search.is_some() || find.is_some();
         let appeared = strip && !std::mem::replace(&mut self.strip, strip);
-        let reveal = appeared && self.active_shown(cx);
+        let reveal = (appeared && self.active_shown(cx)) || std::mem::take(&mut self.reveal_active);
         let element = GridElement { reveal, ..element };
         let header = px(self.frame.borrow().layout.as_ref().map_or(0.0, |layout| layout.header));
         let view = cx.entity();

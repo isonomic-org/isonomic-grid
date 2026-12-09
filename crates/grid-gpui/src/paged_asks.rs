@@ -36,14 +36,18 @@ type Done<T> = Box<dyn FnOnce(Result<T, String>, &mut Context<GridState>)>;
 /// What the rows being gathered are for.
 enum Gather {
     Copy {
-        /// The shown columns copied, first and last.
-        columns: (usize, usize),
+        /// The columns copied, by their place in the schema, as they
+        /// were shown when asked: one moved or hidden meanwhile is
+        /// still the one copied.
+        columns: Vec<usize>,
         /// Rows were left out past the limit.
         truncated: bool,
         done: Done<Copied>,
     },
     Export {
         options: ExportOptions,
+        /// The columns shown when asked, by their place in the schema.
+        columns: Vec<usize>,
         /// The most rows taken; with a count not known, as many coming
         /// back says there may be more.
         most: usize,
@@ -61,6 +65,8 @@ pub(crate) struct Asks {
     facet_ready: Option<(FacetRequest, Result<Facet, String>)>,
     pub(crate) find: Option<(RequestId, FindRequest, bool)>,
     pub(crate) found: Option<PagedFound>,
+    /// Why a find was refused before the source was asked.
+    pub(crate) refusal: Option<String>,
     gather: Option<(RequestId, Gather)>,
 }
 
@@ -168,6 +174,8 @@ impl GridState {
         let Some(most) = self.paged.as_deref().map(|p| p.rows.max_gather_rows()) else { return };
         let most = most.clamp(1, MAX_EXPORT_ROWS);
         let end = bottom.min(top.saturating_add(most - 1));
+        let (left, right) = columns;
+        let columns = (left..=right).filter_map(|at| self.columns.get(at).copied()).collect();
         let gather = Gather::Copy { columns, truncated: end < bottom, done: Box::new(done) };
         self.gather_rows(top..end + 1, gather, cx);
     }
@@ -192,7 +200,8 @@ impl GridState {
             Count::Exact(rows) => (rows.min(most), rows > most),
             _ => (most, false),
         };
-        let gather = Gather::Export { options, most, truncated, done: Box::new(done) };
+        let columns = self.columns.clone();
+        let gather = Gather::Export { options, columns, most, truncated, done: Box::new(done) };
         self.gather_rows(0..rows, gather, cx);
     }
 
@@ -260,16 +269,16 @@ impl GridState {
         };
         match gather {
             Gather::Copy { columns, truncated, done } => {
-                let copied = self.copied_rows(&rows, columns, truncated);
+                let copied = self.copied_rows(&rows, &columns, truncated);
                 if truncated {
                     let rows = copied.export.rows;
                     cx.emit(GridEvent::Notice(format!("only the first {rows} rows were copied")));
                 }
                 done(Ok(copied), cx);
             }
-            Gather::Export { options, most, truncated, done } => {
+            Gather::Export { options, columns, most, truncated, done } => {
                 let more = truncated || rows.len() >= most && !self.paged_count_exact();
-                let export = self.exported_rows(&rows, options, more);
+                let export = self.exported_rows(&rows, &columns, options, more);
                 done(Ok(export), cx);
             }
         }
@@ -279,16 +288,14 @@ impl GridState {
         self.paged.as_deref().is_some_and(|paged| matches!(paged.rows.count(), Count::Exact(_)))
     }
 
-    /// The shown columns from `first` to `last`, by their place in the
-    /// schema and their specs.
-    fn shown_specs(&self, first: usize, last: usize) -> Vec<(usize, ColumnSpec)> {
-        (first..=last)
-            .filter_map(|column| Some((*self.columns.get(column)?, self.spec(column)?.clone())))
-            .collect()
+    /// Columns by their place in the schema, with their specs.
+    fn schema_specs(&self, columns: &[usize]) -> Vec<(usize, ColumnSpec)> {
+        let specs = self.table().specs();
+        columns.iter().filter_map(|at| Some((*at, specs.get(*at)?.clone()))).collect()
     }
 
-    fn copied_rows(&self, rows: &[PagedRow], (left, right): (usize, usize), cut: bool) -> Copied {
-        let columns = self.shown_specs(left, right);
+    fn copied_rows(&self, rows: &[PagedRow], columns: &[usize], cut: bool) -> Copied {
+        let columns = self.schema_specs(columns);
         let cell = |row: &PagedRow, schema: usize| row.values.get(schema).cloned();
         let lines = rows.iter().map(|row| {
             let text = |(schema, spec): &(usize, ColumnSpec)| {
@@ -313,8 +320,14 @@ impl GridState {
         Copied { export, clip: Some(clip) }
     }
 
-    fn exported_rows(&self, rows: &[PagedRow], options: ExportOptions, cut: bool) -> Export {
-        let columns = self.shown_specs(0, self.columns.len().saturating_sub(1));
+    fn exported_rows(
+        &self,
+        rows: &[PagedRow],
+        columns: &[usize],
+        options: ExportOptions,
+        cut: bool,
+    ) -> Export {
+        let columns = self.schema_specs(columns);
         let header =
             options.headers.then(|| columns.iter().map(|(_, spec)| spec.title.clone()).collect());
         let write = if options.formatted { display_value } else { format_value };
