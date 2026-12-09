@@ -53,8 +53,6 @@ impl IntoElement for GridElement {
     }
 }
 
-/// The cells of each band along one axis: index, start and size.
-
 impl Element for GridElement {
     type RequestLayoutState = ();
     type PrepaintState = (Vec<Painted>, Hitbox);

@@ -15,7 +15,7 @@ use grid_interact::Cell;
 use ui::{Entity, TestAppContext, VisualTestContext};
 
 fn nodes(view: &Entity<GridView>, cx: &mut VisualTestContext) -> Vec<AccessibleNode> {
-    view.update(cx, |view, _| view.describe_for_assistive_technology(true));
+    view.update(cx, |view, cx| view.describe_for_assistive_technology(true, cx));
     settle(cx);
     view.read_with(cx, |view, _| view.accessible_nodes())
 }

@@ -176,8 +176,9 @@ impl GridView {
     /// technology of the titles and cells in view, whether or not one
     /// is connected, for [`accessible_nodes`](Self::accessible_nodes):
     /// for a host's own checks and tests.
-    pub fn describe_for_assistive_technology(&mut self, keep: bool) {
+    pub fn describe_for_assistive_technology(&mut self, keep: bool, cx: &mut Context<Self>) {
         self.frame.borrow_mut().describe = keep;
+        cx.notify();
     }
 
     /// What the last frame gave assistive technology of the titles and
