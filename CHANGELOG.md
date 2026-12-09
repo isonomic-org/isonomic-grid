@@ -25,7 +25,7 @@
 
 ### Changed
 
-- The enums a host matches on and that may grow are `#[non_exhaustive]`: `SourceError`, `Change`, `Edit`, `SourceRequest`, `SourceReply` (`grid_core`), `ImportError` and `BadField` (`grid_formats`), `Skipped` (`grid_core`), `Answer` (`grid_query`), and `GridEvent` and `Lookup` (`grid_gpui`). A match on one of them outside its crate ends with a wildcard arm (`_ =>`). A `PagedSource` answers a request of a kind it does not know with any reply holding an error, such as `SourceReply::Page(Err(SourceError::Unsupported("this request")))`: the grid takes a reply of another kind than the request waits for as that request failing, with the reply's error, so nothing waits for good. New variants can then come in a minor version.
+- The enums a host matches on and that may grow are `#[non_exhaustive]`: `SourceError`, `Change`, `Edit`, `SourceRequest`, `SourceReply` (`grid_core`), `ImportError` and `BadField` (`grid_formats`), `Skipped` (`grid_core`), `Answer` (`grid_query`), and `GridEvent` and `Lookup` (`grid_gpui`). A match on one of them outside its crate ends with a wildcard arm (`_ =>`). A `PagedSource` answers a request of a kind it does not know with any reply holding an error, such as `SourceReply::Page(Err(SourceError::Unsupported("this request")))`: the grid takes a reply of another kind than the request waits for as that request failing, with the reply's error (or `Unsupported` when it holds none), so nothing waits for good. New variants can then come in a minor version.
 - In a grouped paged view, rows added, deleted or moved and gathers of rows not loaded are refused with `SourceError::Refused` ("rows cannot be added, deleted or moved while a paged view is grouped", "rows not loaded cannot be copied or exported while a paged view is grouped") instead of `Unsupported`, which read as if the source could not. `SourceError` has the new variant.
 - `Capabilities` has a new field, `seek` (off by default; `MemorySource` leaves it off): a `Capabilities` written field by field names it or ends in `..Default::default()`.
 - `Page` has a new field, `totals`; a source that builds pages field by field sets it (empty when the query asks for no aggregates).
@@ -40,6 +40,7 @@
 
 ### Fixed
 
+- Over a paged source, rows a find's match said are there stay laid out when a page asked before the match arrives with a lower count or comes back short.
 - Over a paged source, a copy or export that fetches rows copies the columns shown when it was asked, and a find's match lands on its own column, when columns are moved or hidden before the source answers. A match past the rows known under a count not known is gone to and loaded instead of refused. A find the source cannot answer says why in the find bar. An edit refused while its undo waits leaves no step of undo or redo that changes nothing.
 - In a grouped paged view, a block that came back with fewer rows than its level's count says it holds is asked again for the rest; before, a row past the count first given never loaded.
 - In a grouped paged view, data rows not wanted are let go past the byte budget as well as the row budget; the levels of a group that vanished from the source go with it; a group of groups opens in one step instead of shifting its rows as each level under it arrives; and laying out many open groups no longer takes time in the square of their number.

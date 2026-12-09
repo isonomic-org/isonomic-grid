@@ -7,6 +7,12 @@ Newest first.
 - **The contract.** `SourceError`, `Change`, `Edit`, `SourceRequest`, `SourceReply` and `Skipped` (`grid-core`), `ImportError` and `BadField` (`grid-formats`), `Answer` (`grid-query`), and `GridEvent` and `Lookup` (`grid-gpui`) are `#[non_exhaustive]`, before any host matches on them, so a new reason, change, request or event is not a breaking change. Data enums a host builds and reads in full (`Value`, `ColumnType`, `Count`, `PageRequest`, `PageRow`, `Filter` and the rest) stay exhaustive.
 - **Inside the workspace.** `DelayedSource` answers a request of a kind it does not know with `Unsupported("this request")`; `PagedRows::send` refuses an edit of a kind it does not know with `Unsupported("this kind of edit")`; a reply of another kind than its request waits for (as a source answers a request it does not know) becomes that request's failure, so no fetch, facet, find, gather or edit waits for good.
 - **Tests.** `crates/grid-query/tests/paged_odd_replies.rs`: a page in answer to a facet, a find and an edit fails each, with nothing left waiting (fails on the code before). Doc tests on `SourceError` (a match with a wildcard compiles; one naming every variant does not) and on `GridEvent` (one naming every variant does not compile).
+
+## 2026-12-09: rows a find said are there stay laid out
+
+- **The window** (`grid-query`, `paged/flat.rs`). `PagedRows::know_rows` notes the rows known and the last request asked before. A page asked before cannot lay out fewer: its count is raised to them, and a page cut short before them does not end the rows there. A page asked after says what holds: an exact count, or a short page that ends before them, replaces them. A new query or a reload forgets them. Before, a page for a block asked before a find's match arrived could set the count back below the match until the next frame asked again.
+- **Tests.** `crates/grid-query/tests/paged_known_rows.rs` (3): a page asked before rows were known does not lay out fewer; a short page asked before does not end the rows before those known, and the source's answer holds once asked again; an exact count asked after says what holds. The first two fail on the code before.
+- **Code and specification.** `docs/spec/paged.md` (Facets and find) said such a page can set the count back; it says what is built now.
 - Pipeline: the executor is unchanged.
 
 ## 2026-12-09: find, copy and undo over a paged source, when things change while the source answers

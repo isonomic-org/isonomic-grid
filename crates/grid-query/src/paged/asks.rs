@@ -47,7 +47,6 @@ struct Gathering {
 
 #[derive(Default)]
 pub(super) struct Asks {
-    /// Facets and finds waiting for their answer.
     /// Facets and finds waiting, each with whether it is a find.
     lookups: HashMap<RequestId, bool>,
     gathers: BTreeMap<RequestId, Gathering>,
