@@ -20,6 +20,9 @@ The eighth release candidate for 1.0.0. The headless pivot orders its rows by a 
 - `GridViewState` has a new field, `active_pivot_row`: a `GridViewState` written field by field names it or ends in `..Default::default()`.
 - `PivotSpec` has a new field, `row_order`: a `PivotSpec` written field by field names it or ends in `..Default::default()`.
 - `AccessibleNode` has a new field, `filtered` (the struct is non-exhaustive).
+- `GridState::pivot_order()` gives the figure the grid sorts by first, and `None` when it sorts first by a column of keys; before, it gave the first figure anywhere in the sort.
+- `GridState::header_text` ends with " •" for a filtered column.
+- The headless pivot refuses an order by the smallest or largest of a text, bytes, document or custom-value column (`Unsupported("ordering a pivot by a text figure")`; `PivotSpec::can_order_by` says which can). A source answering `DataSource::pivot` lays its rows out in the spec's `row_order`.
 
 ## 1.0.0-rc.7, 9 December 2026
 
