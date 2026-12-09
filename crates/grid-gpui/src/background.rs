@@ -40,6 +40,10 @@ pub enum Computing {
     Cancelled,
 }
 
+/// How many times edits start a query's work again before it is let
+/// end over the table it began with.
+const MOST_RESTARTS: u32 = 2;
+
 /// The background work of one grid.
 pub(crate) struct Background {
     /// Tables with at least this many rows are worked out in the
@@ -79,6 +83,12 @@ struct Running {
     id: u64,
     generation: u64,
     version: u64,
+    /// How many times edits have started this query's work again
+    /// before it ended.
+    restarts: u32,
+    /// Edits came after it began, which it is let run over: its rows
+    /// are shown in step with the table, and the work starts again.
+    behind: bool,
     query: ViewQuery,
     cancel: Cancel,
     _task: Task<()>,
@@ -286,12 +296,20 @@ impl GridState {
             return;
         }
         if let Some(running) = &mut self.background.running
-            && running.version == version
             && running.query.same_as(&self.query)
+            && (running.version == version || running.restarts >= MOST_RESTARTS)
         {
+            // Edits faster than the work would start it again for good:
+            // past a few restarts it ends over the table it began with.
+            running.behind |= running.version != version;
             running.generation = generation;
+            self.rebase_shown();
             return;
         }
+        let restarts = match &self.background.running {
+            Some(running) if running.query.same_as(&self.query) => running.restarts + 1,
+            _ => 0,
+        };
         self.cancel_running(cx);
         self.rebase_shown();
         let (id, table, query, cancel) =
@@ -304,7 +322,16 @@ impl GridState {
             let answer = work.await;
             let _ = this.update(cx, |state, cx| state.query_done(id, answer, cx));
         });
-        let running = Running { id, generation, version, query, cancel, _task: task };
+        let running = Running {
+            id,
+            generation,
+            version,
+            restarts,
+            behind: false,
+            query,
+            cancel,
+            _task: task,
+        };
         self.background.running = Some(running);
         cx.emit(GridEvent::Computing(Computing::Started));
     }
@@ -342,6 +369,21 @@ impl GridState {
             }
             Err(_) => ViewResult::default(),
         };
+        // Run over a table edited since: its rows are shown, in step
+        // with the table as it is, and the work starts again for it.
+        if running.behind
+            && running.version != self.table().version()
+            && running.query.same_as(&self.query)
+        {
+            self.shown = Rc::new(result);
+            self.background.shown_query = running.query.clone();
+            self.rebase_shown();
+            // As any new rows: the selection kept by row ID, pins kept
+            // within the rows, `Changed`, and the work started again;
+            // then this run is said to have finished.
+            self.changed(cx);
+            return cx.emit(GridEvent::Computing(Computing::Finished));
+        }
         let wanted = running.query.same_as(&self.query)
             && self.source.keep(running.version, &running.query, Rc::new(result));
         let done = if wanted { Computing::Finished } else { Computing::Cancelled };
