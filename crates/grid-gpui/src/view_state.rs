@@ -79,6 +79,10 @@ impl GridState {
                 unknown(&layout.column, &mut skipped);
                 continue;
             };
+            // A pivot's column of parents is never shown.
+            if self.is_pivot_parent(index) {
+                continue;
+            }
             if seen.insert(index) {
                 columns.push(index);
                 let width = layout.width;
@@ -90,7 +94,7 @@ impl GridState {
             }
         }
         if columns.is_empty() {
-            columns = (0..specs.len()).collect();
+            columns = (0..specs.len()).filter(|index| !self.is_pivot_parent(*index)).collect();
             widths = vec![COLUMN_REMS; columns.len()];
         }
         let leading = saved.pinned_left.min(columns.len());

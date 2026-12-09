@@ -76,7 +76,7 @@ impl GridState {
 
     /// Whether a column is a pivot's column of parents, which a grid on
     /// the pivot never shows.
-    fn is_pivot_parent(&self, index: usize) -> bool {
+    pub(crate) fn is_pivot_parent(&self, index: usize) -> bool {
         self.pivot.is_some()
             && self
                 .table()

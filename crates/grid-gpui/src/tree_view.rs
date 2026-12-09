@@ -97,7 +97,7 @@ impl GridView {
     ) -> bool {
         let depth = self.state.update(cx, |state, _| {
             state.tree_node(row)?;
-            if state.tree_column(row) != Some(column) {
+            if !state.is_tree_column(row, column) {
                 return None;
             }
             match state.result().rows.get(row)? {

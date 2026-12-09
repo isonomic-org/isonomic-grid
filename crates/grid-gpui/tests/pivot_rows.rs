@@ -227,6 +227,15 @@ fn a_group_of_the_second_field_has_its_arrow_in_its_own_column(cx: &mut TestAppC
     assert!(with(&view, cx, |state, _| state.hidden_columns()).is_empty());
     with(&view, cx, |state, cx| state.show_column(&ColumnId::new(grid_gpui::PIVOT_PARENT), 0, cx));
     assert_eq!(text(&view, cx, 0, 0), "▾ a");
+    // A saved view naming it, or naming no column known, leaves it out.
+    let mut saved = with(&view, cx, |state, _| state.view_state());
+    saved.columns.retain(|layout| layout.column.as_str() == "pivot-row:0");
+    saved.columns.push(ColumnLayout { column: ColumnId::new(grid_gpui::PIVOT_PARENT), width: 8.0 });
+    with(&view, cx, |state, cx| state.set_view_state(&saved, cx));
+    assert!(with(&view, cx, |state, _| state.hidden_columns()).len() == 3);
+    saved.columns = vec![ColumnLayout { column: ColumnId::new("gone"), width: 8.0 }];
+    with(&view, cx, |state, cx| state.set_view_state(&saved, cx));
+    assert!(with(&view, cx, |state, _| state.hidden_columns()).is_empty());
     // Shown flat, the grid gives no expansion of the pivot.
     with(&view, cx, |state, cx| state.set_tree(None, cx));
     assert_eq!(with(&view, cx, |state, _| state.pivot_expanded()), None);

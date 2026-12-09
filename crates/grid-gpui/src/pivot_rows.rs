@@ -5,7 +5,7 @@
 //! the next field out, each opened and closed in the grid, with the
 //! arrow in the column of the row's own key.
 
-use grid_core::{ColumnId, Expansion, TreeSpec, Value};
+use grid_core::{ColumnId, Expansion, OpenGroups, TreeSpec, Value};
 use grid_query::ViewRow;
 use ui::Context;
 
@@ -49,7 +49,7 @@ impl GridState {
                 *has = true;
             }
         }
-        let expanded = &pivot.query().expanded;
+        let expanded = OpenGroups::new(&pivot.query().expanded);
         let closed: Vec<Vec<Value>> = ids
             .iter()
             .enumerate()
@@ -81,6 +81,7 @@ impl GridState {
         self.query.tree.as_ref().filter(|tree| tree.parent.as_str() == PIVOT_PARENT)?;
         let pivot = self.pivot.as_ref()?;
         let ids = self.table().row_ids();
+        let shown = OpenGroups::new(&self.query.expanded);
         let (mut open, mut closed, mut whole) = (Vec::new(), Vec::new(), true);
         for (at, path) in pivot.paths.iter().enumerate() {
             let Some(path) = path.as_ref().filter(|path| path.len() < pivot.fields) else {
@@ -88,7 +89,7 @@ impl GridState {
             };
             whole &= pivot.has_rows[at];
             let is_open = pivot.has_rows[at]
-                && ids.get(at).is_some_and(|id| self.query.expanded.is_open(&[Value::Ref(id.0)]));
+                && ids.get(at).is_some_and(|id| shown.is_open(&[Value::Ref(id.0)]));
             if is_open { &mut open } else { &mut closed }.push(path.clone());
         }
         Some(match (whole, closed.is_empty()) {
@@ -98,17 +99,20 @@ impl GridState {
         })
     }
 
-    /// The shown column a tree row's arrow is in: the first, or on a
-    /// pivot the column of the row's own key.
-    pub(crate) fn tree_column(&mut self, row: usize) -> Option<usize> {
+    /// Whether a shown column is the one a tree row's arrow is in: the
+    /// first, or on a pivot the column of the row's own key.
+    pub(crate) fn is_tree_column(&mut self, row: usize, column: usize) -> bool {
         if self.pivot.is_none() {
-            return Some(0);
+            return column == 0;
         }
-        let depth = match self.result().rows.get(row)? {
-            ViewRow::Data { depth, .. } => *depth,
-            ViewRow::Group { .. } => return None,
+        let Some(level) = self.spec(column).and_then(|spec| key_level(spec.id.as_str())) else {
+            return false;
         };
-        let key = ColumnId::new(&format!("pivot-row:{depth}"));
-        (0..self.columns.len()).find(|column| self.spec(*column).is_some_and(|s| s.id == key))
+        matches!(self.result().rows.get(row), Some(ViewRow::Data { depth, .. }) if *depth == level)
     }
+}
+
+/// The level of a pivot's column of keys, by its ID.
+fn key_level(id: &str) -> Option<usize> {
+    id.strip_prefix("pivot-row:")?.parse().ok()
 }
