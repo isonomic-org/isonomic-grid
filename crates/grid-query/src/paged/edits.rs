@@ -24,11 +24,28 @@ struct Patch {
 /// A batch sent and not yet answered.
 pub(super) struct Sent {
     cells: Vec<Patch>,
+    /// Where each cell's patch is among `cells`, so a batch of many
+    /// cells is not searched through cell by cell.
+    at: HashMap<Key, usize>,
     /// It adds, removes or moves rows.
     structural: bool,
 }
 
 impl Sent {
+    fn new(cells: Vec<Patch>, structural: bool) -> Self {
+        // A cell set twice in one batch is found by its first patch.
+        let mut at = HashMap::with_capacity(cells.len());
+        for (index, patch) in cells.iter().enumerate() {
+            at.entry((patch.row, patch.column)).or_insert(index);
+        }
+        Self { cells, at, structural }
+    }
+
+    /// The batch's patch of a cell, if it sets it.
+    fn cell(&mut self, key: Key) -> Option<&mut Patch> {
+        self.cells.get_mut(*self.at.get(&key)?)
+    }
+
     /// Whether the batch may move rows: it adds, removes or moves
     /// them, or sets cells while `reorders`.
     pub(super) fn moves(&self, reorders: bool) -> bool {
@@ -86,7 +103,8 @@ impl PagedRows {
     /// loaded may be set too when `known` gives what it holds, by row
     /// ID and the column's place in the schema, as rows fetched apart
     /// from the cache do: it is in the changes given back with that
-    /// old value, and nothing on screen changes for it.
+    /// old value, and when its row loads before the source answers, or
+    /// after a refusal is held, it shows the edit as a loaded cell does.
     pub fn send_known(
         &mut self,
         edits: &[Edit],
@@ -110,7 +128,6 @@ impl PagedRows {
             }
         };
         let mut cells = Vec::new();
-        let mut unloaded = Vec::new();
         for edit in edits {
             match edit {
                 Edit::SetCell { row, column, value } => {
@@ -121,13 +138,13 @@ impl PagedRows {
                     if !schema[index].ty.accepts(value) {
                         return Err(SourceError::WrongType(column.clone()));
                     }
-                    if self.loaded_cell(*row, index).is_none() {
-                        let old = known(*row, index).ok_or(SourceError::UnknownRow(*row))?;
-                        let (row, column, new) = (*row, column.clone(), value.clone());
-                        unloaded.push(Change::Cell { row, column, old, new });
-                        continue;
-                    }
-                    cells.push((*row, index, column.clone(), value.clone()));
+                    // A row not loaded may be set when what its cell
+                    // holds is known; it shows the edit once it loads.
+                    let known = match self.loaded_cell(*row, index) {
+                        Some(_) => None,
+                        None => Some(known(*row, index).ok_or(SourceError::UnknownRow(*row))?),
+                    };
+                    cells.push((*row, index, column.clone(), value.clone(), known));
                 }
                 Edit::InsertRow { values, .. } | Edit::RestoreRow { values, .. } => typed(values)?,
                 Edit::DeleteRow { .. } | Edit::MoveRow { .. } => {}
@@ -136,8 +153,8 @@ impl PagedRows {
         }
         let request = self.id();
         let mut patches = Vec::with_capacity(cells.len());
-        for (row, column, id, new) in cells {
-            if let Some(shown) = self.set_cell(row, column, new.clone()) {
+        for (row, column, id, new, known) in cells {
+            if let Some(shown) = self.set_cell(row, column, new.clone()).or(known) {
                 // Typed again over a refused value: what the source
                 // holds is what there was before.
                 let held = self.held.cells.remove(&(row, column));
@@ -146,11 +163,10 @@ impl PagedRows {
                 patches.push(Patch { row, column, id, old, new });
             }
         }
-        let mut shown = changes(&patches);
-        shown.extend(unloaded);
+        let shown = changes(&patches);
         let id = request;
         let structural = edits.iter().any(Edit::is_structural);
-        self.sent.insert(id, Sent { cells: patches, structural });
+        self.sent.insert(id, Sent::new(patches, structural));
         self.source.start(id, SourceRequest::Apply(edits.to_vec()));
         self.version += 1;
         Ok((id, shown))
@@ -159,8 +175,7 @@ impl PagedRows {
     /// The first batch not yet answered that set this cell, if one
     /// did.
     fn pending(&mut self, row: RowId, column: usize) -> Option<&mut Patch> {
-        let mut cells = self.sent.values_mut().flat_map(|sent| &mut sent.cells);
-        cells.find(|patch| patch.row == row && patch.column == column)
+        self.sent.values_mut().find_map(|sent| sent.cell((row, column)))
     }
 
     /// Whether a changed cell can move its row or drop it from view: in
@@ -254,10 +269,10 @@ impl PagedRows {
                 for patch in sent.cells.iter().rev() {
                     // A later batch over the same cell now puts back
                     // what was there before this one.
-                    let later = self.sent.values_mut().flat_map(|sent| &mut sent.cells).find(|p| {
-                        p.row == patch.row && p.column == patch.column && p.old.same_key(&patch.new)
-                    });
                     let key = (patch.row, patch.column);
+                    let later = (self.sent.values_mut())
+                        .filter_map(|sent| sent.cell(key))
+                        .find(|p| p.old.same_key(&patch.new));
                     let newest = self.held.latest.get(&key) == Some(&id);
                     let held = self.held.cells.get_mut(&key);
                     if let Some(later) = later {
