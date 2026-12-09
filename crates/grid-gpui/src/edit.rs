@@ -185,6 +185,10 @@ impl GridState {
     /// typed to start; without it the cell's text is kept to amend.
     pub fn begin_edit(&mut self, replace: Option<&str>, cx: &mut Context<Self>) {
         let cell = self.selection.active;
+        // On a pivot, opening a figure drills through to its rows.
+        if replace.is_none() && self.editing.is_none() && self.drill(cell, cx) {
+            return;
+        }
         if self.editing.is_some() || !self.is_cell_editable(cell.row, cell.column) {
             return;
         }

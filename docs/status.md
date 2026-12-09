@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: drill-through from a pivot's figure
+
+- **The view** (`pivot_rows.rs`, `edit.rs`). On a grid on a pivot, opening a figure (Enter, F2 or a double click; typing still does nothing on a read-only cell) emits `GridEvent::DrillThrough` with a `DrillThrough`: the keys of the figure's row group (none on the row of totals), its `PivotColumn` (keys across the top and which figure), and the flat query whose rows make it (`ViewQuery::drill_through`: the pivot's filter and search with a test per key). `GridState::drill_through(row, column)` gives the same for any shown cell; `None` on a column of keys or a grid not on a pivot.
+- **Changed.** `GridEvent` is no longer `Eq` (it is still `PartialEq`), since the drill-through carries values.
+- **Tests.** `crates/grid-gpui/tests/pivot_drill.rs` (4): Enter on a figure gives its keys and a query whose rows are exactly the figure's, and opens no editor; a double click on the grand total gives every row the pivot's filter keeps; keys columns and typing do not drill; a grid not on a pivot never drills and still edits.
+
 ## 2026-12-09: each grid's menu trigger has its own ID
 
 - **The view** (`view.rs`). The element the cell and column menu hangs from takes the view's own ID, as the component library asks of every menu trigger: the menu's state is held by that ID, so it stays apart from another grid's even where the grids are not drawn each through its own view.
