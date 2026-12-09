@@ -221,6 +221,12 @@ fn positions(
 pub fn import_delimited_with(text: &str, options: &ImportOptions) -> Result<Table, ImportError> {
     let (header, lines, width) = read_import(text, options.delimiter, options.headers);
     let columns = if options.columns.is_empty() {
+        // Refused before a column is built, so very wide text costs no
+        // memory for columns it will not keep.
+        if width > options.limits.columns {
+            let (given, most) = (width, options.limits.columns);
+            return Err(ImportError::TooManyColumns { given, most });
+        }
         (0..width)
             .map(|at| {
                 ImportColumn::at(at, ColumnSpec::new(&format!("c{at}"), "", ColumnType::Text))

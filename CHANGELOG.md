@@ -20,7 +20,7 @@
 
 ### Changed
 
-- Import makes a column for every field of the widest line, titling one past the header by its position; a blank line in text one column wide is a row with an empty cell. Text wider than the column limit is refused instead of cut (`SourceError::Limit("columns")`, or `ImportError::TooManyColumns` from `import_delimited_with` with no columns given).
+- Import makes a column for every field of the widest line, titling one past the header by its position; a blank line in text one column wide is a row with an empty cell, so a one-column file ending in a blank line gains an empty last row. Text wider than the column limit is refused instead of cut (`SourceError::Limit("columns")`, or `ImportError::TooManyColumns` from `import_delimited_with` with no columns given).
 - Type inference makes a column with an integer too long for 64 bits a decimal (or text), not a float, and keeps `nan`, `inf` and `Infinity` as text.
 - The plain form of a date or date-time whose year is outside 0 to 9999 has a sign and at least four digits, and reads back.
 
