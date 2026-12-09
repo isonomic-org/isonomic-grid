@@ -4,7 +4,7 @@ Newest first.
 
 ## 2026-12-09: the keyboard menu closes when focus moves
 
-- **The view** (`grid-gpui`, `menu.rs`). The menu that Shift+F10 opens closes when focus leaves it, whoever moves it; before, a host that moved focus in code left it open and drawn, without the keyboard, until the next click outside. `GridView::is_key_menu_open` says whether it is open.
+- **The view** (`grid-gpui`, `menu.rs`). The menu that Shift+F10 opens closes when focus leaves it, whoever moves it; before, a host that moved focus in code left it open and drawn, without the keyboard, until the next click outside. A window going to the back is not focus moved, and the menu stays. `GridView::is_key_menu_open` says whether it is open.
 - **Tests.** `crates/grid-gpui/tests/accessibility.rs`: the key menu closes when the host moves focus (fails on the code before).
 - **Requests.** `docs/requests.md` G10: the accessibility node types under the library's own names. There is no such re-export yet, so the grid still reaches them through the framework's re-export of the crate underneath.
 - **Docs.** `docs/PROGRESS.md` (M6) and `qa/ci/README.md` no longer speak of listed machines for the workflow.

@@ -204,7 +204,12 @@ impl GridView {
                 // Focus taken elsewhere, by a click or by the host's own
                 // code, closes it too.
                 let handle = menu.focus_handle(cx);
-                let left = cx.on_focus_out(&handle, window, |this, _, _, cx| {
+                let left = cx.on_focus_out(&handle, window, |this, _, window, cx| {
+                    // A window going to the back is no focus moved: the
+                    // menu keeps the keyboard for when it comes back.
+                    if !window.is_window_active() {
+                        return;
+                    }
                     this.key_menu = None;
                     cx.notify();
                 });
