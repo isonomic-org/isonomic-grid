@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: every decimal reads back from its plain form (#59)
+
+- **Decimal text** (`grid-formats`). `parse_value` refused more than 28 digits after the point, so a decimal with a scale of 29 or more was written as text that did not read back, and copied, pasted or carried in the typed clipboard payload it was refused. The reader now takes any scale a `Decimal` holds (up to 255 places) whose digits fit the 128-bit mantissa, the one limit on both sides; more places, or digits past the mantissa, are still refused. Import infers through the same reader, so a long-integer column with fields of up to 255 places is a decimal. Display formats were already safe at every scale and are unchanged.
+- **Tests.** `small_decimals_read_back` (the issue's), `every_scale_a_decimal_holds_reads_back`, `a_decimal_past_what_it_holds_is_refused` and `imported_decimals_take_every_place_a_decimal_holds` in `crates/grid-formats/tests/formats.rs`; `decimals_of_every_scale_survive_the_payload` (clip), `a_decimal_of_any_scale_shows_without_failing` (display); `decimals_of_the_largest_scale_compare_and_add_without_failing` in `crates/grid-query/tests/exact.rs` checks compare, sort and sums at scale 255 (they already held). `decimals_refuse_overflow_and_junk` refused 29 places; it now reads them and refuses 256.
+- **Code and specification.** `docs/spec/data.md` gains a "Decimal text" row and its "Imported numbers" row now says 255 places; the code was changed to match the specification's "the text form reads back".
+- Pipeline: no query stage changed, so no new numbers.
+
 ## 2026-12-09: 1.0.0-rc.2
 
 - The workspace is at version `1.0.0-rc.2`, the second release candidate for 1.0.0; `CHANGELOG.md` says what changed since 1.0.0-rc.1. 1.0.0 follows once apps have integrated against it.

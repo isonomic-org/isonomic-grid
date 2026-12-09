@@ -157,3 +157,77 @@ fn pasting_sets_cells_and_adds_rows() {
     let bad = read_delimited("forty\n", '\t');
     assert!(paste_edits(&bad, &rows, &all[2..4], &all).is_err());
 }
+
+#[test]
+fn small_decimals_read_back() {
+    let number = spec(ColumnType::Decimal);
+    for value in [
+        Value::Decimal(Decimal { mantissa: 1, scale: 29 }),
+        Value::Decimal(Decimal { mantissa: i128::MAX, scale: 38 }),
+    ] {
+        let text = format_value(&value, &number);
+        assert_eq!(parse_value(&text, &number), Ok(value), "{text}");
+    }
+}
+
+#[test]
+fn every_scale_a_decimal_holds_reads_back() {
+    let number = spec(ColumnType::Decimal);
+    let mantissas = [0, 1, -1, 7, i128::MAX, i128::MIN, i128::MIN + 1];
+    for scale in [0, 1, 28, 29, 38, 39, 100, 254, 255] {
+        for mantissa in mantissas {
+            let value = Value::Decimal(Decimal { mantissa, scale });
+            let text = format_value(&value, &number);
+            assert_eq!(parse_value(&text, &number), Ok(value.clone()), "{text}");
+            // Through delimited text, as a copy and paste carries it.
+            let pasted = read_delimited(&write_delimited(vec![vec![text]], '\t'), '\t');
+            assert_eq!(parse_value(&pasted[0][0], &number), Ok(value));
+        }
+    }
+    let tiny = format!("0.{}1", "0".repeat(254));
+    assert_eq!(
+        parse_value(&tiny, &number),
+        Ok(Value::Decimal(Decimal { mantissa: 1, scale: 255 }))
+    );
+    assert_eq!(
+        parse_value(&format!("-{tiny}"), &number),
+        Ok(Value::Decimal(Decimal { mantissa: -1, scale: 255 }))
+    );
+}
+
+#[test]
+fn a_decimal_past_what_it_holds_is_refused() {
+    let number = spec(ColumnType::Decimal);
+    // More places than a scale holds, even when every digit is zero.
+    for text in [format!("0.{}1", "0".repeat(255)), format!("1.{}", "0".repeat(256))] {
+        assert!(parse_value(&text, &number).is_err(), "{} places", text.len() - 2);
+    }
+    // Digits past the 128-bit mantissa, at any scale.
+    for text in [
+        "170141183460469231731687303715884105728".to_owned(),
+        "1.70141183460469231731687303715884105728".to_owned(),
+        format!("0.{}170141183460469231731687303715884105728", "0".repeat(100)),
+        format!("-0.{}170141183460469231731687303715884105729", "0".repeat(100)),
+    ] {
+        assert!(parse_value(&text, &number).is_err(), "{text}");
+    }
+    let lowest = format!("-0.{}170141183460469231731687303715884105728", "0".repeat(100));
+    assert_eq!(
+        parse_value(&lowest, &number),
+        Ok(Value::Decimal(Decimal { mantissa: i128::MIN, scale: 139 }))
+    );
+}
+
+#[test]
+fn imported_decimals_take_every_place_a_decimal_holds() {
+    let fine = format!("0.{}1", "0".repeat(98));
+    let fields = ["170141183460469231731687303715884105727", fine.as_str()];
+    assert_eq!(infer_type(fields.iter().copied()), ColumnType::Decimal);
+    let table =
+        import_delimited(&format!("n\n{}\n{fine}\n", fields[0]), ',', Limits::default()).unwrap();
+    assert_eq!(table.get(1, 0), Value::Decimal(Decimal { mantissa: 1, scale: 99 }));
+    // More places than a decimal holds leave the column text.
+    let past = format!("0.{}1", "0".repeat(255));
+    let fields = ["170141183460469231731687303715884105727", past.as_str()];
+    assert_eq!(infer_type(fields.iter().copied()), ColumnType::Text);
+}
