@@ -75,7 +75,8 @@ impl Level {
     }
 
     fn is_exact(&self) -> bool {
-        self.answered && (matches!(self.count, Some(Count::Exact(_))) || self.end.is_some())
+        // A group of data rows not answered yet has its group's count.
+        matches!(self.count, Some(Count::Exact(_))) || (self.answered && self.end.is_some())
     }
 
     /// How many of a block's rows there are to fetch.
