@@ -19,8 +19,8 @@ use ui::{AppContext as _, Entity, Focusable as _, TestAppContext, VisualTestCont
 
 type Laid = Rc<RefCell<Vec<Result<PivotTable, String>>>>;
 
-/// 5 regions of 1,000 cities over 800 days: every row group would be
-/// 5,006 rows of 801 columns, past the cell limit.
+/// 5 regions of 1,000 cities over 800 days: every row group, with the
+/// totals, would be 5,006 rows of 801 columns, past the cell limit.
 fn wide() -> Table {
     let mut table = Table::new(vec![
         ColumnSpec::new("region", "Region", ColumnType::Int),
@@ -130,10 +130,21 @@ fn a_query_with_every_group_open_is_refused_at_the_limit_once(cx: &mut TestAppCo
 fn a_newer_pivot_takes_the_place_of_one_asked_again(cx: &mut TestAppContext) {
     let (view, source, cx) = paged(cx);
     let older = ask(&view, cx, by_city(Expansion::None));
-    while asked(&source).len() < 2 {
+    for _ in 0..20 {
+        if asked(&source).len() == 2 {
+            break;
+        }
         answer(&view, &source, cx);
     }
+    assert_eq!(asked(&source).len(), 2, "asked again");
     assert!(older.borrow().is_empty(), "the second ask waits");
+    let retry = source
+        .started()
+        .into_iter()
+        .filter(|(_, request)| matches!(request, SourceRequest::Pivot(_)))
+        .map(|(id, _)| id)
+        .last()
+        .unwrap();
     let newer = ask(&view, cx, by_city(Expansion::None));
     let older = older.borrow();
     assert_eq!(older.len(), 1);
@@ -144,5 +155,8 @@ fn a_newer_pivot_takes_the_place_of_one_asked_again(cx: &mut TestAppContext) {
     let newer = newer.borrow();
     assert_eq!(newer.len(), 1);
     assert_eq!(newer[0].as_ref().unwrap().table.len(), 6);
-    assert_eq!(older.len(), 1, "the older one's done ran once");
+    assert_eq!(older.len(), 1, "the older one's done ran, with its error");
+    assert!(source.cancelled().contains(&retry), "the second ask is let go");
+    let (all, none) = (Expansion::All, Expansion::None);
+    assert_eq!(asked(&source), [all.clone(), none.clone(), all, none]);
 }
