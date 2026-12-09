@@ -1,6 +1,6 @@
 # Changelog for 1.0.0-rc.3 and 1.0.0-rc.4
 
-Those two releases, newest first. Later changes are in [`changelog-1.0.0-rc.6.md`](changelog-1.0.0-rc.6.md) and [`CHANGELOG.md`](../CHANGELOG.md); earlier ones in [`changelog-1.0.0-rc.2.md`](changelog-1.0.0-rc.2.md).
+Those two releases, newest first. Later changes are in [`CHANGELOG.md`](../CHANGELOG.md); earlier ones in [`changelog-1.0.0-rc.2.md`](changelog-1.0.0-rc.2.md).
 
 ## 1.0.0-rc.4, 9 December 2026
 

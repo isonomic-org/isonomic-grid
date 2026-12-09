@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: a big table's rows keep up with edits
+
+- **The view** (`background.rs`). An edit that starts a run of the query again counts as a restart; past two (`MOST_RESTARTS`), further edits let the run under way end over the table it began with. Its rows are then shown in step with the table as it is (each row where it is now, rows deleted left out, edited cells showing their values; rows added wait for the next run), the grid handles them as any new rows (the selection held by row ID, pins kept within the rows, `Changed`), the run starts again for the table as edited, and `Computing::Finished` is emitted. Before, edits faster than a run kept it from ever finishing.
+- **Refusals.** `row_move_refusal` gives a lasting reason before a passing one: the table is read-only, then the view is sorted, grouped or a tree, and only then its rows are being worked out. A row drag on a read-only big table during a background filter said the rows were being worked out, as if it would work later.
+- **Tests.** `tests/background_edits.rs`: at each finish, rows run behind included, the row selected is the one chosen, wherever it moved; a read-only table says so while its rows are worked out and after; six edits not waited for cancel the run twice, not five; once parked, the rows equal those worked out at once, and two runs finished.
+- **Code and specification.** `docs/spec/background.md` (Said) says what is built.
+
 ## 2026-12-09: a performance baseline for 1.0
 
 - **The baseline** (`crates/grid-formats/examples/perf`, `cargo xtask perf`). Scroll, sort and edit at 100,000 and 1,000,000 rows of 30 seeded columns, each the median of 5 runs and a ratio to R, the time to sum 1,000,000 integers in a plain vector (no code of the grid's, so R does not move when the grid does), measured in the same run. Scroll is one frame's work for 200 viewports at seeded offsets: the layout's visible rows and columns, each cell's place, its value through the view row and its text in the column's format. Sorts by an integer key and by a mostly distinct name, first (just after a new word) and later. Edits under a filter and a sort: one cell, a paste of 100 by 10 cells and a fill of 1,000 down, and the undo of each, each followed by the view worked out again. `cargo xtask perf` runs it in a release build, never fails on a time, and refuses sizes, runs and frame counts out of range. The `frames` example now prints R and each mean's ratio to it.

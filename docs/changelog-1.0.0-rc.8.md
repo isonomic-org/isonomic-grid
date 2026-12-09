@@ -1,6 +1,44 @@
-# Changelog for 1.0.0-rc.5 and 1.0.0-rc.6
+# Changelog for 1.0.0-rc.5 to 1.0.0-rc.8
 
-Those two releases, newest first. Later changes are in [`CHANGELOG.md`](../CHANGELOG.md); earlier ones in [`changelog-1.0.0-rc.4.md`](changelog-1.0.0-rc.4.md).
+Those releases, newest first. Later changes are in [`CHANGELOG.md`](../CHANGELOG.md); earlier ones in [`changelog-1.0.0-rc.4.md`](changelog-1.0.0-rc.4.md).
+
+## 1.0.0-rc.8, 9 December 2026
+
+The eighth release candidate for 1.0.0. The headless pivot orders its rows by a figure as the grid does, a pivot's saved view keeps its active cell on the same group, a filtered column's title carries a mark, and hosts are told how to build one copy of the component library. Pin it by commit or tag.
+
+### Added
+
+- `docs/integration-pivot.md`: trees, header groups and pivots in an app, saved and restored; `INTEGRATION.md` gives the stanzas a host needs to build one copy of the component library, checked by a small host in CI (`qa/host/check.sh`).
+- A filtered column's title carries a dot after it (and after its sort arrow), from a column's menu or the filter builder; `GridState::is_filtered(column)`; assistive technology hears "Filtered" as the title's description (`AccessibleNode::filtered`).
+- The headless pivot orders its rows by a figure: `PivotSpec::row_order` with `PivotOrder { column, direction }`, the groups under each parent by their figure in that column, nulls last, ties in key order. A grid on an ordered pivot shows sorted by that column; `GridState::pivot_query()` carries the grid's order.
+- A grid on a pivot keeps its active cell on the same group over the pivot laid out again: `GridViewState::active_pivot_row` with `PivotRowRef` (`Group(keys)`, `Totals`).
+
+### Changed
+
+- `GridViewState` has a new field, `active_pivot_row`: a `GridViewState` written field by field names it or ends in `..Default::default()`.
+- `PivotSpec` has a new field, `row_order`: a `PivotSpec` written field by field names it or ends in `..Default::default()`.
+- `AccessibleNode` has a new field, `filtered` (the struct is non-exhaustive).
+- `GridState::pivot_order()` gives the figure the grid sorts by first, and `None` when it sorts first by a column of keys; before, it gave the first figure anywhere in the sort.
+- `GridState::header_text` ends with " •" for a filtered column.
+- The headless pivot refuses an order by the smallest or largest of a text, bytes, document or custom-value column (`Unsupported("ordering a pivot by a text figure")`; `PivotSpec::can_order_by` says which can). A source answering `DataSource::pivot` lays its rows out in the spec's `row_order`.
+
+## 1.0.0-rc.7, 9 December 2026
+
+The seventh release candidate for 1.0.0. It completes the pivot in the grid: a figure opened drills through to its rows, a press on a figure's title orders the row groups by it with the totals kept last, and a saved view restores over the pivot laid out again. Each grid's menu trigger has its own ID. Pin it by commit or tag.
+
+### Added
+
+- A pivot's rows ordered by a figure in a grid: a press on a figure's title orders the row groups under each parent, the row of totals staying last (`PIVOT_TOTALS`, a second hidden column from `PivotTable::grouped`); `GridState::pivot_order()`.
+- A pivot's saved view restores over the pivot laid out again: on a grid on a pivot, `view_state()` saves open groups by keys and `set_view_state` reads them so, with columns, widths and the order by a figure; `GridState::pivot_query()` gives the query to lay the pivot out again with.
+- Drill-through from a pivot's figure in a grid: Enter, F2 or a double click emits `GridEvent::DrillThrough` with a `DrillThrough` (the row group's keys, the `PivotColumn`, and the flat query whose rows make the figure); `GridState::drill_through(row, column)`.
+
+### Changed
+
+- A saved view of a grid on a pivot holds its open groups by keys; one saved before, holding them by row ID, restores with its groups open.
+- `GridEvent` is `PartialEq` but no longer `Eq`.
+- `PivotTable::grouped` gives `PIVOT_TOTALS` after `PIVOT_PARENT`, which is no longer last.
+- On a grid on a pivot, a sort (from a title, the menu, `set_query` or a saved view) starts with an ascending key on `PIVOT_TOTALS`, which `GridState::query().sort` and saved views show.
+- The element the grid's menu hangs from takes the view's own ID, as the component library asks of every menu trigger.
 
 ## 1.0.0-rc.6, 9 December 2026
 
