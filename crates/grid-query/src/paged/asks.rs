@@ -20,6 +20,7 @@ use super::{PagedRows, Polled};
 /// A source's answer to something asked with [`PagedRows::ask_facet`],
 /// [`PagedRows::ask_find`] or [`PagedRows::gather`].
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Answer {
     /// A column's values with their counts.
     Facet(Result<Facet, SourceError>),
@@ -179,7 +180,9 @@ impl PagedRows {
             SourceReply::Facet(facet) => Answer::Facet(facet),
             SourceReply::Found(found) => Answer::Found(found),
             SourceReply::Page(page) => return self.gathered(id, page, polled),
-            SourceReply::Applied(_) => return,
+            // Edits are settled elsewhere; a reply of a kind this
+            // window does not know is not for it.
+            _ => return,
         };
         if self.asks.lookups.remove(&id).is_some() {
             polled.answers.push((id, answer));

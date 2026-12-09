@@ -21,6 +21,7 @@ use crate::state::{GridEvent, GridState};
 
 /// What a grid knows of something it asked for.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Lookup<T> {
     /// Here it is.
     Ready(T),

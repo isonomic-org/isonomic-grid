@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: enums open to new variants
+
+- **The contract.** `SourceError`, `Change`, `Edit`, `SourceRequest` and `SourceReply` (`grid-core`), `ImportError` and `BadField` (`grid-formats`), `Answer` (`grid-query`), and `GridEvent` and `Lookup` (`grid-gpui`) are `#[non_exhaustive]`, before any host matches on them, so a new reason, change, request or event is not a breaking change. Data enums a host builds and reads in full (`Value`, `ColumnType`, `Count`, `PageRequest`, `PageRow`, `Filter` and the rest) stay exhaustive.
+- **Inside the workspace.** `DelayedSource` answers a request of a kind it does not know with `Unsupported("this request")`; `PagedRows::send` refuses an edit of a kind it does not know with `Unsupported("this kind of edit")`; a reply of a kind the window does not know is dropped.
+- **Tests.** Doc tests on `SourceError` (a match with a wildcard compiles; one naming every variant does not) and on `GridEvent` (one naming every variant does not compile).
+- Pipeline: the executor is unchanged.
+
 ## 2026-12-09: find, copy and undo over a paged source, when things change while the source answers
 
 - **Columns by ID** (`grid-gpui`, `paged_asks.rs`, `paged_find.rs`). A copy or export that fetches rows keeps the columns shown when it was asked, by their place in the schema, so a column moved or hidden before the rows arrive is still the one copied. A find's match lands on its column by ID wherever it now is, and keeps the active column when its column is no longer shown. Before, both went by the view positions at the time of the answer.

@@ -19,6 +19,7 @@ pub struct RequestId(pub u64);
 
 /// What a grid asks of a [`PagedSource`].
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum SourceRequest {
     /// One window of rows.
     Fetch(Box<FetchRequest>),
@@ -34,6 +35,7 @@ pub enum SourceRequest {
 
 /// A [`PagedSource`]'s answer to a [`SourceRequest`].
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum SourceReply {
     /// The rows a fetch asked for, or why there are none.
     Page(Result<Page, SourceError>),

@@ -119,6 +119,7 @@ pub struct Page {
 
 /// One edit against a source.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Edit {
     /// Sets one cell.
     SetCell {
@@ -177,6 +178,7 @@ impl Edit {
 
 /// What changed in a source, by its own edits or by someone else's.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Change {
     /// A cell changed.
     Cell {
@@ -242,7 +244,42 @@ impl Change {
 
 /// Why a source refused a request. A refused batch of edits changed
 /// nothing.
+///
+/// More reasons may come in later versions, so a match outside this
+/// crate ends with a wildcard:
+///
+/// ```
+/// use grid_core::SourceError;
+///
+/// fn retry(error: &SourceError) -> bool {
+///     match error {
+///         SourceError::Failed(_) | SourceError::Conflict => true,
+///         _ => false,
+///     }
+/// }
+/// assert!(retry(&SourceError::Conflict));
+/// ```
+///
+/// A match without one does not compile:
+///
+/// ```compile_fail
+/// use grid_core::SourceError;
+///
+/// fn name(error: &SourceError) -> &'static str {
+///     match error {
+///         SourceError::UnknownRow(_) => "row",
+///         SourceError::UnknownColumn => "column",
+///         SourceError::WrongType(_) => "type",
+///         SourceError::Limit(_) => "limit",
+///         SourceError::Conflict => "conflict",
+///         SourceError::Unsupported(_) => "unsupported",
+///         SourceError::Failed(_) => "failed",
+///         SourceError::Refused(_) => "refused",
+///     }
+/// }
+/// ```
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum SourceError {
     /// No row has this ID.
     UnknownRow(RowId),
