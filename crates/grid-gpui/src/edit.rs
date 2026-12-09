@@ -80,9 +80,12 @@ impl GridState {
             return Ok(());
         }
         self.check_edits(edits)?;
-        let sent = self.send_paged(edits);
-        sent.unwrap_or_else(|| self.log.apply(&mut self.source, edits).map(drop))
-            .map_err(|error| error.to_string())?;
+        let (sent, version) = (self.send_paged(edits), self.table().version());
+        let done = sent.unwrap_or_else(|| self.log.apply(&mut self.source, edits).map(drop));
+        if let Err(error) = done {
+            self.after_refused(version, cx);
+            return Err(error.to_string());
+        }
         self.changed(cx);
         Ok(())
     }

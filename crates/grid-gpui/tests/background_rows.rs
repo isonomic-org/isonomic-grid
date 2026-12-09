@@ -142,3 +142,92 @@ fn a_pivot_that_waits_is_laid_out_at_once_when_the_background_is_off(cx: &mut Te
     cx.run_until_parked();
     assert!(laid.borrow().is_none(), "given once");
 }
+
+fn grouped(aggregates: Vec<Aggregate>) -> ViewQuery {
+    ViewQuery { group_by: vec![col("team")], aggregates, ..Default::default() }
+}
+
+/// The first column's text and the figures under N of the first rows.
+fn texts(cx: &mut TestAppContext, state: &Entity<GridState>) -> Vec<(String, String)> {
+    state.update(cx, |state, _| {
+        (0..4).map(|row| (state.cell_text(row, 0), state.cell_text(row, 2))).collect()
+    })
+}
+
+#[ui::test]
+fn the_rows_shown_keep_their_figures_names_until_the_new_ones_are_in(cx: &mut TestAppContext) {
+    let at_once = grid(cx, None);
+    let behind = grid(cx, Some(1));
+    let both = grouped(vec![
+        Aggregate::new("n", AggregateFn::Sum),
+        Aggregate::new("n", AggregateFn::CountValues),
+    ]);
+    set(cx, &behind, &both);
+    cx.run_until_parked();
+    let before = texts(cx, &behind);
+    let total = behind.update(cx, |state, _| state.total_text(0));
+    assert!(before[0].1.starts_with("Sum "), "{before:?}");
+    // The sum goes: the old rows still name their sums "Sum", not by
+    // the figure now first.
+    let one = grouped(vec![Aggregate::new("n", AggregateFn::CountValues)]);
+    set(cx, &behind, &one);
+    assert!(behind.read_with(cx, |state, _| state.is_computing()));
+    assert_eq!(texts(cx, &behind), before);
+    assert_eq!(behind.update(cx, |state, _| state.total_text(0)), total);
+    cx.run_until_parked();
+    set(cx, &at_once, &one);
+    assert_eq!(texts(cx, &behind), texts(cx, &at_once));
+    assert!(!texts(cx, &behind)[0].1.starts_with("Sum "));
+}
+
+#[ui::test]
+fn group_rows_shown_keep_their_keys_and_do_not_toggle_after_a_regroup(cx: &mut TestAppContext) {
+    let behind = grid(cx, Some(1));
+    set(cx, &behind, &grouped(Vec::new()));
+    cx.run_until_parked();
+    let before = texts(cx, &behind);
+    assert!(before[0].0.contains('▾') && !before[0].0.contains("Text("), "{before:?}");
+    // Ungrouped now, while the group rows still show.
+    set(cx, &behind, &ViewQuery::default());
+    assert_eq!(texts(cx, &behind), before);
+    let expanded = behind.read_with(cx, |state, _| state.query().expanded.clone());
+    behind.update(cx, |state, cx| state.toggle_group(0, cx));
+    assert_eq!(behind.read_with(cx, |state, _| state.query().expanded.clone()), expanded);
+    cx.run_until_parked();
+    assert!(!texts(cx, &behind)[0].0.contains("Text("));
+}
+
+#[ui::test]
+fn rows_are_not_moved_among_rows_shown_in_another_order(cx: &mut TestAppContext) {
+    let behind = grid(cx, Some(1));
+    set(cx, &behind, &sorted());
+    cx.run_until_parked();
+    let order = behind.read_with(cx, |state, _| state.table().row_ids().to_vec());
+    // Unsorted now, while the sorted rows still show.
+    set(cx, &behind, &ViewQuery::default());
+    assert!(behind.read_with(cx, |state, _| state.is_computing()));
+    let refused = events_refused(cx, &behind);
+    click(cx, &behind, 2, 0);
+    behind.update(cx, |state, cx| state.move_rows(10, cx));
+    assert_eq!(*refused.borrow(), ["rows cannot be moved while they are being worked out"]);
+    assert_eq!(behind.read_with(cx, |state, _| state.table().row_ids().to_vec()), order);
+    cx.run_until_parked();
+    assert!(behind.read_with(cx, |state, _| state.row_move_refusal()).is_none());
+}
+
+fn events_refused(
+    cx: &mut TestAppContext,
+    state: &Entity<GridState>,
+) -> std::rc::Rc<std::cell::RefCell<Vec<String>>> {
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let into = seen.clone();
+    cx.update(|cx| {
+        cx.subscribe(state, move |_, event: &grid_gpui::GridEvent, _| {
+            if let grid_gpui::GridEvent::Refused(why) = event {
+                into.borrow_mut().push(why.clone());
+            }
+        })
+        .detach();
+    });
+    seen
+}

@@ -194,9 +194,7 @@ impl GridState {
     /// While a big table's query is worked out in the background, the
     /// rows shown before it.
     pub fn result(&mut self) -> Rc<ViewResult> {
-        let result = self.waiting_result().unwrap_or_else(|| {
-            self.source.view(&self.query).unwrap_or_else(|_| Rc::new(ViewResult::default()))
-        });
+        let result = self.waiting_result().unwrap_or_else(|| self.fresh_result());
         self.shown = result.clone();
         result
     }
@@ -481,22 +479,22 @@ impl GridState {
     /// [`GridEvent::Refused`] and the step stays to try again. A paged
     /// source answers later; a refusal then puts the step back.
     pub fn undo(&mut self, cx: &mut Context<Self>) {
-        let done = self.step_paged(true, cx);
+        let (done, version) = (self.step_paged(true, cx), self.table().version());
         match done.unwrap_or_else(|| self.log.undo(&mut self.source).map(|step| step.is_some())) {
             Ok(true) => self.changed(cx),
             Ok(false) => {}
-            Err(error) => cx.emit(GridEvent::Refused(format!("could not undo: {error}"))),
+            Err(error) => self.refused_step("undo", version, &error, cx),
         }
     }
 
     /// Makes the last undone step again; a refusal is reported as
     /// [`undo`](Self::undo)'s is.
     pub fn redo(&mut self, cx: &mut Context<Self>) {
-        let done = self.step_paged(false, cx);
+        let (done, version) = (self.step_paged(false, cx), self.table().version());
         match done.unwrap_or_else(|| self.log.redo(&mut self.source).map(|step| step.is_some())) {
             Ok(true) => self.changed(cx),
             Ok(false) => {}
-            Err(error) => cx.emit(GridEvent::Refused(format!("could not redo: {error}"))),
+            Err(error) => self.refused_step("redo", version, &error, cx),
         }
     }
 }

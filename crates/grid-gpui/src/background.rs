@@ -51,11 +51,25 @@ pub(crate) struct Background {
     pivot: Option<PivotJob>,
     /// The number the next piece of work goes by.
     next: u64,
+    /// Counts the changes of query or data the grid has been told of;
+    /// the view query under way is the one wanted while it carries the
+    /// count.
+    generation: u64,
+    /// The query the rows shown were worked out for, which their group
+    /// rows' keys and figures are read by.
+    shown_query: ViewQuery,
 }
 
 impl Default for Background {
     fn default() -> Self {
-        Self { rows: Some(BACKGROUND_ROWS), running: None, pivot: None, next: 0 }
+        Self {
+            rows: Some(BACKGROUND_ROWS),
+            running: None,
+            pivot: None,
+            next: 0,
+            generation: 0,
+            shown_query: ViewQuery::default(),
+        }
     }
 }
 
@@ -63,6 +77,7 @@ impl Default for Background {
 /// flag that stops it. Dropping it stops it.
 struct Running {
     id: u64,
+    generation: u64,
     version: u64,
     query: ViewQuery,
     cancel: Cancel,
@@ -167,14 +182,58 @@ impl GridState {
     }
 
     /// The rows to show while the query is being worked out: the ones
-    /// shown last. `None` when the result is to be had at once. Work
-    /// over an older version of the table still counts: an edit starts
-    /// it again, and one refused (rolled back) is noticed when the work
-    /// ends, so the rows are never worked out here meanwhile.
+    /// shown last. `None` when the result is to be had at once. Until
+    /// the grid is told of a change, the work under way stays the one
+    /// wanted, even over an older version of the table: an edit starts
+    /// it again, and one refused (rolled back) is noticed when it ends.
+    /// Called on every read of the rows, so it compares counts only.
     pub(crate) fn waiting_result(&self) -> Option<Rc<ViewResult>> {
-        let running = self.background.running.as_ref()?;
-        let current = running.query.same_as(&self.query);
-        (current && self.source.cached(&self.query).is_none()).then(|| self.shown.clone())
+        self.is_waiting().then(|| self.shown.clone())
+    }
+
+    fn is_waiting(&self) -> bool {
+        let generation = self.background.generation;
+        self.background.running.as_ref().is_some_and(|running| running.generation == generation)
+    }
+
+    /// The rows for the query as it is, worked out now or from the
+    /// cache; the query they are for is noted when they are new.
+    pub(crate) fn fresh_result(&mut self) -> Rc<ViewResult> {
+        let result =
+            self.source.view(&self.query).unwrap_or_else(|_| Rc::new(ViewResult::default()));
+        if !Rc::ptr_eq(&result, &self.shown) && self.paged.is_none() {
+            self.background.shown_query = self.query.clone();
+        }
+        result
+    }
+
+    /// The query the rows shown are for: while a big table's rows are
+    /// worked out, the older one, by which their group rows read.
+    pub(crate) fn shown_query(&self) -> &ViewQuery {
+        if self.is_waiting() { &self.background.shown_query } else { &self.query }
+    }
+
+    /// Says that a step of undo or redo was refused, and starts the
+    /// work for the table as it is ([`after_refused`](Self::after_refused)).
+    pub(crate) fn refused_step(
+        &mut self,
+        what: &str,
+        version: u64,
+        error: &SourceError,
+        cx: &mut Context<Self>,
+    ) {
+        self.after_refused(version, cx);
+        cx.emit(GridEvent::Refused(format!("could not {what}: {error}")));
+    }
+
+    /// After an edit the table refused, which may have moved its
+    /// version on in rolling back, starts the work for the table as it
+    /// is, so the rows are not worked out on the window's thread.
+    pub(crate) fn after_refused(&mut self, version: u64, cx: &mut Context<Self>) {
+        if self.is_big() && self.table().version() != version {
+            self.start_background(cx);
+            cx.notify();
+        }
     }
 
     /// Whether the data can answer a query. A big table is asked
@@ -202,15 +261,17 @@ impl GridState {
     /// or table. Called on every change of query or data.
     pub(crate) fn start_background(&mut self, cx: &mut Context<Self>) {
         self.restart_pivot(cx);
-        let version = self.table().version();
+        self.background.generation = self.background.generation.wrapping_add(1);
+        let (version, generation) = (self.table().version(), self.background.generation);
         if !self.is_big() || self.source.cached(&self.query).is_some() {
             self.cancel_running(cx);
             return;
         }
-        if let Some(running) = &self.background.running
+        if let Some(running) = &mut self.background.running
             && running.version == version
             && running.query.same_as(&self.query)
         {
+            running.generation = generation;
             return;
         }
         self.cancel_running(cx);
@@ -225,7 +286,8 @@ impl GridState {
             let answer = work.await;
             let _ = this.update(cx, |state, cx| state.query_done(id, answer, cx));
         });
-        self.background.running = Some(Running { id, version, query, cancel, _task: task });
+        let running = Running { id, generation, version, query, cancel, _task: task };
+        self.background.running = Some(running);
         cx.emit(GridEvent::Computing(Computing::Started));
     }
 
