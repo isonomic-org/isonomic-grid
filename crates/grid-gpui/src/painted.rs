@@ -25,8 +25,10 @@ pub struct Colors {
     pub flash: Hsla,
     /// Behind a cell whose edit the source has not answered.
     pub pending: Hsla,
-    /// Behind the column titles.
+    /// Behind the column titles, and the washes over them.
     pub header: Hsla,
+    pub header_hover: Hsla,
+    pub header_pressed: Hsla,
     /// Behind a group row, and every second row, when set.
     pub group: Option<Hsla>,
     pub stripe: Option<Hsla>,

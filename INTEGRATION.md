@@ -131,7 +131,7 @@ view.update(cx, |view, cx| {
 });
 ```
 
-`GridTheme` gives one grid colors over the component library's theme: the cells' background and text, the titles' text and background, lines, selection, the active cell, the refused-edit rule, hover and press, changed and pending cells, group rows, and stripes behind every second row. A color left `None` is the library theme's and follows it when it changes; `GridTheme::default()` goes back to the library's alone. Menus, bars, pickers and the status bar keep the library's theme. `GridView::drawn_wash(row, column)` says what a test's last frame drew behind a cell for its row.
+`GridTheme` gives one grid colors over the component library's theme: the cells' background and text, the titles' text and background, lines, selection, the active cell, the refused-edit rule, hover and press, changed and pending cells, group rows, and stripes behind every second row. A color left `None` is the library theme's and follows it when it changes; `GridTheme::default()` goes back to the library's alone. Menus, bars, pickers and the status bar keep the library's theme. `drawn_theme(cx)` gives every color the grid draws with now, to match what the host draws beside it, and `drawn_wash(row, column)` what a test's last frame drew behind a cell for its row.
 
 ## Rows that live elsewhere
 

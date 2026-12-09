@@ -55,9 +55,15 @@ pub(crate) fn paint_band(
         if cell.selected {
             window.paint_quad(fill(cell.bounds, brush.colors.selection));
         }
+        // A title's washes are over its own background; a group row's
+        // over its own.
+        let (hover, pressed) = match cell.header {
+            true => (colors.header_hover, colors.header_pressed),
+            false => (colors.hover, colors.pressed),
+        };
         match cell.tint {
-            1 => window.paint_quad(fill(cell.bounds, brush.colors.hover)),
-            2 => window.paint_quad(fill(cell.bounds, brush.colors.pressed)),
+            1 => window.paint_quad(fill(cell.bounds, hover)),
+            2 => window.paint_quad(fill(cell.bounds, pressed)),
             _ => {}
         }
         match cell.mark {

@@ -22,28 +22,30 @@ pub struct GridTheme {
     pub background: Option<Hsla>,
     /// The cells' text. The library's foreground.
     pub foreground: Option<Hsla>,
-    /// The column titles' text, and the box of a yes-or-no cell. The
+    /// The column titles' text, the box of a yes-or-no cell, and the
+    /// active cell's outline while the grid does not have focus. The
     /// library's muted foreground.
     pub header_foreground: Option<Hsla>,
     /// Behind the column titles and the groups of columns. The
     /// grid's background.
     pub header_background: Option<Hsla>,
-    /// The lines between rows and along pinned bands. The library's
-    /// border.
+    /// The lines between rows and along pinned bands, and the row
+    /// handle when not held. The library's border.
     pub lines: Option<Hsla>,
     /// Behind selected cells. The library's selection.
     pub selection: Option<Hsla>,
-    /// The active cell's outline, the caret, the fill handle and the
-    /// row handle held. The library's caret.
+    /// The active cell's outline while the grid has focus, the caret,
+    /// the fill handle, the row handle held and the line rows are
+    /// dropped on. The library's caret.
     pub active: Option<Hsla>,
-    /// The rule under a cell whose edit was refused. The library's
-    /// danger color.
+    /// The rule under a cell whose edit was refused, and the reason
+    /// under its editor. The library's danger color.
     pub error: Option<Hsla>,
     /// Behind a title or group row under the pointer. The library's
-    /// hover wash over the grid's background.
+    /// hover wash over the title's or the row's own background.
     pub hover: Option<Hsla>,
     /// Behind a title or group row held by the pointer. The library's
-    /// press wash over the grid's background.
+    /// press wash over the title's or the row's own background.
     pub pressed: Option<Hsla>,
     /// Behind a cell changed elsewhere a moment ago. The library's
     /// accent.
@@ -53,8 +55,9 @@ pub struct GridTheme {
     pub pending: Option<Hsla>,
     /// Behind a group row. None: the grid's background.
     pub group_background: Option<Hsla>,
-    /// Behind every second row of the view, from the second: striped
-    /// rows. None: no stripes.
+    /// Behind the cells of every second row of the view, from the
+    /// second: striped rows. A row's detail band is the host's and is
+    /// not striped. None: no stripes.
     pub stripe: Option<Hsla>,
 }
 
@@ -75,6 +78,30 @@ impl GridView {
         frame.washes.iter().find(|(at, _)| *at == cell).map(|(_, wash)| *wash)
     }
 
+    /// Every color the grid draws with now: each the host set, and the
+    /// library theme's for the rest, so a host can match what it draws
+    /// beside the grid. `stripe` and `group_background` stay `None`
+    /// when not set.
+    pub fn drawn_theme(&self, cx: &App) -> GridTheme {
+        let colors = self.colors(cx);
+        GridTheme {
+            background: Some(colors.background),
+            foreground: Some(colors.foreground),
+            header_foreground: Some(colors.muted),
+            header_background: Some(colors.header),
+            lines: Some(colors.border),
+            selection: Some(colors.selection),
+            active: Some(colors.caret),
+            error: Some(colors.error),
+            hover: Some(colors.hover),
+            pressed: Some(colors.pressed),
+            changed: Some(colors.flash),
+            pending: Some(colors.pending),
+            group_background: colors.group,
+            stripe: colors.stripe,
+        }
+    }
+
     /// The grid's own colors, as set.
     pub fn theme(&self) -> GridTheme {
         self.theme
@@ -86,9 +113,16 @@ impl GridView {
         let theme = cx.theme();
         let set = &self.theme;
         let background = set.background.unwrap_or(theme.background);
-        // Titles and group rows take the library's washes over the
-        // grid's own background.
-        let (hover, pressed) = press_fills(background, cx);
+        let header = set.header_background.unwrap_or(background);
+        let group = set.group_background;
+        // Titles and group rows take the library's washes over their
+        // own backgrounds, unless the host sets them.
+        let fills = |under: Hsla| {
+            let (hover, pressed) = press_fills(under, cx);
+            (set.hover.unwrap_or(hover), set.pressed.unwrap_or(pressed))
+        };
+        let (hover, pressed) = fills(group.unwrap_or(background));
+        let (header_hover, header_pressed) = fills(header);
         Colors {
             background,
             foreground: set.foreground.unwrap_or(theme.foreground),
@@ -97,12 +131,14 @@ impl GridView {
             selection: set.selection.unwrap_or(theme.selection),
             caret: set.active.unwrap_or(theme.caret),
             error: set.error.unwrap_or(theme.danger),
-            hover: set.hover.unwrap_or(hover),
-            pressed: set.pressed.unwrap_or(pressed),
+            hover,
+            pressed,
             flash: set.changed.unwrap_or(theme.accent),
             pending: set.pending.unwrap_or(theme.muted),
-            header: set.header_background.unwrap_or(background),
-            group: set.group_background,
+            header,
+            header_hover,
+            header_pressed,
+            group,
             stripe: set.stripe,
         }
     }

@@ -57,3 +57,33 @@ fn group_rows_take_their_own_color_and_no_stripe(cx: &mut ui::TestAppContext) {
     assert_eq!(wash(&view, cx, 1), Some(stripe));
     assert_eq!(wash(&view, cx, 2), None);
 }
+
+#[ui::test]
+fn colors_left_out_are_the_librarys_and_those_set_are_the_hosts(cx: &mut ui::TestAppContext) {
+    use ui::component::ActiveTheme as _;
+    let (view, cx) = open(cx, 3);
+    let drawn = view.read_with(cx, |view, cx| view.drawn_theme(cx));
+    let library = cx.update(|_, cx| cx.theme().clone());
+    assert_eq!(drawn.background, Some(library.background));
+    assert_eq!(drawn.foreground, Some(library.foreground));
+    assert_eq!(drawn.lines, Some(library.border));
+    assert_eq!(drawn.active, Some(library.caret));
+    // Titles sit on the grid's background unless set.
+    assert_eq!(drawn.header_background, drawn.background);
+    assert_eq!((drawn.stripe, drawn.group_background), (None, None));
+    let (band, line, hover) =
+        (hsla(0.3, 0.3, 0.9, 1.0), hsla(0.0, 0.0, 0.5, 1.0), hsla(0.5, 0.5, 0.5, 0.3));
+    let theme = GridTheme {
+        header_background: Some(band),
+        lines: Some(line),
+        hover: Some(hover),
+        ..Default::default()
+    };
+    set(&view, cx, theme);
+    let drawn = view.read_with(cx, |view, cx| view.drawn_theme(cx));
+    assert_eq!(
+        (drawn.header_background, drawn.lines, drawn.hover),
+        (Some(band), Some(line), Some(hover))
+    );
+    assert_eq!(drawn.background, Some(library.background));
+}
