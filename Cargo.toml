@@ -11,7 +11,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "1.0.0-rc.10"
+version = "1.0.0-rc.11"
 edition = "2024"
 # Taken from git, never from a registry: the view's component library
 # is a git dependency too.
@@ -27,11 +27,11 @@ categories = ["gui", "data-structures"]
 [workspace.dependencies]
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
-grid-core = { path = "crates/grid-core", version = "1.0.0-rc.10" }
-grid-query = { path = "crates/grid-query", version = "1.0.0-rc.10" }
-grid-layout = { path = "crates/grid-layout", version = "1.0.0-rc.10" }
-grid-interact = { path = "crates/grid-interact", version = "1.0.0-rc.10" }
-grid-formats = { path = "crates/grid-formats", version = "1.0.0-rc.10" }
+grid-core = { path = "crates/grid-core", version = "1.0.0-rc.11" }
+grid-query = { path = "crates/grid-query", version = "1.0.0-rc.11" }
+grid-layout = { path = "crates/grid-layout", version = "1.0.0-rc.11" }
+grid-interact = { path = "crates/grid-interact", version = "1.0.0-rc.11" }
+grid-formats = { path = "crates/grid-formats", version = "1.0.0-rc.11" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
