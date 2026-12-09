@@ -54,8 +54,8 @@ struct Gathering {
     again: Vec<(usize, usize)>,
     bytes: usize,
     /// Where a page that came back short, under a count not known,
-    /// says the rows end.
-    end: Option<usize>,
+    /// says the rows end, and the latest such page's request.
+    end: Option<(usize, u64)>,
 }
 
 #[derive(Default)]
@@ -257,6 +257,7 @@ impl PagedRows {
 
     fn gathered(&mut self, page: RequestId, reply: Result<Page, SourceError>, polled: &mut Polled) {
         let Some(id) = self.asks.pages.remove(&page) else { return };
+        let page_id = page.0;
         let width = self.source.schema().len();
         let budget = self.config.max_bytes;
         let Some(gathering) = self.asks.gathers.get_mut(&id) else { return };
@@ -280,7 +281,8 @@ impl PagedRows {
                     Count::Exact(total) => total,
                     _ if rows.len() < asked => {
                         let end = start + rows.len();
-                        gathering.end = Some(gathering.end.map_or(end, |at| at.min(end)));
+                        let at = gathering.end.map_or(end, |(at, _)| at.min(end));
+                        gathering.end = Some((at, page_id));
                         end
                     }
                     _ => usize::MAX,
@@ -316,14 +318,29 @@ impl PagedRows {
             let Some(gathering) = self.asks.gathers.remove(&id) else { return };
             // The end a short page found is the view's end too, as a
             // fetch finds it, so rows past it are no longer laid out.
-            if let Some(end) = gathering.end
+            // A page asked before a find said rows are there cannot end
+            // the rows short of them; one asked after says what holds now.
+            if let Some((end, asked)) = gathering.end
                 && self.groups.is_none()
                 && !matches!(self.count, Count::Exact(_))
             {
-                let end = self.end.map_or(end, |at| at.min(end));
-                self.end = Some(end);
-                self.cache.truncate(end);
-                self.version += 1;
+                let holds = match self.known {
+                    Some((floor, since)) if end < floor => {
+                        let newer = asked > since;
+                        if newer {
+                            self.known = None;
+                        }
+                        newer
+                    }
+                    _ => true,
+                };
+                if holds {
+                    let end = self.end.map_or(end, |at| at.min(end));
+                    self.end = Some(end);
+                    self.cache.truncate(end);
+                    self.version += 1;
+                    polled.loaded = true;
+                }
             }
             let mut rows: Vec<PagedRow> = gathering.pages.into_values().flatten().collect();
             rows.truncate(gathering.span.len());

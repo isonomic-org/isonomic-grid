@@ -294,7 +294,7 @@ fn rows_all_past_the_end_edit_nothing(cx: &mut TestAppContext) {
     });
     keys(cx, "delete");
     pump(&source, &view, cx);
-    assert!(batches(&source).iter().all(|batch| batch.is_empty()));
+    assert!(batches(&source).is_empty());
     assert_eq!(held(&source, 99, 0), Value::text("row 000099"));
 }
 
@@ -306,7 +306,10 @@ fn a_fill_past_the_end_stops_at_the_last_row(cx: &mut TestAppContext) {
     let to = grid_interact::Cell { row: 199, column: 0 };
     with(&view, cx, |state, cx| state.fill_to(to, cx));
     pump(&source, &view, cx);
-    assert_eq!(batches(&source).len(), 1, "{:?}", seen.borrow());
+    let sent = batches(&source);
+    assert_eq!(sent.len(), 1, "{:?}", seen.borrow());
+    // Rows 2 to 150 by ID: every row there is but the seed.
+    assert_eq!(rows_set(&sent[0]), (2..=150).map(RowId).collect::<Vec<_>>());
     assert_eq!(held(&source, 149, 0), Value::text("row 000000"));
 }
 
@@ -320,4 +323,29 @@ fn after_the_edit_the_selection_is_the_one_it_was_asked_for(cx: &mut TestAppCont
     click(&view, cx, 2, 0, Modifiers::default());
     pump(&source, &view, cx);
     assert_eq!(with(&view, cx, |state, _| state.selection().clone()), asked);
+}
+
+#[ui::test]
+fn a_copy_that_finds_the_end_lets_the_selection_and_the_host_know(cx: &mut TestAppContext) {
+    let (source, view, cx) = open_unknown(cx, 150);
+    let changed = Rc::new(RefCell::new(0));
+    let count = changed.clone();
+    let state = view.read_with(cx, |view, _| view.state().clone());
+    cx.update(|_, cx| {
+        cx.subscribe(&state, move |_, event: &GridEvent, _| {
+            if *event == GridEvent::Changed {
+                *count.borrow_mut() += 1;
+            }
+        })
+        .detach()
+    });
+    click(&view, cx, 0, 0, Modifiers::default());
+    keys(cx, "secondary-a");
+    with(&view, cx, |state, cx| state.copy_cells_with(cx, |_, _| {}));
+    let before = *changed.borrow();
+    pump(&source, &view, cx);
+    assert!(*changed.borrow() > before);
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 150);
+    let bottom = with(&view, cx, |state, _| state.selection().ranges[0].rows().1);
+    assert!(bottom <= 149, "{bottom}");
 }
