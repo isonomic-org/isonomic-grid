@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: 1.0.0-rc.5
+
+- The workspace is at version `1.0.0-rc.5`; `CHANGELOG.md` says what changed since 1.0.0-rc.4.
+
 ## 2026-12-09: a pivot over a paged source
 
 - **The contract** (`grid-core`). `Capabilities::pivot`; `SourceRequest::Pivot(query)` and `SourceReply::Pivot(Result<PivotResult, SourceError>)`; `DataSource::pivot`, `Unsupported` by default, answered by `MemorySource` and passed on by `Immediate` and `DelayedSource`. The pivot's result types move to `grid-core`, so a source can answer with them; `grid-query` still names them.
