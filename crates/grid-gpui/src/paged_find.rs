@@ -140,7 +140,8 @@ impl GridState {
             // or hidden since the find was asked. One no longer shown
             // keeps the active column.
             let specs = self.table().specs();
-            let shown = self.columns.iter().position(|at| specs[*at].id == hit.column);
+            let shown = (self.columns.iter())
+                .position(|at| specs.get(*at).is_some_and(|spec| spec.id == hit.column));
             let column = shown.unwrap_or(self.selection.active.column);
             let cell = Cell { row: hit.row, column };
             self.select_row_cell(cell, hit.id);
