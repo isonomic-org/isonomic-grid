@@ -107,11 +107,12 @@ impl Axis {
                 let parent = if level == 0 { 0 } else { of_row[level - 1][at] };
                 let key = level_keys[at];
                 let group = *seen.entry((parent, key)).or_insert_with(|| {
-                    // Both zeros are one key: the group shows zero.
-                    let value = match table.get(*row as usize, *index) {
-                        Value::Float(0.0) => Value::Float(0.0),
-                        value => value,
-                    };
+                    // Both zeros are one key: the group shows zero, as
+                    // adding zero turns negative zero into zero.
+                    let mut value = table.get(*row as usize, *index);
+                    if let Value::Float(number) = &mut value {
+                        *number += 0.0;
+                    }
                     these.push((value, key, parent, 0));
                     (these.len() - 1) as u32
                 });
