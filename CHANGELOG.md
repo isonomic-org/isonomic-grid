@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Over a big table, edits faster than a run of the query start it again twice at most; then it ends over the table it began with, its rows are shown in step with the table, and it runs again, so the rows are never held back for good.
+
 ### Changed
 
 - The component library is at 94ece24, past the removal of its former component names (none of which the grid used). Hosts move both revisions in their stanzas, as `INTEGRATION.md` says.
