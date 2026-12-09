@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- A saved view keeps the selected ranges, the pinned rows and where the view is scrolled: `GridViewState::selection` (`RangeRef`), `pinned_top`, `pinned_bottom` and `scroll_anchor`, found again by row and column IDs; `Skipped::Selection` for a range corner or anchor that is gone.
+
+### Changed
+
+- `GridViewState` has new fields, `selection`, `pinned_top`, `pinned_bottom` and `scroll_anchor`: a `GridViewState` written field by field names them or ends in `..Default::default()`. Restoring a view now sets the pinned rows (a view saved before has none).
 
 ## 1.0.0-rc.8, 9 December 2026
 

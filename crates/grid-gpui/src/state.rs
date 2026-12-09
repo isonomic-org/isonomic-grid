@@ -108,6 +108,10 @@ pub struct GridState {
     pub(crate) column_groups: Vec<Vec<crate::ColumnGroup>>,
     /// The pivot the grid is on, when it is.
     pub(crate) pivot: Option<Box<crate::pivot_rows::PivotRows>>,
+    /// The first row and column the last frame showed scrolling.
+    pub(crate) seen_first: Option<(usize, usize)>,
+    /// A row and column to scroll to in the next frame.
+    pub(crate) anchor: Option<(RowId, ColumnId)>,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -140,6 +144,8 @@ impl GridState {
             sent: HashMap::new(),
             column_groups: Vec::new(),
             pivot: None,
+            seen_first: None,
+            anchor: None,
             shown: Rc::new(ViewResult {
                 rows: Vec::new(),
                 matched: 0,

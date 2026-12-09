@@ -140,6 +140,7 @@ impl Element for GridElement {
                 state.scroll = (x.max(0.0), y.max(0.0));
                 (viewport.scroll_x, viewport.scroll_y) = state.scroll;
             }
+            crate::anchor::follow(state, &layout, &mut viewport);
             let row_bands = layout.visible_rows(&viewport);
             let column_bands = layout.visible_columns(&viewport);
             let page = row_bands[1].indices.len();

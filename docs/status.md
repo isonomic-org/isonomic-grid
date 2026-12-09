@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: a saved view keeps the selection, the pinned rows and the scroll
+
+- **The contract** (`grid-core`). `GridViewState` has `selection` (the ranges, each a `RangeRef` of two `CellRef` corners), `pinned_top` and `pinned_bottom`, and `scroll_anchor` (the first row and column of the part of the view that scrolls). `Skipped::Selection`: a range's corner or the anchor is not there. Views saved without them read as before (serde default). Breaking: a `GridViewState` written field by field names them or ends in `..Default::default()`.
+- **The view** (`view_state.rs`, `anchor.rs`). `view_state()` saves the ranges by row and column IDs (a range with a corner on a group row is not saved), the row pins and the anchor each frame notes. `set_view_state` finds each range by its corners after the query is restored (the active cell alone when none is found), pins rows as far as there are rows, and scrolls the anchor's row and column to the start of the scrolling part in the next frame; a view with no anchor leaves the scroll where it is; a view saved before the next frame keeps the anchor asked for; an active cell that is gone goes to the end of the last range. Over a paged source, ranges and the anchor are found among the rows loaded when the view is restored, and pinned rows clipped to the rows known then. On a grid on a pivot the ranges and the anchor are not saved, since a pivot laid out again gives its rows other IDs (its active row is kept by keys).
+- **Tests.** `crates/grid-gpui/tests/view_keeps.rs` (3): two ranges, a row pinned at each end and the scroll come back after a sort, unpinning and scrolling away, and saving again gives the same; a range whose row is gone and an anchor that is gone are said, the active cell alone is selected, and more pinned rows than there are pin as far as they go; a view saved at once after a restore keeps the scroll asked for, and a lost active cell goes to the last range's end. `crates/grid-core/tests/view_state.rs`: the new fields read back.
+
 ## 2026-12-09: 1.0.0-rc.8
 
 - The workspace is at version `1.0.0-rc.8`; `CHANGELOG.md` says what changed since 1.0.0-rc.7.
