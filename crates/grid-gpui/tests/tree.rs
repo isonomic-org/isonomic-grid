@@ -114,3 +114,29 @@ fn rows_are_not_moved_in_a_tree(cx: &mut TestAppContext) {
     keys(cx, "down secondary-alt-down");
     assert_eq!(firsts(&view, cx), ["▾ a", "  ▾ b", "       c", "   d"]);
 }
+
+#[ui::test]
+fn a_tree_row_tells_assistive_technology_its_text_and_whether_it_is_open(cx: &mut TestAppContext) {
+    let (view, cx) = as_tree(cx);
+    view.update(cx, |view, cx| view.describe_for_assistive_technology(true, cx));
+    settle(cx);
+    let nodes = view.read_with(cx, |view, _| view.accessible_nodes());
+    let first = nodes.iter().find(|node| node.row == Some(0) && node.column == 0).unwrap();
+    assert_eq!((first.value.as_str(), first.expanded), ("a", Some(true)));
+    let leaf = nodes.iter().find(|node| node.row == Some(2) && node.column == 0).unwrap();
+    assert_eq!((leaf.value.as_str(), leaf.expanded), ("c", None));
+}
+
+#[ui::test]
+fn a_saved_tree_on_a_column_gone_is_dropped_alone(cx: &mut TestAppContext) {
+    let (view, cx) = as_tree(cx);
+    let mut saved = with(&view, cx, |state, _| state.view_state());
+    saved.query.tree = Some(TreeSpec { parent: ColumnId::new("gone") });
+    saved.query.sort =
+        vec![SortKey { column: ColumnId::new("name"), direction: Direction::Descending }];
+    let skipped = with(&view, cx, |state, cx| state.set_view_state(&saved, cx));
+    assert!(!skipped.is_empty());
+    let query = with(&view, cx, |state, _| state.query().clone());
+    assert!(query.tree.is_none());
+    assert_eq!(query.sort.len(), 1, "the rest of the query stays");
+}

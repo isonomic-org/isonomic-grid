@@ -190,7 +190,8 @@ pub struct ViewQuery {
 
 /// Rows shown as a tree: each row under the row its parent column
 /// names, by ID (`Value::Ref`). A row whose parent is empty, not among
-/// the rows, or under the row itself is a root. Siblings follow the
+/// the rows, or itself is a root; in a loop of parents, one link is
+/// cut and its row is a root. Siblings follow the
 /// query's sort; a row the filter or search keeps brings its
 /// ancestors with it, and only kept rows are counted.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

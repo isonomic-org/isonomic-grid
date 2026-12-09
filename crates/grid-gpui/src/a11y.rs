@@ -141,10 +141,14 @@ impl GridState {
                     row: Some(*row),
                     column: *column,
                     label: title.clone(),
-                    value: self.cell_text(*row, *column),
+                    value: self.text_as(*row, *column, grid_formats::display_value),
                     selected: selection.contains(cell),
                     active: selection.active == cell,
-                    expanded: None,
+                    // A tree row with rows under it says if it is open.
+                    expanded: match *column {
+                        0 => self.tree_node(*row).map(|node| node.open),
+                        _ => None,
+                    },
                     sorted: None,
                     read_only: read_only || !self.is_cell_editable(*row, *column),
                     bounds: at(*x, *y, *width, *height),
