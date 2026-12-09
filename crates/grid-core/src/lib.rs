@@ -77,6 +77,7 @@ mod column;
 mod condition;
 mod groups;
 pub mod limits;
+mod lookup;
 mod paging;
 mod query;
 mod rows;
@@ -93,6 +94,7 @@ pub use condition::{
     ColumnFilter, Condition, ConditionKind, DatePreset, FilterContext, conditions_for, span,
 };
 pub use groups::OpenGroups;
+pub use lookup::{Facet, FacetRequest, FindMatch, FindReply, FindRequest, FindStep};
 pub use paging::{Immediate, PagedSource, RequestId, SourceReply, SourceRequest};
 pub use query::{
     Aggregate, AggregateFn, Compare, Direction, Expansion, Filter, SortKey, ViewQuery,

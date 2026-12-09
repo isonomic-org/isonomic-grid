@@ -40,7 +40,7 @@ fn value_bytes(value: &Value) -> usize {
     size_of::<Value>() + heap
 }
 
-fn row_bytes(row: &PagedRow) -> usize {
+pub(super) fn row_bytes(row: &PagedRow) -> usize {
     size_of::<PagedRow>() + row.values.iter().map(value_bytes).sum::<usize>()
 }
 

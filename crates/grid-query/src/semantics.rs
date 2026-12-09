@@ -9,15 +9,28 @@
 //! let failures = grid_query::semantics::check(grid_query::execute);
 //! assert!(failures.is_empty(), "{failures:#?}");
 //! ```
+//!
+//! [`lookup_cases`] state what a filter menu's values and find must
+//! be, for a source that answers them over rows not loaded:
+//!
+//! ```
+//! use grid_query::{facet_for, find_step, execute};
+//! let failures = grid_query::semantics::check_lookups(facet_for, |table, request| {
+//!     find_step(table, &execute(table, &request.query)?.rows, request)
+//! });
+//! assert!(failures.is_empty(), "{failures:#?}");
+//! ```
 
 mod cases;
 mod exact;
+mod lookups;
 
 use grid_core::{RowId, SourceError, Table, Value, ViewQuery};
 
 use crate::{ViewResult, ViewRow};
 
 pub use cases::cases;
+pub use lookups::{Ask, Expected, LookupCase, check_lookups, lookup_cases};
 
 /// The rule a case states.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
