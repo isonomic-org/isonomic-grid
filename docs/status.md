@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: a paged pivot asked again past the cell limit, tested
+
+- **Tests.** `crates/grid-gpui/tests/pivot_paged.rs` (3): past the cell limit a paged source is asked for every row group, then again for the groups the query's expansion shows, and `done` runs once with the same pivot the table gives; a query with every group open is refused at the limit after one ask; a newer pivot asked while the second ask waits takes its place, the older `done` getting the error once. No code changes.
+
 ## 2026-12-09: each grid's menu trigger has its own ID
 
 - **The view** (`view.rs`). The element the cell and column menu hangs from takes the view's own ID, as the component library asks of every menu trigger: the menu's state is held by that ID, so it stays apart from another grid's even where the grids are not drawn each through its own view.
