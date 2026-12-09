@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- `GridView::header_point` returns `None` for a column with no part in view; scroll it into view first.
+
 ### Fixed
 
 - `GridView::header_point` gives the middle of the column's title with no rows too, and `None` for a column not in view; it used the first row's cell, and the grid's left edge without one.

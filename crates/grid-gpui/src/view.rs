@@ -228,7 +228,9 @@ impl GridView {
     }
 
     /// A point in the middle of a column's title, in the window, with
-    /// rows or none; `None` for a column not in view.
+    /// rows or none; `None` for a column with no part in view: scroll
+    /// it into view first. A column partly in view gives the middle of
+    /// its whole title, which may lie past what shows.
     pub fn header_point(&self, column: usize) -> Option<Point<Pixels>> {
         let frame = self.frame.borrow();
         let layout = frame.layout.as_ref()?;
