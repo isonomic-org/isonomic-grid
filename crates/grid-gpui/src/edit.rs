@@ -22,6 +22,12 @@ pub(crate) const MOST_CELLS: usize = 200_000;
 pub struct Editing {
     /// The cell, by view position; it follows its row when rows move.
     pub cell: Cell,
+    /// The row and column edited, by ID. When a change to the rows or
+    /// columns leaves the active cell on another row or column, as
+    /// when the row is filtered out or deleted, the editor closes
+    /// rather than move to it.
+    pub(crate) row: Option<RowId>,
+    pub(crate) column: Option<ColumnId>,
     /// The text and caret.
     pub line: LineEdit,
     /// Why the last attempt to commit was refused.
@@ -165,8 +171,11 @@ impl GridState {
         let text = replace.map_or_else(|| self.plain_text(cell.row, cell.column), str::to_owned);
         let line = LineEdit::new(text);
         let original = self.cell_value(cell.row, cell.column).unwrap_or(Value::Null);
+        let (row, column) = (self.row_id(cell.row), self.spec(cell.column).map(|s| s.id.clone()));
         self.editing = Some(Editing {
             cell,
+            row,
+            column,
             line,
             error: None,
             amend: replace.is_none(),

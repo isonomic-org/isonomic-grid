@@ -147,13 +147,33 @@ impl GridView {
         .into_any_element()
     }
 
-    fn draft_node(&self, draft: &Draft, path: Vec<usize>, cx: &mut Context<Self>) -> AnyElement {
+    /// A line of the builder: see [`crate::builder_focus`]. `next` is
+    /// the number of lines drawn before it, and counts it.
+    fn line(&self, next: &mut usize, content: impl IntoElement) -> AnyElement {
+        let index = *next;
+        *next += 1;
+        match &self.builder {
+            Some(builder) => builder.lines.line(index, content).into_any_element(),
+            None => content.into_any_element(),
+        }
+    }
+
+    fn draft_node(
+        &self,
+        draft: &Draft,
+        path: Vec<usize>,
+        next: &mut usize,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.theme().clone();
         match draft {
-            Draft::Rule(rule) => self.rule_row(rule, path, cx),
+            Draft::Rule(rule) => {
+                let row = self.rule_row(rule, path, cx);
+                self.line(next, row)
+            }
             Draft::Kept(_) => {
                 let remove = path.clone();
-                div()
+                let row = div()
                     .flex()
                     .items_center()
                     .gap_1()
@@ -168,8 +188,8 @@ impl GridView {
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 this.builder_remove(&remove, cx)
                             })),
-                    )
-                    .into_any_element()
+                    );
+                self.line(next, row)
             }
             Draft::Group { any, parts } => {
                 let at = key(&path);
@@ -209,13 +229,14 @@ impl GridView {
                             }),
                         ));
                 }
+                let head = self.line(next, head);
                 let children: Vec<AnyElement> = parts
                     .iter()
                     .enumerate()
                     .map(|(index, part)| {
                         let mut child = path.clone();
                         child.push(index);
-                        self.draft_node(part, child, cx)
+                        self.draft_node(part, child, next, cx)
                     })
                     .collect();
                 let (rule_path, group_path) = (path.clone(), path.clone());
@@ -246,6 +267,7 @@ impl GridView {
                                 }),
                             )),
                     );
+                let adders = self.line(next, adders);
                 let body = div().flex().flex_col().gap_1().children(children).child(adders);
                 let body = if path.is_empty() {
                     body
@@ -266,6 +288,7 @@ impl GridView {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        self.reveal_builder_focus(window, cx);
         let builder = self.builder.as_ref()?;
         let (error, focus) = (builder.error.clone(), builder.focus.clone());
         // The draft is drawn from a copy of its shape, not a borrow of
@@ -274,10 +297,13 @@ impl GridView {
             &mut self.builder.as_mut()?.root,
             Draft::Group { any: false, parts: Vec::new() },
         );
-        let tree = self.draft_node(&root, Vec::new(), cx);
+        let mut lines = 0;
+        let tree = self.draft_node(&root, Vec::new(), &mut lines, cx);
         if let Some(builder) = &mut self.builder {
             builder.root = root;
+            builder.lines.drew(lines, cx);
         }
+        let scroll = self.builder.as_ref()?.lines.scroll.clone();
         let theme = cx.theme();
         let spacing = theme.semantic_tokens().spacing;
         let origin = self.frame.borrow().bounds.origin;
@@ -318,6 +344,7 @@ impl GridView {
                 div()
                     .id("builder-tree")
                     .debug_selector(|| "builder-tree".into())
+                    .track_scroll(&scroll)
                     .overflow_y_scroll()
                     .min_h_0()
                     .child(tree),

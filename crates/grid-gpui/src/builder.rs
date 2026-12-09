@@ -73,6 +73,8 @@ pub(crate) struct Builder {
     /// Held while the builder has the keyboard, so Escape closes it.
     pub(crate) focus: FocusHandle,
     pub(crate) error: Option<String>,
+    /// Its lines, for keeping the one with the focus in view.
+    pub(crate) lines: crate::builder_focus::BuilderLines,
 }
 
 impl Builder {
@@ -204,7 +206,7 @@ impl GridView {
         };
         let focus = cx.focus_handle();
         focus.focus(window, cx);
-        self.builder = Some(Builder { root, focus, error: None });
+        self.builder = Some(Builder { root, focus, error: None, lines: Default::default() });
         cx.notify();
     }
 

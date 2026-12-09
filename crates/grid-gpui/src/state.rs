@@ -262,10 +262,7 @@ impl GridState {
         self.row_pins.leading = self.row_pins.leading.min(rows);
         self.row_pins.trailing = self.row_pins.trailing.min(rows - self.row_pins.leading);
         self.restore_selection();
-        // An edit in progress is on the active cell, wherever its row went.
-        if let Some(editing) = &mut self.editing {
-            editing.cell = self.selection.active;
-        }
+        self.follow_edit();
         cx.emit(GridEvent::Changed);
         cx.notify();
     }

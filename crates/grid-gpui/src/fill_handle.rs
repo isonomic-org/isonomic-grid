@@ -4,8 +4,8 @@
 //! The fill handle: a small square on the corner of the selection.
 //! Dragging it down, up, left or right outlines the cells a fill would
 //! reach, and letting go fills them, each line continuing its own
-//! series, as one step of undo (see [`GridState::fill_to`]). On a
-//! read-only table pressing it is refused, with the reason.
+//! series, as one step of undo (see [`GridState::fill_to`]). A
+//! read-only table ([`GridState::is_read_only`]) has no handle.
 
 use grid_interact::Cell;
 use grid_layout::Hit;
@@ -22,10 +22,10 @@ use crate::view::GridView;
 impl GridView {
     /// Where the handle sits, from the grid's top left: on the bottom
     /// right corner of the last selected range, while that corner is on
-    /// screen and no cell is being edited.
+    /// screen, no cell is being edited and the table takes edits.
     fn handle_at(&self, cx: &mut Context<Self>) -> Option<Point<Pixels>> {
         let state = self.state.read(cx);
-        if state.editing().is_some() {
+        if state.editing().is_some() || state.is_read_only() {
             return None;
         }
         let range = state.selection().ranges.last().copied()?;
@@ -69,11 +69,12 @@ impl GridView {
                     cx.listener(|this, _: &MouseDownEvent, window, cx| {
                         window.focus(&this.focus, cx);
                         cx.stop_propagation();
-                        // A read-only table says so at once, and the
-                        // handle is not taken hold of.
+                        // The handle is not drawn on a read-only table;
+                        // should the table become one under the pointer,
+                        // it says so and is not taken hold of.
                         let refused = this.state.update(cx, GridState::refuse_read_only);
                         if !refused {
-                            this.drag = Some(Drag::Fill { to: None });
+                            this.drag = Some(Drag::Fill { to: None, row: None });
                         }
                         cx.notify();
                     }),
@@ -87,15 +88,29 @@ impl GridView {
             Hit::Cell { row, column } => Some(Cell { row, column }),
             _ => None,
         };
-        if !matches!(self.drag, Some(Drag::Fill { to: held }) if held == to) {
-            self.drag = Some(Drag::Fill { to });
+        if !matches!(self.drag, Some(Drag::Fill { to: held, .. }) if held == to) {
+            let row = to.and_then(|to| self.state.update(cx, |state, _| state.row_id(to.row)));
+            self.drag = Some(Drag::Fill { to, row });
             cx.notify();
         }
     }
 
+    /// After the rows change under a held handle (a sort, a filter, a
+    /// row added or deleted), the cell it points to stays on its row:
+    /// it moves to where that row is now, or, if the row is gone, the
+    /// handle points nowhere until the pointer moves. A cell on a row
+    /// without an ID, such as a group's, keeps its place.
+    pub(crate) fn follow_fill(&mut self, cx: &mut Context<Self>) {
+        let Some(Drag::Fill { to: Some(to), row: Some(id) }) = self.drag else { return };
+        let now = self.state.update(cx, |state, _| state.row_position(id));
+        let to = now.map(|row| Cell { row, ..to });
+        self.drag = Some(Drag::Fill { to, row: to.map(|_| id) });
+        cx.notify();
+    }
+
     /// Lets go of the handle: fills to the cell it was let go over.
     pub(crate) fn fill_release(&mut self, cx: &mut Context<Self>) {
-        if let Some(Drag::Fill { to: Some(to) }) = self.drag {
+        if let Some(Drag::Fill { to: Some(to), .. }) = self.drag {
             self.state.update(cx, |state, cx| _ = state.fill_to(to, cx));
         }
     }
@@ -106,7 +121,7 @@ impl GridView {
         &mut self,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
-        let Some(Drag::Fill { to: Some(to) }) = self.drag else { return None };
+        let Some(Drag::Fill { to: Some(to), .. }) = self.drag else { return None };
         let (rows, columns) = self.state.update(cx, |state, _| fill_span(state, to))?;
         let first = self.cell_bounds(rows.0, columns.0)?;
         let last = self.cell_bounds(rows.1, columns.1)?;

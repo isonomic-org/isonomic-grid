@@ -17,9 +17,7 @@ impl GridState {
         self.column_pins.trailing = self.column_pins.trailing.min(count - self.column_pins.leading);
         // The selection is held by column ID, so it goes with its columns.
         self.restore_selection();
-        if let Some(editing) = &mut self.editing {
-            editing.cell = self.selection.active;
-        }
+        self.follow_edit();
         cx.emit(GridEvent::ColumnsChanged);
         cx.notify();
     }

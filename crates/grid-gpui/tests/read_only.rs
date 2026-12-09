@@ -3,8 +3,9 @@
 
 //! A read-only table in a headless window: one whose source takes no
 //! edits, or whose every column is read-only. Adding, deleting and
-//! filling rows are refused with the reason, from the keyboard, the
-//! pointer and the menu; edits to cells change nothing.
+//! filling rows are refused with the reason, from the keyboard and
+//! the menu, and the fill handle is not drawn; edits to cells change
+//! nothing. A table with only some read-only columns does all of them.
 
 extern crate ui as gpui;
 
@@ -116,12 +117,15 @@ fn rows_are_not_added_deleted_or_filled_from_the_keyboard(cx: &mut TestAppContex
 }
 
 #[ui::test]
-fn the_fill_handle_refuses_when_pressed(cx: &mut TestAppContext) {
+fn a_read_only_table_has_no_fill_handle(cx: &mut TestAppContext) {
     let (view, cx) = open_table(cx, locked(8));
     let before = cells(&view, cx);
     let refused = refusals(&view, cx);
     click(&view, cx, 1, 2, Modifiers::none());
-    let from = cx.debug_bounds("fill-handle").expect("the handle is offered").center();
+    assert!(cx.debug_bounds("fill-handle").is_none(), "no handle is drawn");
+    // A drag from where the handle would be selects; it fills nothing.
+    let from = view.read_with(cx, |view, _| view.cell_bounds(1, 2)).unwrap().bottom_right();
+    let from = from - ui::point(ui::px(1.), ui::px(1.));
     let to = view.read_with(cx, |view, _| view.cell_bounds(5, 2)).unwrap().center();
     let left = MouseButton::Left;
     cx.simulate_event(MouseDownEvent {
@@ -140,8 +144,67 @@ fn the_fill_handle_refuses_when_pressed(cx: &mut TestAppContext) {
     cx.simulate_event(MouseUpEvent { position: to, button: left, ..Default::default() });
     settle(cx);
     assert_eq!(cells(&view, cx), before);
-    assert_eq!(*refused.borrow(), [WHY]);
+    assert!(refused.borrow().is_empty(), "nothing was pressed: {:?}", refused.borrow());
     assert!(!can_undo(&view, cx));
+}
+
+#[ui::test]
+fn a_table_with_some_read_only_columns_adds_deletes_and_fills_rows(cx: &mut TestAppContext) {
+    // Only the first column is read-only.
+    let plain = table(5);
+    let specs = plain
+        .specs()
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(at, spec)| spec.read_only(at == 0))
+        .collect();
+    let mut partly = Table::new(specs);
+    for row in 0..plain.len() {
+        let values: Vec<_> = (0..3).map(|column| plain.get(row, column)).collect();
+        partly.push(&values).unwrap();
+    }
+    let (view, cx) = open_table(cx, partly);
+    assert!(!with(&view, cx, |state, _| state.is_read_only()));
+    let refused = refusals(&view, cx);
+
+    // Insert a row below the first, then delete it again.
+    click(&view, cx, 0, 1, Modifiers::none());
+    keys(cx, "secondary-enter");
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 6);
+    assert_eq!(text(&view, cx, 1, 1), "", "the new row is below the one pressed");
+    click(&view, cx, 1, 1, Modifiers::none());
+    keys(cx, "secondary-backspace");
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 5);
+
+    // The handle is drawn and fills down an editable column.
+    let seed = text(&view, cx, 0, 2);
+    click(&view, cx, 0, 2, Modifiers::none());
+    let from = cx.debug_bounds("fill-handle").expect("the handle is offered").center();
+    let to = view.read_with(cx, |view, _| view.cell_bounds(2, 2)).unwrap().center();
+    let left = MouseButton::Left;
+    cx.simulate_event(MouseDownEvent {
+        position: from,
+        button: left,
+        click_count: 1,
+        ..Default::default()
+    });
+    cx.simulate_event(MouseMoveEvent {
+        position: to,
+        pressed_button: Some(left),
+        ..Default::default()
+    });
+    settle(cx);
+    assert!(cx.debug_bounds("fill-preview").is_some(), "the cells are outlined");
+    cx.simulate_event(MouseUpEvent { position: to, button: left, ..Default::default() });
+    settle(cx);
+    let filled: Vec<String> = (0..3).map(|row| text(&view, cx, row, 2)).collect();
+    assert_eq!(filled, [seed.clone(), seed.clone(), seed], "one value is copied down");
+    assert!(refused.borrow().is_empty(), "nothing was refused: {:?}", refused.borrow());
+    assert!(can_undo(&view, cx));
+    keys(cx, "secondary-z");
+    let undone: Vec<String> = (0..3).map(|row| text(&view, cx, row, 2)).collect();
+    assert_eq!(undone, ["5", "4", "3"], "the fill was one step of undo");
 }
 
 /// Opens the menu over a cell with a secondary click and presses the

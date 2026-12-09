@@ -252,3 +252,59 @@ fn the_search_and_find_bars_cover_no_cell(cx: &mut TestAppContext) {
     let back = view.read_with(cx, |view, _| view.cell_bounds(0, 15)).unwrap();
     assert_eq!(back.top(), before.top());
 }
+
+#[ui::test]
+fn opening_a_bar_keeps_the_active_cell_in_view(cx: &mut TestAppContext) {
+    for open_bar in ["secondary-f", "secondary-shift-f"] {
+        let (view, cx) = open_table(cx, wide(200));
+        // The last row drawn whole.
+        let (grid, rows) = view.read_with(cx, |view, _| (view.bounds(), view.visible_rows()));
+        let last = rows
+            .filter(|row| {
+                let cell = view.read_with(cx, |view, _| view.cell_bounds(*row, 0));
+                cell.is_some_and(|cell| cell.bottom() <= grid.bottom())
+            })
+            .last()
+            .unwrap();
+        click(&view, cx, last, 0, Modifiers::default());
+        keys(cx, open_bar);
+        common::next_frames(cx);
+        let (grid, cell) =
+            view.read_with(cx, |view, _| (view.bounds(), view.cell_bounds(last, 0).unwrap()));
+        assert!(
+            cell.top() >= grid.top() + Pixels::from(1.) && cell.bottom() <= grid.bottom(),
+            "{open_bar}: the active cell {cell:?} shows in {grid:?}"
+        );
+        assert_eq!(active(&view, cx), at(last, 0));
+    }
+}
+
+#[ui::test]
+fn the_strip_stays_while_either_bar_is_open(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, wide(20));
+    let top = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, _| view.cell_bounds(0, 0)).unwrap().top()
+    };
+    let before = top(cx);
+    // Both open, the find bar last.
+    keys(cx, "secondary-f");
+    cx.simulate_input("zurich");
+    click(&view, cx, 0, 0, Modifiers::default());
+    keys(cx, "secondary-shift-f");
+    cx.simulate_input("r1");
+    settle(cx);
+    let strip = top(cx);
+    assert!(strip > before);
+    // The search closed with the find bar open: the strip stays.
+    click(&view, cx, 0, 0, Modifiers::default());
+    keys(cx, "secondary-f escape");
+    assert!(cx.debug_bounds("search-bar").is_none());
+    assert!(cx.debug_bounds("find-bar").is_some());
+    uncovered(&view, cx, "find-bar");
+    assert_eq!(top(cx), strip, "the cells stay below the strip");
+    // Then the find bar too: the cells take the strip back.
+    click(&view, cx, 0, 0, Modifiers::default());
+    keys(cx, "secondary-shift-f escape");
+    assert!(cx.debug_bounds("find-bar").is_none());
+    assert_eq!(top(cx), before);
+}
