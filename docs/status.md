@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: 1.0.0-rc.2
+
+- The workspace is at version `1.0.0-rc.2`, the second release candidate for 1.0.0; `CHANGELOG.md` says what changed since 1.0.0-rc.1. 1.0.0 follows once apps have integrated against it.
+- No code changed, so no new numbers.
+
 ## 2026-12-09: the view holds a drag and an edit by row, and keeps the focus in view
 
 - **Fill handle on a read-only table.** It is no longer drawn on a table that takes no edits (`GridState::is_read_only`); before, it was drawn and refused when pressed. A table with only some read-only columns still adds, deletes and fills rows, from the keys and the handle (`a_table_with_some_read_only_columns_adds_deletes_and_fills_rows`); `a_read_only_table_has_no_fill_handle` replaces the test of the refused press.

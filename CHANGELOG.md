@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.0-rc.2, 9 December 2026
+
+The second release candidate for 1.0.0, for apps to integrate against. Since 1.0.0-rc.1: a read-only table refuses adding, deleting and filling rows; the filter menu, the filter builder and the context menu stay inside the window; the search and find bars cover no cell; a fill drag and an open editor stay on their row; imported amounts keep their written places, long integers stay exact and every date reads back from its plain form; integers and floats compare exactly everywhere. Everything below this line up to the 1.0.0 entry is in this release.
+
 ### Added
 
 - `GridView::drawn_check`: whether the last frame drew a cell as a yes-or-no box, and whether it was checked.
