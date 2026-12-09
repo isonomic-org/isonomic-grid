@@ -12,7 +12,7 @@ use common::{keys, open, open_table, settle, table};
 use grid_core::*;
 use grid_gpui::{AccessibleNode, AccessibleRole, GridView};
 use grid_interact::Cell;
-use ui::{Entity, TestAppContext, VisualTestContext};
+use ui::{Entity, Focusable as _, TestAppContext, VisualTestContext};
 
 fn nodes(view: &Entity<GridView>, cx: &mut VisualTestContext) -> Vec<AccessibleNode> {
     view.update(cx, |view, cx| view.describe_for_assistive_technology(true, cx));
@@ -154,4 +154,44 @@ fn the_key_menu_opens_on_a_view_with_no_rows(cx: &mut TestAppContext) {
     keys(cx, "escape");
     keys(cx, "secondary-shift-f");
     assert!(view.read_with(cx, |view, _| view.find_label()).is_some());
+}
+
+#[ui::test]
+fn the_key_menu_closes_when_the_host_moves_focus(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 20);
+    // Focus events are told in an active window.
+    cx.update(|window, _| window.activate_window());
+    settle(cx);
+    keys(cx, "shift-f10");
+    settle(cx);
+    assert!(view.read_with(cx, |view, _| view.is_key_menu_open()));
+    // The host focuses the grid in its own code, with no click or key.
+    cx.update(|window, cx| {
+        let focus = view.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+    });
+    settle(cx);
+    assert!(!view.read_with(cx, |view, _| view.is_key_menu_open()));
+    keys(cx, "down");
+    let active = view.read_with(cx, |view, cx| view.state().read(cx).selection().active);
+    assert_eq!(active, Cell { row: 1, column: 0 });
+}
+
+#[ui::test]
+fn the_key_menu_stays_while_the_window_is_away(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 20);
+    cx.update(|window, _| window.activate_window());
+    settle(cx);
+    keys(cx, "shift-f10");
+    settle(cx);
+    cx.deactivate_window();
+    settle(cx);
+    cx.update(|window, _| window.activate_window());
+    settle(cx);
+    assert!(view.read_with(cx, |view, _| view.is_key_menu_open()));
+    // Escape gives the keyboard back to the grid.
+    keys(cx, "escape");
+    keys(cx, "down");
+    let active = view.read_with(cx, |view, cx| view.state().read(cx).selection().active);
+    assert_eq!(active, Cell { row: 1, column: 0 });
 }

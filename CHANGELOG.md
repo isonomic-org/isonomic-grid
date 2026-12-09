@@ -10,6 +10,10 @@
 
 - `ViewQuery` and `ViewResult` have a new field, `tree`; a literal of either names it or, for `ViewQuery`, ends in `..Default::default()`. A paged source is not asked for a tree: it is refused with "the source does not support tree data".
 
+### Fixed
+
+- The menu opened from the keyboard closes when focus moves elsewhere, as by the host's own code; before, only a click outside closed it, and focus moved in code left it open and drawn without the keyboard. A window going to the back leaves it open. `GridView::is_key_menu_open`.
+
 ## 1.0.0-rc.4, 9 December 2026
 
 A fix to 1.0.0-rc.3 for read-only tables.
