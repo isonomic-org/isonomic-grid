@@ -2,47 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Where the view is scrolled, by the first row and column it shows,
-//! for a saved view to scroll back to; and how much room its rows give
-//! their text.
+//! for a saved view to scroll back to.
 
-use grid_core::{CellRef, ColumnId, Density, RowId};
+use grid_core::{CellRef, ColumnId, RowId};
 use grid_layout::{Axis, GridLayout, Pins, Viewport};
 
 use crate::state::GridState;
 
-/// The room above and below a row's text at each density, as a share
-/// of the root font size.
-fn row_padding_rems(density: Density) -> f32 {
-    match density {
-        Density::Compact => 0.125,
-        Density::Normal => crate::element::PADDING_REMS,
-        Density::Comfortable => 0.625,
-    }
-}
-
 impl GridState {
-    /// Sets how much room the rows give their text: rows are shorter
-    /// when compact and taller when comfortable. Emits
-    /// [`GridEvent::ColumnsChanged`](crate::GridEvent), as what a saved
-    /// view keeps outside the query changed.
-    pub fn set_density(&mut self, density: Density, cx: &mut ui::Context<Self>) {
-        if self.density != density {
-            self.density = density;
-            cx.emit(crate::GridEvent::ColumnsChanged);
-            cx.notify();
-        }
-    }
-
-    /// How much room the rows give their text.
-    pub fn density(&self) -> Density {
-        self.density
-    }
-
-    /// The room above and below a row's text, in rems.
-    pub(crate) fn row_padding_rems(&self) -> f32 {
-        row_padding_rems(self.density)
-    }
-
     /// The first row and column of the part of the view that scrolls,
     /// by ID: the one asked for when the next frame is to scroll there,
     /// otherwise as last drawn; `None` before a frame, or on a row with

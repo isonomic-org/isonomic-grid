@@ -4,8 +4,8 @@ Newest first.
 
 ## 2026-12-09: row density
 
-- **The view** (`anchor.rs`, `element.rs`, `paint.rs`, `checkbox.rs`). `GridState::set_density(Density, cx)` and `density()`: compact, normal (the default, as before) and comfortable rows, by the room above and below their text (0.125, 0.375 and 0.625 rem). A cell's text, a row not loaded's bar and a yes-or-no box sit in the middle of the row, whatever its height. Setting it emits `ColumnsChanged`. `GridViewState::density` keeps it (`grid_core::Density`, read in any case; one this version does not know reads as normal).
-- **Tests.** `crates/grid-gpui/tests/density.rs` (2): rows shorter when compact and taller when comfortable, a box still pressed in the middle of a compact row; a saved view keeps the density and an empty one puts back normal.
+- **The view** (`anchor.rs`, `element.rs`, `paint.rs`, `checkbox.rs`). `GridState::set_density(Density, cx)` and `density()`: compact, normal (the default, as before) and comfortable rows, by the room above and below their text (0.125, 0.375 and 0.625 rem). A cell's text, a row not loaded's bar and a yes-or-no box sit in the middle of the row, whatever its height. Setting it keeps the first row shown first and emits `ColumnsChanged`. `GridViewState::density` keeps it (`grid_core::Density`, read capitalised or in lower case; one this version does not know reads as normal).
+- **Tests.** `crates/grid-gpui/tests/density.rs` (2): rows shorter when compact and taller when comfortable, a box pressed in the middle of a compact row and low in a comfortable one; a saved view keeps the density and an empty one puts back normal.
 
 ## 2026-12-09: tree data over a paged source
 

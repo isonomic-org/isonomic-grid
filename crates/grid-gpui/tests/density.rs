@@ -57,6 +57,14 @@ fn rows_are_shorter_when_compact_and_taller_when_comfortable(cx: &mut TestAppCon
     settle(cx);
     let done = with(&view, cx, |state, _| state.table().get(2, 1));
     assert_eq!(done, Value::Bool(true));
+    // In a comfortable row the box sits lower, in the middle: a press
+    // near its bottom lands on it, as one at the old top would not.
+    with(&view, cx, |state, cx| state.set_density(Density::Comfortable, cx));
+    let bounds = view.read_with(cx, |view, _| view.cell_bounds(4, 1)).unwrap();
+    let low = ui::point(bounds.origin.x + ui::px(12.), bounds.center().y + ui::px(8.));
+    cx.simulate_click(low, Modifiers::default());
+    settle(cx);
+    assert_eq!(with(&view, cx, |state, _| state.table().get(4, 1)), Value::Bool(true));
 }
 
 #[ui::test]

@@ -74,8 +74,8 @@ pub struct GridViewState {
 }
 
 /// How much room a grid's rows give their text, above and below it.
-/// Read in any case; a density this version does not know reads as
-/// normal, so a view from a newer one still restores.
+/// Read capitalised or in lower case; a density this version does not
+/// know reads as normal, so a view from a newer one still restores.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Density {
     /// Rows as tight as reads well, for many at once.
