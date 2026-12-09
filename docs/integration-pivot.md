@@ -10,7 +10,7 @@ A column of type `Ref` holding each row's parent row ID makes a tree:
 state.update(cx, |state, cx| state.set_tree(Some(ColumnId::new("parent")), cx));   // None: flat again
 ```
 
-Rows show under their parents, indented, with an arrow on a row that has rows under it. `toggle_group(row, cx)`, `set_row_open(row, open, cx)`, a press on the arrow and Alt+Right / Alt+Left open and close a row, held by its ID, so the state survives sorting and filtering. A filter keeps the ancestors of the rows it keeps; a sort orders siblings. `tree_node(row)` says whether a row has rows under it and whether they show. A tree cannot be grouped, and a paged source is not asked for one.
+Rows show under their parents, indented, with an arrow on a row that has rows under it. `toggle_group(row, cx)`, `set_row_open(row, open, cx)`, a press on the arrow and Alt+Right / Alt+Left open and close a row, held by its ID, so the state survives sorting and filtering. A filter keeps the ancestors of the rows it keeps; a sort orders siblings. `tree_node(row)` says whether a row has rows under it and whether they show. A tree cannot be grouped, and on a paged grid `set_tree` is refused with `GridEvent::Refused`.
 
 ## Groups of columns in the header
 
@@ -34,7 +34,7 @@ let grid_state = cx.new(|cx| GridState::from_pivot(&pivot, cx));
 state.update(cx, |state, cx| state.pivot_table_with(query, cx, |laid, cx| { /* laid: Result<PivotTable, String> */ }));
 ```
 
-- **What shows.** A column of keys per field down the side, then a column per column the pivot makes, titled by its innermost key, with the outer keys in levels of column groups above; a last row of totals. Everything is read-only.
+- **What shows.** A column of keys per field down the side, then a column per column the pivot makes, titled by its innermost key (by its figure when there are several, "Total" over subtotals and the grand total), with the outer keys in levels of column groups above; a last row of totals when the spec asks for one. Everything is read-only.
 - **Row groups.** They show as a tree under the row of the next field out and open and close as a tree's rows do. The grid starts with the groups the query's `expanded` closes (by path of keys) closed. Every group is laid out so each can be opened, unless that would pass `MAX_PIVOT_CELLS`, when only the groups shown are.
 - **Order.** A press on a figure's title orders the groups under each parent by it, the row of totals staying last; `pivot_order()` says by what. `PivotSpec::row_order` gives the same order without the grid.
 - **Drill-through.** Enter, F2 or a double click on a figure emits `GridEvent::DrillThrough(DrillThrough { rows, column, query })`: the row group's keys, the column, and the flat query whose rows make the figure. Run that query on the source grid (`set_query`) or anywhere a `ViewQuery` runs. `drill_through(row, column)` gives the same on demand.
@@ -42,7 +42,7 @@ state.update(cx, |state, cx| state.pivot_table_with(query, cx, |laid, cx| { /* l
 
 ### Save and restore a pivot
 
-Save two things: `pivot_query()`, the pivot's query with the grid's open groups and order, and `view_state()`, the grid's columns, widths, pins, sort, open groups and active row, all held by keys rather than row IDs. To restore, lay the pivot out again from the saved query and restore the view over it:
+Save two things: `pivot_query()`, the pivot's query with the grid's open groups and order, and `view_state()`, the grid's columns, widths, pins, sort, open groups and active cell, the open groups and the active row held by keys (`active_pivot_row`) rather than row IDs. To restore, lay the pivot out again from the saved query and restore the view over it:
 
 ```rust
 let pivot = PivotTable::new(&table, &saved_query)?;
