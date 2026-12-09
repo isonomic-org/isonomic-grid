@@ -113,4 +113,4 @@ pub use table::{Limits, RowId, Table};
 pub use text::TextColumn;
 pub use tree::FilterTree;
 pub use value::{Decimal, Value, compare, compare_whole_float, fold};
-pub use view_state::{CellRef, ColumnLayout, GridViewState, Skipped};
+pub use view_state::{CellRef, ColumnLayout, GridViewState, PivotRowRef, Skipped};
