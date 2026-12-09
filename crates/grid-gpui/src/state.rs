@@ -7,7 +7,7 @@ use std::rc::Rc;
 use grid_core::limits::MAX_PAINTED_CHARS;
 use grid_core::{
     Change, ColumnFilter, ColumnId, ColumnSpec, ColumnType, Direction, Expansion, FilterContext,
-    FilterTree, RowId, SortKey, Table, Value, ViewQuery,
+    FilterTree, RowId, SortKey, Table, ViewQuery,
 };
 use grid_formats::{display_value, format_value};
 use grid_interact::{Cell, CellMarks, EditLog, Move, Selection, Ticket};
@@ -203,46 +203,6 @@ impl GridState {
         self.text_as(row, column, format_value)
     }
 
-    fn text_as(
-        &mut self,
-        row: usize,
-        column: usize,
-        write: fn(&Value, &ColumnSpec) -> String,
-    ) -> String {
-        let schema = self.columns.get(column).copied();
-        if let Some(value) = schema.and_then(|schema| self.paged_value(row, schema)) {
-            // A row not loaded yet has no text.
-            let text = value.zip(self.spec(column)).map(|(value, spec)| write(value, spec));
-            return text.unwrap_or_default();
-        }
-        let result = self.result();
-        match result.rows.get(row) {
-            Some(ViewRow::Data { row, .. }) => {
-                let Some(schema) = self.columns.get(column).copied() else { return String::new() };
-                let value = self.table().get(*row as usize, schema);
-                self.spec(column).map(|spec| write(&value, spec)).unwrap_or_default()
-            }
-            Some(ViewRow::Group { path, count, open, depth, .. }) if column == 0 => {
-                let column =
-                    self.query.group_by.get(*depth).and_then(|id| self.table().column_index(id));
-                let spec = column.and_then(|index| self.table().specs().get(index));
-                let key = match (path.last(), spec) {
-                    (Some(Value::Null) | None, _) => "(empty)".to_owned(),
-                    (Some(value), Some(spec)) => write(value, spec),
-                    (Some(value), None) => format!("{value:?}"),
-                };
-                let arrow = if *open { "▾" } else { "▸" };
-                format!("{}{arrow} {key} ({count})", "  ".repeat(*depth))
-            }
-            _ => String::new(),
-        }
-    }
-
-    /// Whether a view row is a group's header.
-    pub fn is_group(&mut self, row: usize) -> bool {
-        matches!(self.result().rows.get(row), Some(ViewRow::Group { .. }))
-    }
-
     /// The ID of the data row at a view row; `None` for a group row
     /// or past the end.
     pub fn row_id(&mut self, row: usize) -> Option<RowId> {
@@ -318,29 +278,6 @@ impl GridState {
                 false
             }
         }
-    }
-
-    /// Opens or closes the group at a view row.
-    pub fn toggle_group(&mut self, row: usize, cx: &mut Context<Self>) {
-        let result = self.result();
-        let Some(ViewRow::Group { path, open, .. }) = result.rows.get(row) else { return };
-        let (path, open) = (path.clone(), *open);
-        // Paths are matched as groups are, so a not-a-number key is
-        // found again though it is not equal to itself.
-        let without = |list: &[Vec<Value>]| {
-            list.iter().filter(|p| !Value::same_path(p, &path)).cloned().collect()
-        };
-        let with = |list: &[Vec<Value>]| list.iter().cloned().chain([path.clone()]).collect();
-        self.query.expanded = match (&self.query.expanded, open) {
-            (Expansion::All, true) => Expansion::AllExcept(vec![path.clone()]),
-            (Expansion::AllExcept(closed), true) => Expansion::AllExcept(with(closed)),
-            (Expansion::AllExcept(closed), false) => Expansion::AllExcept(without(closed)),
-            (Expansion::None, false) => Expansion::Only(vec![path.clone()]),
-            (Expansion::Only(opened), false) => Expansion::Only(with(opened)),
-            (Expansion::Only(opened), true) => Expansion::Only(without(opened)),
-            (other, _) => other.clone(),
-        };
-        self.changed(cx);
     }
 
     /// Moves or extends the selection with the keyboard and returns
