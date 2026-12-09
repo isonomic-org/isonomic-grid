@@ -10,6 +10,7 @@ use ui::base::Scrollbar;
 use ui::base::input::InputState;
 use ui::component::menu::ContextMenuExt as _;
 use ui::component::{ActiveTheme as _, press_fills};
+use ui::prelude::FluentBuilder as _;
 use ui::{
     App, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, Pixels, Point, Render, StatefulInteractiveElement as _,
@@ -55,6 +56,10 @@ pub struct GridView {
     /// frame's layout: a find's match may lie past the rows the last
     /// frame laid out.
     pub(crate) reveal_active: bool,
+    /// What assistive technology calls the grid.
+    accessible_name: ui::SharedString,
+    /// The menu opened from the keyboard, and what closes it.
+    pub(crate) key_menu: Option<(Entity<ui::component::menu::PopupMenu>, Subscription)>,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
@@ -89,6 +94,8 @@ impl GridView {
             over_group: false,
             strip: false,
             reveal_active: false,
+            accessible_name: "Table".into(),
+            key_menu: None,
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
@@ -157,6 +164,37 @@ impl GridView {
     /// shape and draw.
     pub fn deferred_lines(&self) -> usize {
         self.frame.borrow().lines.deferred()
+    }
+
+    /// Names the grid for assistive technology, as a screen reader says
+    /// it when the grid takes focus: "Table" unless named.
+    pub fn set_accessible_name(&mut self, name: impl Into<ui::SharedString>) {
+        self.accessible_name = name.into();
+    }
+
+    /// Keeps, from the next frame, what the grid gives assistive
+    /// technology of the titles and cells in view, whether or not one
+    /// is connected, for [`accessible_nodes`](Self::accessible_nodes):
+    /// for a host's own checks and tests.
+    pub fn describe_for_assistive_technology(&mut self, keep: bool) {
+        self.frame.borrow_mut().describe = keep;
+    }
+
+    /// What the last frame gave assistive technology of the titles and
+    /// cells in view: titles first, then each row in view, left to
+    /// right. Empty when none is connected and
+    /// [`describe_for_assistive_technology`](Self::describe_for_assistive_technology)
+    /// is off.
+    pub fn accessible_nodes(&self) -> Vec<crate::AccessibleNode> {
+        self.frame.borrow().nodes.clone()
+    }
+
+    /// Where the last frame drew the active cell's outline, which shows
+    /// where the keyboard is: the cell, or a group row's whole row.
+    /// `None` while a cell is being edited or the active cell is out of
+    /// view.
+    pub fn focus_outline(&self) -> Option<Bounds<Pixels>> {
+        self.frame.borrow().outline
     }
 
     /// The rows in the scrolling band of the last frame.
@@ -313,8 +351,15 @@ impl Render for GridView {
         let header = px(self.frame.borrow().layout.as_ref().map_or(0.0, |layout| layout.header));
         let view = cx.entity();
         let bar = Scrollbar::track_width(cx);
+        // The focused node is the grid's frame: named, and saying the
+        // active cell as its value, so that moving reads it out.
+        let active = (window.is_a11y_active() || self.frame.borrow().describe)
+            .then(|| self.state.update(cx, |state, _| crate::a11y::active_text(state)));
         let grid = div()
             .id("isonomic-grid")
+            .role(ui::Role::Group)
+            .aria_label(self.accessible_name.clone())
+            .when_some(active, |grid, active| grid.aria_value(active))
             .on_hover(cx.listener(|this, over: &bool, _, cx| {
                 if !*over {
                     this.leave(cx);
@@ -387,12 +432,13 @@ impl Render for GridView {
                 .children(find)
         });
         let body = self
-            .row_actions(self.filter_actions(div(), cx), cx)
+            .row_actions(self.menu_actions(self.filter_actions(div(), cx), cx), cx)
             .relative()
             .flex_1()
             .min_h_0()
             .child(grid)
             .children(self.filter_menu_panel(window, cx))
+            .children(self.key_menu_panel(window, cx))
             .children(self.builder_panel(window, cx))
             .children(self.editor_panel(cx))
             .children(self.fill_preview(cx))

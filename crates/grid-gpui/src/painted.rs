@@ -4,6 +4,7 @@
 //! What one frame paints: the theme's colors for it, and each cell
 //! as laid out, with its text and states.
 
+use grid_layout::{Axis, Band};
 use ui::{Bounds, Hsla, Pixels};
 
 use crate::lines::{CellKey, Line};
@@ -73,4 +74,19 @@ pub(crate) struct EditPaint {
     pub(crate) caret: usize,
     pub(crate) marked: Option<std::ops::Range<usize>>,
     pub(crate) refused: bool,
+}
+
+/// A band's rows or columns: each with its place, its start, its size
+/// and whether it is pinned.
+pub(crate) fn slots(band: &Band, axis: &Axis) -> Vec<(usize, f32, f32, bool)> {
+    let mut at = band.start;
+    band.indices
+        .clone()
+        .map(|index| {
+            let size = axis.size(index);
+            let slot = (index, at, size, band.pinned);
+            at += size;
+            slot
+        })
+        .collect()
 }

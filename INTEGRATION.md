@@ -41,6 +41,8 @@ let table = import_delimited_with(&csv, &options)?;   // Err(ImportError) says w
 
 Columns are found by header (trimmed, ignoring case and accents) or by position; columns not named are left out. A field that does not parse refuses the import with its row and column, or with `bad_fields: BadField::Null` leaves the cell empty. Set `headers: false` for text with no header line. `ColumnSpec` carries the type, the display `Format`, the choices, `editable`, and `Rule`s (required, at least, at most, most characters) that every edit, paste and fill is checked against.
 
+Name the grid for screen readers with `grid.update(cx, |grid, _| grid.set_accessible_name("Invoices"))`; it says "Table" otherwise. While assistive technology is connected the grid gives its titles and the cells in view as nodes of the accessibility tree; `describe_for_assistive_technology(true)` and `accessible_nodes()` let a host's tests read the same without one. Shift+F10 and the Menu key open the cell and column menu.
+
 ## Drive it
 
 Everything goes through `GridState`, inside `state.update(cx, |state, cx| …)`. Columns are addressed by their visible position, rows by their position in the view, and anything kept across changes by `RowId` and `ColumnId`.
