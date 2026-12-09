@@ -1,0 +1,125 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A pivot: the rows kept, summarised by the keys of some columns down
+//! the side and of others across the top, one figure per cell.
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Aggregate, ColumnId, Compare, Direction, Filter, Value, ViewQuery};
+
+/// The most columns a pivot makes, totals included. Past it the pivot
+/// is refused, not cut: a cut pivot's totals would not add up to what
+/// it shows.
+pub const MAX_PIVOT_COLUMNS: usize = 1_000;
+/// The most cells a pivot holds: rows shown times columns.
+pub const MAX_PIVOT_CELLS: usize = 4_000_000;
+/// The most fields down the side, and the most across the top.
+pub const MAX_PIVOT_FIELDS: usize = 8;
+
+/// One column whose keys head a pivot's rows or columns, ordered by
+/// the column's own sort rule in the direction given: nulls last and
+/// not-a-number after numbers either way.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PivotField {
+    /// The column.
+    pub column: ColumnId,
+    /// Which way its keys go.
+    pub direction: Direction,
+}
+
+impl PivotField {
+    /// A field whose keys go up.
+    pub fn new(column: &str) -> Self {
+        Self { column: ColumnId::new(column), direction: Direction::Ascending }
+    }
+}
+
+/// Which totals a pivot shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PivotTotals {
+    /// A last row of figures over every row kept.
+    pub grand_row: bool,
+    /// Columns of figures over every column key, after the rest.
+    pub grand_column: bool,
+    /// After each group of columns but the innermost, its figures.
+    pub column_subtotals: bool,
+}
+
+impl Default for PivotTotals {
+    fn default() -> Self {
+        Self { grand_row: true, grand_column: true, column_subtotals: false }
+    }
+}
+
+/// What a pivot shows: fields down the side, fields across the top,
+/// and the figures in each cell. Filter and search are applied first.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct PivotSpec {
+    /// The fields down the side, outermost first. With none, one row
+    /// holds every row kept.
+    pub rows: Vec<PivotField>,
+    /// The fields across the top, outermost first. With none, one
+    /// column for each figure.
+    pub columns: Vec<PivotField>,
+    /// The figures in each cell, at least one.
+    pub values: Vec<Aggregate>,
+    /// Which totals are shown.
+    pub totals: PivotTotals,
+}
+
+/// A column a pivot makes: the keys across the top that head it, and
+/// which of the figures it shows. A path shorter than the fields
+/// across the top is a subtotal; an empty one, the grand total.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PivotColumn {
+    /// The keys, outermost first.
+    pub path: Vec<Value>,
+    /// Which of the spec's values.
+    pub value: usize,
+}
+
+impl PivotColumn {
+    /// An ID for the column that stays the same while its keys do,
+    /// for its width and for a saved view: the keys, each with its
+    /// type, and the value.
+    pub fn id(&self) -> ColumnId {
+        let keys: Vec<String> = self.path.iter().map(|key| format!("{key:?}")).collect();
+        ColumnId::new(&format!("pivot:{}#{}", keys.join("/"), self.value))
+    }
+}
+
+impl ViewQuery {
+    /// The flat query whose rows make one cell of this query's pivot:
+    /// its filter and search, and a test for each key of the cell's
+    /// row path (down the side) and column path (across the top).
+    /// Shorter paths are subtotals and totals. `None` with no pivot or
+    /// a path longer than the fields.
+    pub fn drill_through(&self, rows: &[Value], columns: &[Value]) -> Option<ViewQuery> {
+        let pivot = self.pivot.as_ref()?;
+        if rows.len() > pivot.rows.len() || columns.len() > pivot.columns.len() {
+            return None;
+        }
+        // Into the filter's own "all" when it is one, so the query is
+        // no deeper than the filter.
+        let mut parts: Vec<Filter> = match &self.filter {
+            Some(Filter::All(parts)) => parts.clone(),
+            other => other.iter().cloned().collect(),
+        };
+        let fields = pivot.rows.iter().zip(rows).chain(pivot.columns.iter().zip(columns));
+        for (field, key) in fields {
+            let column = field.column.clone();
+            parts.push(match key {
+                Value::Null => Filter::IsNull { column },
+                key => Filter::Is { column, compare: Compare::Eq, value: key.clone() },
+            });
+        }
+        let filter = match parts.len() {
+            0 => None,
+            _ => Some(Filter::All(parts)),
+        };
+        Some(ViewQuery { filter, pivot: None, expanded: Default::default(), ..self.clone() })
+    }
+}

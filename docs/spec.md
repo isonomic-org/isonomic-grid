@@ -7,6 +7,7 @@ This is the specification the code is built against. When code and specification
 | [Scope, rules and layout](spec/foundations.md) | B1. Scope, B2. Rules, B3. Repository layout |
 | [Data model, sources and the view query](spec/data.md) | B4. Data model, B5. Data sources, B6. The view query, B20. Edits against a source, and schema operations |
 | [Paged rows](spec/paged.md) | B5 as built: the window over a paged source |
+| [Pivot](spec/pivot.md) | B10 as built: the pivot's spec, result and drill-through |
 | [Semantics shared by every executor](spec/semantics.md) | B21. Semantics shared by every executor |
 | [Layout, rendering and interaction](spec/view.md) | B7. Layout, B8. Rendering, B9. Interaction, B10. Grouping, aggregation, tree data, pivot, B11. View state, B15. Accessibility and languages, B16. Performance budgets |
 | [Formats, computed columns, agents, testing and integration](spec/integration.md) | B12. Formats, B13. Computed columns, B14. Agents, B17. Testing, B18. Integration, B19. Limits |

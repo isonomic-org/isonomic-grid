@@ -79,6 +79,7 @@ mod groups;
 pub mod limits;
 mod lookup;
 mod paging;
+mod pivot;
 mod query;
 mod rows;
 mod rule;
@@ -96,6 +97,10 @@ pub use condition::{
 pub use groups::{OpenGroups, path_hash};
 pub use lookup::{Facet, FacetRequest, FindMatch, FindReply, FindRequest, FindStep};
 pub use paging::{Immediate, PagedSource, RequestId, SourceReply, SourceRequest};
+pub use pivot::{
+    MAX_PIVOT_CELLS, MAX_PIVOT_COLUMNS, MAX_PIVOT_FIELDS, PivotColumn, PivotField, PivotSpec,
+    PivotTotals,
+};
 pub use query::{
     Aggregate, AggregateFn, Compare, Direction, Expansion, Filter, SortKey, TreeSpec, ViewQuery,
 };

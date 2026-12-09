@@ -143,6 +143,10 @@ pub(crate) fn kept(
 
 /// Runs a query against a table.
 pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceError> {
+    if query.pivot.is_some() {
+        // A pivot's rows and columns are not a flat view's.
+        return Err(SourceError::Unsupported("a pivot here; use grid_query::pivot"));
+    }
     let column = |id| table.column_index(id).ok_or(SourceError::UnknownColumn);
     let keep = kept(table, query.filter.as_ref(), query)?;
     let kept_rows = keep.ones();

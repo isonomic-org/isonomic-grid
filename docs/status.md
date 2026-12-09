@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-09: pivot, headless
+
+- **The contract** (`grid-core`, `pivot.rs`). `ViewQuery::pivot: Option<PivotSpec>` (fields down the side and across the top, figures, totals), `PivotColumn` with a stable `id`, the limits, and `ViewQuery::drill_through`, which gives the flat query behind a cell. Saved views read without it.
+- **The executor** (`grid-query`, `pivot.rs`). One pass groups the rows kept by each field (by sort key, so text by dictionary rank), each parent's groups are sorted once, the columns and rows are laid out in key order, rows by the expansion, and each cell's rows are gathered once per row shown and handed to the shared aggregates: no figure is made of other figures. Refusals: a grouping or a tree with it, no figure, a column twice or not there, and the limits (refused, not cut). `execute` refuses a pivot query.
+- **Tests.** `crates/grid-query/tests/pivot.rs` (12): a small pivot by hand; every figure, subtotal and total equal to the aggregate over its drill-through query's rows (null keys, text differing by case and accent, averages and distinct counts), and again with two fields across, their subtotals and float keys with not-a-number and both zeros (shown as zero, whichever row comes first); 80,000 row groups laid out in time, and columns past the limit refused before they are laid out; keys in the column's order with nulls last either way; filter first; a closed row group; header spans with subtotals; refusals; too many columns refused; an empty table; stable column IDs and a spec read back.
+- **Pipeline.** `bench` (1,000,000 rows, release, this machine): a pivot with one field each way (8 rows, 11 columns, a float sum) 137 ms, against a 250 ms budget; the flat cases are unchanged (no query 28 ms, group by city 56 ms).
+- **Code and specification.** `docs/spec/pivot.md` is new and says what is built; B10 in `view.md` keeps what a pivot is for.
+
 ## 2026-12-09: tree data
 
 - **The contract** (`grid-core`). `ViewQuery::tree: Option<TreeSpec>`, `TreeSpec { parent }`: the column of references (`Ref`) holding each row's parent. Saved views read without it (serde default).

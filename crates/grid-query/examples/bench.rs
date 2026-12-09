@@ -7,7 +7,7 @@
 use std::time::Instant;
 
 use grid_core::*;
-use grid_query::{MemorySource, execute, facet, find, summarize};
+use grid_query::{MemorySource, execute, facet, find, pivot, summarize};
 
 fn main() {
     let rows: usize = std::env::args().nth(1).and_then(|n| n.parse().ok()).unwrap_or(1_000_000);
@@ -111,6 +111,36 @@ fn main() {
             result.matched
         );
     }
+
+    // A pivot: city down the side, the thousands of the ID across the
+    // top (ten columns), the sum of the amount.
+    let mut decade = Table::new(vec![
+        ColumnSpec::new("city", "City", ColumnType::Text),
+        ColumnSpec::new("band", "Band", ColumnType::Int),
+        ColumnSpec::new("amount", "Amount", ColumnType::Float),
+    ]);
+    for row in 0..table.len() {
+        let band = match table.get(row, 0) {
+            Value::Int(id) => Value::Int(id / 100_000),
+            other => other,
+        };
+        decade.push(&[table.get(row, 3), band, table.get(row, 1)]).expect("push");
+    }
+    let spec = PivotSpec {
+        rows: vec![PivotField::new("city")],
+        columns: vec![PivotField::new("band")],
+        values: vec![Aggregate { column: col("amount"), function: AggregateFn::Sum }],
+        totals: PivotTotals::default(),
+    };
+    let asked = ViewQuery { pivot: Some(spec), ..Default::default() };
+    let started = Instant::now();
+    let laid = pivot(&decade, &asked).expect("pivot");
+    println!(
+        "pivot, one field each way: {:?} ({} rows, {} columns)",
+        started.elapsed(),
+        laid.rows.len(),
+        laid.columns.len()
+    );
 
     let filtered = ViewQuery {
         filter: Some(Filter::All(vec![
