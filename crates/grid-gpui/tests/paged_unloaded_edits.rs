@@ -349,3 +349,24 @@ fn a_copy_that_finds_the_end_lets_the_selection_and_the_host_know(cx: &mut TestA
     let bottom = with(&view, cx, |state, _| state.selection().ranges[0].rows().1);
     assert!(bottom <= 149, "{bottom}");
 }
+
+#[ui::test]
+fn a_refused_cell_of_a_row_not_loaded_shows_failed_once_it_loads(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx);
+    source.fail_edits(Some("the store is read-only"));
+    click(&view, cx, 0, 1, Modifiers::default());
+    keys(cx, "ctrl-space delete");
+    pump(&source, &view, cx);
+    // Scrolled to the end, the last rows load with the value refused,
+    // marked failed with the reason, as a loaded cell is.
+    with(&view, cx, |state, cx| state.scroll_to(0.0, 1e9, cx));
+    pump(&source, &view, cx);
+    assert!(with(&view, cx, |state, _| state.is_row_loaded(ROWS - 1)));
+    assert_eq!(with(&view, cx, |state, _| state.cell_text(ROWS - 1, 1)), "");
+    let why = with(&view, cx, |state, _| state.failure(ROWS - 1, 1));
+    assert!(why.as_deref().is_some_and(|why| why.contains("read-only")), "{why:?}");
+    // Dismissed, they show what the source holds.
+    with(&view, cx, |state, cx| state.dismiss_failures(cx));
+    pump(&source, &view, cx);
+    assert_eq!(with(&view, cx, |state, _| state.cell_text(ROWS - 1, 1)), "core");
+}
