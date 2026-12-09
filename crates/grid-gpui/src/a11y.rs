@@ -50,8 +50,14 @@ pub struct AccessibleNode {
     pub selected: bool,
     /// The active cell.
     pub active: bool,
-    /// Whether a group row is open; `None` for other nodes.
+    /// Whether a group row, or a tree row with rows under it, is open;
+    /// on the first cell of a row with no tree of its own, whether its
+    /// detail band is; `None` for other nodes.
     pub expanded: Option<bool>,
+    /// Whether a row's detail band is open, on the first cell of a row
+    /// that can show one; `None` for other nodes. Told as the cell's
+    /// description.
+    pub details: Option<bool>,
     /// How a column's title is sorted, if it is.
     pub sorted: Option<Direction>,
     /// A column's title whose column the view's filter tests; told as
@@ -121,6 +127,7 @@ impl GridState {
                 selected: false,
                 active: false,
                 expanded: None,
+                details: None,
                 sorted,
                 filtered: self.is_filtered(*column),
                 read_only,
@@ -140,6 +147,7 @@ impl GridState {
                     selected: false,
                     active: selection.active.row == *row,
                     expanded: Some(open),
+                    details: None,
                     sorted: None,
                     filtered: false,
                     read_only: true,
@@ -157,10 +165,16 @@ impl GridState {
                     value: self.text_as(*row, *column, grid_formats::display_value),
                     selected: selection.contains(cell),
                     active: selection.active == cell,
-                    // A tree row with rows under it says if it is open.
-                    expanded: match self.is_tree_column(*row, *column) {
-                        true => self.tree_node(*row).map(|node| node.open),
-                        false => None,
+                    // A tree row with rows under it says if it is open;
+                    // a row with no tree of its own, if its band is.
+                    expanded: match (self.tree_node(*row), *column) {
+                        (Some(node), _) if self.is_tree_column(*row, *column) => Some(node.open),
+                        (None, 0) => self.detail_open(*row),
+                        _ => None,
+                    },
+                    details: match *column {
+                        0 => self.detail_open(*row),
+                        _ => None,
                     },
                     sorted: None,
                     filtered: false,
@@ -263,6 +277,11 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
     if node.filtered {
         given.set_description("Filtered");
     }
+    match node.details {
+        Some(true) => given.set_description("Details open"),
+        Some(false) => given.set_description("Details closed"),
+        None => {}
+    }
     if node.read_only {
         given.set_read_only();
     }
@@ -281,6 +300,11 @@ pub(crate) fn active_text(state: &mut GridState) -> String {
         return state.cell_text(active.row, 0);
     }
     let title = state.spec(active.column).map(|spec| spec.title.clone()).unwrap_or_default();
-    let text = state.cell_text(active.row, active.column);
-    format!("{title}: {text}, row {}", active.row.saturating_add(1))
+    let text = state.text_as(active.row, active.column, grid_formats::display_value);
+    let details = match (active.column, state.detail_open(active.row)) {
+        (0, Some(true)) => ", details open",
+        (0, Some(false)) => ", details closed",
+        _ => "",
+    };
+    format!("{title}: {text}, row {}{details}", active.row.saturating_add(1))
 }

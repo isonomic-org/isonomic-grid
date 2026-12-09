@@ -80,6 +80,7 @@ mod clipboard;
 mod columns;
 mod density;
 mod detail;
+mod detail_arrow;
 mod edit;
 mod editors;
 mod editors_view;

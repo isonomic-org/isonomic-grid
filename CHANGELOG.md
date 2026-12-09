@@ -15,6 +15,25 @@
 
 - Over a table of 100,000 rows or more, `pivot_table_with` calls `done` once the pivot is laid out in the background, not at once, and the rows a query change shows come in later; set `set_background_rows(None, cx)` for the earlier behavior. Each edit made while a query or a pivot runs in the background copies the table once, on the window's thread.
 
+## 1.0.0-rc.12, 9 December 2026
+
+The twelfth release candidate for 1.0.0. It finishes master and detail: an arrow to press on a row that can show a band, Alt+Enter, a region named for its row for assistive technology, and no band under the wrong row after an insert or delete. Pin it by commit or tag.
+
+### Added
+
+- A row that can show a detail band has an arrow at the start of its first cell (▸ ▾, hollow ▹ ▿ in a tree or pivot; none where that cell is a yes-or-no box); a press on it opens and closes the band. Pinned rows show no band, and `toggle_detail` opens none on them. Alt+Enter (`grid::ToggleDetail`) does so from the keyboard, in a tree view too, where Alt+Right and Alt+Left keep opening and closing tree rows.
+- The band's element sits in a region named for its row for assistive technology; `AccessibleNode::details` says whether a row's details are open, told as the first cell's description and, on a row with no tree of its own, as its expanded state.
+
+### Changed
+
+- The paged part of `INTEGRATION.md` is in `docs/integration-paged.md`, and B9 and B11 of the specification are in `docs/spec/interaction.md`; the text is the same.
+
+### Fixed
+
+- A detail band no longer shows under the wrong row in the frame a row is added or deleted above it.
+- A cell's drawn text follows a band opened or rows pinned at once, though the row's data did not change.
+- The focused grid's text for assistive technology gives the active cell's text without a tree's arrows.
+
 ## 1.0.0-rc.11, 9 December 2026
 
 The eleventh release candidate for 1.0.0. It brings master and detail: a band under a row that the host fills with its own element, opened and closed by the row's ID. Pin it by commit or tag.

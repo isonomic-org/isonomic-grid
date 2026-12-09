@@ -145,6 +145,9 @@ impl GridView {
                 state.set_row_open(row, true, cx);
             })
         }))
+        .on_action(cx.listener(|this, _: &crate::actions::ToggleDetail, _, cx| {
+            this.toggle_active_detail(cx)
+        }))
         .on_action(cx.listener(|this, _: &crate::actions::CollapseRow, _, cx| {
             this.state.update(cx, |state, cx| {
                 let row = state.selection().active.row;
