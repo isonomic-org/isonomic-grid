@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.0-rc.13, 9 December 2026
+
+The thirteenth release candidate for 1.0.0. It works out a big table's queries in the background, edits rows of a paged source that are not loaded, and gives a grid colors of its own over the component library's theme. Pin it by commit or tag.
+
 ### Added
 
 - `GridTheme` and `GridView::set_theme`, `theme`: a grid's own colors over the component library's theme (background, text, titles' text and background, lines, selection, active cell, refused-edit rule, hover, press, changed and pending cells, group rows) and striped rows; each color left out is the library's. `GridView::drawn_wash(row, column)` gives the row color the last frame drew behind a cell, and `drawn_theme(cx)` the colors the grid draws with now.

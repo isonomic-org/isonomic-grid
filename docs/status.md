@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: 1.0.0-rc.13
+
+- The workspace is at version `1.0.0-rc.13`; `CHANGELOG.md` says what changed since 1.0.0-rc.12.
+
 ## 2026-12-09: colors of the grid's own
 
 - **The view** (`theme.rs`). `GridView::set_theme(GridTheme { .. }, cx)` gives one grid colors over the component library's theme: `background`, `foreground`, `header_foreground`, `header_background`, `lines`, `selection`, `active` (the outline, caret, fill handle, row handle held and drop line), `error`, `hover`, `pressed`, `changed`, `pending`, `group_background` and `stripe` (behind every second row of the view, from the second). Each left `None` is the library theme's, as before, and follows it; `GridTheme::default()` is the library's alone. A group row takes its own color and no stripe; selection, hover, flashes and marks paint over both. `GridView::drawn_wash(row, column)` says what the last frame drew behind a cell for its row, and `drawn_theme(cx)` the colors the grid draws with now, so a host can match what it draws beside it (`hover` and `pressed` there are a group row's). A title or group color that lets the background through is resolved over it, so it is drawn once; the line under a header of its own color runs the full width. The header strip is the titles' color all across; hover and press wash a title or group row over its own background; the reason under a refused editor takes `error`.
