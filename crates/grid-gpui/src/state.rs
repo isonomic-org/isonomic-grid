@@ -41,7 +41,7 @@ pub(crate) const UNDO_STEPS: usize = 200;
 ///     }
 /// }
 /// ```
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum GridEvent {
     /// The rows shown changed: an edit, or a new query.
@@ -58,6 +58,10 @@ pub enum GridEvent {
     /// Something the user should know about an action that went
     /// ahead, such as rows left out of a copy at the limit.
     Notice(String),
+    /// A figure of a pivot was activated (Enter, F2 or a double click
+    /// on it): its row group's and column's keys and the flat query
+    /// whose rows make it, for the host to show.
+    DrillThrough(Box<crate::DrillThrough>),
 }
 
 /// One grid: its data, what it shows of it, and where the user is.

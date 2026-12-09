@@ -5,7 +5,8 @@
 //! the next field out, each opened and closed in the grid, with the
 //! arrow in the column of the row's own key.
 
-use grid_core::{ColumnId, Expansion, OpenGroups, TreeSpec, Value};
+use grid_core::{ColumnId, Expansion, OpenGroups, PivotColumn, TreeSpec, Value, ViewQuery};
+use grid_interact::Cell;
 use grid_query::ViewRow;
 use ui::Context;
 
@@ -19,6 +20,25 @@ pub(crate) struct PivotRows {
     /// Whether each table row has rows under it.
     has_rows: Vec<bool>,
     pub(crate) fields: usize,
+    /// The pivot's query, which drill-through narrows.
+    query: ViewQuery,
+    /// Each column of figures by ID, with what it is.
+    figures: Vec<(ColumnId, PivotColumn)>,
+}
+
+/// What a pivot's figure is made of: where it is, and the flat query
+/// whose rows make it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DrillThrough {
+    /// The keys of its row group, outermost first; empty on the row of
+    /// totals.
+    pub rows: Vec<Value>,
+    /// Its column: the keys across the top and which figure.
+    pub column: PivotColumn,
+    /// The pivot's filter and search with a test per key, the pivot
+    /// dropped: run against the source, it gives the rows behind the
+    /// figure.
+    pub query: ViewQuery,
 }
 
 impl GridState {
@@ -60,7 +80,14 @@ impl GridState {
         state.query.tree = Some(TreeSpec { parent });
         state.query.expanded =
             if closed.is_empty() { Expansion::All } else { Expansion::AllExcept(closed) };
-        state.pivot = Some(Box::new(PivotRows { paths, has_rows, fields }));
+        let figures = pivot.result.columns.iter().map(|column| (column.id(), column.clone()));
+        state.pivot = Some(Box::new(PivotRows {
+            paths,
+            has_rows,
+            fields,
+            query: pivot.query().clone(),
+            figures: figures.collect(),
+        }));
         state
     }
 
@@ -97,6 +124,32 @@ impl GridState {
             (true, false) => Expansion::AllExcept(closed),
             (false, _) => Expansion::Only(open),
         })
+    }
+
+    /// What the figure at a view row and shown column is made of:
+    /// `None` on a column of keys, a group row, past the end, or a grid
+    /// not on a pivot.
+    pub fn drill_through(&mut self, row: usize, column: usize) -> Option<DrillThrough> {
+        let id = self.spec(column)?.id.clone();
+        let rows = match self.row_id(row) {
+            Some(_) => self.pivot_path(row).unwrap_or_default(),
+            None => return None,
+        };
+        let pivot = self.pivot.as_ref()?;
+        let made = pivot.figures.iter().find(|(at, _)| *at == id)?.1.clone();
+        let query = pivot.query.drill_through(&rows, &made.path)?;
+        Some(DrillThrough { rows, column: made, query })
+    }
+
+    /// Tells the host what the figure at a cell is made of, when it is
+    /// one; whether it was.
+    pub(crate) fn drill(&mut self, cell: Cell, cx: &mut Context<Self>) -> bool {
+        if self.pivot.is_none() {
+            return false;
+        }
+        let Some(drill) = self.drill_through(cell.row, cell.column) else { return false };
+        cx.emit(crate::GridEvent::DrillThrough(Box::new(drill)));
+        true
     }
 
     /// Whether a shown column is the one a tree row's arrow is in: the

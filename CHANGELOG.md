@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- Drill-through from a pivot's figure in a grid: Enter, F2 or a double click emits `GridEvent::DrillThrough` with a `DrillThrough` (the row group's keys, the `PivotColumn`, and the flat query whose rows make the figure); `GridState::drill_through(row, column)`.
+
+### Changed
+
+- `GridEvent` is `PartialEq` but no longer `Eq`.
 
 ## 1.0.0-rc.6, 9 December 2026
 
