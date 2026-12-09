@@ -45,13 +45,35 @@ fn keys(text: &str, under: &str) -> Vec<String> {
 #[test]
 fn it_starts_nightly_and_by_hand_never_on_a_pull_request() {
     let workflow = read(".github/workflows/grid-qa.yml");
-    assert_eq!(keys(&workflow, "on"), ["schedule", "workflow_dispatch"]);
+    assert_eq!(keys(&workflow, "on"), ["workflow_dispatch", "schedule"]);
     assert!(!workflow.contains("pull_request"));
     let top = keys(&workflow, "");
-    for key in ["name", "on", "permissions", "concurrency", "env", "jobs"] {
+    for key in ["name", "on", "permissions", "concurrency", "jobs"] {
         assert_eq!(top.iter().filter(|k| *k == key).count(), 1, "top-level {key}");
     }
-    assert_eq!(keys(&workflow, "jobs"), ["plan", "hosted", "machines", "report"]);
+    assert_eq!(keys(&workflow, "jobs"), ["ui-qa"]);
+}
+
+#[test]
+fn it_calls_the_shared_workflow_at_a_full_commit() {
+    let workflow = read(".github/workflows/grid-qa.yml");
+    let at = workflow.find("/ui-qa-shared.yml@").expect("the shared workflow is called");
+    let commit: String = workflow[at + "/ui-qa-shared.yml@".len()..]
+        .chars()
+        .take_while(char::is_ascii_hexdigit)
+        .collect();
+    assert_eq!(commit.len(), 40, "a full commit, not a branch or tag");
+}
+
+#[test]
+fn it_runs_on_linux_and_windows_with_no_keys() {
+    let workflow = read(".github/workflows/grid-qa.yml");
+    for (system, on) in [("linux", true), ("windows", true), ("macos", false)] {
+        assert!(workflow.contains(&format!("{system}: {on}")), "{system}: {on}");
+    }
+    // A public repository's runs pass no keys and run no extra steps.
+    assert!(!workflow.contains("secrets"));
+    assert!(!workflow.contains("extra-command"));
 }
 
 #[test]
@@ -75,11 +97,17 @@ fn no_command_holds_an_expression() {
                 }
                 block = None;
             }
-            if let Some(rest) = trimmed.strip_prefix("run:") {
-                let rest = rest.trim();
-                assert!(!rest.contains("${{"), "{path}:{}: an expression in a command", number + 1);
-                if rest == "|" {
-                    block = Some(indent);
+            for key in ["run:", "command:"] {
+                if let Some(rest) = trimmed.strip_prefix(key) {
+                    let rest = rest.trim();
+                    assert!(
+                        !rest.contains("${{"),
+                        "{path}:{}: an expression in a command",
+                        number + 1
+                    );
+                    if rest == "|" || rest == ">-" {
+                        block = Some(indent);
+                    }
                 }
             }
         }
@@ -87,37 +115,10 @@ fn no_command_holds_an_expression() {
 }
 
 #[test]
-fn extra_steps_run_at_a_named_ref() {
-    // The steps kept elsewhere run at the commit or tag a variable names,
-    // never at whatever that repository holds at the time.
-    let workflow = read(".github/workflows/grid-qa.yml");
-    let uses = workflow.matches("uses: ./.github/actions/extra-steps").count();
-    assert!(uses > 0);
-    assert_eq!(workflow.matches("ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}").count(), uses);
-    let action = read(".github/actions/extra-steps/action.yml");
-    assert!(action.contains("fetch -q --depth 1 origin \"$ref\""));
-    assert!(!action.contains("origin HEAD"));
-}
-
-#[test]
-fn the_variables_it_reads_are_prefixed() {
-    let workflow = read(".github/workflows/grid-qa.yml");
-    for kind in ["vars.", "secrets."] {
-        for (at, _) in workflow.match_indices(kind) {
-            let name: String = workflow[at + kind.len()..]
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-                .collect();
-            assert!(name.starts_with("ISONOMIC_"), "{kind}{name}");
-        }
-    }
-}
-
-#[test]
 fn the_scripts_it_runs_are_there() {
     let workflow = read(".github/workflows/grid-qa.yml");
+    assert!(workflow.contains("qa/ci/run.sh"), "qa/ci/run.sh is not run");
     for script in ["qa/ci/plan.sh", "qa/ci/run.sh", "qa/ci/test_plan.py"] {
-        assert!(workflow.contains(script), "{script} is not run");
         assert!(root().join(script).is_file(), "{script} is missing");
     }
     let run = read("qa/ci/run.sh");
