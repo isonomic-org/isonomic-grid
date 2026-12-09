@@ -44,7 +44,7 @@ Every call passes the identity library's check function. Agent edits join the un
 | Edge auto-scroll, charts | Drag selection; charts from a range |
 | **Not reused:** the virtual list and the existing data table's state | They need every size up front, work in 32-bit pixels and build an element per cell |
 
-- **Requests** (text measuring for fit-to-content, overlay positioning over a custom viewport, an HTML clipboard flavor) are filed in `isonomic-ui/docs/requests.md`.
+- **Requests** (text measuring for fit-to-content, overlay positioning over a custom viewport, an HTML clipboard flavor) are filed in `isonomic-ui-kit/docs/requests.md`.
 - **Dependency directions.** The engines never depend on one another: Isonomic Views, Isonomic Editor and Isonomic Grid each depend on Isonomic UI only. Adapters that join two engines (view-backed cell widgets, the grid block in a document, a grid component for views) live where both are already linked.
 - **Pin parity.** This repository's Isonomic UI pin must equal the SDK's. `cargo xtask pins` compares them and CI fails on a difference.
 - **SDK.** The SDK app crate reserves modules for the editor and the node graph, not for the grid. At M0 an empty `grid` module is reserved behind a `grid` feature, so filling it at M5 breaks no app. The SDK and the engines are all GPL-3.0-or-later since 28 Nov 2026, so the licence no longer decides this; the recommendation is still to keep adapters in the window repository or a GPL crate of their own. These are shared-contract changes, requested in the SDK repository rather than made from here. A SQL data source adapter over the SDK's `sql` interface lives with the Tables app, not here.

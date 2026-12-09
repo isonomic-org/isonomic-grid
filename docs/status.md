@@ -4,7 +4,7 @@ Newest first.
 
 ## 2026-12-09: accessibility types by the library's own names
 
-- **The component library** moves to 762f29a (its repository is now `isonomic-ui-kit`), which names the accessibility node types under `isonomic_ui::a11y` (G10). The grid's accessibility code (`a11y.rs`, `element.rs`, `view.rs`) takes the node, rectangle, sort direction, role, subtree builder and synthetic node from there, by name, and no longer names the crate underneath.
+- **The component library** moves to 762f29a, which names the accessibility node types under `isonomic_ui::a11y` (G10). The grid's accessibility code (`a11y.rs`, `element.rs`, `view.rs`) takes the node, rectangle, sort direction, role, subtree builder and synthetic node from there, by name, and no longer names the crate underneath.
 - **Tests.** No behaviour changes; the accessibility tests pass as before.
 
 ## 2026-12-09: a header of several levels
