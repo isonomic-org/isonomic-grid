@@ -340,6 +340,11 @@ impl GridView {
                 self.drag = Some(Drag::Column { column, from: event.position.x, moved: false });
             }
             Hit::Cell { row, column } => {
+                if !extend && !add && self.on_detail_arrow(row, column, event.position, window, cx)
+                {
+                    self.state.update(cx, |state, cx| state.toggle_detail(row, cx));
+                    return;
+                }
                 if !extend && !add && self.on_tree_arrow(row, column, event.position, window, cx) {
                     self.state.update(cx, |state, cx| state.toggle_group(row, cx));
                     return;

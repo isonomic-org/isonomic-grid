@@ -9,10 +9,10 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use grid_core::RowId;
-use grid_layout::{Axis, Band};
+use grid_layout::{Axis, Band, GridLayout};
 use ui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    Styled as _, Window, div, px,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 use crate::painted::slots;
@@ -77,6 +77,21 @@ impl GridState {
         if changed {
             self.details.version += 1;
             cx.notify();
+        }
+    }
+
+    /// Bumped whenever a band opens or closes.
+    pub(crate) fn details_version(&self) -> u64 {
+        self.details.version
+    }
+
+    /// What assistive technology calls a row's details region: the
+    /// row's first shown cell, as it reads.
+    pub(crate) fn detail_label(&mut self, row: usize) -> String {
+        let text = self.text_as(row, 0, grid_formats::display_value);
+        match text.trim() {
+            "" => format!("Details of row {}", row + 1),
+            text => format!("Details of {text}"),
         }
     }
 
@@ -213,42 +228,46 @@ impl GridView {
         if self.state.read(cx).details.drawn.is_empty() {
             return None;
         }
-        // Where the bands are now: the last frame's rows at the scroll
-        // as it is, so a band moves with its row in the same frame.
-        let drawn = {
+        // Where the bands are now: the rows laid out as they are, at the
+        // scroll as it is, in the last frame's viewport, so a band moves
+        // with its row in the same frame, through a scroll or a row
+        // added or deleted above it.
+        let (Some(layout), Some(view), row_height) = ({
             let frame = self.frame.borrow();
-            let (Some(layout), Some(view)) = (&frame.layout, &frame.viewport) else { return None };
-            let scroll_y = self.state.read(cx).scroll.1;
-            let view = grid_layout::Viewport { scroll_y, ..*view };
-            let row_height = frame.row_height;
-            let shown = layout.visible_rows(&view);
-            let slots = slots(&shown[1], &layout.rows);
-            self.state.update(cx, |state, _| {
-                (slots.into_iter())
-                    .filter(|(_, _, height, _)| *height > row_height)
-                    .filter_map(|(row, y, height, _)| {
-                        Some((state.row_id(row)?, y + row_height - header, height - row_height))
-                    })
-                    .collect::<Vec<_>>()
-            })
+            (frame.layout.clone(), frame.viewport, frame.row_height)
+        }) else {
+            return None;
         };
+        let rem = f32::from(window.rem_size());
+        let (layout, drawn) = self.state.update(cx, |state, _| {
+            let layout = GridLayout { rows: state.row_axis(row_height, rem), ..layout };
+            let view = grid_layout::Viewport { scroll_y: state.scroll.1, ..view };
+            let shown = layout.visible_rows(&view);
+            let drawn: Vec<_> = (slots(&shown[1], &layout.rows).into_iter())
+                .filter(|(_, _, height, _)| *height > row_height)
+                .filter_map(|(row, y, height, _)| {
+                    let label = state.detail_label(row);
+                    Some((state.row_id(row)?, y + row_height - header, height - row_height, label))
+                })
+                .collect();
+            (layout, drawn)
+        });
         // The bands of scrolling rows stay between the pinned rows.
         let (lead, tail) = {
-            let frame = self.frame.borrow();
-            match (&frame.layout, &frame.viewport) {
-                (Some(layout), Some(view)) => {
-                    let pins = layout.row_pins;
-                    let count = layout.rows.count();
-                    let lead = layout.rows.offset(pins.leading.min(count)) as f32;
-                    let from = count.saturating_sub(pins.trailing);
-                    let tail = (layout.rows.total() - layout.rows.offset(from)) as f32;
-                    (lead, tail.min(view.height))
-                }
-                _ => (0.0, 0.0),
-            }
+            let pins = layout.row_pins;
+            let count = layout.rows.count();
+            let lead = layout.rows.offset(pins.leading.min(count)) as f32;
+            let from = count.saturating_sub(pins.trailing);
+            let tail = (layout.rows.total() - layout.rows.offset(from)) as f32;
+            (lead, tail.min(view.height))
         };
-        let bands = drawn.into_iter().map(|(id, top, height)| {
+        let bands = drawn.into_iter().map(|(id, top, height, label)| {
+            // The host's element is the row's details region to
+            // assistive technology, named for its row.
             div()
+                .id(("grid-detail", id.0))
+                .role(ui::a11y::Role::Region)
+                .aria_label(label)
                 .block_mouse_except_scroll()
                 .absolute()
                 .top(px(top - lead))

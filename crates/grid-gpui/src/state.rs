@@ -243,9 +243,7 @@ impl GridState {
     /// aggregates over that column, named: "Sum 1,250 · Max 90".
     pub fn cell_text(&mut self, row: usize, column: usize) -> String {
         let mut text = self.text_as(row, column, display_value);
-        if self.is_tree_column(row, column)
-            && let Some(prefix) = self.tree_prefix(row)
-        {
+        if let Some(prefix) = self.row_prefix(row, column) {
             text = format!("{prefix}{text}");
         }
         if let Some(figures) = self.group_figures(row, column) {

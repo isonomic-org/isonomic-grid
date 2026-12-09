@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-09: master and detail, finished
+
+- **The arrow** (`detail_arrow.rs`). A row that can show a detail band (rows have bands, it is a loaded data row, it is not pinned) shows ▸ or ▾ at the start of its first cell; in a tree or pivot the arrow is hollow (▹ ▿) and comes before the tree's own, whose press area moves right by it. A press on it opens and closes the band; one on the text selects as before.
+- **Keys.** Alt+Enter (`grid::ToggleDetail`) opens and closes the active row's band, in a tree too, and does nothing while a cell is being edited; Alt+Right and Alt+Left keep opening and closing groups and tree rows first, and the band on other rows. Alt+Enter is the conventional key for opening a row's details; `docs/keys.md` lists it.
+- **Assistive technology.** Each band's element sits in a region named "Details of" its row's first cell. `AccessibleNode::details` is the first cell's open state, told as its description ("Details open" or "Details closed") and as the row's expanded state where the row has no tree of its own. The framework has no relation from a row node to another element yet, so the row does not point at its region.
+- **The frame after an insert or delete.** Bands were placed from the last frame's rows with this frame's IDs, so for one frame after a row was added or deleted above an open band, the band showed under the wrong row (with that row's element). They are placed now from the rows as laid out at render, at the scroll as it is.
+- **Drawn text.** Lines kept by cell were dropped only when the data changed, so a band opened or rows pinned could leave a cell drawn with the text it had before; they are dropped now when the result, the bands, the band height or the row pins change too.
+- **Tests.** `crates/grid-gpui/tests/detail_arrow.rs` (6): the arrow and its turn in the drawn text, none without bands or on a pinned row; a press on the arrow and one on the text; Alt+Enter, and not while editing; a tree with Alt+Right/Left on the tree, Alt+Enter on the band, and both arrows pressed; the nodes for assistive technology; every band the host is asked for, in every frame after a delete and an insert above it, is the open row's, where it belongs (this one fails without the fix).
+- **Code and specification.** `docs/spec/view.md` B10 (Master / detail) says what is built; `docs/keys.md` and `INTEGRATION.md` (Master and detail) have the keys and the host's steps. Not yet: a relation from the row to its region; over a paged source a band shows once its row is loaded, as before.
+
 ## 2026-12-09: smaller files
 
 - `element.rs` paints through `element_paint.rs`, so the grid element has room to grow under the size limit. Nothing it draws changed.
