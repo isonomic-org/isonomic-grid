@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: a paged pivot asked again past the cell limit, tested
+
+- **Tests.** `crates/grid-gpui/tests/pivot_paged.rs` (3): past the cell limit a paged source is asked for every row group, then again for the groups the query's expansion shows, and `done` runs once with the same pivot the table gives; a query with every group open is refused at the limit after one ask; a newer pivot asked while the second ask waits takes its place, the older `done` getting the error once. No code changes.
+
 ## 2026-12-09: 1.0.0-rc.6
 
 - The workspace is at version `1.0.0-rc.6`; `CHANGELOG.md` says what changed since 1.0.0-rc.5.
