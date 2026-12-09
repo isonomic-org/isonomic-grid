@@ -285,13 +285,14 @@ impl GridState {
 
     /// Whether every row of the paged query is loaded, so that a row
     /// not among them is known not to be in it. False until the
-    /// source has answered the query with an exact count.
+    /// source has answered the query with an exact count, and while
+    /// any of its rows waits to be fetched again after a reload.
     pub(crate) fn paged_has_all(&self) -> bool {
         let Some(paged) = &self.paged else { return false };
         let rows = &paged.rows;
         match rows.count() {
             Count::Exact(total) => {
-                total <= rows.cached_rows() && (0..total).all(|row| rows.row(row).is_some())
+                total <= rows.cached_rows() && (0..total).all(|row| rows.is_fresh(row))
             }
             _ => false,
         }

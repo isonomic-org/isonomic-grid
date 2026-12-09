@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `PagedRows::is_fresh`: whether a loaded row is current, not waiting to be fetched again after a reload.
+
 ### Changed
 
 - Over a paged source, an open editor whose row is not loaded after a new query or after scrolling keeps its text and comes back on its row when it is loaded again, instead of closing. It closes, writing nothing, when the source deletes the row, or when every row of the query is loaded without it. A commit while the row is not loaded is refused with `GridEvent::Refused` ("the row being edited is not loaded").

@@ -81,7 +81,12 @@ impl GridState {
         match &mut self.editing {
             Some(editing) if editing.row == row && editing.column == column => {
                 editing.cell = active;
-                editing.away = false;
+                if editing.away {
+                    // The refusal of a commit made while the row was
+                    // away no longer holds.
+                    editing.away = false;
+                    editing.error = None;
+                }
             }
             _ => self.editing = None,
         }

@@ -294,6 +294,12 @@ impl PagedRows {
         self.version
     }
 
+    /// Whether the row at a position is loaded and its block is not
+    /// waiting to be fetched again after [`reload`](Self::reload).
+    pub fn is_fresh(&self, position: usize) -> bool {
+        self.row(position).is_some() && !self.cache.is_stale(position / self.config.block_rows)
+    }
+
     /// Whether a fetch is waiting for its answer.
     pub fn is_loading(&self) -> bool {
         !self.fetches.is_empty()
