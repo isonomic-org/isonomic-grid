@@ -113,6 +113,7 @@ impl PagedRows {
                 }
                 Edit::InsertRow { values, .. } | Edit::RestoreRow { values, .. } => typed(values)?,
                 Edit::DeleteRow { .. } | Edit::MoveRow { .. } => {}
+                _ => return Err(SourceError::Unsupported("this kind of edit")),
             }
         }
         let request = self.id();

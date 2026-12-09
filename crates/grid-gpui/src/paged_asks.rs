@@ -21,6 +21,7 @@ use crate::state::{GridEvent, GridState};
 
 /// What a grid knows of something it asked for.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Lookup<T> {
     /// Here it is.
     Ready(T),
@@ -144,6 +145,8 @@ impl GridState {
                 }
                 Answer::Found(found) => self.found_paged(id, found, cx),
                 Answer::Rows(rows) => self.gathered(id, rows, cx),
+                // An answer of a kind added later is for no ask here.
+                _ => {}
             }
         }
     }

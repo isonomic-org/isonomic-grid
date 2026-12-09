@@ -58,6 +58,7 @@ impl ImportColumn {
 
 /// What a field that is not a value of its column's type does.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BadField {
     /// Refuses the import and says where.
     #[default]
@@ -105,6 +106,7 @@ impl ImportOptions {
 
 /// Why an import was refused.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ImportError {
     /// No header has this text.
     NoHeader(String),

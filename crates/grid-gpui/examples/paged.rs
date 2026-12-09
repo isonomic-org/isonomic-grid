@@ -91,6 +91,8 @@ impl Remote {
             // Its capabilities say it neither lists values nor finds.
             SourceRequest::Facet(_) => SourceReply::Facet(Err(SourceError::Unsupported("facets"))),
             SourceRequest::Find(_) => SourceReply::Found(Err(SourceError::Unsupported("find"))),
+            // A request of a kind added later: refused with an error.
+            _ => SourceReply::Page(Err(SourceError::Unsupported("this request"))),
         }
     }
 
