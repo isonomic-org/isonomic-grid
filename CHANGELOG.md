@@ -10,6 +10,7 @@
 
 ### Changed
 
+- A saved view of a grid on a pivot holds its open groups by keys; one saved before, holding them by row ID, restores with its groups open.
 - `GridEvent` is `PartialEq` but no longer `Eq`.
 
 ## 1.0.0-rc.6, 9 December 2026

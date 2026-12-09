@@ -152,19 +152,3 @@ fn a_flattened_and_grouped_pivot_grid_keeps_its_own_expansion(cx: &mut TestAppCo
     let query = with(&view, cx, |state, _| state.pivot_query()).unwrap();
     assert_eq!(query.expanded, Expansion::All);
 }
-
-#[ui::test]
-fn a_view_saved_with_groups_by_row_id_is_read_as_it_is(cx: &mut TestAppContext) {
-    let pivot = PivotTable::new(&sales(false), &by_place()).unwrap();
-    let (view, cx) = show(pivot, cx);
-    with(&view, cx, |state, cx| state.toggle_group(0, cx));
-    let mut saved = with(&view, cx, |state, _| state.view_state());
-    let by_id = with(&view, cx, |state, _| state.query().expanded.clone());
-    assert!(
-        matches!(&by_id, Expansion::AllExcept(paths) if matches!(paths[0][..], [Value::Ref(_)]))
-    );
-    saved.query.expanded = by_id;
-    with(&view, cx, |state, cx| state.toggle_group(0, cx));
-    with(&view, cx, |state, cx| drop(state.set_view_state(&saved, cx)));
-    assert_eq!(rows(&view, cx), ["▸ a|", "▾ b|", "b|z", "   Total|"]);
-}
