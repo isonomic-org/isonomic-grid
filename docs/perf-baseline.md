@@ -1,6 +1,6 @@
 # Performance baseline for 1.0
 
-Scroll, sort and edit at 100,000 and 1,000,000 rows, each given as a time and as a ratio to a reference measured in the same run on the same machine. A time holds only for the machine it was taken on; a ratio holds much better across machines, so a later run anywhere is compared with this one by its ratios. The reference runs none of the grid's code, so a change to the grid moves the ratios of what it changes and nothing else.
+Scroll, sort and edit at 100,000 and 1,000,000 rows, each given as a time and as a ratio to a reference measured in the same run on the same machine. A time holds only for the machine it was taken on; a ratio is meant to carry across machines better, though it has so far been taken on one machine only; a later run is compared with this one by its ratios, and by times only on the same machine. The reference runs none of the grid's code, so a change to the grid moves the ratios of what it changes and nothing else.
 
 ## How to run it
 
@@ -18,7 +18,7 @@ cargo run --release -p grid-gpui --example frames 1000000 300
 
 ## What is measured
 
-The timed table has 30 columns: an integer key (values below 1,000,000, with ties), a float amount, a name of about 906,000 distinct words at 1,000,000 rows, then integers, floats, eight-word text, dates and yes-or-no values repeating. Everything is seeded, so every run reads the same numbers. Each figure is the median of 5 runs.
+The timed table has 30 columns: an integer key (values below 1,000,000, with ties), a float amount, a name of about 906,000 distinct words at 1,000,000 rows, then, repeating, a date, a yes-or-no value, an integer, a float and eight-word text. Everything is seeded, so every run reads the same numbers. Each figure is the median of 5 runs.
 
 - **Scroll: one frame's visible cells.** For 200 viewports at seeded scroll offsets over the whole table (both axes, the key column pinned), the layout's visible rows and columns, each cell's rectangle, its value read through the view row of a sorted view, and its text in the column's format. 1,920 by 2,910 view units: 120 or 121 rows of 20 to 22 columns, 2,400 to 2,662 cells. One untimed pass comes first; a run's figure is its mean frame, and the 99th percentile (nearest rank) is over every frame of every run.
 - **Sort by an integer column** (the key), and **by a text column** (the name): first (a new word was just added, so the column's words are ranked again) and later (the ranks are known).
@@ -31,8 +31,8 @@ An 8-core arm64 Linux machine, release build, 9 December 2026, R = 0.555 ms (0.5
 
 | Measure | Rows | ms | Ratio to R | Budget (B16) |
 |---|---|---|---|---|
-| Scroll: one frame's visible cells, median | 100,000 | 0.588 | 1.06 | under 6 ms a frame |
-| Scroll: 99th percentile frame | 100,000 | 0.664 | 1.20 | under 6 ms a frame |
+| Scroll: one frame's visible cells, median | 100,000 | 0.588 | 1.06 | under 6 ms a frame (cells only) |
+| Scroll: 99th percentile frame | 100,000 | 0.664 | 1.20 | under 6 ms a frame (cells only) |
 | Sort by an integer column | 100,000 | 2.52 | 4.54 | under 150 ms |
 | Sort by a text column, first | 100,000 | 31.3 | 56.4 | under 1.5 s |
 | Sort by a text column, later | 100,000 | 2.61 | 4.70 | under 150 ms |
@@ -41,8 +41,8 @@ An 8-core arm64 Linux machine, release build, 9 December 2026, R = 0.555 ms (0.5
 | Undo the paste, view again | 100,000 | 2.42 | 4.36 | none |
 | Fill 1,000 cells down, view again | 100,000 | 2.49 | 4.49 | none |
 | Undo the fill, view again | 100,000 | 2.34 | 4.22 | none |
-| Scroll: one frame's visible cells, median | 1,000,000 | 0.706 | 1.27 | under 6 ms a frame |
-| Scroll: 99th percentile frame | 1,000,000 | 0.770 | 1.39 | under 6 ms a frame |
+| Scroll: one frame's visible cells, median | 1,000,000 | 0.706 | 1.27 | under 6 ms a frame (cells only) |
+| Scroll: 99th percentile frame | 1,000,000 | 0.770 | 1.39 | under 6 ms a frame (cells only) |
 | Sort by an integer column | 1,000,000 | 65.6 | 118 | under 150 ms |
 | Sort by a text column, first | 1,000,000 | 499 | 899 | under 1.5 s |
 | Sort by a text column, later | 1,000,000 | 70.3 | 127 | under 150 ms |

@@ -36,9 +36,12 @@ const MIN_ROWS: usize = 10_000;
 const MAX_ROWS: usize = 10_000_000;
 const MAX_RUNS: usize = 1_000;
 const MAX_FRAMES: usize = 100_000;
+// Frames timed in all runs together; bounds the memory the timings take.
+const MAX_SAMPLES: usize = 1_000_000;
 
 const USAGE: &str = "usage: perf [rows ...] [--runs N] [--frames N]; \
-                     rows 10000 to 10000000, runs 1 to 1000, frames 1 to 100000";
+                     rows 10000 to 10000000, runs 1 to 1000, frames 1 to 100000, \
+                     runs times frames up to 1000000";
 
 fn options() -> Result<Options, String> {
     let mut options = Options { sizes: Vec::new(), runs: 5, frames: 200 };
@@ -58,6 +61,9 @@ fn options() -> Result<Options, String> {
                 _ => return Err(format!("not a size: {other}; {USAGE}")),
             },
         }
+    }
+    if options.runs * options.frames > MAX_SAMPLES {
+        return Err(format!("runs times frames is over {MAX_SAMPLES}; {USAGE}"));
     }
     if options.sizes.is_empty() {
         options.sizes = vec![100_000, 1_000_000];
@@ -134,17 +140,22 @@ fn measure(report: &Report, rows: usize, options: &Options) -> Result<(), Source
         &format!("scroll: one frame's visible cells (up to {cells})"),
         rows,
         &mut frames,
-        "under 6 ms a frame",
+        "under 6 ms a frame, cells only",
     );
     every.sort();
     // Nearest rank: the smallest time at least 99% of frames take no
     // longer than.
     let rank = (every.len() * 99).div_ceil(100).saturating_sub(1);
     let worst = every.get(rank).copied().unwrap_or_default();
-    report.line("scroll: 99th percentile frame", rows, &mut [worst], "under 6 ms a frame");
+    report.line("scroll: 99th percentile frame", rows, &mut [worst], "under 6 ms a frame, cells only");
 
     let mut times: Vec<Duration> =
-        (0..runs).map(|_| Ok(time(|| execute(&table, &by_int())).0)).collect::<Result<_, _>>()?;
+        (0..runs)
+        .map(|_| {
+            let (took, result) = time(|| execute(&table, &by_int()));
+            result.map(|_| took)
+        })
+        .collect::<Result<_, _>>()?;
     report.line("sort by an integer column", rows, &mut times, "under 150 ms");
 
     let mut first = Vec::with_capacity(runs);
