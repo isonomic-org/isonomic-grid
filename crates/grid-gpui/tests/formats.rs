@@ -216,3 +216,34 @@ fn a_copy_stops_at_the_row_limit_and_says_so(cx: &mut TestAppContext) {
     assert_eq!(all.text.len(), 2 * MAX_EXPORT_ROWS);
     assert_eq!(*notices.borrow(), [format!("only the first {MAX_EXPORT_ROWS} rows were copied")]);
 }
+
+#[test]
+fn a_duration_column_totals_show_as_its_cells_do() {
+    use grid_core::{Aggregate, AggregateFn};
+    use grid_formats::display_value;
+    use grid_query::{ViewRow, execute};
+    let specs = vec![
+        ColumnSpec::new("team", "Team", ColumnType::Text),
+        ColumnSpec::new("took", "Took", ColumnType::Duration),
+    ];
+    let mut table = Table::new(specs.clone());
+    for micros in [1_000_000, 2_000_000] {
+        table.push(&[Value::text("core"), Value::Duration(micros)]).unwrap();
+    }
+    let query = ViewQuery {
+        group_by: vec![ColumnId::new("team")],
+        aggregates: [AggregateFn::Sum, AggregateFn::Average]
+            .map(|function| Aggregate { column: ColumnId::new("took"), function })
+            .to_vec(),
+        ..ViewQuery::default()
+    };
+    let result = execute(&table, &query).unwrap();
+    let Some(ViewRow::Group { aggregates, .. }) = result.rows.first() else { panic!("no group") };
+    let shown: Vec<String> =
+        aggregates.iter().map(|value| display_value(value, &specs[1])).collect();
+    // Seconds, as the cells show them; not microseconds.
+    assert_eq!(shown, ["3", "1.5"]);
+    let totals: Vec<String> =
+        result.totals.iter().map(|value| display_value(value, &specs[1])).collect();
+    assert_eq!(totals, ["3", "1.5"]);
+}

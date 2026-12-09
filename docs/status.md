@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-09: duration totals in their own unit
+
+- **Aggregates** (`grid-query`). The sum and average of a duration column were floats of microseconds, so a grouped or whole-view total of 1 s and 2 s showed "3000000" where the cells show "1" and "2". Both are now durations: the sum is exact, a float of microseconds only past the range of a duration, and the average is rounded to the microsecond, half away from zero. Shown with the column's spec they read "3" and "1.5", as its cells do. Tests: `sums_of_numbers_stay_numbers` (with a sum past the range), `a_duration_column_totals_show_as_its_cells_do`.
+- **Selection summary** (`grid-query`, `grid-gpui`). A summary over durations totals them the same way. A selection of durations with integers, floats or decimals no longer adds microseconds to plain numbers or compares them: its sum, average, minimum and maximum are null, and the status bar shows its count only. Tests: `durations_and_plain_numbers_are_not_added_together`, `the_status_bar_totals_durations_as_durations`.
+- **Shared cases** (`grid_query::semantics`). The duration case now expects durations (`Duration(3)`, `Duration(2)`), and a new case checks that a negative mean rounds half away from zero. The memory executor is the only one that aggregates; a paged source refuses aggregates.
+- **Code and specification.** `docs/spec/data.md` (Aggregates) and `docs/spec/view.md` (Status bar) say the above; the specification did not say what a duration total is, and the code is changed to give a duration.
+- Pipeline: a duration column's sum and average take their own loop; numbers below.
+
 ## 2026-12-09: 1.0.0-rc.2
 
 - The workspace is at version `1.0.0-rc.2`, the second release candidate for 1.0.0; `CHANGELOG.md` says what changed since 1.0.0-rc.1. 1.0.0 follows once apps have integrated against it.

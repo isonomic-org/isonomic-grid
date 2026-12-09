@@ -31,7 +31,9 @@ pub struct StatusText {
     pub filter: Option<String>,
     /// Figures over the selected cells while more than one is
     /// selected: the count of values, then, with numbers among them,
-    /// their sum, average, minimum and maximum.
+    /// their sum, average, minimum and maximum. Durations show as
+    /// durations; when they are selected with other numbers, only the
+    /// count shows.
     pub figures: Vec<(&'static str, String)>,
 }
 
@@ -64,7 +66,8 @@ fn rows(count: usize) -> String {
 }
 
 /// A figure in the format of the one column the numbers came from,
-/// else plainly, with a float rounded to six places.
+/// else plainly, with a float rounded to six places and a duration in
+/// seconds, as a duration cell shows.
 fn figure(value: &Value, column: Option<&ColumnSpec>) -> String {
     if let Some(spec) = column.filter(|spec| spec.format != Format::Plain) {
         return display_value(value, spec);
@@ -125,6 +128,9 @@ impl GridState {
                 ("Min", &selection.min),
                 ("Max", &selection.max),
             ] {
+                if value.is_null() {
+                    continue;
+                }
                 figures.push((name, figure(value, column)));
             }
         }

@@ -22,6 +22,23 @@ fn decimal_sum(values: impl Iterator<Item = Decimal>) -> Option<Value> {
     Some(sum.map_or(Value::Null, Value::Decimal))
 }
 
+/// The sum and the mean of durations, given as the exact sum of their
+/// microseconds and how many there are; both are durations. The sum
+/// is a float of microseconds only past the range of a duration. The
+/// mean lies between the least and the greatest, so it always fits;
+/// it is rounded to the microsecond, half away from zero. Both are
+/// null with no durations.
+pub(crate) fn duration_totals(sum: i128, count: usize) -> (Value, Value) {
+    if count == 0 {
+        return (Value::Null, Value::Null);
+    }
+    let total = i64::try_from(sum).map_or(Value::Float(sum as f64), Value::Duration);
+    let count = count as i128;
+    let (whole, rest) = (sum / count, sum % count);
+    let mean = whole + if rest.abs() * 2 >= count { sum.signum() } else { 0 };
+    (total, i64::try_from(mean).map_or(Value::Null, Value::Duration))
+}
+
 /// The number of distinct non-null values among the rows. Text is
 /// counted by dictionary code, never by comparing strings; every
 /// not-a-number counts as one value, and zero as one whatever its sign.
@@ -66,7 +83,8 @@ fn distinct(ty: ColumnType, column: &Column, rows: &[u32]) -> usize {
 /// skipped; so is not-a-number, except by the distinct count, where
 /// it is one value. A sum of decimals is exact while it fits. Sum and
 /// average are of numbers (integers, floats, decimals and durations)
-/// only, and null for any other type. An aggregate over no values is
+/// only, and null for any other type. Of durations both are
+/// durations, as [`duration_totals`] gives them. An aggregate over no values is
 /// null, except the counts.
 pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32]) -> Value {
     if function == AggregateFn::Count {
@@ -105,6 +123,17 @@ pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32
     // date-times, booleans, text and the rest they are null.
     if !spec.ty.is_numeric() {
         return Value::Null;
+    }
+    if spec.ty == ColumnType::Duration {
+        let (mut sum, mut count) = (0i128, 0usize);
+        for row in rows.iter().filter(present) {
+            if let Value::Duration(micros) = column.get(spec.ty, *row as usize) {
+                sum += i128::from(micros);
+                count += 1;
+            }
+        }
+        let (sum, average) = duration_totals(sum, count);
+        return if function == AggregateFn::Sum { sum } else { average };
     }
     // Sum and average. Integers stay integers until they overflow.
     let mut count = 0usize;
