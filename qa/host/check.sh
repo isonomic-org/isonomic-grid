@@ -15,8 +15,10 @@ if [ "$grid_rev" != "$host_rev" ]; then
   echo "qa/host/Cargo.toml pins $host_rev; the grid is at $grid_rev: move both revisions in it" >&2
   exit 1
 fi
-copies="$(cargo tree --manifest-path "$here/Cargo.toml" -e normal --prefix none \
-  | grep '^isonomic-ui v' | sed 's/ (\*)$//' | sort -u)"
+# The grid's own lock, so the host resolves as the grid does.
+cp "$root/Cargo.lock" "$here/Cargo.lock"
+tree="$(cargo tree --manifest-path "$here/Cargo.toml" -e normal --prefix none --no-dedupe)"
+copies="$(printf '%s\n' "$tree" | grep '^isonomic-ui v' | sort -u || true)"
 count="$(printf '%s\n' "$copies" | grep -c . || true)"
 if [ "$count" != 1 ]; then
   printf 'expected one copy of the component library, found %s:\n%s\n' "$count" "$copies" >&2

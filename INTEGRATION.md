@@ -20,7 +20,7 @@ grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", rev = "<com
 
 ## One copy of the component library
 
-Cargo tells sources apart by their exact address and patches only the address a patch names. The library's earlier address, `https://github.com/isonomic-org/isonomic-ui`, is another source to Cargo though it leads to the same repository, and a patch cannot point an address at itself.
+Cargo tells sources apart by their address and patches only the address a patch names. The library's earlier address, `https://github.com/isonomic-org/isonomic-ui`, is another source to Cargo though it leads to the same repository, and a patch cannot point an address at itself.
 
 Name the library by its current address at the grid's revision (the `rev` in `crates/ui/Cargo.toml` of the grid's commit), and, for as long as any dependency still names the earlier address, patch that address to the same revision:
 
@@ -42,7 +42,7 @@ isonomic-ui = { path = "../isonomic-ui-kit/crates/ui" }
 isonomic-ui = { path = "../isonomic-ui-kit/crates/ui" }
 ```
 
-`cargo tree -e normal --prefix none | grep '^isonomic-ui v' | sort -u` then shows one line. `qa/host/` is such a host, with a dependency that still names the earlier address; `qa/host/check.sh` checks it builds one copy, and CI runs it.
+`cargo tree -e normal --prefix none --no-dedupe | grep '^isonomic-ui v' | sort -u` then shows one line. `qa/host/` is such a host, with a dependency that still names the earlier address; `qa/host/check.sh` checks it builds one copy, and CI runs it.
 
 ## Put a grid on screen
 
