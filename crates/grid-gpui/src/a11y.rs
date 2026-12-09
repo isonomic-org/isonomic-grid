@@ -148,9 +148,9 @@ impl GridState {
                     selected: selection.contains(cell),
                     active: selection.active == cell,
                     // A tree row with rows under it says if it is open.
-                    expanded: match *column {
-                        0 => self.tree_node(*row).map(|node| node.open),
-                        _ => None,
+                    expanded: match self.tree_column(*row) == Some(*column) {
+                        true => self.tree_node(*row).map(|node| node.open),
+                        false => None,
                     },
                     sorted: None,
                     read_only: read_only || !self.is_cell_editable(*row, *column),

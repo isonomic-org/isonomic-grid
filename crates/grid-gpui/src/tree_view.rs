@@ -49,12 +49,18 @@ impl GridState {
             ViewRow::Data { depth, .. } => *depth,
             ViewRow::Group { .. } => return None,
         };
+        // A pivot's rows of the last field never have an arrow, so no
+        // room is kept for one.
+        let leaf = self.pivot.as_ref().is_some_and(|pivot| depth + 1 >= pivot.fields);
         let arrow = match self.tree_node(row) {
             Some(TreeNode { open: true, .. }) => "▾ ",
             Some(TreeNode { open: false, .. }) => "▸ ",
+            None if leaf => "",
             None => "   ",
         };
-        Some(format!("{}{arrow}", "  ".repeat(depth)))
+        // A pivot's levels are its columns of keys: no indent.
+        let indent = if self.pivot.is_some() { 0 } else { depth };
+        Some(format!("{}{arrow}", "  ".repeat(indent)))
     }
 
     /// The path a tree row opens and closes by, and whether it is open.
@@ -79,7 +85,8 @@ impl GridState {
 
 impl GridView {
     /// Whether a press at a point falls on a tree row's arrow, in the
-    /// first cell, before its text.
+    /// cell it is drawn in (the first, or a pivot row's key), before
+    /// its text.
     pub(crate) fn on_tree_arrow(
         &self,
         row: usize,
@@ -88,12 +95,13 @@ impl GridView {
         window: &Window,
         cx: &mut App,
     ) -> bool {
-        if column != 0 {
-            return false;
-        }
         let depth = self.state.update(cx, |state, _| {
             state.tree_node(row)?;
+            if state.tree_column(row) != Some(column) {
+                return None;
+            }
             match state.result().rows.get(row)? {
+                ViewRow::Data { .. } if state.pivot.is_some() => Some(0),
                 ViewRow::Data { depth, .. } => Some(*depth),
                 ViewRow::Group { .. } => None,
             }
