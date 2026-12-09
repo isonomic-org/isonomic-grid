@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: a title's point with no rows; detail bands on a pivot
+
+- **The view.** `GridView::header_point(column)` places the point from the columns in view, not the first row's cell, so it is on its column over an empty table too, and `None` for a column scrolled out of view.
+- **Tests.** `tests/columns.rs`: a title's point is on its column with rows or none, and a press there sorts it. `tests/detail_pivot.rs`: on a pivot of three row fields, a row whose tree arrow is in a later column keeps the detail arrow's whole press area, its first cell says nothing of the tree and its key column says it is open.
+
 ## 2026-12-09: cells of rows loaded after their edit
 
 - **Headless** (`grid-query/src/paged/edits.rs`). `PagedRows::send_known` keeps a pending patch for a cell of a row not loaded, with the old value it was given, as for a loaded cell. A block that loads before the source answers shows the edit; a refusal is held as a loaded cell's is, so the block shows the value refused and the grid keeps the cell marked failed until it is dismissed, which puts back what the source holds. A gather pairs the end it finds with the request of the page that found it, so pages that come back out of order cannot take an older end for a newer one.

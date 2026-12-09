@@ -4,11 +4,11 @@
 
 ### Fixed
 
-- Over a paged source, a cell of a row not loaded when its edit was sent shows the edit once its row loads, pending until the source answers, and a refused one stays marked failed with the value refused until dismissed, as a loaded cell does. Before, it showed what the source held, and a refusal left no failed mark.
-- A gather whose pages come back out of order keeps the request of the page that found the end with that end.
+- `GridView::header_point` gives the middle of the column's title with no rows too, and `None` for a column not in view; it used the first row's cell, and the grid's left edge without one.
 
 ### Changed
 
+- `GridView::header_point` returns `None` for a column with no part in view; scroll it into view first.
 - The component library is at 94ece24, past the removal of its former component names (none of which the grid used). Hosts move both revisions in their stanzas, as `INTEGRATION.md` says.
 
 ## 1.0.0-rc.13, 9 December 2026

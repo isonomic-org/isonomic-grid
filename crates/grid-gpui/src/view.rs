@@ -227,14 +227,20 @@ impl GridView {
         self.cell_bounds_in(&self.frame.borrow(), row, column)
     }
 
-    /// A point inside a column's header cell.
+    /// A point in the middle of a column's title, in the window, with
+    /// rows or none; `None` for a column with no part in view: scroll
+    /// it into view first. A column partly in view gives the middle of
+    /// its whole title, which may lie past what shows.
     pub fn header_point(&self, column: usize) -> Option<Point<Pixels>> {
         let frame = self.frame.borrow();
         let layout = frame.layout.as_ref()?;
-        let first = self.cell_bounds_in(&frame, 0, column).map(|bounds| bounds.origin.x);
-        let x = first.unwrap_or(frame.origin.x);
+        // Where the column is in view, rows or none.
+        let viewport = frame.viewport.as_ref()?;
+        let bands = layout.visible_columns(viewport);
+        let slots = bands.iter().flat_map(|band| crate::painted::slots(band, &layout.columns));
+        let (_, x, width, _) = slots.into_iter().find(|slot| slot.0 == column)?;
         Some(point(
-            x + px(layout.columns.size(column) / 2.0),
+            frame.origin.x + px(x + width / 2.0),
             // The middle of the titles' row, under any column groups.
             frame.origin.y + px(layout.header - frame.row_height.min(layout.header) / 2.0),
         ))
