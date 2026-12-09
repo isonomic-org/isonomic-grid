@@ -338,7 +338,9 @@ impl Gather {
 /// What a filter menu says when its values cannot be listed.
 fn unlisted(error: &SourceError) -> String {
     match error {
-        SourceError::Unsupported(_) => "the source does not list this column's values".to_owned(),
+        SourceError::Unsupported("listing a column's values") => {
+            "the source does not list this column's values".to_owned()
+        }
         error => format!("could not list the values: {error}"),
     }
 }

@@ -247,3 +247,16 @@ fn a_find_answer_for_an_older_query_is_dropped(cx: &mut TestAppContext) {
     pump(&source, &view, cx);
     assert_eq!(active(&view, cx), Cell { row: 0, column: 0 });
 }
+
+#[ui::test]
+fn closing_the_find_bar_drops_the_find_that_waits(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx, 2_000);
+    pump(&source, &view, cx);
+    keys(cx, "secondary-shift-f");
+    cx.simulate_input("row 001500");
+    settle(cx);
+    pump(&source, &view, cx);
+    keys(cx, "enter escape");
+    pump(&source, &view, cx);
+    assert_eq!(active(&view, cx), Cell { row: 0, column: 0 });
+}

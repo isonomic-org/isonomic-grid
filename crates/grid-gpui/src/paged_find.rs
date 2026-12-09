@@ -66,6 +66,16 @@ impl GridState {
         }
     }
 
+    /// Drops a find that waits for the source: its answer no longer
+    /// moves the active cell.
+    pub(crate) fn forget_find(&mut self) {
+        if let Some(paged) = self.paged.as_deref_mut()
+            && let Some((id, ..)) = paged.asks.find.take()
+        {
+            paged.rows.forget(id);
+        }
+    }
+
     /// Whether a find waits for the source's answer.
     pub(crate) fn find_waiting(&self) -> bool {
         self.paged.as_deref().is_some_and(|paged| paged.asks.find.is_some())

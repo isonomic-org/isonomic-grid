@@ -85,6 +85,7 @@ impl GridView {
         if let Some(find) = &mut self.find {
             find.open = false;
         }
+        self.state.update(cx, |state, _| state.forget_find());
         window.focus(&self.focus, cx);
         cx.notify();
     }
