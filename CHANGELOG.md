@@ -4,6 +4,9 @@
 
 ### Added
 
+- Grouping and aggregates over a paged source. With `group_by`, the top level is fetched as group rows (key, count, aggregates) and each open group's rows by its path of keys, windowed like flat rows; the groups open are the query's expansion, held by keys. `PagedRows::group` (and `PagedGroup`), `is_grouped` and `totals`.
+- `Page::totals`: the query's aggregates over the level's data rows, the view's totals at the top level. `MemorySource` fills it.
+- `GridState::aggregate_text` and `total_text`: a group row's aggregates and the view's totals in the format of the column each reads, durations as durations and counts plainly, over a table or a paged source.
 - `PagedRows::is_fresh`: whether a loaded row is current, not waiting to be fetched again after a reload.
 - `Editing::is_shown`: whether the edited row is loaded, so the editor is drawn in its cell.
 - Undo and redo of row inserts, deletes and moves over a paged source. The step is what the source answered; undo sends the inverse through the same source, so a deleted row comes back under its ID where it was. While the source has not answered a row change, undoing it is refused with the reason, and undo and redo go one at a time; a refused undo keeps its step, and so does a refused redo unless a new edit came after it.
@@ -15,6 +18,8 @@
 
 ### Changed
 
+- `Page` has a new field, `totals`; a source that builds pages field by field sets it (empty when the query asks for no aggregates).
+- A paged source whose capabilities say `group` and `aggregate` is asked for grouped queries and aggregates instead of having them refused; one that does not is refused with "the source does not support grouping" or "aggregates". In a grouped paged view, edits and copies that fetch rows are refused with the reason.
 - Over a paged source, a refused batch of cell edits leaves its cells on the values refused, marked failed with the source's reason, until dismissed (`dismiss_failure`, `dismiss_failures`, or the menu's "Put back the saved value"), typed again or given a value by the source, as over a table saved with `send_changes`. Before, the old values came back at once. A host that wants that calls `dismiss_failures` on the `GridEvent::Refused`. `PagedRows` on its own still puts them back at once unless `hold_refused` is on.
 - Over a paged source, a refused edit and a row change no longer clear undo: the refused batch is not a step, and the steps after it that set the same cell go back to what the source holds.
 - Over a paged source, an open editor whose row is not loaded after a new query or after scrolling keeps its text and comes back on its row when it is loaded again, instead of closing. It closes, writing nothing, when the source deletes the row, or when every row of the query is loaded without it. A commit while the row is not loaded is refused with `GridEvent::Refused` ("the row being edited is not loaded").

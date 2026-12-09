@@ -161,6 +161,15 @@ impl Tree {
         self.levels[0].answered
     }
 
+    /// Whether a fetch waits, or a wanted block failed and waits to
+    /// be asked again.
+    pub fn is_loading(&self) -> bool {
+        let failed = |(level, block): &(usize, usize)| {
+            self.levels.get(*level).is_some_and(|level| level.failed.contains_key(block))
+        };
+        !self.fetches.is_empty() || !self.answered() || self.wanted.iter().any(failed)
+    }
+
     /// How many view rows there are, group rows included.
     pub fn lines(&self) -> usize {
         self.lines
@@ -317,6 +326,8 @@ impl Tree {
     pub fn expand(&mut self, expansion: &Expansion) {
         let open = |path: &[Value]| (1..=path.len()).all(|end| expansion.is_open(&path[..end]));
         self.levels.retain(|level| level.path.is_empty() || open(&level.path));
+        // Levels moved: what was wanted is worked out again.
+        self.wanted.clear();
         let (mut add, mut counts) = (Vec::new(), Vec::new());
         for level in &self.levels {
             if level.path.len() >= self.depth {
@@ -393,7 +404,8 @@ impl Tree {
     /// Drops data blocks not wanted while more rows are held than the
     /// budget allows. Group rows stay: the layout stands on them.
     pub fn evict(&mut self, max_rows: usize) {
-        if self.cached_rows() <= max_rows {
+        // With nothing known to be wanted, nothing is known to spare.
+        if self.wanted.is_empty() || self.cached_rows() <= max_rows {
             return;
         }
         let size = self.block;

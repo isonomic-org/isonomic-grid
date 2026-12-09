@@ -317,7 +317,7 @@ impl PagedRows {
     /// Whether a fetch is waiting for its answer.
     pub fn is_loading(&self) -> bool {
         if let Some(tree) = &self.groups {
-            return !tree.fetches.is_empty() || !tree.answered();
+            return tree.is_loading();
         }
         !self.fetches.is_empty()
             || !self.answered

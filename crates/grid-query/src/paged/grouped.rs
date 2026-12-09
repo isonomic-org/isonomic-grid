@@ -151,9 +151,8 @@ impl PagedRows {
             tree.totals = page.totals;
         }
         tree.put(level, &fetch, rows, page.count);
-        tree.expand(&self.query.expanded);
         tree.evict(self.config.max_rows);
-        tree.rebuild();
+        tree.expand(&self.query.expanded);
         polled.loaded = true;
         true
     }
