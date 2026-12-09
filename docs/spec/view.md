@@ -49,18 +49,18 @@ Keyboard operation is complete without a pointer: every entry of the cell and co
 
 ## B16. Performance budgets
 
-Budgets are for an Intel Mac, release build, one million rows unless stated. The "measured" column is the scratch benchmark on a 2-core 2.1 GHz Linux machine: single operations in isolation, not the full pipeline.
+Budgets are for an Intel Mac, release build, one million rows unless stated. The "measured" column is single operations in isolation, not the full pipeline: the frame and the sorts from the 1.0 baseline on an 8-core arm64 Linux machine ([`docs/perf-baseline.md`](../perf-baseline.md), which also gives them as ratios to a reference pass), the rest from the scratch benchmark on a 2-core 2.1 GHz Linux machine.
 
 Over a table of 100,000 rows or more, every query and pivot runs off the window's thread, the old rows shown until the new ones are in: [`background.md`](background.md).
 
 | Measure | Budget | Measured in isolation |
 |---|---|---|
-| Frame time while scrolling, about 2,500 visible cells | under 6 ms; 60 fps held | **Met on the Intel Mac for scrolling:** 5.4 to 5.8 ms at 2,496 cells on the default backend, 5.2 ms on the faster one, for the grid's share before the renderer and without the semantic shadow, which is not built. A scrollbar drag that shows a new screen every frame is 7.0 to 7.2 ms on the default backend. 3.7 to 3.9 ms on the Linux machine. See `docs/status.md` |
+| Frame time while scrolling, about 2,500 visible cells | under 6 ms; 60 fps held | **Met on the Intel Mac for scrolling:** 5.4 to 5.8 ms at 2,496 cells on the default backend, 5.2 ms on the faster one, for the grid's share before the renderer and without the semantic shadow, which is not built. A scrollbar drag that shows a new screen every frame is 7.0 to 7.2 ms on the default backend. On the 8-core Linux machine, 4.0 to 4.4 ms mean at 2,880 cells, 99th percentile 8 to 11 ms when new text comes in, so 60 fps is not held throughout. See `docs/status.md` |
 | Open 1 million rows by 50 columns (memory) to first frame | under 100 ms after load | n/a |
-| Sort by one numeric key | under 150 ms, off the main thread | 51 ms |
+| Sort by one numeric key | under 150 ms, off the main thread | 69 to 75 ms |
 | Sort by two keys | under 200 ms | 68 ms |
-| First sort of a text column by collation (250,000 distinct values) | under 1.5 s, with progress, old order kept | 1,071 ms |
-| Later sorts of the same text column | under 150 ms | an integer sort, about 50 ms |
+| First sort of a text column by collation (250,000 distinct values) | under 1.5 s, with progress, old order kept | 533 to 548 ms, about 906,000 distinct values |
+| Later sorts of the same text column | under 150 ms | 74 to 76 ms |
 | Filter, numeric predicate | under 50 ms | 5.8 ms |
 | Filter, text contains | under 150 ms | 16 to 69 ms |
 | Group by one column with two aggregates | under 150 ms | 2.5 to 49 ms |

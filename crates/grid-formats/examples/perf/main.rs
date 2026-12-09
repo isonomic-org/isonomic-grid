@@ -29,21 +29,35 @@ struct Options {
     frames: usize,
 }
 
-fn options() -> Options {
+/// The fewest rows measured: under the filter about half are shown,
+/// enough for a paste and a fill to write cells, never add rows.
+const MIN_ROWS: usize = 10_000;
+
+const USAGE: &str = "usage: perf [rows ...] [--runs N] [--frames N]; rows at least 10000";
+
+fn options() -> Result<Options, String> {
     let mut options = Options { sizes: Vec::new(), runs: 5, frames: 200 };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
-        let mut number = |or: usize| args.next().and_then(|n| n.parse().ok()).unwrap_or(or);
+        let mut number = |at_least: usize| {
+            args.next()
+                .and_then(|n| n.parse::<usize>().ok())
+                .filter(|n| *n >= at_least)
+                .ok_or_else(|| format!("{arg} takes a number of at least {at_least}; {USAGE}"))
+        };
         match arg.as_str() {
-            "--runs" => options.runs = number(5).max(1),
-            "--frames" => options.frames = number(200).max(1),
-            other => options.sizes.extend(other.parse::<usize>().ok().filter(|n| *n >= 2)),
+            "--runs" => options.runs = number(1)?,
+            "--frames" => options.frames = number(1)?,
+            other => match other.parse::<usize>() {
+                Ok(rows) if rows >= MIN_ROWS => options.sizes.push(rows),
+                _ => return Err(format!("not a size: {other}; {USAGE}")),
+            },
         }
     }
     if options.sizes.is_empty() {
         options.sizes = vec![100_000, 1_000_000];
     }
-    options
+    Ok(options)
 }
 
 fn time<T>(work: impl FnOnce() -> T) -> (Duration, T) {
@@ -52,9 +66,15 @@ fn time<T>(work: impl FnOnce() -> T) -> (Duration, T) {
     (started.elapsed(), out)
 }
 
+/// The middle time; for an even count, the mean of the two middle ones.
 fn median(times: &mut [Duration]) -> Duration {
     times.sort();
-    times.get(times.len() / 2).copied().unwrap_or_default()
+    let half = times.len() / 2;
+    match (times.get(half.wrapping_sub(1)), times.get(half)) {
+        (Some(low), Some(high)) if times.len().is_multiple_of(2) => (*low + *high) / 2,
+        (_, Some(middle)) => *middle,
+        _ => Duration::ZERO,
+    }
 }
 
 fn ms(time: Duration) -> f64 {
@@ -146,6 +166,9 @@ fn measure(report: &Report, rows: usize, options: &Options) -> Result<(), Source
     report.line("edit one cell, view again", rows, &mut times, "none set");
 
     let ids = shown_ids(&source.view(&query)?.rows);
+    if ids.len() < 2 * BATCH_CELLS {
+        return Err(SourceError::Unsupported("too few rows shown for a paste and a fill"));
+    }
     let height = BATCH_CELLS / 10;
     let pasted = copied(&source, &ids, 0, height, 10);
     let filled = copied(&source, &ids, 0, 1, 1).filled(BATCH_CELLS, 1);
@@ -170,7 +193,13 @@ fn measure(report: &Report, rows: usize, options: &Options) -> Result<(), Source
 }
 
 fn main() -> ExitCode {
-    let options = options();
+    let options = match options() {
+        Ok(options) => options,
+        Err(problem) => {
+            eprintln!("{problem}");
+            return ExitCode::FAILURE;
+        }
+    };
     let Ok(reference) = reference_table(REFERENCE_ROWS) else {
         eprintln!("could not build the reference table");
         return ExitCode::FAILURE;

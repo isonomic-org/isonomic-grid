@@ -337,10 +337,12 @@ mod tests {
         let pasted = copied(&source, &ids, 0, BATCH_CELLS / 10, 10);
         let changes = paste(&mut source, &query, &pasted, &ids, 500).expect("paste");
         assert_eq!(changes.len(), BATCH_CELLS);
+        assert!(changes.iter().all(|change| matches!(change, Change::Cell { .. })));
         undo(&mut source, &query, &changes).expect("undo");
         let fill = copied(&source, &ids, 0, 1, 1).filled(BATCH_CELLS, 1);
         let changes = paste(&mut source, &query, &fill, &ids, 100).expect("fill");
         assert_eq!(changes.len(), BATCH_CELLS);
+        assert!(changes.iter().all(|change| matches!(change, Change::Cell { .. })));
         undo(&mut source, &query, &changes).expect("undo");
         let after: Vec<Vec<Value>> = (0..3_000).map(|row| source.table().row(row)).collect();
         assert_eq!(before, after);
@@ -351,17 +353,24 @@ mod tests {
         let mut source = MemorySource::new(table(1_000).expect("table"));
         let query = filtered();
         let shown = source.view(&query).expect("view").rows.len();
-        let id = shown_ids(&source.view(&query).expect("view").rows)[0];
+        // The last row by ID becomes the first: a view not worked out
+        // again would still show it last.
+        let ids = shown_ids(&source.view(&query).expect("view").rows);
+        let id = *ids.last().expect("rows shown");
         let (changes, after) = edit_cell(&mut source, &query, id, -1).expect("edit");
         assert_eq!(changes.len(), 1);
         assert_eq!(after, shown);
         let rows = source.view(&query).expect("view").rows.clone();
         assert_eq!(shown_ids(&rows)[0], id, "the edited row sorts first");
+        assert_eq!(shown_ids(&rows)[1], ids[0]);
     }
 
     #[test]
     fn a_new_word_ranks_the_names_again_and_sorts_them() {
+        // Sorted once, so the words are ranked; the new word must be
+        // ranked with them for the next sort to put it last.
         let mut table = table(1_000).expect("table");
+        execute(&table, &by_text()).expect("sort");
         new_word(&mut table, 1).expect("word");
         let result = execute(&table, &by_text()).expect("sort");
         let names: Vec<Value> = shown_ids(&result.rows)
