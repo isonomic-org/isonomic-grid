@@ -24,11 +24,28 @@ struct Patch {
 /// A batch sent and not yet answered.
 pub(super) struct Sent {
     cells: Vec<Patch>,
+    /// Where each cell's patch is among `cells`, so a batch of many
+    /// cells is not searched through cell by cell.
+    at: HashMap<Key, usize>,
     /// It adds, removes or moves rows.
     structural: bool,
 }
 
 impl Sent {
+    fn new(cells: Vec<Patch>, structural: bool) -> Self {
+        // A cell set twice in one batch is found by its first patch.
+        let mut at = HashMap::with_capacity(cells.len());
+        for (index, patch) in cells.iter().enumerate() {
+            at.entry((patch.row, patch.column)).or_insert(index);
+        }
+        Self { cells, at, structural }
+    }
+
+    /// The batch's patch of a cell, if it sets it.
+    fn cell(&mut self, key: Key) -> Option<&mut Patch> {
+        self.cells.get_mut(*self.at.get(&key)?)
+    }
+
     /// Whether the batch may move rows: it adds, removes or moves
     /// them, or sets cells while `reorders`.
     pub(super) fn moves(&self, reorders: bool) -> bool {
@@ -149,7 +166,7 @@ impl PagedRows {
         let shown = changes(&patches);
         let id = request;
         let structural = edits.iter().any(Edit::is_structural);
-        self.sent.insert(id, Sent { cells: patches, structural });
+        self.sent.insert(id, Sent::new(patches, structural));
         self.source.start(id, SourceRequest::Apply(edits.to_vec()));
         self.version += 1;
         Ok((id, shown))
@@ -158,8 +175,7 @@ impl PagedRows {
     /// The first batch not yet answered that set this cell, if one
     /// did.
     fn pending(&mut self, row: RowId, column: usize) -> Option<&mut Patch> {
-        let mut cells = self.sent.values_mut().flat_map(|sent| &mut sent.cells);
-        cells.find(|patch| patch.row == row && patch.column == column)
+        self.sent.values_mut().find_map(|sent| sent.cell((row, column)))
     }
 
     /// Whether a changed cell can move its row or drop it from view: in
@@ -253,10 +269,10 @@ impl PagedRows {
                 for patch in sent.cells.iter().rev() {
                     // A later batch over the same cell now puts back
                     // what was there before this one.
-                    let later = self.sent.values_mut().flat_map(|sent| &mut sent.cells).find(|p| {
-                        p.row == patch.row && p.column == patch.column && p.old.same_key(&patch.new)
-                    });
                     let key = (patch.row, patch.column);
+                    let later = (self.sent.values_mut())
+                        .filter_map(|sent| sent.cell(key))
+                        .find(|p| p.old.same_key(&patch.new));
                     let newest = self.held.latest.get(&key) == Some(&id);
                     let held = self.held.cells.get_mut(&key);
                     if let Some(later) = later {

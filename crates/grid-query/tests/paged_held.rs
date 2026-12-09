@@ -166,3 +166,46 @@ fn rows_deleted_and_moved_go_back_where_they_were() {
     assert_eq!(paged.position_of(two), Some(2));
     assert_eq!(paged.row_count(), 300);
 }
+
+#[test]
+fn a_cell_of_a_row_not_loaded_shows_its_edit_when_the_row_loads_first() {
+    let (source, mut paged) = loaded(10_000);
+    let far = RowId(5_001);
+    let known =
+        |row: RowId, column: usize| (row == far && column == 1).then_some(Value::Int(5_000));
+    // The source is slow to answer the edit.
+    source.set_latency(LATENCY * 10);
+    let (_, shown) = paged.send_known(&[set_n(far, 9)], &known).unwrap();
+    source.set_latency(LATENCY);
+    // The answer lists the cell, with the old value it was given.
+    let old = Value::Int(5_000);
+    assert_eq!(shown, vec![Change::Cell { row: far, column: n_column(), old, new: Value::Int(9) }]);
+    // The row loads before the source answers the edit: it shows it.
+    paged.show(4_990..5_010, source.now());
+    let at = (0..200).find_map(|_| {
+        source.advance(LATENCY);
+        paged.poll(source.now());
+        paged.position_of(far)
+    });
+    let at = at.expect("the row loads");
+    assert_eq!(n(&paged, at), Some(9));
+    assert_eq!(paged.unsettled(), 1);
+    settle(&source, &mut paged);
+    assert_eq!(stored(&source, 5_000), Value::Int(9));
+}
+
+#[test]
+fn big_refused_batches_of_rows_not_loaded_are_settled_cell_by_cell_quickly() {
+    let (source, mut paged) = loaded(30_000);
+    source.fail_edits(Some("no"));
+    let rows: Vec<RowId> = (10_000..30_000).map(|at| RowId(at + 1)).collect();
+    let known = |_: RowId, column: usize| (column == 1).then_some(Value::Int(0));
+    for value in [1, 2] {
+        let edits: Vec<Edit> = rows.iter().map(|row| set_n(*row, value)).collect();
+        paged.send_known(&edits, &known).unwrap();
+    }
+    settle(&source, &mut paged);
+    // Both refused and held: the cells hold what was refused last.
+    assert!(paged.is_held(rows[0], &n_column()));
+    assert_eq!(paged.unsettled(), 0);
+}
