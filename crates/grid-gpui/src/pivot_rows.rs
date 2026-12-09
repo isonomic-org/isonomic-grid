@@ -47,7 +47,8 @@ impl GridState {
     /// A grid on a pivot: its table titled by the innermost keys, with
     /// the outer keys in levels of column groups above them, and its
     /// row groups as a tree, each open or closed as the pivot's query
-    /// says, opened and closed as a tree's rows are
+    /// says (and sorted by the figure the pivot's rows are ordered by,
+    /// if any), opened and closed as a tree's rows are
     /// ([`toggle_group`](Self::toggle_group), the arrow, Left and
     /// Right). The column of parents is not shown.
     pub fn from_pivot(pivot: &PivotTable, cx: &mut Context<Self>) -> Self {
@@ -85,6 +86,14 @@ impl GridState {
         }));
         state.query.expanded =
             state.pivot_expansion_by_ids(&pivot.query().expanded).unwrap_or_default();
+        // A pivot ordered by a figure shows as sorted by that column.
+        let order = pivot.spec().and_then(|spec| spec.row_order.as_ref());
+        if let Some(order) =
+            order.filter(|order| state.table().column_index(&order.column.id()).is_some())
+        {
+            let key = SortKey { column: order.column.id(), direction: order.direction };
+            state.query.sort = state.totals_last(vec![key]);
+        }
         state
     }
 
@@ -138,12 +147,26 @@ impl GridState {
         Some(DrillThrough { rows, column: made, query })
     }
 
-    /// The pivot's query, with the grid's expansion by keys, to lay the
-    /// pivot out again as it is shown: `None` for a grid not on a pivot.
+    /// The pivot's query, with the grid's expansion by keys and its
+    /// order by a figure (`row_order`), to lay the pivot out again as it
+    /// is shown: `None` for a grid not on a pivot.
     /// With [`view_state`](Self::view_state), what a host saves.
     pub fn pivot_query(&mut self) -> Option<ViewQuery> {
-        let query = self.pivot.as_ref()?.query.clone();
+        let mut query = self.pivot.as_ref()?.query.clone();
         let expanded = self.pivot_expanded().unwrap_or_else(|| query.expanded.clone());
+        // The grid's order by a figure, or by keys alone when it sorts
+        // by nothing else.
+        let order = self.pivot_order();
+        let by_keys = self.query.sort.is_empty();
+        if let Some(spec) = query.pivot.as_mut() {
+            match order {
+                Some((column, direction)) => {
+                    spec.row_order = Some(grid_core::PivotOrder { column, direction });
+                }
+                None if by_keys => spec.row_order = None,
+                None => {}
+            }
+        }
         Some(ViewQuery { expanded, ..query })
     }
 

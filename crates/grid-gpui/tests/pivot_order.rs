@@ -35,6 +35,7 @@ fn by_place() -> ViewQuery {
         columns: vec![PivotField::new("year")],
         values: vec![Aggregate { column: ColumnId::new("amount"), function: AggregateFn::Sum }],
         totals: PivotTotals::default(),
+        row_order: None,
     };
     ViewQuery { pivot: Some(spec), ..ViewQuery::default() }
 }
@@ -138,4 +139,43 @@ fn a_sort_the_host_sets_or_a_view_restores_keeps_the_totals_last(cx: &mut TestAp
     // Sorted by a key, the rows follow no figure.
     press_title(&view, cx, 0);
     assert_eq!(pivot_order(&view, cx), None);
+}
+
+#[ui::test]
+fn a_pivot_ordered_by_a_figure_shows_sorted_and_gives_its_order_back(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        ui::init(cx);
+        grid_gpui::init(cx);
+    });
+    let mut query = by_place();
+    let grand = PivotColumn { path: Vec::new(), value: 0 };
+    if let Some(spec) = query.pivot.as_mut() {
+        spec.row_order =
+            Some(PivotOrder { column: grand.clone(), direction: Direction::Ascending });
+    }
+    let pivot = PivotTable::new(&sales(), &query).unwrap();
+    let (view, cx) = cx.add_window_view(move |window, cx| {
+        let state = cx.new(|cx| GridState::from_pivot(&pivot, cx));
+        let view = GridView::new(state, cx);
+        window.focus(&view.focus_handle(cx), cx);
+        view
+    });
+    settle(cx);
+    // Grand totals: a 11 (x 9, y 2), b 4.
+    assert_eq!(order(&view, cx), ["b", "z", "a", "y", "x", "Total"]);
+    assert_eq!(pivot_order(&view, cx), Some((Vec::new(), Direction::Ascending)));
+    let header = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.header_text(4)));
+    assert_eq!(header, "Total ↑");
+    // The grid's order goes back into the pivot's query, and out of it
+    // once the grid sorts by nothing.
+    press_title(&view, cx, 2);
+    let again = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.pivot_query()));
+    let order_of = |query: Option<ViewQuery>| query.and_then(|q| q.pivot).and_then(|s| s.row_order);
+    let expected = PivotColumn { path: vec![Value::Int(2024)], value: 0 };
+    let ordered = order_of(again).unwrap();
+    assert_eq!((ordered.column, ordered.direction), (expected, Direction::Ascending));
+    press_title(&view, cx, 2);
+    press_title(&view, cx, 2);
+    let plain = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.pivot_query()));
+    assert_eq!(order_of(plain), None);
 }

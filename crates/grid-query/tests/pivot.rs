@@ -48,6 +48,7 @@ fn spec(rows: &[&str], columns: &[&str], values: Vec<Aggregate>) -> PivotSpec {
         columns: columns.iter().map(|id| PivotField::new(id)).collect(),
         values,
         totals: PivotTotals::default(),
+        row_order: None,
     }
 }
 

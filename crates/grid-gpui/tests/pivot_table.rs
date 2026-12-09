@@ -36,6 +36,7 @@ fn by_region_and_year(values: Vec<Aggregate>) -> ViewQuery {
         columns: vec![PivotField::new("year")],
         values,
         totals: PivotTotals::default(),
+        row_order: None,
     };
     ViewQuery { pivot: Some(spec), ..ViewQuery::default() }
 }
@@ -118,6 +119,7 @@ fn a_largest_choice_shows_its_label_and_an_average_keeps_the_format() {
         columns: Vec::new(),
         values,
         totals: PivotTotals::default(),
+        row_order: None,
     };
     let laid =
         PivotTable::new(&source, &ViewQuery { pivot: Some(spec), ..ViewQuery::default() }).unwrap();

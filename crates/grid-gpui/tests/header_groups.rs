@@ -85,6 +85,7 @@ fn a_pivot_shows_its_outer_keys_above_its_titles(cx: &mut TestAppContext) {
         columns: vec![PivotField::new("year"), PivotField::new("region")],
         values: vec![Aggregate { column: ColumnId::new("amount"), function: AggregateFn::Sum }],
         totals: PivotTotals::default(),
+        row_order: None,
     };
     let query = ViewQuery { pivot: Some(spec), ..ViewQuery::default() };
     let pivot = PivotTable::new(&source, &query).unwrap();

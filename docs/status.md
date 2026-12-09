@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-09: the headless pivot orders its rows by a figure
+
+- **The contract** (`grid-core`). `PivotSpec::row_order: Option<PivotOrder>` (`PivotOrder { column: PivotColumn, direction }`): the row groups under each parent ordered by their figure in that column, nulls last and not-a-number after numbers either way, ties in key order; a column the pivot does not make leaves key order. A spec without it reads as before (serde default). Breaking: a `PivotSpec` written field by field names `row_order` or ends in `..Default::default()`.
+- **The executor** (`grid-query`, `pivot.rs`). Siblings are ordered as they are laid out, each group's figure worked out from its rows with the shared aggregates, so a host without the grid (or a paged source answering with `MemorySource`) gets the grid's order. Ordering by the smallest or largest of a text column is refused (`Unsupported`), since rows are never ordered by collating text.
+- **The view** (`pivot_rows.rs`). A grid on a pivot with an order shows sorted by that column, its title with the arrow; `pivot_query()` puts the grid's order by a figure into `row_order`, and takes it out once the grid sorts by nothing.
+- **Pipeline.** `bench` (1,000,000 rows, release, this machine): the pivot with one field each way 138 ms, and with its rows ordered by the grand total 146 ms, against a 250 ms budget; no query 31 ms, group by city 53 ms.
+- **Tests.** `crates/grid-query/tests/pivot_order.rs` (6): groups under each parent follow the grand total either way, ties in key order, every row keeping its figures; an empty figure last either way; a figure of only skipped values (not-a-number, null) empty and last; a column the pivot does not make leaves key order; the smallest text refused; an order read back and a spec without one still read. `crates/grid-gpui/tests/pivot_order.rs`: a pivot ordered by a figure shows sorted with the arrow, and the grid's order goes into and out of `pivot_query`.
+
 ## 2026-12-09: 1.0.0-rc.7
 
 - The workspace is at version `1.0.0-rc.7`; `CHANGELOG.md` says what changed since 1.0.0-rc.6. The sections for 1.0.0-rc.3 and 1.0.0-rc.4 move to `docs/changelog-1.0.0-rc.4.md`, to stay under the size limit.

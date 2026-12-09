@@ -33,6 +33,7 @@ fn pivoted() -> ViewQuery {
         columns: vec![PivotField::new("year")],
         values: vec![Aggregate { column: col("n"), function: AggregateFn::Sum }],
         totals: PivotTotals::default(),
+        row_order: None,
     };
     let filter = Filter::Is { column: col("n"), compare: Compare::Lt, value: Value::Int(250) };
     ViewQuery { pivot: Some(spec), filter: Some(filter), ..ViewQuery::default() }

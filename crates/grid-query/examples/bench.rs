@@ -131,6 +131,7 @@ fn main() {
         columns: vec![PivotField::new("band")],
         values: vec![Aggregate { column: col("amount"), function: AggregateFn::Sum }],
         totals: PivotTotals::default(),
+        row_order: None,
     };
     let asked = ViewQuery { pivot: Some(spec), ..Default::default() };
     let started = Instant::now();
@@ -141,6 +142,15 @@ fn main() {
         laid.rows.len(),
         laid.columns.len()
     );
+    // The same pivot, its rows ordered by the grand total, largest first.
+    let mut ordered = asked.clone();
+    if let Some(spec) = ordered.pivot.as_mut() {
+        let grand = PivotColumn { path: Vec::new(), value: 0 };
+        spec.row_order = Some(PivotOrder { column: grand, direction: Direction::Descending });
+    }
+    let started = Instant::now();
+    let laid = pivot(&decade, &ordered).expect("pivot");
+    println!("pivot, rows ordered by a figure: {:?} ({} rows)", started.elapsed(), laid.rows.len());
 
     let filtered = ViewQuery {
         filter: Some(Filter::All(vec![

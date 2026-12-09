@@ -70,6 +70,21 @@ pub struct PivotSpec {
     pub values: Vec<Aggregate>,
     /// Which totals are shown.
     pub totals: PivotTotals,
+    /// What the row groups under each parent are ordered by; `None`,
+    /// their keys.
+    pub row_order: Option<PivotOrder>,
+}
+
+/// A pivot's rows ordered by one of the columns it makes: the row
+/// groups under each parent by their figure there, nulls last and
+/// not-a-number after numbers either way, ties in key order. A column
+/// the pivot does not make leaves the rows in key order.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PivotOrder {
+    /// The column whose figures order the rows.
+    pub column: PivotColumn,
+    /// Which way.
+    pub direction: Direction,
 }
 
 /// A column a pivot makes: the keys across the top that head it, and
