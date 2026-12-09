@@ -19,7 +19,8 @@ The ninth release candidate for 1.0.0. Tree data works over a paged source that 
 - `Page` has a new field, `tree`, and `Capabilities` one, `tree`; `PagedRow` one, `tree`: literals name them or end in `..Default::default()` where they can.
 - A cell's text, a placeholder bar and a yes-or-no box sit in the middle of the row rather than at a fixed padding from its top (the same at the normal density).
 - In a paged tree any answered cell edit fetches the shown rows again, as under a filter or sort.
-- `GridViewState` has new fields, `density`, `selection`, `pinned_top`, `pinned_bottom` and `scroll_anchor`: a `GridViewState` written field by field names them or ends in `..Default::default()`. Restoring a view now sets the pinned rows (a view saved before has none).
+- Over a paged source, a restored view's active cell is found among the rows loaded.
+- `GridViewState` has new fields, `density`, `selection`, `pinned_top`, `pinned_bottom` and `scroll_anchor`: a `GridViewState` written field by field names them or ends in `..Default::default()`. Restoring a view now sets the pinned rows and the density (a view saved before has none and is normal).
 
 ## 1.0.0-rc.8, 9 December 2026
 
