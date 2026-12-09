@@ -81,15 +81,15 @@ fn a_source_that_does_not_prefer_keys_is_asked_by_position() {
     assert!(pages(&source).iter().all(|(_, page)| matches!(page, PageRequest::Range(_))));
 }
 
-/// A source that prefers keys and fails every page asked by key,
-/// or, with `short`, gives one row fewer before a row than asked.
-struct Unfit {
+/// A source that prefers keys and whose answers to fetches `bend`
+/// changes, by the request they answer.
+struct Bent {
     inner: Source,
-    short: bool,
-    seeks: Vec<(RequestId, bool)>,
+    asked: Vec<(RequestId, FetchRequest)>,
+    bend: Bend,
 }
 
-impl PagedSource for Unfit {
+impl PagedSource for Bent {
     fn schema(&self) -> &[ColumnSpec] {
         self.inner.schema()
     }
@@ -98,11 +98,7 @@ impl PagedSource for Unfit {
     }
     fn start(&mut self, id: RequestId, request: SourceRequest) {
         if let SourceRequest::Fetch(fetch) = &request {
-            match fetch.page {
-                PageRequest::Range(_) => {}
-                PageRequest::Before { .. } => self.seeks.push((id, true)),
-                PageRequest::After { .. } => self.seeks.push((id, false)),
-            }
+            self.asked.push((id, (**fetch).clone()));
         }
         self.inner.start(id, request);
     }
@@ -112,15 +108,13 @@ impl PagedSource for Unfit {
     fn poll(&mut self) -> Vec<(RequestId, SourceReply)> {
         let mut replies = self.inner.poll();
         for (id, reply) in &mut replies {
-            let Some((_, before)) = self.seeks.iter().find(|(seek, _)| seek == id) else {
+            let Some((_, fetch)) = self.asked.iter().find(|(asked, _)| asked == id) else {
                 continue;
             };
-            match (self.short, *before, reply) {
-                (true, true, SourceReply::Page(Ok(page))) => drop(page.rows.remove(0)),
-                (true, ..) => {}
-                (false, _, reply) => {
-                    *reply = SourceReply::Page(Err(SourceError::UnknownRow(RowId(u64::MAX))));
-                }
+            if let SourceReply::Page(Ok(page)) = reply
+                && let Some(error) = (self.bend)(fetch, page)
+            {
+                *reply = SourceReply::Page(Err(error));
             }
         }
         replies
@@ -130,11 +124,31 @@ impl PagedSource for Unfit {
     }
 }
 
-fn unfit(short: bool) -> (Source, PagedRows) {
-    let source = DelayedSource::new(MemorySource::new(paged_common::table(1_000)), 50);
+type Bend = Box<dyn FnMut(&FetchRequest, &mut Page) -> Option<SourceError>>;
+
+fn bent_over(table: Table, bend: Bend) -> (Source, PagedRows) {
+    let source = DelayedSource::new(MemorySource::new(table), 50);
     source.prefer_seek(true);
-    let wrapped = Unfit { inner: source.clone(), short, seeks: Vec::new() };
+    let wrapped = Bent { inner: source.clone(), asked: Vec::new(), bend };
     (source, PagedRows::new(Box::new(wrapped), config(10)))
+}
+
+fn bent(bend: Bend) -> (Source, PagedRows) {
+    bent_over(paged_common::table(1_000), bend)
+}
+
+/// Fails every page asked by key, as for a row the source no longer
+/// knows, or, with `short`, gives one row fewer before a row.
+fn unfit(short: bool) -> (Source, PagedRows) {
+    bent(Box::new(move |fetch, page| match (&fetch.page, short) {
+        (PageRequest::Range(_), _) => None,
+        (PageRequest::Before { .. }, true) => {
+            page.rows.remove(0);
+            None
+        }
+        (_, true) => None,
+        (_, false) => Some(SourceError::UnknownRow(RowId(u64::MAX))),
+    }))
 }
 
 #[test]
@@ -190,5 +204,110 @@ fn an_open_groups_rows_are_asked_after_the_last_loaded_one() {
     assert_eq!(paged.row_id(1), Some(first));
     for at in 0..20 {
         assert_eq!(n(&paged, at + 1), Some(at as i64), "row {at}");
+    }
+}
+
+#[test]
+fn a_short_page_is_topped_up_after_its_own_last_row() {
+    let mut first = true;
+    let (source, mut paged) = bent(Box::new(move |_, page| {
+        if std::mem::take(&mut first) {
+            page.rows.truncate(4);
+        }
+        None
+    }));
+    show(&source, &mut paged, 0..5);
+    let asked = asked_since(&source, 0);
+    assert!(asked.contains(&PageRequest::After { row: id_of(&source, 3), limit: 6 }));
+    assert_rows(&paged, 0..20);
+}
+
+#[test]
+fn a_reload_asks_by_key_again() {
+    let (source, mut paged) = unfit(false);
+    show(&source, &mut paged, 0..5);
+    let keyed = |source: &Source| {
+        let pages = asked_since(source, 0);
+        pages.iter().filter(|page| !matches!(page, PageRequest::Range(_))).count()
+    };
+    let before = keyed(&source);
+    paged.reload();
+    show(&source, &mut paged, 0..5);
+    assert!(keyed(&source) > before);
+    assert_rows(&paged, 0..20);
+}
+
+#[test]
+fn while_an_edit_that_may_move_rows_waits_blocks_are_asked_by_position() {
+    let (source, mut paged) = open(100, config(10));
+    source.prefer_seek(true);
+    let sort = vec![SortKey { column: ColumnId::new("n"), direction: Direction::Ascending }];
+    paged.set_query(ViewQuery { sort, ..ViewQuery::default() }).unwrap();
+    show(&source, &mut paged, 0..5);
+    let row = paged.row_id(19).unwrap();
+    paged.send(&[paged_common::set_n(row, -1)]).unwrap();
+    let from = pages(&source).len();
+    paged.show(25..30, source.now());
+    let asked = asked_since(&source, from);
+    assert!(!asked.is_empty());
+    assert!(asked.iter().all(|page| matches!(page, PageRequest::Range(_))), "{asked:?}");
+}
+
+/// Groups "a" of `small` rows and "b" of `large`, open.
+fn two_groups(small: i64, large: i64) -> (Table, ViewQuery) {
+    let mut table = paged_common::table(0);
+    for at in 0..small + large {
+        let team = if at < small { "a" } else { "b" };
+        table.push(&[Value::text(team), Value::Int(at)]).unwrap();
+    }
+    let query = ViewQuery {
+        group_by: vec![ColumnId::new("name")],
+        expanded: Expansion::All,
+        ..ViewQuery::default()
+    };
+    (table, query)
+}
+
+/// Every line from 0 to `end` is loaded: a group row or a data row.
+fn assert_lines(paged: &PagedRows, end: usize) {
+    for line in 0..end {
+        assert!(paged.group(line).is_some() || paged.row(line).is_some(), "line {line}");
+    }
+}
+
+#[test]
+fn a_groups_rows_in_the_margin_load_though_none_is_shown() {
+    let (table, query) = two_groups(5, 60);
+    let source = DelayedSource::new(MemorySource::new(table), 50);
+    source.prefer_seek(true);
+    let config = PagedConfig { block_rows: 10, overscan_rows: 25, ..PagedConfig::default() };
+    let mut paged = PagedRows::new(Box::new(source.clone()), config);
+    paged.set_query(query).unwrap();
+    show(&source, &mut paged, 0..3);
+    show(&source, &mut paged, 0..3);
+    assert_lines(&paged, 28);
+}
+
+#[test]
+fn a_groups_short_page_does_not_hold_back_the_block_after_it() {
+    let (table, query) = two_groups(0, 30);
+    let mut first = true;
+    let (source, mut paged) = bent_over(
+        table,
+        Box::new(move |fetch, page| {
+            if !fetch.group_path.is_empty() && std::mem::take(&mut first) {
+                page.rows.truncate(5);
+            }
+            None
+        }),
+    );
+    paged.set_query(query).unwrap();
+    show(&source, &mut paged, 0..3);
+    show(&source, &mut paged, 0..3);
+    // The group row, five rows of the short page, then the block after
+    // it: the five missing rows stay to be asked again when shown.
+    assert_lines(&paged, 6);
+    for line in 11..21 {
+        assert!(paged.row(line).is_some(), "line {line}");
     }
 }
