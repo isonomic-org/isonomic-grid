@@ -15,10 +15,7 @@ use grid_gpui::{ColumnGroup, GridState, GridView, PivotTable};
 use ui::{AppContext as _, Entity, Focusable as _, TestAppContext, VisualTestContext};
 
 fn group(title: &str, columns: &[&str]) -> ColumnGroup {
-    ColumnGroup {
-        title: title.into(),
-        columns: columns.iter().map(|id| ColumnId::new(id)).collect(),
-    }
+    ColumnGroup::new(title, columns.iter().map(|id| ColumnId::new(id)).collect())
 }
 
 fn spans(view: &Entity<GridView>, cx: &mut VisualTestContext) -> Vec<(usize, String, f32)> {

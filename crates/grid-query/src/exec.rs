@@ -43,7 +43,8 @@ impl ViewRow {
 }
 
 /// A query's result: the rows to show, in order.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
+#[non_exhaustive]
 pub struct ViewResult {
     /// Group headers and data rows, in the order shown.
     pub rows: Vec<ViewRow>,
@@ -54,6 +55,14 @@ pub struct ViewResult {
     /// In a tree, one entry per row: the node it is when it has rows
     /// under it. Empty when the query is not a tree.
     pub tree: Vec<Option<crate::TreeNode>>,
+}
+
+impl ViewResult {
+    /// Rows in view order, how many data rows the query kept, and the
+    /// totals; no tree.
+    pub fn new(rows: Vec<ViewRow>, matched: usize, totals: Vec<Value>) -> Self {
+        Self { rows, matched, totals, tree: Vec::new() }
+    }
 }
 
 struct Plan<'a> {

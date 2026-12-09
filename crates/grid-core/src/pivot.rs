@@ -80,6 +80,7 @@ pub struct PivotSpec {
 /// not-a-number after numbers either way, ties in key order. A column
 /// the pivot does not make leaves the rows in key order.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct PivotOrder {
     /// The column whose figures order the rows.
     pub column: PivotColumn,
@@ -87,7 +88,32 @@ pub struct PivotOrder {
     pub direction: Direction,
 }
 
+impl PivotOrder {
+    /// Rows ordered by `column`'s figures, `direction` first.
+    pub fn new(column: PivotColumn, direction: Direction) -> Self {
+        Self { column, direction }
+    }
+}
+
 impl PivotSpec {
+    /// Fields down the side, fields across the top and figures, with the
+    /// usual totals and the rows in key order; set the rest with
+    /// [`with_totals`](Self::with_totals) and
+    /// [`with_row_order`](Self::with_row_order).
+    pub fn new(rows: Vec<PivotField>, columns: Vec<PivotField>, values: Vec<Aggregate>) -> Self {
+        Self { rows, columns, values, ..Self::default() }
+    }
+
+    /// The same spec with these totals.
+    pub fn with_totals(self, totals: PivotTotals) -> Self {
+        Self { totals, ..self }
+    }
+
+    /// The same spec with its rows ordered so.
+    pub fn with_row_order(self, order: PivotOrder) -> Self {
+        Self { row_order: Some(order), ..self }
+    }
+
     /// Whether rows can be ordered by a column this spec makes, with
     /// the columns of the table it reads: not by the smallest or largest
     /// of text, bytes, documents or custom values, which would order
@@ -109,6 +135,7 @@ impl PivotSpec {
 /// which of the figures it shows. A path shorter than the fields
 /// across the top is a subtotal; an empty one, the grand total.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct PivotColumn {
     /// The keys, outermost first.
     pub path: Vec<Value>,
@@ -117,6 +144,12 @@ pub struct PivotColumn {
 }
 
 impl PivotColumn {
+    /// The column of the figure `value` under the keys `path` across the
+    /// top: a shorter path is a subtotal, an empty one the grand total.
+    pub fn new(path: Vec<Value>, value: usize) -> Self {
+        Self { path, value }
+    }
+
     /// An ID for the column that stays the same while its keys do,
     /// for its width and for a saved view: the keys, each with its
     /// type, and the value.
@@ -161,6 +194,7 @@ impl ViewQuery {
 
 /// One row of a pivot: a group of the keys down the side.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct PivotRow {
     /// Nesting level; the outermost field is 0.
     pub depth: usize,
@@ -176,6 +210,7 @@ pub struct PivotRow {
 
 /// A run of columns that share a key at one level of the header.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct HeaderSpan {
     /// The key; `None` over a total's columns.
     pub key: Option<Value>,
@@ -196,6 +231,21 @@ pub struct PivotResult {
     /// How many rows the filter and search kept.
     pub matched: usize,
     fields: usize,
+}
+
+impl PivotRow {
+    /// A row `depth` deep with the keys `path`, holding `count` rows
+    /// kept, `open` when the next field's rows follow, and one figure
+    /// per column.
+    pub fn new(
+        depth: usize,
+        path: Vec<Value>,
+        count: usize,
+        open: bool,
+        cells: Vec<Value>,
+    ) -> Self {
+        Self { depth, path, count, open, cells }
+    }
 }
 
 impl PivotResult {

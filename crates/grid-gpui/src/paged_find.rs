@@ -44,13 +44,7 @@ impl GridState {
     ) -> Option<(Cell, usize, usize)> {
         let at = self.selection.active;
         let from = moves.then_some((at.row, at.column));
-        let request = FindRequest {
-            query: self.query.clone(),
-            columns: self.shown_ids(),
-            needle: text.to_owned(),
-            from,
-            step,
-        };
+        let request = FindRequest::new(self.query.clone(), self.shown_ids(), text, from, step);
         let paged = self.paged.as_deref_mut()?;
         if let Some((id, ..)) = paged.asks.find.take() {
             paged.rows.forget(id);
@@ -170,7 +164,7 @@ impl GridState {
                 let value = loaded.values.get(*index);
                 if value.is_some_and(|value| value_holds(value, spec, &needle)) {
                     let column = spec.id.clone();
-                    found.matches.push(FindMatch { id: loaded.id, column, row, column_at });
+                    found.matches.push(FindMatch::new(loaded.id, column, row, column_at));
                 }
             }
         }

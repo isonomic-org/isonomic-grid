@@ -61,11 +61,11 @@ fn local(table: &Table, query: &ViewQuery) -> Vec<(RowId, TreePlace)> {
     (result.rows.iter().zip(&result.tree))
         .map(|(row, node)| {
             let ViewRow::Data { id, depth, .. } = row else { panic!("a group row in a tree") };
-            let place = TreePlace {
-                depth: *depth,
-                children: node.map_or(0, |node| node.children),
-                open: node.is_some_and(|node| node.open),
-            };
+            let place = TreePlace::new(
+                *depth,
+                node.map_or(0, |node| node.children),
+                node.is_some_and(|node| node.open),
+            );
             (*id, place)
         })
         .collect()
@@ -135,11 +135,8 @@ fn a_tree_is_refused_without_the_capability_and_with_a_grouping() {
     );
     // The memory source lays out no group path in a tree.
     let mut memory = MemorySource::new(forest());
-    let request = FetchRequest {
-        query: tree(ViewQuery::default()),
-        group_path: vec![Value::Null],
-        page: PageRequest::Range(0..10),
-    };
+    let request =
+        FetchRequest::new(tree(ViewQuery::default()), vec![Value::Null], PageRequest::Range(0..10));
     assert!(memory.fetch(&request).is_err());
 }
 

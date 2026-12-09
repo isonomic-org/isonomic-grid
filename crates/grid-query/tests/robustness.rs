@@ -24,7 +24,7 @@ fn source(rows: i64) -> MemorySource {
 }
 
 fn fetch(source: &mut MemorySource, page: PageRequest) -> Result<Page, SourceError> {
-    source.fetch(&FetchRequest { query: ViewQuery::default(), group_path: vec![], page })
+    source.fetch(&FetchRequest::new(ViewQuery::default(), vec![], page))
 }
 
 #[test]
@@ -62,11 +62,8 @@ fn an_unbounded_page_after_a_row_runs_to_the_end() {
 fn group_paths_deeper_or_unknown_are_refused_or_empty() {
     let mut source = source(10);
     let query = ViewQuery { group_by: vec![col("g")], ..ViewQuery::default() };
-    let request = |group_path| FetchRequest {
-        query: query.clone(),
-        group_path,
-        page: PageRequest::Range(0..100),
-    };
+    let request =
+        |group_path| FetchRequest::new(query.clone(), group_path, PageRequest::Range(0..100));
     let top = source.fetch(&request(vec![])).unwrap();
     assert_eq!(top.rows.len(), 2);
     let inside = source.fetch(&request(vec![Value::text("a")])).unwrap();

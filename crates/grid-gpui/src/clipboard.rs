@@ -20,6 +20,7 @@ use crate::state::{GridEvent, GridState};
 
 /// What a copy hands the clipboard.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Copied {
     /// The cells as tab-separated text, with how many rows it holds.
     pub export: Export,

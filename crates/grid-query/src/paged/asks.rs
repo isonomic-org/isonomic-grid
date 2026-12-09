@@ -269,7 +269,7 @@ impl PagedRows {
                             values.resize(width, Value::Null);
                             rows.push(PagedRow { id, values, tree: None });
                         }
-                        PageRow::Group { .. } => flat = false,
+                        _ => flat = false,
                     }
                 }
                 let end = match page.count {
@@ -345,11 +345,11 @@ impl PagedRows {
             self.asks.pages.insert(page, id);
             self.source.start(
                 page,
-                SourceRequest::Fetch(Box::new(FetchRequest {
-                    query: self.query.clone(),
-                    group_path: Vec::new(),
-                    page: PageRequest::Range(next..next + asked),
-                })),
+                SourceRequest::Fetch(Box::new(FetchRequest::new(
+                    self.query.clone(),
+                    Vec::new(),
+                    PageRequest::Range(next..next + asked),
+                ))),
             );
         }
     }

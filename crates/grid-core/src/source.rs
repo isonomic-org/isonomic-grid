@@ -47,6 +47,7 @@ pub struct Capabilities {
 
 /// Which rows of a level a fetch wants.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum PageRequest {
     /// Rows by position in the result.
     Range(Range<usize>),
@@ -69,6 +70,7 @@ pub enum PageRequest {
 
 /// A request for one window of rows.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct FetchRequest {
     /// The view the rows come from.
     pub query: ViewQuery,
@@ -80,6 +82,7 @@ pub struct FetchRequest {
 
 /// One row of a [`Page`].
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum PageRow {
     /// A group's header.
     Group {
@@ -112,6 +115,7 @@ pub enum Count {
 
 /// One window of rows, and how many the level holds.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Page {
     /// The rows asked for.
     pub rows: Vec<PageRow>,
@@ -126,9 +130,46 @@ pub struct Page {
     pub tree: Vec<TreePlace>,
 }
 
+impl FetchRequest {
+    /// A request for rows of a query: `group_path` names the group whose
+    /// children are wanted (empty for the top level), `page` which.
+    pub fn new(query: ViewQuery, group_path: Vec<Value>, page: PageRequest) -> Self {
+        Self { query, group_path, page }
+    }
+}
+
+impl Page {
+    /// A page of rows and the level's count, with no totals and no
+    /// places in a tree; add them with [`with_totals`](Self::with_totals)
+    /// and [`with_tree`](Self::with_tree).
+    ///
+    /// ```
+    /// use grid_core::{Count, Page, PageRow, RowId, TreePlace, Value};
+    /// let rows = vec![PageRow::Data { id: RowId(1), values: vec![Value::Int(7)] }];
+    /// let page = Page::new(rows, Count::Exact(1))
+    ///     .with_totals(vec![Value::Int(7)])
+    ///     .with_tree(vec![TreePlace::new(0, 0, false)]);
+    /// assert_eq!(page.totals, [Value::Int(7)]);
+    /// ```
+    pub fn new(rows: Vec<PageRow>, count: Count) -> Self {
+        Self { rows, count, totals: Vec::new(), tree: Vec::new() }
+    }
+
+    /// The same page with the query's aggregates over the level.
+    pub fn with_totals(self, totals: Vec<Value>) -> Self {
+        Self { totals, ..self }
+    }
+
+    /// The same page with each row's place in a tree.
+    pub fn with_tree(self, tree: Vec<TreePlace>) -> Self {
+        Self { tree, ..self }
+    }
+}
+
 /// Where a row of a tree sits: how deep, and whether rows are under it
 /// and show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct TreePlace {
     /// How many ancestors the row has shown above it.
     pub depth: usize,
@@ -136,6 +177,14 @@ pub struct TreePlace {
     pub children: usize,
     /// Whether they follow it.
     pub open: bool,
+}
+
+impl TreePlace {
+    /// A row `depth` deep with `children` rows directly under it, shown
+    /// when `open`.
+    pub fn new(depth: usize, children: usize, open: bool) -> Self {
+        Self { depth, children, open }
+    }
 }
 
 /// One edit against a source.

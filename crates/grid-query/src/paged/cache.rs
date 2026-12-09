@@ -10,6 +10,7 @@ use grid_core::{RowId, TreePlace, Value};
 
 /// One loaded row.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct PagedRow {
     /// The row's stable ID.
     pub id: RowId,

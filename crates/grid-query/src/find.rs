@@ -62,7 +62,7 @@ pub fn find(
             return false;
         }
         let column = columns[column_at].clone();
-        found.matches.push(FindMatch { id, column, row, column_at });
+        found.matches.push(FindMatch::new(id, column, row, column_at));
         true
     })?;
     Ok(found)
@@ -81,7 +81,7 @@ pub fn find_step(
     let (mut total, mut before, mut here) = (0, 0, false);
     let (mut first, mut last, mut after, mut prior) = (None, None, None, None);
     each_match(table, rows, &request.columns, &request.needle, |id, row, column_at| {
-        let cell = || FindMatch { id, column: request.columns[column_at].clone(), row, column_at };
+        let cell = || FindMatch::new(id, request.columns[column_at].clone(), row, column_at);
         total += 1;
         if first.is_none() {
             first = Some(cell());
@@ -105,11 +105,8 @@ pub fn find_step(
         }
         true
     })?;
-    let cell = |(id, row, column_at): (RowId, usize, usize)| FindMatch {
-        id,
-        column: request.columns[column_at].clone(),
-        row,
-        column_at,
+    let cell = |(id, row, column_at): (RowId, usize, usize)| {
+        FindMatch::new(id, request.columns[column_at].clone(), row, column_at)
     };
     let (hit, ordinal) = match (request.step, at) {
         (FindStep::Previous, None) => (last.map(cell), total),

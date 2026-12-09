@@ -17,6 +17,7 @@ pub(super) use super::level::{Entry, Level, Put, entry_bytes};
 
 /// A group's header in a grouped paged view.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct PagedGroup {
     /// Nesting level; the top level is 0.
     pub depth: usize,

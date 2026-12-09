@@ -2,7 +2,23 @@
 
 ## Unreleased
 
-Nothing yet.
+### Breaking
+
+Structs a host builds or reads that may gain fields no longer break hosts when they do:
+
+- Built with a constructor, marked `#[non_exhaustive]`: `Page::new(rows, count)` with `.with_totals(..)` and `.with_tree(..)`; `TreePlace::new(depth, children, open)`; `FetchRequest::new(query, group_path, page)`; `FacetRequest::new(query, column, needle, limit)`; `FindRequest::new(query, columns, needle, from, step)`; `FindMatch::new(id, column, row, column_at)`; `PivotColumn::new(path, value)`; `PivotOrder::new(column, direction)`; `PivotRow::new(depth, path, count, open, cells)`; `ViewResult::new(rows, matched, totals)` (and `Default`); `ColumnGroup::new(title, columns)`. `PivotSpec::new(rows, columns, values)` with `.with_totals(..)` and `.with_row_order(..)` is new too.
+- Read only, marked `#[non_exhaustive]` (a pattern on them ends in `..`): `HeaderSpan`, `PagedRow`, `PagedGroup`, `Polled`, `RowStatus`, `Summary`, `StatusLine`, `StatusText`, `Copied`, `DrillThrough`.
+- Enums that may gain variants, marked `#[non_exhaustive]` (a match ends in `_ =>`): `PageRow`, `PageRequest`, `Density`, `PivotRowRef`.
+- Structs with a `Default` stay open to struct literals that end in `..Default::default()`: `ViewQuery`, `Capabilities`, `GridViewState`, `PivotSpec`, `PivotTotals`, `PagedConfig`, `FindReply`, and now `Facet`.
+
+```rust
+// Before                                              // Now
+Page { rows, count: Count::Exact(n), totals, tree }    Page::new(rows, Count::Exact(n)).with_totals(totals).with_tree(tree)
+FetchRequest { query, group_path, page }               FetchRequest::new(query, group_path, page)
+PivotColumn { path: vec![], value: 0 }                 PivotColumn::new(vec![], 0)
+match row { PageRow::Data { .. } => .., PageRow::Group { .. } => .. }   // add `_ => ..`
+Capabilities { filter: true, sort: true, ..Default::default() }         // unchanged
+```
 
 ## 1.0.0-rc.9, 9 December 2026
 

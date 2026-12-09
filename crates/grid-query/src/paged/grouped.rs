@@ -118,11 +118,8 @@ impl PagedRows {
         for fetch in asks {
             self.next += 1;
             let id = grid_core::RequestId(self.next);
-            let request = FetchRequest {
-                query: self.query.clone(),
-                group_path: fetch.path.clone(),
-                page: fetch.page.clone(),
-            };
+            let request =
+                FetchRequest::new(self.query.clone(), fetch.path.clone(), fetch.page.clone());
             if let Some(tree) = &mut self.groups {
                 tree.fetches.insert(id, fetch);
             }

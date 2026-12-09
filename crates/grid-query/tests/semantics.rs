@@ -30,11 +30,11 @@ fn the_memory_source_passes_every_case() {
 fn paged(source: &mut MemorySource, query: &ViewQuery, path: &[Value]) -> Vec<PageRow> {
     let mut rows = Vec::new();
     loop {
-        let request = FetchRequest {
-            query: query.clone(),
-            group_path: path.to_vec(),
-            page: PageRequest::Range(rows.len()..rows.len() + 2),
-        };
+        let request = FetchRequest::new(
+            query.clone(),
+            path.to_vec(),
+            PageRequest::Range(rows.len()..rows.len() + 2),
+        );
         let page = source.fetch(&request).unwrap();
         if page.rows.is_empty() {
             assert_eq!(page.count, Count::Exact(rows.len()));
@@ -62,17 +62,13 @@ fn paged_fetches_pass_every_case() {
                     rows.push(ViewRow::Group { depth: 0, path, count, aggregates, open });
                     rows.extend(children.into_iter().filter_map(|child| match child {
                         PageRow::Data { id, .. } => Some(data(id, 1)),
-                        PageRow::Group { .. } => None,
+                        _ => None,
                     }));
                 }
+                _ => {}
             }
         }
-        Ok(ViewResult {
-            rows,
-            matched: whole.matched,
-            totals: whole.totals.clone(),
-            tree: Vec::new(),
-        })
+        Ok(ViewResult::new(rows, whole.matched, whole.totals.clone()))
     });
     assert!(failures.is_empty(), "{failures:#?}");
 }
@@ -233,7 +229,7 @@ fn the_not_a_number_group_opens_closes_and_pages_like_any_other() {
         .iter()
         .filter_map(|row| match row {
             PageRow::Data { id, .. } => Some(id.0),
-            PageRow::Group { .. } => None,
+            _ => None,
         })
         .collect();
     assert_eq!(ids, [1, 3]);

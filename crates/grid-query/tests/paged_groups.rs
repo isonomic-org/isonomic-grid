@@ -73,7 +73,7 @@ fn read(
     let mut rows = Vec::new();
     for line in 0..paged.row_count() {
         if let Some(group) = paged.group(line) {
-            let PagedGroup { depth, path, count, aggregates, open } = group;
+            let PagedGroup { depth, path, count, aggregates, open, .. } = group;
             rows.push(ViewRow::Group { depth, path, count, aggregates, open });
         } else if let Some(row) = paged.row(line) {
             let at = table.row_of(row.id).unwrap() as u32;
@@ -93,7 +93,7 @@ fn read(
             })
             .sum(),
     };
-    Ok(ViewResult { rows, matched, totals: paged.totals().to_vec(), tree: Vec::new() })
+    Ok(ViewResult::new(rows, matched, paged.totals().to_vec()))
 }
 
 fn immediate(table: &Table, query: &ViewQuery, block: usize) -> Result<ViewResult, SourceError> {
@@ -313,12 +313,7 @@ fn rows_of_the_wrong_kind_for_a_level_are_an_error_not_a_panic() {
             // Groups where data rows belong, or the other way round;
             // and counts past any table.
             let row = if fetch.group_path.is_empty() == self.2 { group } else { data };
-            let page = Page {
-                rows: vec![row],
-                count: Count::Exact(usize::MAX),
-                totals: Vec::new(),
-                tree: Vec::new(),
-            };
+            let page = Page::new(vec![row], Count::Exact(usize::MAX));
             self.1.push((id, SourceReply::Page(Ok(page))));
         }
         fn poll(&mut self) -> Vec<(RequestId, SourceReply)> {

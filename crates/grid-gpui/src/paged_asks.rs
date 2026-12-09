@@ -131,7 +131,7 @@ impl GridState {
             self.combined(&others, self.builder.as_ref(), self.filter_context.as_ref()).ok()?;
         let query = ViewQuery { filter, search: self.query.search.clone(), ..ViewQuery::default() };
         let needle = needle.to_owned();
-        Some(FacetRequest { query, column: id, needle, limit: MAX_FACET_VALUES })
+        Some(FacetRequest::new(query, id, &needle, MAX_FACET_VALUES))
     }
 
     /// Takes in what a paged source answered besides rows and edits.

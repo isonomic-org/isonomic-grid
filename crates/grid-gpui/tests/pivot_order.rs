@@ -119,7 +119,7 @@ fn a_sort_from_the_menu_keeps_the_totals_last_too(cx: &mut TestAppContext) {
 #[ui::test]
 fn a_sort_the_host_sets_or_a_view_restores_keeps_the_totals_last(cx: &mut TestAppContext) {
     let (view, cx) = show(cx);
-    let total = PivotColumn { path: Vec::new(), value: 0 }.id();
+    let total = PivotColumn::new(Vec::new(), 0).id();
     let down = vec![SortKey { column: total, direction: Direction::Descending }];
     // The host's own query, sorted by the grand total, biggest first.
     view.update(cx, |view, cx| {
@@ -148,10 +148,9 @@ fn a_pivot_ordered_by_a_figure_shows_sorted_and_gives_its_order_back(cx: &mut Te
         grid_gpui::init(cx);
     });
     let mut query = by_place();
-    let grand = PivotColumn { path: Vec::new(), value: 0 };
+    let grand = PivotColumn::new(Vec::new(), 0);
     if let Some(spec) = query.pivot.as_mut() {
-        spec.row_order =
-            Some(PivotOrder { column: grand.clone(), direction: Direction::Ascending });
+        spec.row_order = Some(PivotOrder::new(grand.clone(), Direction::Ascending));
     }
     let pivot = PivotTable::new(&sales(), &query).unwrap();
     let (view, cx) = cx.add_window_view(move |window, cx| {
@@ -171,7 +170,7 @@ fn a_pivot_ordered_by_a_figure_shows_sorted_and_gives_its_order_back(cx: &mut Te
     press_title(&view, cx, 2);
     let again = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.pivot_query()));
     let order_of = |query: Option<ViewQuery>| query.and_then(|q| q.pivot).and_then(|s| s.row_order);
-    let expected = PivotColumn { path: vec![Value::Int(2024)], value: 0 };
+    let expected = PivotColumn::new(vec![Value::Int(2024)], 0);
     let ordered = order_of(again).unwrap();
     assert_eq!((ordered.column, ordered.direction), (expected, Direction::Ascending));
     press_title(&view, cx, 2);
@@ -189,8 +188,8 @@ fn the_pivot_query_orders_by_keys_once_the_grid_sorts_first_by_a_key(cx: &mut Te
     // Ordered by the grand total, then sorted by the region by hand.
     let mut query = by_place();
     if let Some(spec) = query.pivot.as_mut() {
-        let grand = PivotColumn { path: Vec::new(), value: 0 };
-        spec.row_order = Some(PivotOrder { column: grand, direction: Direction::Descending });
+        let grand = PivotColumn::new(Vec::new(), 0);
+        spec.row_order = Some(PivotOrder::new(grand, Direction::Descending));
         // And a second figure: the first city's name, which the pivot
         // cannot order by.
         spec.values.push(Aggregate { column: ColumnId::new("city"), function: AggregateFn::Min });
@@ -216,7 +215,7 @@ fn the_pivot_query_orders_by_keys_once_the_grid_sorts_first_by_a_key(cx: &mut Te
     assert_eq!(order_of(&view, cx), None, "the keys' order is the grid's");
     // Sorted by the first city's name, the grid orders by its text; the
     // pivot's query does not carry that order.
-    let first_city = PivotColumn { path: Vec::new(), value: 1 }.id();
+    let first_city = PivotColumn::new(Vec::new(), 1).id();
     view.update(cx, |view, cx| {
         view.state().update(cx, |state, cx| {
             let sort = vec![SortKey { column: first_city, direction: Direction::Ascending }];

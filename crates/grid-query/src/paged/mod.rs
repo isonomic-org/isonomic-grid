@@ -33,6 +33,7 @@ pub use groups::PagedGroup;
 
 /// What a [`PagedRows::poll`] took in.
 #[derive(Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Polled {
     /// Rows arrived, or the count changed: draw again.
     pub loaded: bool,

@@ -77,8 +77,7 @@ fn a_facet_counts_every_row_not_only_those_loaded() {
     let over =
         Filter::Is { column: ColumnId::new("n"), compare: Compare::Ge, value: Value::Int(9_990) };
     let query = ViewQuery { filter: Some(over), ..Default::default() };
-    let request =
-        FacetRequest { query, column: ColumnId::new("n"), needle: String::new(), limit: 3 };
+    let request = FacetRequest::new(query, ColumnId::new("n"), "", 3);
     let id = paged.ask_facet(request).unwrap();
     assert!(paged.is_asking());
     let Answer::Facet(Ok(facet)) = answer(&source, &mut paged, id) else { panic!("no facet") };
@@ -96,13 +95,13 @@ fn a_facet_counts_every_row_not_only_those_loaded() {
 fn find_reaches_a_row_far_from_those_loaded() {
     let (source, mut paged) = open(10_000, config(100));
     show(&source, &mut paged, 0..30);
-    let request = FindRequest {
-        query: ViewQuery::default(),
-        columns: vec![ColumnId::new("name"), ColumnId::new("n")],
-        needle: "ROW 0900".into(),
-        from: Some((5, 0)),
-        step: FindStep::Next,
-    };
+    let request = FindRequest::new(
+        ViewQuery::default(),
+        vec![ColumnId::new("name"), ColumnId::new("n")],
+        "ROW 0900",
+        Some((5, 0)),
+        FindStep::Next,
+    );
     let id = paged.ask_find(request.clone()).unwrap();
     let Answer::Found(Ok(found)) = answer(&source, &mut paged, id) else { panic!("no find") };
     let hit = found.hit.unwrap();
@@ -111,7 +110,9 @@ fn find_reaches_a_row_far_from_those_loaded() {
     assert_eq!((found.ordinal, found.total), (Some(1), Some(10)));
     assert!(paged.row(9_000).is_none(), "found, not loaded");
     // Backward from there wraps to the last.
-    let back = FindRequest { from: Some((9_000, 0)), step: FindStep::Previous, ..request };
+    let mut back = request.clone();
+    back.from = Some((9_000, 0));
+    back.step = FindStep::Previous;
     let id = paged.ask_find(back).unwrap();
     let Answer::Found(Ok(found)) = answer(&source, &mut paged, id) else { panic!("no find") };
     assert_eq!(found.hit.map(|hit| hit.row), Some(9_009));
@@ -137,32 +138,22 @@ fn a_source_that_does_not_list_or_find_is_refused_at_once() {
     }
     let source = DelayedSource::new(MemorySource::new(table(10)), LATENCY);
     let mut paged = PagedRows::new(Box::new(Plain(source.clone())), config(5));
-    let facet = FacetRequest {
-        query: ViewQuery::default(),
-        column: ColumnId::new("n"),
-        needle: String::new(),
-        limit: 10,
-    };
+    let facet = FacetRequest::new(ViewQuery::default(), ColumnId::new("n"), "", 10);
     assert!(matches!(paged.ask_facet(facet), Err(SourceError::Unsupported(_))));
-    let find = FindRequest {
-        query: ViewQuery::default(),
-        columns: vec![ColumnId::new("name")],
-        needle: "row".into(),
-        from: None,
-        step: FindStep::Here,
-    };
+    let find = FindRequest::new(
+        ViewQuery::default(),
+        vec![ColumnId::new("name")],
+        "row",
+        None,
+        FindStep::Here,
+    );
     assert!(matches!(paged.ask_find(find), Err(SourceError::Unsupported(_))));
     assert_eq!(source.waiting(), 0, "nothing was sent");
     // And a source asked anyway says it cannot.
     assert_eq!(
         DataSource::facet(
             &mut Plainly,
-            &FacetRequest {
-                query: ViewQuery::default(),
-                column: ColumnId::new("n"),
-                needle: String::new(),
-                limit: 1,
-            }
+            &FacetRequest::new(ViewQuery::default(), ColumnId::new("n"), "", 1)
         ),
         Err(SourceError::Unsupported("facets"))
     );

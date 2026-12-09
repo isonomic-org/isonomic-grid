@@ -46,7 +46,7 @@ pub fn facet_over(
 /// its query's filter and search keep, with at most its limit of
 /// values.
 pub fn facet_for(table: &Table, request: &FacetRequest) -> Result<Facet, SourceError> {
-    let FacetRequest { query, column, needle, limit } = request;
+    let FacetRequest { query, column, needle, limit, .. } = request;
     let limit = (*limit).min(MAX_FACET_VALUES);
     facet_within(table, query, query.filter.as_ref(), column, needle, limit)
 }

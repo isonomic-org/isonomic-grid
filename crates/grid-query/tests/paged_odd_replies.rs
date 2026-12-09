@@ -48,20 +48,15 @@ fn a_page_in_answer_to_a_facet_a_find_or_an_edit_fails_it() {
     let mut paged = PagedRows::new(Box::new(Pages(source.clone())), config(10));
     paged.show(0..5, 0);
     settle(&source, &mut paged);
-    let facet = FacetRequest {
-        query: ViewQuery::default(),
-        column: ColumnId::new("n"),
-        needle: String::new(),
-        limit: 3,
-    };
+    let facet = FacetRequest::new(ViewQuery::default(), ColumnId::new("n"), "", 3);
     let facet = paged.ask_facet(facet).unwrap();
-    let find = FindRequest {
-        query: ViewQuery::default(),
-        columns: vec![ColumnId::new("name")],
-        needle: "row".to_owned(),
-        from: None,
-        step: FindStep::Next,
-    };
+    let find = FindRequest::new(
+        ViewQuery::default(),
+        vec![ColumnId::new("name")],
+        "row",
+        None,
+        FindStep::Next,
+    );
     let find = paged.ask_find(find).unwrap();
     let row = paged.row_id(0).unwrap();
     let (edit, _) = paged.send(&[set_n(row, 7)]).unwrap();

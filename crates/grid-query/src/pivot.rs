@@ -177,7 +177,7 @@ pub fn pivot(table: &Table, query: &ViewQuery) -> Result<PivotResult, SourceErro
     let mut columns = Vec::with_capacity(heads.len() * values);
     for (length, group) in &heads {
         let path = group.map_or_else(Vec::new, |group| across.path(length - 1, group));
-        columns.extend((0..values).map(|value| PivotColumn { path: path.clone(), value }));
+        columns.extend((0..values).map(|value| PivotColumn::new(path.clone(), value)));
     }
     // The rows shown, by the expansion, in key order: their count is
     // checked before anything else is worked out.
@@ -270,7 +270,7 @@ pub fn pivot(table: &Table, query: &ViewQuery) -> Result<PivotResult, SourceErro
             None => (Vec::new(), &all),
         };
         let cells = figures(under);
-        rows.push(PivotRow { depth, path, count: under.len(), open: is_open, cells });
+        rows.push(PivotRow::new(depth, path, under.len(), is_open, cells));
     }
     let totals = if spec.totals.grand_row { figures(&all) } else { Vec::new() };
     Ok(PivotResult::new(columns, rows, totals, kept.len(), spec.columns.len()))

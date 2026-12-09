@@ -79,11 +79,11 @@ impl PagedRows {
             self.fetches.insert(id, fetch);
             self.source.start(
                 id,
-                SourceRequest::Fetch(Box::new(FetchRequest {
-                    query: self.query.clone(),
-                    group_path: Vec::new(),
+                SourceRequest::Fetch(Box::new(FetchRequest::new(
+                    self.query.clone(),
+                    Vec::new(),
                     page,
-                })),
+                ))),
             );
         }
     }

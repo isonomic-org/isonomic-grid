@@ -9,6 +9,7 @@ use crate::{ColumnId, RowId, Value, ViewQuery};
 
 /// A request for one column's distinct values with their counts.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct FacetRequest {
     /// The rows counted are those its filter and search keep; its
     /// sort, grouping and columns do not matter. A filter menu passes
@@ -68,6 +69,7 @@ pub enum FindStep {
 /// needle: row by row through the query's result, and across the
 /// columns named within a row.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct FindRequest {
     /// The rows looked through, in their order.
     pub query: ViewQuery,
@@ -88,6 +90,7 @@ pub struct FindRequest {
 /// One cell a find matched: by row ID and column ID, which outlast the
 /// view, and by its place in the view it was found in.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FindMatch {
     /// The row.
     pub id: RowId,
@@ -109,4 +112,49 @@ pub struct FindReply {
     pub ordinal: Option<usize>,
     /// How many cells hold the text, if the source counts.
     pub total: Option<usize>,
+}
+
+impl FacetRequest {
+    /// The values of `column` under `query`, matching `needle`, at most
+    /// `limit`.
+    pub fn new(query: ViewQuery, column: ColumnId, needle: &str, limit: usize) -> Self {
+        Self { query, column, needle: needle.to_owned(), limit }
+    }
+}
+
+impl FindRequest {
+    /// The next, previous or same cell from `from` in `columns` under
+    /// `query` whose text holds `needle`.
+    pub fn new(
+        query: ViewQuery,
+        columns: Vec<ColumnId>,
+        needle: &str,
+        from: Option<(usize, usize)>,
+        step: FindStep,
+    ) -> Self {
+        Self { query, columns, needle: needle.to_owned(), from, step }
+    }
+}
+
+impl FindMatch {
+    /// A match on row `id` (at `row` in the query's result) in `column`
+    /// (at `column_at` among the columns asked).
+    pub fn new(id: RowId, column: ColumnId, row: usize, column_at: usize) -> Self {
+        Self { id, column, row, column_at }
+    }
+}
+
+impl Default for Facet {
+    /// No values: none listed, none left out, and no smallest or largest.
+    fn default() -> Self {
+        Self {
+            values: Vec::new(),
+            nulls: 0,
+            distinct: 0,
+            truncated: false,
+            rows: 0,
+            min: Value::Null,
+            max: Value::Null,
+        }
+    }
 }
