@@ -202,7 +202,9 @@ impl GridState {
         let last = paged.rows.row_count().checked_sub(1);
         spans.iter().all(|(top, bottom)| {
             let Some(last) = last else { return true };
-            (*top..=(*bottom).min(last)).all(|row| paged.rows.row(row).is_some())
+            // A group row has no cells to fetch: its text is at hand.
+            let at_hand = |row| paged.rows.row(row).is_some() || paged.rows.group(row).is_some();
+            (*top..=(*bottom).min(last)).all(at_hand)
         })
     }
 

@@ -429,6 +429,9 @@ impl PagedRows {
         let mut polled = Polled::default();
         let changes = self.source.changes();
         if !changes.is_empty() && self.groups.is_some() {
+            // Cells with no edit waiting take the new values at once;
+            // rows and figures come again.
+            self.take(&changes);
             self.reload();
             polled.changes = changes;
         } else if !changes.is_empty() {

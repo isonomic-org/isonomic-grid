@@ -4,7 +4,9 @@
 //! Fetching a grouped query's levels: the top level's groups, then
 //! the rows of each open group by its path of keys.
 
-use grid_core::{FetchRequest, Page, PageRequest, PageRow, SourceError, SourceRequest, Value};
+use grid_core::{
+    FetchRequest, Page, PageRequest, PageRow, RowId, SourceError, SourceRequest, Value,
+};
 
 use super::groups::{Entry, GroupFetch, Level, PagedGroup, Tree};
 use super::{PagedRow, PagedRows, Polled};
@@ -177,6 +179,7 @@ impl PagedRows {
             tree.totals = page.totals;
         }
         tree.put(level, &fetch, rows, page.count);
+        self.overlay_grouped(&fetch.path, fetch.block);
         polled.loaded = true;
         true
     }
@@ -204,4 +207,38 @@ fn level_page(at: &Level, block: usize, size: usize, asked: usize, seek: bool) -
         }
     }
     PageRequest::Range(start..start + asked)
+}
+
+impl Tree {
+    /// Where a loaded data row is: its level and its place there.
+    fn place_of(&self, id: RowId) -> Option<(usize, usize)> {
+        let (level, index) = *self.ids.get(&id)?;
+        match self.levels.get(level)?.rows.get(&index)? {
+            Entry::Data(row) if row.id == id => Some((level, index)),
+            _ => None,
+        }
+    }
+
+    /// A loaded data row, by ID.
+    pub(super) fn data(&self, id: RowId) -> Option<&PagedRow> {
+        let (level, index) = self.place_of(id)?;
+        match self.levels[level].rows.get(&index)? {
+            Entry::Data(row) => Some(row),
+            Entry::Group { .. } => None,
+        }
+    }
+
+    /// Sets a loaded cell and gives back what it held.
+    pub(super) fn set(&mut self, id: RowId, column: usize, value: Value) -> Option<Value> {
+        let (level, index) = self.place_of(id)?;
+        let Some(Entry::Data(row)) = self.levels[level].rows.get_mut(&index) else { return None };
+        Some(std::mem::replace(row.values.get_mut(column)?, value))
+    }
+
+    /// Whether a loaded data row is in a level's block.
+    pub(super) fn is_in(&self, id: RowId, path: &[Value], block: usize) -> bool {
+        self.place_of(id).is_some_and(|(level, index)| {
+            index / self.block == block && Value::same_path(&self.levels[level].path, path)
+        })
+    }
 }

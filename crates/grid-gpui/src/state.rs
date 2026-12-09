@@ -187,9 +187,13 @@ impl GridState {
 
     /// The text a cell shows: its value in the column's format, cut
     /// at the painted length. A group row shows its key and its row
-    /// count in the first column.
+    /// count in the first column, and in each column the query's
+    /// aggregates over that column, named: "Sum 1,250 · Max 90".
     pub fn cell_text(&mut self, row: usize, column: usize) -> String {
         let mut text = self.text_as(row, column, display_value);
+        if let Some(figures) = self.group_figures(row, column) {
+            text = if text.is_empty() { figures } else { format!("{text}  {figures}") };
+        }
         if let Some((cut, _)) = text.char_indices().nth(MAX_PAINTED_CHARS) {
             text.truncate(cut);
             text.push('…');

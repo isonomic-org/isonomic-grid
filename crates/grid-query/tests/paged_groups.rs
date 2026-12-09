@@ -258,7 +258,7 @@ fn an_open_group_stays_open_by_its_keys_when_rows_change() {
 }
 
 #[test]
-fn a_source_that_does_not_group_is_refused_and_edits_wait_for_a_flat_view() {
+fn a_source_that_does_not_group_is_refused_and_row_edits_wait_for_a_flat_view() {
     struct Flat(Immediate<MemorySource>);
     impl PagedSource for Flat {
         fn schema(&self) -> &[ColumnSpec] {
@@ -290,9 +290,9 @@ fn a_source_that_does_not_group_is_refused_and_edits_wait_for_a_flat_view() {
         paged.poll(0);
     }
     let row = paged.row_id(1).unwrap();
-    let edit = Edit::SetCell { row, column: col("n"), value: Value::Int(1) };
-    assert!(matches!(paged.send(&[edit]), Err(SourceError::Unsupported(_))));
-    assert!(matches!(paged.gather(0..3), Err(SourceError::Unsupported(_))));
+    let edit = Edit::DeleteRow { row };
+    assert!(matches!(paged.send(&[edit]), Err(SourceError::Refused(_))));
+    assert!(matches!(paged.gather(0..3), Err(SourceError::Refused(_))));
 }
 
 #[test]

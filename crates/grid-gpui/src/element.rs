@@ -200,23 +200,36 @@ impl Element for GridElement {
             let checks: Vec<bool> =
                 columns.iter().map(|(column, ..)| state.is_check(*column)).collect();
             let groups: Vec<bool> = rows.iter().map(|(row, ..)| state.is_group(*row)).collect();
+            // Where each group row's figures start: its first cell runs
+            // up to them, or across the grid when it has none.
+            let figured: Vec<Vec<bool>> = (rows.iter().zip(&groups))
+                .map(|((row, ..), group)| {
+                    let has = |(column, ..): &(usize, f32, f32, bool)| {
+                        *group && state.group_figures(*row, *column).is_some()
+                    };
+                    columns.iter().map(has).collect()
+                })
+                .collect();
             let ids: Vec<_> = rows.iter().map(|(row, ..)| state.row_id(*row)).collect();
             lines.use_data(state.data_version());
             state.show_rows(row_bands[1].indices.clone());
             for layer in 0..=2 {
-                for (((row, y, height, row_pinned), group), id) in
-                    rows.iter().zip(&groups).zip(&ids)
+                for ((((row, y, height, row_pinned), group), id), figured) in
+                    rows.iter().zip(&groups).zip(&ids).zip(&figured)
                 {
+                    let first = figured.iter().skip(1).position(|has| *has);
+                    let edge = first.map_or(right_edge, |at| columns[at + 1].1);
                     for (position, (column, x, width, column_pinned)) in columns.iter().enumerate()
                     {
                         if u8::from(*row_pinned) + u8::from(*column_pinned) != layer {
                             continue;
                         }
-                        // A group row is one cell as wide as the grid.
-                        if *group && position > 0 {
+                        // A group row is one cell as wide as the grid, up
+                        // to the cells of its figures.
+                        if *group && position > 0 && !figured[position] {
                             continue;
                         }
-                        let width = if *group { right_edge - x } else { *width };
+                        let width = if *group && position == 0 { edge - x } else { *width };
                         let cell = Cell { row: *row, column: *column };
                         let editing = editing
                             .as_ref()
@@ -269,7 +282,9 @@ impl Element for GridElement {
                             text,
                             line,
                             key,
-                            right: numeric[position] && !*group && editing.is_none(),
+                            right: numeric[position]
+                                && (!*group || position > 0)
+                                && editing.is_none(),
                             band: layer,
                             header: false,
                             opaque: *row_pinned || *column_pinned,

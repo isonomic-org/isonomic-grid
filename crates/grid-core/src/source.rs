@@ -259,6 +259,9 @@ pub enum SourceError {
     Unsupported(&'static str),
     /// The source failed for a reason of its own.
     Failed(String),
+    /// Refused by the grid in this view, whatever the source can do;
+    /// says why.
+    Refused(&'static str),
 }
 
 impl fmt::Display for SourceError {
@@ -271,6 +274,7 @@ impl fmt::Display for SourceError {
             Self::Conflict => f.write_str("the edit conflicts with another change"),
             Self::Unsupported(what) => write!(f, "the source does not support {what}"),
             Self::Failed(why) => write!(f, "the source failed: {why}"),
+            Self::Refused(why) => f.write_str(why),
         }
     }
 }

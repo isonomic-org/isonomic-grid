@@ -62,7 +62,7 @@ pub(super) struct Tree {
     /// Each level's segments, by place in `segs`, in order.
     by_level: Vec<Vec<usize>>,
     /// Where each loaded data row is: its level and its place there.
-    ids: HashMap<RowId, (usize, usize)>,
+    pub ids: HashMap<RowId, (usize, usize)>,
     /// Levels not answered and holding no rows yet, by the view row
     /// they would start at, in order of that row.
     pending: Vec<(usize, usize)>,
@@ -427,6 +427,9 @@ impl Tree {
         let got = rows.len();
         level.drop_block(fetch.block, size);
         for (offset, entry) in rows.into_iter().enumerate() {
+            if let Entry::Data(row) = &entry {
+                self.ids.insert(row.id, (at, start + offset));
+            }
             level.rows.insert(start + offset, entry);
         }
         level.answered = true;
