@@ -408,6 +408,8 @@ impl PagedRows {
         self.drop_fetches();
         self.drop_gathers();
         if let Some(tree) = &mut self.groups {
+            // Every level comes again: no cell is left in doubt.
+            self.unsure = false;
             return tree.reload();
         }
         let wanted = self.wanted.clone();
@@ -429,6 +431,9 @@ impl PagedRows {
         let mut polled = Polled::default();
         let changes = self.source.changes();
         if !changes.is_empty() && self.groups.is_some() {
+            // Cells with no edit waiting take the new values at once;
+            // rows and figures come again.
+            self.take(&changes);
             self.reload();
             polled.changes = changes;
         } else if !changes.is_empty() {

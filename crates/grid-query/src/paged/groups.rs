@@ -13,7 +13,7 @@ use std::ops::Range;
 use grid_core::{Count, Expansion, PageRequest, RequestId, RowId, Value, path_hash};
 
 use super::PagedRow;
-pub(super) use super::level::{Entry, Level, entry_bytes};
+pub(super) use super::level::{Entry, Level, Put, entry_bytes};
 
 /// A group's header in a grouped paged view.
 #[derive(Clone, Debug, PartialEq)]
@@ -43,6 +43,8 @@ struct Seg {
 pub(super) struct GroupFetch {
     pub path: Vec<Value>,
     pub block: usize,
+    /// The first row asked, counted from the block's first.
+    pub offset: usize,
     pub asked: usize,
     /// How the rows are asked for: by position, or next to a row.
     pub page: PageRequest,
@@ -61,7 +63,7 @@ pub(super) struct Tree {
     /// Each level's segments, by place in `segs`, in order.
     by_level: Vec<Vec<usize>>,
     /// Where each loaded data row is: its level and its place there.
-    ids: HashMap<RowId, (usize, usize)>,
+    pub ids: HashMap<RowId, (usize, usize)>,
     /// Levels not answered and holding no rows yet, by the view row
     /// they would start at, in order of that row.
     pending: Vec<(usize, usize)>,
@@ -435,37 +437,17 @@ impl Tree {
         Level::new(path, known)
     }
 
-    /// Takes in a page of one level's block.
-    pub fn put(&mut self, at: usize, fetch: &GroupFetch, rows: Vec<Entry>, count: Count) {
-        let size = self.block;
+    /// Takes in a page of one level's block. Says whether the source
+    /// gave no rows where its count says there are some.
+    pub fn put(&mut self, at: usize, fetch: &GroupFetch, rows: Vec<Entry>, count: Count) -> bool {
         self.regrouped |= self.levels[at].path.len() < self.depth;
-        let level = &mut self.levels[at];
-        let start = fetch.block.saturating_mul(size);
-        let got = rows.len();
-        level.drop_block(fetch.block, size);
-        for (offset, entry) in rows.into_iter().enumerate() {
-            level.rows.insert(start + offset, entry);
+        let page =
+            Put { block: fetch.block, offset: fetch.offset, asked: fetch.asked, size: self.block };
+        let (placed, empty) = self.levels[at].put(page, rows, count);
+        for (id, index) in placed {
+            self.ids.insert(id, (at, index));
         }
-        level.answered = true;
-        level.count = Some(count);
-        match count {
-            Count::Exact(total) => {
-                level.end = None;
-                level.cut(total);
-            }
-            _ if got < fetch.asked => {
-                let end = match level.end {
-                    Some(end) if got == 0 => end.min(start),
-                    _ => start + got,
-                };
-                level.end = Some(end);
-                level.cut(end);
-            }
-            _ if level.end.is_some_and(|end| end < start + got) => level.end = None,
-            _ => {}
-        }
-        level.fresh.insert(fetch.block);
-        level.failed.remove(&fetch.block);
+        empty
     }
 
     /// Fetches every block again; the rows stay until they arrive.
@@ -474,6 +456,7 @@ impl Tree {
             level.fresh.clear();
             level.failed.clear();
             level.unkeyed.clear();
+            level.partial.clear();
             level.end = None;
         }
     }

@@ -4,7 +4,9 @@
 //! Fetching a grouped query's levels: the top level's groups, then
 //! the rows of each open group by its path of keys.
 
-use grid_core::{FetchRequest, Page, PageRequest, PageRow, SourceError, SourceRequest, Value};
+use grid_core::{
+    FetchRequest, Page, PageRequest, PageRow, RowId, SourceError, SourceRequest, Value,
+};
 
 use super::groups::{Entry, GroupFetch, Level, PagedGroup, Tree};
 use super::{PagedRow, PagedRows, Polled};
@@ -79,7 +81,8 @@ impl PagedRows {
                 .fetches
                 .values()
                 .any(|fetch| fetch.block == block && Value::same_path(&fetch.path, &at.path));
-            let asked = at.expected(block, size);
+            let offset = at.partial.get(&block).copied().unwrap_or(0);
+            let asked = at.expected(block, size).saturating_sub(offset);
             if at.fresh.contains(&block)
                 || asked == 0
                 || waiting
@@ -91,7 +94,13 @@ impl PagedRows {
                 break;
             }
             let seek = seek && at.path.len() == tree.depth && !at.unkeyed.contains(&block);
-            let page = level_page(at, block, size, asked, seek);
+            let page = match offset {
+                0 => level_page(at, block, size, asked, seek),
+                _ => {
+                    let from = block.saturating_mul(size).saturating_add(offset);
+                    PageRequest::Range(from..from.saturating_add(asked))
+                }
+            };
             let by_place = matches!(page, PageRequest::Range(_));
             let coming = |near: usize| {
                 let on_way = |fetch: &GroupFetch| {
@@ -104,7 +113,7 @@ impl PagedRows {
             if seek && by_place && place >= tree.shown && waits {
                 continue;
             }
-            asks.push(GroupFetch { path: at.path.clone(), block, asked, page });
+            asks.push(GroupFetch { path: at.path.clone(), block, offset, asked, page });
         }
         for fetch in asks {
             self.next += 1;
@@ -179,7 +188,12 @@ impl PagedRows {
         if fetch.path.is_empty() {
             tree.totals = page.totals;
         }
-        tree.put(level, &fetch, rows, page.count);
+        if tree.put(level, &fetch, rows, page.count) {
+            // Rows said to be there and none given: ask again later,
+            // not on every poll.
+            tree.levels[level].failed.insert(fetch.block, retry);
+        }
+        self.overlay_grouped(&fetch.path, fetch.block);
         polled.loaded = true;
         true
     }
@@ -207,4 +221,38 @@ fn level_page(at: &Level, block: usize, size: usize, asked: usize, seek: bool) -
         }
     }
     PageRequest::Range(start..start + asked)
+}
+
+impl Tree {
+    /// Where a loaded data row is: its level and its place there.
+    fn place_of(&self, id: RowId) -> Option<(usize, usize)> {
+        let (level, index) = *self.ids.get(&id)?;
+        match self.levels.get(level)?.rows.get(&index)? {
+            Entry::Data(row) if row.id == id => Some((level, index)),
+            _ => None,
+        }
+    }
+
+    /// A loaded data row, by ID.
+    pub(super) fn data(&self, id: RowId) -> Option<&PagedRow> {
+        let (level, index) = self.place_of(id)?;
+        match self.levels[level].rows.get(&index)? {
+            Entry::Data(row) => Some(row),
+            Entry::Group { .. } => None,
+        }
+    }
+
+    /// Sets a loaded cell and gives back what it held.
+    pub(super) fn set(&mut self, id: RowId, column: usize, value: Value) -> Option<Value> {
+        let (level, index) = self.place_of(id)?;
+        let Some(Entry::Data(row)) = self.levels[level].rows.get_mut(&index) else { return None };
+        Some(std::mem::replace(row.values.get_mut(column)?, value))
+    }
+
+    /// Whether a loaded data row is in a level's block.
+    pub(super) fn is_in(&self, id: RowId, path: &[Value], block: usize) -> bool {
+        self.place_of(id).is_some_and(|(level, index)| {
+            index / self.block == block && Value::same_path(&self.levels[level].path, path)
+        })
+    }
 }

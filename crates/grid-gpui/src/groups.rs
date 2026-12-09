@@ -103,6 +103,29 @@ impl GridState {
         self.figure(index, &value)
     }
 
+    /// The figures a group row shows in a column: each of the query's
+    /// aggregates over the column, named, in order. `None` for a row
+    /// that is not a loaded group row, or a column no aggregate reads.
+    pub(crate) fn group_figures(&mut self, row: usize, column: usize) -> Option<String> {
+        let schema = *self.columns.get(column)?;
+        let id = self.table().specs().get(schema)?.id.clone();
+        let reads: Vec<(usize, AggregateFn)> = (self.query.aggregates.iter().enumerate())
+            .filter(|(_, aggregate)| aggregate.column == id)
+            .map(|(index, aggregate)| (index, aggregate.function))
+            .collect();
+        if reads.is_empty() || !self.is_group(row) {
+            return None;
+        }
+        let mut figures = Vec::new();
+        for (index, function) in reads {
+            let text = self.aggregate_text(row, index)?;
+            if !text.is_empty() {
+                figures.push(format!("{} {text}", figure_name(function)));
+            }
+        }
+        (!figures.is_empty()).then(|| figures.join(" · "))
+    }
+
     fn figure(&self, index: usize, value: &Value) -> Option<String> {
         let aggregate = self.query.aggregates.get(index)?;
         let counted = matches!(
@@ -150,5 +173,18 @@ impl GridState {
             (other, _) => other.clone(),
         };
         self.changed(cx);
+    }
+}
+
+/// The name a group row gives a figure.
+fn figure_name(function: AggregateFn) -> &'static str {
+    match function {
+        AggregateFn::Count => "Count",
+        AggregateFn::CountValues => "Values",
+        AggregateFn::CountDistinct => "Distinct",
+        AggregateFn::Sum => "Sum",
+        AggregateFn::Average => "Average",
+        AggregateFn::Min => "Min",
+        AggregateFn::Max => "Max",
     }
 }

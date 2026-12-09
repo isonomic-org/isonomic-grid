@@ -72,14 +72,18 @@ impl PagedRows {
     /// [`poll`](Self::poll) under the ID returned.
     ///
     /// Refused, with nothing shown or sent: a source that takes no
-    /// edits, a grouped view, an unknown column, a value of the wrong
-    /// type, and a cell of a row that is not loaded.
+    /// edits, rows added, deleted or moved in a grouped view, an
+    /// unknown column, a value of the wrong type, and a cell of a row
+    /// that is not loaded. In a grouped view, every level is fetched
+    /// again once the source has taken a batch, since a cell can move
+    /// its row to another group and change the figures.
     pub fn send(&mut self, edits: &[Edit]) -> Result<(RequestId, Vec<Change>), SourceError> {
         if !self.source.capabilities().edit {
             return Err(SourceError::Unsupported("edits"));
         }
-        if self.groups.is_some() {
-            return Err(SourceError::Unsupported("edits in a grouped view"));
+        if self.groups.is_some() && edits.iter().any(Edit::is_structural) {
+            let why = "rows cannot be added, deleted or moved while a paged view is grouped";
+            return Err(SourceError::Refused(why));
         }
         let schema = self.source.schema();
         let typed = |values: &[Value]| {
@@ -102,9 +106,10 @@ impl PagedRows {
                     if !schema[index].ty.accepts(value) {
                         return Err(SourceError::WrongType(column.clone()));
                     }
-                    let position =
-                        self.cache.position_of(*row).ok_or(SourceError::UnknownRow(*row))?;
-                    cells.push((position, *row, index, column.clone(), value.clone()));
+                    if self.loaded_cell(*row, index).is_none() {
+                        return Err(SourceError::UnknownRow(*row));
+                    }
+                    cells.push((*row, index, column.clone(), value.clone()));
                 }
                 Edit::InsertRow { values, .. } | Edit::RestoreRow { values, .. } => typed(values)?,
                 Edit::DeleteRow { .. } | Edit::MoveRow { .. } => {}
@@ -112,8 +117,8 @@ impl PagedRows {
         }
         let request = self.id();
         let mut patches = Vec::with_capacity(cells.len());
-        for (position, row, column, id, new) in cells {
-            if let Some(shown) = self.cache.set(position, column, new.clone()) {
+        for (row, column, id, new) in cells {
+            if let Some(shown) = self.set_cell(row, column, new.clone()) {
                 // Typed again over a refused value: what the source
                 // holds is what there was before.
                 let held = self.held.cells.remove(&(row, column));
@@ -145,15 +150,33 @@ impl PagedRows {
             || !self.query.sort.is_empty()
     }
 
-    fn set_loaded(&mut self, row: RowId, column: usize, value: &Value) {
-        if let Some(position) = self.cache.position_of(row) {
-            self.cache.set(position, column, value.clone());
+    /// A loaded cell's value, by row ID and the column's place in the
+    /// schema, flat or grouped.
+    fn loaded_cell(&self, row: RowId, column: usize) -> Option<&Value> {
+        match &self.groups {
+            Some(tree) => tree.data(row)?.values.get(column),
+            None => self.cache.row(self.cache.position_of(row)?)?.values.get(column),
         }
+    }
+
+    /// Sets a loaded cell and gives back what it held.
+    fn set_cell(&mut self, row: RowId, column: usize, value: Value) -> Option<Value> {
+        match &mut self.groups {
+            Some(tree) => tree.set(row, column, value),
+            None => {
+                let position = self.cache.position_of(row)?;
+                self.cache.set(position, column, value)
+            }
+        }
+    }
+
+    fn set_loaded(&mut self, row: RowId, column: usize, value: &Value) {
+        self.set_cell(row, column, value.clone());
     }
 
     /// Takes in changes: a cell with no edit waiting takes the new
     /// value. Says whether rows may have moved, come or gone.
-    fn take(&mut self, changes: &[Change]) -> bool {
+    pub(super) fn take(&mut self, changes: &[Change]) -> bool {
         let mut moved = false;
         for change in changes {
             let Change::Cell { row, column, new, .. } = change else {
@@ -199,7 +222,9 @@ impl PagedRows {
         match &outcome {
             Ok(changes) => {
                 // The source's answer decides what the cells hold.
-                if self.take(changes) || sent.structural {
+                // In a grouped view a cell can move its row to another
+                // group and change the figures: every level comes again.
+                if self.take(changes) || sent.structural || self.groups.is_some() {
                     self.reload();
                 }
             }
@@ -235,10 +260,9 @@ impl PagedRows {
     }
 
     fn put_back(&mut self, patch: &Patch) {
-        let Some(position) = self.cache.position_of(patch.row) else { return };
-        let holds = self.cache.row(position).and_then(|row| row.values.get(patch.column));
+        let holds = self.loaded_cell(patch.row, patch.column);
         if holds.is_some_and(|value| value.same_key(&patch.new)) {
-            self.cache.set(position, patch.column, patch.old.clone());
+            self.set_cell(patch.row, patch.column, patch.old.clone());
         }
     }
 
@@ -292,6 +316,24 @@ impl PagedRows {
         }
         for (position, column, value) in patches {
             self.cache.set(position, column, value);
+        }
+    }
+}
+
+impl PagedRows {
+    /// Shows again, over a block of a grouped level that just arrived,
+    /// the cells of batches not answered and the refused cells held.
+    pub(super) fn overlay_grouped(&mut self, path: &[Value], block: usize) {
+        let Some(tree) = &self.groups else { return };
+        let held = self.held.cells.values();
+        let patches: Vec<(RowId, usize, Value)> = (self.sent.values())
+            .flat_map(|sent| &sent.cells)
+            .chain(held)
+            .filter(|patch| tree.is_in(patch.row, path, block))
+            .map(|patch| (patch.row, patch.column, patch.new.clone()))
+            .collect();
+        for (row, column, value) in patches {
+            self.set_cell(row, column, value);
         }
     }
 }
