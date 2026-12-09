@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: rows that hold their cells; the library's menu from the keyboard
+
+- **The component library** moves to b63c64c, which brings synthetic accessibility nodes that hold nodes (G6), a synthetic node named as the active descendant (G7) and a context menu opened from code (G8).
+- **Accessibility** (`grid-gpui`, `a11y.rs`). The grid node holds one row node per row in view, the titles first (row index 0), each holding its titles or cells keyed by column, with the row's bounds and, for a group row, whether it is open; the active cell is named the active descendant through the library. Before, titles and cells were leaves straight under the grid.
+- **Keyboard** (`menu.rs`, `view.rs`). Shift+F10 and the Menu key open the menu the secondary click opens, through `ContextMenuHandle::open_at` under the active cell (at the grid's corner with no row to show); the grid's own copy of the menu is gone. That menu stays open when the host moves focus in code, as before the grid's copy closed it; the test of that case is ignored until the library can close a menu from code (request G11).
+- **Tests.** `crates/grid-gpui/tests/accessibility.rs` still passes on the new menu (opening, choosing an entry, an entry that opens a panel, a view with no rows, the window going to the back); the host-moves-focus test is ignored with G11. The tree assistive technology is given cannot be read in test windows yet (G9).
+
 ## 2026-12-09: a pivot shown in a grid
 
 - **The view** (`grid-gpui`, `pivot_table.rs`). `PivotTable::new(table, query)` lays a pivot out as a read-only table for a `GridState`: the keys down the side in their own columns, one column per column made, titled by its keys ("(empty)", "Total") and, with several figures, by the figure ("Sum of Amount"); counts are whole numbers, other figures keep the format (and choices) of the column they read; a last row of totals. `drill_through(row, column)` gives the flat query behind a cell, none on a column of keys.

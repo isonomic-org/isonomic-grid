@@ -11,6 +11,7 @@ use grid_core::Direction;
 use grid_interact::Cell;
 use grid_layout::{GridLayout, Viewport};
 use grid_query::ViewRow;
+use ui::base::{A11ySubtreeExt as _, SyntheticNode, tree_child_id};
 use ui::{A11ySubtreeBuilder, Bounds, Pixels, Point, Role, accesskit, point, px, size};
 
 use crate::painted::slots;
@@ -169,61 +170,85 @@ pub(crate) fn give(
     scale: f32,
     builder: &mut A11ySubtreeBuilder,
 ) {
+    let scaled = |at: Pixels| f64::from(f32::from(at) * scale);
+    let rect = |b: Bounds<Pixels>| accesskit::Rect {
+        x0: scaled(b.origin.x),
+        y0: scaled(b.origin.y),
+        x1: scaled(b.origin.x + b.size.width),
+        y1: scaled(b.origin.y + b.size.height),
+    };
     let mut active = None;
-    for node in nodes {
-        let key = (node.row, node.column, node.role as u8);
-        let id = builder.synthetic_node_id(key);
-        let role = match node.role {
-            AccessibleRole::ColumnHeader => Role::ColumnHeader,
-            AccessibleRole::Cell => Role::GridCell,
-            AccessibleRole::GroupRow => Role::RowHeader,
-        };
-        let mut given = accesskit::Node::new(role);
-        given.set_label(node.label.clone());
-        if !node.value.is_empty() {
-            given.set_value(node.value.clone());
-        }
-        let b = node.bounds;
-        let scaled = |at: Pixels| f64::from(f32::from(at) * scale);
-        given.set_bounds(accesskit::Rect {
-            x0: scaled(b.origin.x),
-            y0: scaled(b.origin.y),
-            x1: scaled(b.origin.x + b.size.width),
-            y1: scaled(b.origin.y + b.size.height),
-        });
-        // The titles are the first row; data rows follow.
-        given.set_row_index(node.row.map_or(0, |row| row.saturating_add(1)));
-        given.set_column_index(node.column);
-        if node.role == AccessibleRole::Cell {
-            given.set_selected(node.selected);
-        }
-        if let Some(open) = node.expanded {
-            given.set_expanded(open);
-        }
-        match node.sorted {
-            Some(Direction::Ascending) => {
-                given.set_sort_direction(accesskit::SortDirection::Ascending)
+    // One row node per row in view, the titles first, each holding its
+    // cells. Rows are keyed by their index in the tree's rows (titles 0)
+    // and cells by their column.
+    let mut at = 0;
+    while at < nodes.len() {
+        let row = nodes[at].row;
+        let end = at + nodes[at..].iter().take_while(|node| node.row == row).count();
+        let index = row.map_or(0, |row| row.saturating_add(1));
+        let mut row_node = accesskit::Node::new(Role::Row);
+        row_node.set_row_index(index);
+        let mut bounds: Option<Bounds<Pixels>> = None;
+        let mut cells = Vec::with_capacity(end - at);
+        for node in &nodes[at..end] {
+            bounds = Some(bounds.map_or(node.bounds, |b| b.union(&node.bounds)));
+            if let Some(open) = node.expanded.filter(|_| node.role == AccessibleRole::GroupRow) {
+                row_node.set_expanded(open);
             }
-            Some(Direction::Descending) => {
-                given.set_sort_direction(accesskit::SortDirection::Descending);
+            cells.push(SyntheticNode::new(node.column, cell_node(node, index, rect(node.bounds))));
+            if node.active {
+                active = Some((index, node.column));
             }
-            None => {}
         }
-        if node.read_only {
-            given.set_read_only();
+        if let Some(bounds) = bounds {
+            row_node.set_bounds(rect(bounds));
         }
-        if node.active {
-            active = Some(id);
-        }
-        builder.push_child(id, given);
+        builder.push_tree(SyntheticNode::new(("row", index), row_node).children(cells));
+        at = end;
     }
     let grid = builder.parent_node();
     grid.set_row_count(counts.0.saturating_add(1));
     grid.set_column_count(counts.1);
     grid.set_multiselectable();
-    if let Some(id) = active {
-        grid.set_active_descendant(id);
+    if let Some((row, column)) = active {
+        let row = builder.tree_node_id(("row", row));
+        builder.set_active_descendant(tree_child_id(row, column));
     }
+}
+
+/// One title or cell, as assistive technology is given it.
+fn cell_node(node: &AccessibleNode, row: usize, bounds: accesskit::Rect) -> accesskit::Node {
+    let role = match node.role {
+        AccessibleRole::ColumnHeader => Role::ColumnHeader,
+        AccessibleRole::Cell => Role::GridCell,
+        AccessibleRole::GroupRow => Role::RowHeader,
+    };
+    let mut given = accesskit::Node::new(role);
+    given.set_label(node.label.clone());
+    if !node.value.is_empty() {
+        given.set_value(node.value.clone());
+    }
+    given.set_bounds(bounds);
+    // The titles are the first row; data rows follow.
+    given.set_row_index(row);
+    given.set_column_index(node.column);
+    if node.role == AccessibleRole::Cell {
+        given.set_selected(node.selected);
+    }
+    if let Some(open) = node.expanded {
+        given.set_expanded(open);
+    }
+    match node.sorted {
+        Some(Direction::Ascending) => given.set_sort_direction(accesskit::SortDirection::Ascending),
+        Some(Direction::Descending) => {
+            given.set_sort_direction(accesskit::SortDirection::Descending);
+        }
+        None => {}
+    }
+    if node.read_only {
+        given.set_read_only();
+    }
+    given
 }
 
 /// How the focused grid names its active cell, for assistive

@@ -20,17 +20,23 @@ What Isonomic Grid needs from repositories it does not own. Each is written to b
 
 ### G6. Synthetic nodes that hold nodes
 
+Landed in the component library (b63c64c) and adopted.
+
 **Need.** A way for an element's synthetic accessibility children to have children of their own, so a drawn grid can give rows that hold their cells, as table and grid roles expect.
 
 **Today.** `A11ySubtreeBuilder::push_child` adds leaves only. The grid gives its titles and cells as leaves under its own node, each with its row and column index, and no rows.
 
 ### G7. A synthetic node as the active descendant
 
+Landed in the component library (b63c64c) and adopted.
+
 **Need.** A way to name a synthetic child as the focused element's active descendant, as `aria_active_descendant` does for a real element, so a screen reader follows the active cell of a drawn grid.
 
 **Today.** The grid sets the active-descendant property on its own node, which is not the focused one, and says the active cell as the focused frame's value.
 
 ### G8. Open a context menu from the keyboard
+
+Landed in the component library (b63c64c) and adopted.
 
 **Need.** A way to open the menu that `ContextMenuExt::context_menu` attaches, at a given point, from code, so Shift+F10 and the Menu key open the same menu as a secondary click.
 
@@ -47,6 +53,12 @@ What Isonomic Grid needs from repositories it does not own. Each is written to b
 **Need.** The node, rectangle and sort-direction types an element writes into the accessibility tree, re-exported under the library's own names, as `Role` and `Toggled` already are, so a crate need not name the crate underneath.
 
 **Today.** Only `Role`, `Toggled`, `Orientation` and the actions are re-exported; the grid reaches the node, rectangle and sort direction through the framework's re-export of the underlying crate.
+
+### G11. Close a context menu from code
+
+**Need.** `ContextMenuHandle::close`, or the menu closing itself when focus moves out of it by code, so a host that moves focus elsewhere does not leave the menu drawn without the keyboard.
+
+**Today.** The grid opens its menu from the keyboard through `ContextMenuHandle::open_at` (G8). A click outside or Escape closes it, but focus moved by the host's code leaves it open until the next click; the grid's test of that case is ignored until this lands.
 
 ## To the SDK
 
