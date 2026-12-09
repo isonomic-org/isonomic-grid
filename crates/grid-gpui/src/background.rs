@@ -14,7 +14,7 @@
 use std::rc::Rc;
 
 use grid_core::{RowId, SourceError, ViewQuery};
-use grid_query::{Cancel, ViewResult};
+use grid_query::{Cancel, ViewResult, ViewRow};
 use ui::{AppContext as _, Context, Task};
 
 use crate::pivot_ask::PivotDone;
@@ -51,11 +51,15 @@ pub(crate) struct Background {
     pivot: Option<PivotJob>,
     /// The number the next piece of work goes by.
     next: u64,
+    /// A row added while the rows were worked out, to make active once
+    /// it shows, and the row that was active then: if another is
+    /// active by then, the selection was moved and stays.
+    go_to: Option<(RowId, Option<RowId>)>,
 }
 
 impl Default for Background {
     fn default() -> Self {
-        Self { rows: Some(BACKGROUND_ROWS), running: None, pivot: None, next: 0 }
+        Self { rows: Some(BACKGROUND_ROWS), running: None, pivot: None, next: 0, go_to: None }
     }
 }
 
@@ -97,6 +101,61 @@ impl GridState {
         if !self.is_big() && self.is_computing() {
             self.changed(cx);
         }
+    }
+
+    /// Works the rows out at once if they are being worked out in the
+    /// background, for what must find rows in them now, such as a saved
+    /// view's selection.
+    pub(crate) fn rows_now(&mut self, cx: &mut Context<Self>) {
+        if self.waiting_result().is_some() {
+            self.cancel_running(cx);
+        }
+    }
+
+    /// Makes a row added meanwhile active once the rows are in.
+    pub(crate) fn go_to_later(&mut self, id: RowId) {
+        let active = self.row_id(self.selection.active.row);
+        self.background.go_to = Some((id, active));
+    }
+
+    /// Puts the rows shown in step with the table as edited, while the
+    /// newer rows are worked out: each data row where it is now, and
+    /// the rows deleted since left out, so that what is read of the
+    /// rows shown by position (find, the figures of the selection,
+    /// edits) reads the rows shown. Rows added show once the newer
+    /// rows are in, and group figures stay as they were.
+    fn rebase_shown(&mut self) {
+        let table = self.source.table();
+        let moved = self.shown.rows.iter().any(|row| match row {
+            ViewRow::Data { row, id, .. } => table.row_id(*row as usize) != Some(*id),
+            ViewRow::Group { .. } => false,
+        });
+        if !moved {
+            return;
+        }
+        let old = &self.shown;
+        let (mut rows, mut tree) = (Vec::with_capacity(old.rows.len()), Vec::new());
+        let mut gone = 0;
+        for (at, row) in old.rows.iter().enumerate() {
+            let row = match row {
+                ViewRow::Data { depth, id, .. } => match table.row_of(*id) {
+                    Some(now) => ViewRow::Data { depth: *depth, row: now as u32, id: *id },
+                    None => {
+                        gone += 1;
+                        continue;
+                    }
+                },
+                group => group.clone(),
+            };
+            rows.push(row);
+            if let Some(node) = old.tree.get(at) {
+                tree.push(*node);
+            }
+        }
+        let mut rebased =
+            ViewResult::new(rows, old.matched.saturating_sub(gone), old.totals.clone());
+        rebased.tree = tree;
+        self.shown = Rc::new(rebased);
     }
 
     /// The number of rows from which queries are worked out in the
@@ -163,6 +222,7 @@ impl GridState {
             return;
         }
         self.cancel_running(cx);
+        self.rebase_shown();
         let (id, table, query, cancel) =
             (self.next_job(), self.source.snapshot(), self.query.clone(), Cancel::new());
         let work = cx.background_spawn({
@@ -212,6 +272,11 @@ impl GridState {
         cx.emit(GridEvent::Computing(done));
         // Shows the new rows, or starts the work for the rows wanted.
         self.changed(cx);
+        if let Some((id, active)) = self.background.go_to.take_if(|_| wanted)
+            && self.row_id(self.selection.active.row) == active
+        {
+            self.go_to_row(id, cx);
+        }
     }
 
     /// Lays out a pivot of a big table in the background, then gives
@@ -222,10 +287,7 @@ impl GridState {
         done: PivotDone,
         cx: &mut Context<Self>,
     ) {
-        if let Some(older) = self.background.pivot.take() {
-            cx.emit(GridEvent::Computing(Computing::Cancelled));
-            (older.done)(Err("a newer pivot was asked".to_owned()), cx);
-        }
+        self.drop_waiting_pivot(cx);
         let (id, version, table) =
             (self.next_job(), self.table().version(), self.source.snapshot());
         let work = cx.background_spawn({
@@ -240,15 +302,28 @@ impl GridState {
         cx.emit(GridEvent::Computing(Computing::Started));
     }
 
+    /// Gives a pivot that waits an error, for a newer one asked.
+    pub(crate) fn drop_waiting_pivot(&mut self, cx: &mut Context<Self>) {
+        if let Some(older) = self.background.pivot.take() {
+            cx.emit(GridEvent::Computing(Computing::Cancelled));
+            (older.done)(Err("a newer pivot was asked".to_owned()), cx);
+        }
+    }
+
     /// Starts the pivot under way again over the table as edited, if
-    /// it was edited since the pivot started.
+    /// it was edited since the pivot started; lays it out at once if
+    /// the table is no longer big.
     fn restart_pivot(&mut self, cx: &mut Context<Self>) {
-        let version = self.table().version();
-        let Some(job) = self.background.pivot.take_if(|job| job.version != version) else {
+        let (version, big) = (self.table().version(), self.is_big());
+        let Some(job) = self.background.pivot.take_if(|job| job.version != version || !big) else {
             return;
         };
         cx.emit(GridEvent::Computing(Computing::Cancelled));
-        self.pivot_in_background(job.query, job.done, cx);
+        if big {
+            return self.pivot_in_background(job.query, job.done, cx);
+        }
+        let laid = PivotTable::new(self.table(), &job.query).map_err(|error| error.to_string());
+        (job.done)(laid, cx);
     }
 
     /// A pivot's answer from the background: given to its caller when

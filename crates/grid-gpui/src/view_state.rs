@@ -235,6 +235,8 @@ impl GridState {
         self.column_filters = filters;
         self.builder = tree;
         self.query = query;
+        // The selection and scroll are found in the rows as they are.
+        self.rows_now(cx);
         self.selection = Selection::at(Cell::default());
         if let Some(active) = &saved.active {
             // On a pivot, the row by its keys when the view says them.

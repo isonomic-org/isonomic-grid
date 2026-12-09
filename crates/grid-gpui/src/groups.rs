@@ -149,7 +149,7 @@ impl GridState {
     /// opening it fetches its rows, closing it drops them.
     pub fn toggle_group(&mut self, row: usize, cx: &mut Context<Self>) {
         let tree = self.tree_path(row);
-        let (path, open) = match &self.paged {
+        let (path, mut open) = match &self.paged {
             _ if tree.is_some() => tree.unwrap_or_default(),
             Some(paged) => {
                 let Some(group) = paged.rows.group(row) else { return };
@@ -161,6 +161,11 @@ impl GridState {
                 (path.clone(), *open)
             }
         };
+        if self.paged.is_none() {
+            // As the query has it: the rows shown may be from before an
+            // earlier toggle, while a big table's rows are worked out.
+            open = grid_core::OpenGroups::new(&self.query.expanded).is_open(&path);
+        }
         // Paths are matched as groups are, so a not-a-number key is
         // found again though it is not equal to itself.
         let without = |list: &[Vec<Value>]| {

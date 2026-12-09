@@ -9,7 +9,7 @@
 
 ### Changed
 
-- Over a table of 100,000 rows or more, `pivot_table_with` calls `done` once the pivot is laid out in the background, not at once, and the rows a query change shows come in later; set `set_background_rows(None, cx)` for the earlier behavior. An edit while a query runs in the background copies the table once.
+- Over a table of 100,000 rows or more, `pivot_table_with` calls `done` once the pivot is laid out in the background, not at once, and the rows a query change shows come in later; set `set_background_rows(None, cx)` for the earlier behavior. Each edit made while a query or a pivot runs in the background copies the table once, on the window's thread.
 
 ## 1.0.0-rc.11, 9 December 2026
 

@@ -39,6 +39,7 @@ impl GridState {
         if self.is_big() {
             return self.pivot_in_background(query, Box::new(done), cx);
         }
+        self.drop_waiting_pivot(cx);
         let Some(paged) = self.paged.as_deref_mut() else {
             let laid = PivotTable::new(self.table(), &query).map_err(|error| error.to_string());
             return done(laid, cx);

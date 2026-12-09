@@ -31,8 +31,9 @@ impl GridState {
         // or pending one, and later answers leave it.
         self.marks.replaced(&changes);
         self.marks.flash(&changes, now);
-        let edited = self.editing.as_ref().map(|editing| editing.cell);
-        let edited = edited.and_then(|cell| Some((self.row_id(cell.row)?, cell.column)));
+        // The editor's own row ID: the rows are not worked out again yet.
+        let edited =
+            self.editing.as_ref().and_then(|editing| Some((editing.row?, editing.cell.column)));
         if let Some((row, column)) = edited
             && let Some(id) = self.spec(column).map(|spec| spec.id.clone())
             && changes.iter().any(|change| {

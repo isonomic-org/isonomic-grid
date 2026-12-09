@@ -116,12 +116,9 @@ impl GridState {
 
     /// Makes a row's cell in the active column active, if the row is
     /// shown; while a big table's rows are worked out, once they are in.
-    fn go_to_row(&mut self, id: RowId, cx: &mut Context<Self>) {
+    pub(crate) fn go_to_row(&mut self, id: RowId, cx: &mut Context<Self>) {
         if self.waiting_result().is_some() {
-            let at = Cell { row: self.selection.active.row, column: self.selection.active.column };
-            self.select_row_cell(at, id);
-            cx.emit(GridEvent::SelectionChanged);
-            return cx.notify();
+            return self.go_to_later(id);
         }
         let result = self.result();
         let found = result
