@@ -49,6 +49,7 @@ impl GridView {
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let at = self.handle_at(cx)?;
+        let colors = self.colors(cx);
         let theme = cx.theme();
         // The handle's side is the theme's small spacing.
         let side = theme.semantic_tokens().spacing.sm;
@@ -59,9 +60,9 @@ impl GridView {
                 .left(at.x - side / 2.)
                 .top(at.y - side / 2.)
                 .size(side)
-                .bg(theme.caret)
+                .bg(colors.caret)
                 .border_1()
-                .border_color(theme.background)
+                .border_color(colors.background)
                 .cursor(CursorStyle::Crosshair)
                 .occlude()
                 .on_mouse_down(
@@ -132,7 +133,7 @@ impl GridView {
             return None;
         }
         let grid = self.bounds();
-        let theme = cx.theme();
+        let caret = self.colors(cx).caret;
         Some(
             div()
                 .debug_selector(|| "fill-preview".into())
@@ -143,7 +144,7 @@ impl GridView {
                 .h(span.size.height)
                 .border_2()
                 .border_dashed()
-                .border_color(theme.caret),
+                .border_color(caret),
         )
     }
 }

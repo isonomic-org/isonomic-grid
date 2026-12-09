@@ -28,6 +28,9 @@ pub struct Frame {
     /// The yes-or-no cells drawn as boxes, by view position, and
     /// whether each was checked.
     pub checks: Vec<(Cell, bool)>,
+    /// The cells drawn on a color of their row's, by view position:
+    /// a group row's or a stripe.
+    pub washes: Vec<(Cell, ui::Hsla)>,
     /// Shaped cell text, kept between frames.
     pub lines: LineCache,
     /// The lines under rows, one per row.

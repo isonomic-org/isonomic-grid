@@ -5,7 +5,7 @@
 
 use ui::{
     App, Bounds, ContentMask, DispatchPhase, Hitbox, MouseMoveEvent, MouseUpEvent, Pixels, Window,
-    fill, px, quad,
+    fill, px, quad, size,
 };
 
 use crate::element::{CARET, GridElement, NEW_LINES_PER_FRAME, PADDING_REMS, Painted};
@@ -52,6 +52,12 @@ pub(crate) fn paint(
     frame.lines.begin_frame(NEW_LINES_PER_FRAME, cells.len());
     window.with_content_mask(Some(ContentMask { bounds }), |window| {
         window.paint_quad(fill(bounds, colors.background));
+        // The header strip, all of it: past the last column, and where
+        // a column has no group at a level.
+        if let Some(layout) = frame.layout.as_ref().filter(|_| colors.header != colors.background) {
+            let strip = Bounds::new(bounds.origin, size(bounds.size.width, px(layout.header)));
+            window.paint_quad(fill(strip, colors.header));
+        }
         for band in cells.chunk_by(|one, next| one.band == next.band) {
             paint_band(band, &mut frame.lines, &brush, bounds, window);
         }

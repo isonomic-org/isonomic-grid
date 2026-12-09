@@ -45,6 +45,7 @@ impl GridView {
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let at = self.row_handle_at(cx)?;
+        let colors = self.colors(cx);
         let theme = cx.theme();
         // As wide as the theme's smaller spacing, inside the cell's
         // padding, and as tall as the row.
@@ -58,7 +59,7 @@ impl GridView {
                 .top(at.origin.y)
                 .w(width)
                 .h(at.size.height)
-                .bg(if held { theme.caret } else { theme.border })
+                .bg(if held { colors.caret } else { colors.border })
                 .cursor(CursorStyle::OpenHand)
                 .occlude()
                 .on_mouse_down(
@@ -172,8 +173,8 @@ impl GridView {
         // a held pointer, is drawn on the edge it lies past.
         let cells = self.cell_area()?;
         let grid = self.bounds().origin;
-        let theme = cx.theme();
-        let thickness = theme.semantic_tokens().spacing.xxs;
+        let caret = self.colors(cx).caret;
+        let thickness = cx.theme().semantic_tokens().spacing.xxs;
         let top = (y - thickness / 2.).max(cells.origin.y).min(cells.bottom() - thickness);
         Some(
             div()
@@ -183,7 +184,7 @@ impl GridView {
                 .top(top - grid.y)
                 .w(cells.size.width)
                 .h(thickness)
-                .bg(theme.caret),
+                .bg(caret),
         )
     }
 }

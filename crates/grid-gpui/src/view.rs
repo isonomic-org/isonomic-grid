@@ -8,8 +8,8 @@ use grid_interact::{LineEdit, Move};
 use grid_layout::Hit;
 use ui::base::Scrollbar;
 use ui::base::input::InputState;
+use ui::component::ActiveTheme as _;
 use ui::component::menu::ContextMenuExt as _;
-use ui::component::{ActiveTheme as _, press_fills};
 use ui::prelude::FluentBuilder as _;
 use ui::{
     App, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
@@ -18,7 +18,7 @@ use ui::{
 };
 
 use crate::actions::*;
-use crate::element::{Colors, GridElement, SharedFrame};
+use crate::element::{GridElement, SharedFrame};
 use crate::pointer::Drag;
 use crate::scroll::GridScrollHandle;
 use crate::state::GridState;
@@ -64,6 +64,8 @@ pub struct GridView {
     pub(crate) menu_focus: Option<Subscription>,
     /// Draws the rows' detail bands.
     pub(crate) detail: Option<crate::detail::DetailFn>,
+    /// The grid's own colors over the library's theme.
+    pub(crate) theme: crate::GridTheme,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
@@ -102,6 +104,7 @@ impl GridView {
             menu_handle: ui::component::menu::ContextMenuHandle::new(),
             menu_focus: None,
             detail: None,
+            theme: Default::default(),
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
@@ -334,22 +337,7 @@ impl Render for GridView {
                 window.request_animation_frame();
             }
         }
-        // Headers and group rows take the library's hover and press wash.
-        let (hover, pressed) = press_fills(cx.theme().background, cx);
-        let theme = cx.theme();
-        let colors = Colors {
-            background: theme.background,
-            foreground: theme.foreground,
-            muted: theme.muted_foreground,
-            border: theme.border,
-            selection: theme.selection,
-            caret: theme.caret,
-            error: theme.danger,
-            hover,
-            pressed,
-            flash: theme.accent,
-            pending: theme.muted,
-        };
+        let colors = self.colors(cx);
         let element = GridElement {
             view: cx.entity(),
             focus: self.focus.clone(),

@@ -90,14 +90,14 @@ impl GridView {
         let origin = self.bounds().origin;
         let (left, top): (Pixels, Pixels) =
             (bounds.origin.x - origin.x, bounds.origin.y + bounds.size.height - origin.y);
-        let theme = cx.theme();
+        let danger = self.colors(cx).error;
         let mut body: Vec<AnyElement> = Vec::new();
         if let Some(error) = error {
             body.push(
                 div()
                     .debug_selector(|| "editor-error".into())
                     .text_xs()
-                    .text_color(theme.danger)
+                    .text_color(danger)
                     .child(error)
                     .into_any_element(),
             );

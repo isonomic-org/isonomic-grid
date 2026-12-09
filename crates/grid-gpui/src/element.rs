@@ -107,6 +107,7 @@ impl Element for GridElement {
         let moved = self.scroll.take_moved();
         let mut rules = Vec::new();
         let mut boxes = Vec::new();
+        let mut washes = Vec::new();
         let mut frame = self.frame.borrow_mut();
         let lines = &mut frame.lines;
         let (cells, layout, viewport, page, spans) = self.state.update(cx, |state, _| {
@@ -245,7 +246,15 @@ impl Element for GridElement {
                             (_, None, _) if !*group && state.is_paged() => 4,
                             _ => 0,
                         };
+                        let wash = match *group {
+                            true => self.colors.group,
+                            false => self.colors.stripe.filter(|_| row % 2 == 1),
+                        };
+                        if let Some(wash) = wash {
+                            washes.push((cell, wash));
+                        }
                         cells.push(Painted {
+                            wash,
                             mark,
                             check,
                             editing: editing.map(|editing| EditPaint {
@@ -281,7 +290,10 @@ impl Element for GridElement {
             let hairline = f32::from(HAIRLINE);
             let (lead_end, tail_start) = (top, bottom);
             let across = right_edge.min(viewport.width);
-            rules.push(at(0.0, layout.header - hairline, across, hairline));
+            // Under a header of its own color, the line runs as far.
+            let header_rule =
+                if self.colors.header == self.colors.background { across } else { viewport.width };
+            rules.push(at(0.0, layout.header - hairline, header_rule, hairline));
             // A line along each pinned band's inner edge, where the rest
             // scrolls under it.
             let down = viewport.height.min(layout.header + layout.rows.total() as f32);
@@ -343,6 +355,7 @@ impl Element for GridElement {
         frame.outline =
             cells.iter().find(|cell| cell.active && cell.editing.is_none()).map(|cell| cell.bounds);
         frame.checks = boxes;
+        frame.washes = washes;
         frame.rules = rules;
         frame.page = page;
         frame.origin = bounds.origin;
