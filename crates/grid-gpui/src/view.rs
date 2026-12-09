@@ -49,8 +49,11 @@ pub struct GridView {
     pub(crate) over_edge: bool,
     pub(crate) hovered: Hit,
     pub(crate) over_group: bool,
+    /// Whether the last render had the strip of bars above the header.
+    strip: bool,
     scroll: GridScrollHandle,
     _observe: Subscription,
+    _events: Subscription,
 }
 
 impl GridView {
@@ -58,6 +61,12 @@ impl GridView {
     /// [`crate::init`] once first, so its keys are bound.
     pub fn new(state: Entity<GridState>, cx: &mut Context<Self>) -> Self {
         let observe = cx.observe(&state, |_, _, cx| cx.notify());
+        // A drag that points at a row follows it when the rows change.
+        let events = cx.subscribe(&state, |this, _, event: &crate::GridEvent, cx| {
+            if *event == crate::GridEvent::Changed {
+                this.follow_fill(cx);
+            }
+        });
         Self {
             state,
             focus: cx.focus_handle(),
@@ -74,8 +83,10 @@ impl GridView {
             over_edge: false,
             hovered: Hit::Outside,
             over_group: false,
+            strip: false,
             scroll: GridScrollHandle::default(),
             _observe: observe,
+            _events: events,
         }
     }
 
@@ -103,6 +114,27 @@ impl GridView {
             .state
             .update(cx, |state, _| Some((state.row_id(row)?, *state.columns.get(column)?)))?;
         self.frame.borrow().lines.drawn(key).map(str::to_owned)
+    }
+
+    /// Whether the last frame drew a data cell as a yes-or-no box, and
+    /// if so whether it was checked. `None` for a cell not drawn, or
+    /// not drawn as a box.
+    pub fn drawn_check(&self, row: usize, column: usize) -> Option<bool> {
+        let frame = self.frame.borrow();
+        let at = grid_interact::Cell { row, column };
+        frame.checks.iter().find(|(cell, _)| *cell == at).map(|(_, checked)| *checked)
+    }
+
+    /// Whether the active cell was drawn whole among the cells, in the
+    /// last frame.
+    fn active_shown(&self, cx: &mut Context<Self>) -> bool {
+        let active = self.state.read(cx).selection().active;
+        let (Some(cell), Some(area)) =
+            (self.cell_bounds(active.row, active.column), self.cell_area())
+        else {
+            return false;
+        };
+        cell.top() >= area.top() && cell.bottom() <= area.bottom()
     }
 
     /// How many cell texts were served from the shaped-line cache, and
@@ -261,7 +293,18 @@ impl Render for GridView {
             cursor: self.pointer_cursor(cx),
             tint: self.tint(),
             colors,
+            reveal: false,
         };
+        // The bars sit beside the cells, not inside them, so that keys
+        // typed in them are not also the grid's. An open bar takes a
+        // strip above the header and the cells start below it, so it
+        // never covers a cell. When the strip appears, an active cell
+        // that was in view is kept in view.
+        let (search, find) = (self.search_bar(cx), self.find_bar(cx));
+        let strip = search.is_some() || find.is_some();
+        let appeared = strip && !std::mem::replace(&mut self.strip, strip);
+        let reveal = appeared && self.active_shown(cx);
+        let element = GridElement { reveal, ..element };
         let header = px(self.frame.borrow().layout.as_ref().map_or(0.0, |layout| layout.header));
         let view = cx.entity();
         let bar = Scrollbar::track_width(cx);
@@ -321,12 +364,7 @@ impl Render for GridView {
                     .child(Scrollbar::horizontal(&self.scroll).viewport_from_layout()),
             )
             .context_menu(move |menu, window, cx| GridView::build_menu(&view, menu, window, cx));
-        // The bars sit beside the cells, not inside them, so that keys
-        // typed in them are not also the grid's. An open bar takes a
-        // strip above the header and the cells start below it, so it
-        // never covers a cell.
-        let (search, find) = (self.search_bar(cx), self.find_bar(cx));
-        let bars = (search.is_some() || find.is_some()).then(|| {
+        let bars = strip.then(|| {
             let theme = cx.theme();
             div()
                 .debug_selector(|| "grid-bars".into())

@@ -4,6 +4,7 @@
 
 ### Added
 
+- `GridView::drawn_check`: whether the last frame drew a cell as a yes-or-no box, and whether it was checked.
 - `Table::try_new` and `Table::try_with_limits`, which refuse a schema past the column limit with `SourceError::Limit("columns")`.
 
 - Dragging rows: a handle beside the active row moves the selected rows to a line drawn between rows, scrolling when held past an edge, as one step of undo; Escape lets go. `GridState::is_read_only`, `row_move_refusal` and `moves_nothing`.
@@ -20,6 +21,12 @@
 
 ### Changed
 
+- The fill handle is not drawn on a read-only table.
+- A held fill handle and the open editor are held by row ID: through a sort or filter they stay on their row; the handle points nowhere and the editor closes, changing nothing, when the row is gone or, for the editor, the column is hidden.
+- Opening the search or find bar keeps an active cell that was in view in view below the strip.
+- The filter builder scrolls the line holding the keyboard focus into view.
+- The filter menu's checklist keeps four rows measured from the theme's text and spacing.
+- Up or Down in the editor of an empty date gives today instead of tomorrow.
 - `grid_core::compare` orders a reference against a float, an integer or any other whole number exactly, reading the reference as unsigned, as the filters do; it used to call them equal. `Value::as_whole` gives a reference's number.
 - The selection summary counts durations among the numbers, as the column sums and averages do.
 - A column title import makes from a position (`Column 3`) never repeats another column's title: it takes the first free `Column 3 2`, `Column 3 3` and so on.

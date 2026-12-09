@@ -42,6 +42,9 @@ pub struct Frame {
     pub painted: usize,
     /// Rows in the scrolling band.
     pub page: usize,
+    /// The yes-or-no cells drawn as boxes, by view position, and
+    /// whether each was checked.
+    pub checks: Vec<(Cell, bool)>,
     /// Shaped cell text, kept between frames.
     pub lines: LineCache,
     /// The lines under rows, one per row.
@@ -62,6 +65,9 @@ pub struct GridElement {
     pub cursor: CursorStyle,
     pub tint: Tint,
     pub colors: Colors,
+    /// Scroll the active cell into view in this frame's bounds before
+    /// drawing, as when a bar above the grid takes room from it.
+    pub reveal: bool,
 }
 
 impl IntoElement for GridElement {
@@ -127,6 +133,7 @@ impl Element for GridElement {
         };
         let moved = self.scroll.take_moved();
         let mut rules = Vec::new();
+        let mut boxes = Vec::new();
         let mut frame = self.frame.borrow_mut();
         let lines = &mut frame.lines;
         let (cells, layout, viewport, page) = self.state.update(cx, |state, _| {
@@ -145,12 +152,18 @@ impl Element for GridElement {
                 column_pins: state.column_pins,
                 header: row_height,
             };
-            let viewport = Viewport {
+            let mut viewport = Viewport {
                 width: f32::from(bounds.size.width),
                 height: f32::from(bounds.size.height),
                 scroll_x: state.scroll.0,
                 scroll_y: state.scroll.1,
             };
+            if self.reveal {
+                let active = state.selection().active;
+                let (x, y) = layout.reveal(&viewport, active.row, active.column);
+                state.scroll = (x.max(0.0), y.max(0.0));
+                (viewport.scroll_x, viewport.scroll_y) = state.scroll;
+            }
             let row_bands = layout.visible_rows(&viewport);
             let column_bands = layout.visible_columns(&viewport);
             let page = row_bands[1].indices.len();
@@ -208,6 +221,9 @@ impl Element for GridElement {
                         let editing = editing.as_ref().filter(|editing| editing.cell == cell);
                         let check = (checks[position] && !*group && editing.is_none())
                             .then(|| state.is_checked(*row, *column));
+                        if let Some(checked) = check {
+                            boxes.push((cell, checked));
+                        }
                         // A cell drawn a moment ago still has its line;
                         // its text is not even read again.
                         let key = match (editing, id, state.columns.get(*column)) {
@@ -320,6 +336,7 @@ impl Element for GridElement {
         );
         self.scroll.record(body, &layout, &viewport);
         frame.painted = cells.len();
+        frame.checks = boxes;
         frame.rules = rules;
         frame.page = page;
         frame.origin = bounds.origin;

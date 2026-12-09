@@ -70,6 +70,7 @@ extern crate ui as gpui;
 
 mod actions;
 mod builder;
+mod builder_focus;
 mod builder_view;
 mod checkbox;
 mod clipboard;

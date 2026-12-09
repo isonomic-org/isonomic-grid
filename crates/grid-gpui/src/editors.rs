@@ -154,15 +154,20 @@ impl GridState {
         })
     }
 
-    /// Moves the date being edited by days and then months, from the
-    /// day its text names or else from [`GridState::today`]. `false`
-    /// when no date editor is open or the step leaves the calendar.
+    /// Moves the date being edited by days and then months from the
+    /// day its text names. From text that names no day, such as an
+    /// empty cell's, a step of days goes to [`GridState::today`], the
+    /// day the month of days marks, and a step of months goes that
+    /// many months from it. `false` when no date editor is open or the
+    /// step leaves the calendar.
     pub fn step_edit_date(&mut self, days: i32, months: i32, cx: &mut Context<Self>) -> bool {
         let today = self.today();
         let Some((editing, spec)) = self.editing_spec() else { return false };
-        let Some(text) = step_date(spec, editing.text(), days, months, today) else {
-            return false;
+        let text = match edited_day(spec, editing.text()) {
+            None if months == 0 => with_day(spec, editing.text(), today),
+            _ => step_date(spec, editing.text(), days, months, today),
         };
+        let Some(text) = text else { return false };
         self.set_edit_text(text);
         cx.notify();
         true

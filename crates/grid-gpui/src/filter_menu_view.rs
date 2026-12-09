@@ -23,9 +23,18 @@ use crate::placement::place;
 use crate::view::GridView;
 
 /// How many checklist rows the menu keeps in view however short the
-/// window: a checklist of more gives up height down to about this many
-/// rows before the whole menu scrolls.
+/// window: a checklist of more gives up height down to this many rows
+/// before the whole menu scrolls. See [`checklist_floor`].
 const FEW_ROWS: usize = 4;
+
+/// The height of [`FEW_ROWS`] checklist rows and the gaps between
+/// them. A row is one line of the small text its value is written in,
+/// which is also the height of its box, and the rows are the extra
+/// small spacing apart.
+fn checklist_floor(tokens: &ui::component::SemanticThemeTokens) -> Pixels {
+    let rows = FEW_ROWS as f32;
+    tokens.typography.sm.line_height * rows + tokens.spacing.xs * (rows - 1.)
+}
 
 /// A part of the menu that is told when the focus is inside it, but
 /// that a press does not take the focus to.
@@ -95,7 +104,8 @@ impl GridView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let column = self.filter_menu.as_ref()?.column;
-        let spacing = cx.theme().semantic_tokens().spacing;
+        let tokens = cx.theme().semantic_tokens();
+        let (spacing, floor) = (tokens.spacing, checklist_floor(&tokens));
         // The same margin at each edge of the window as the menu library
         // keeps around its menus.
         let placement =
@@ -180,7 +190,7 @@ impl GridView {
                     .track_scroll(&menu.list)
                     .flex()
                     .flex_col()
-                    .gap_1()
+                    .gap(spacing.xs)
                     .max_h_64()
                     .min_h_0()
                     .overflow_y_scroll()
@@ -265,7 +275,7 @@ impl GridView {
             let wrapper = match shrinks {
                 Some((at, few)) if at == index => {
                     let wrapper = wrapper.min_h_0();
-                    if few { wrapper.flex_shrink_0() } else { wrapper.min_h_24() }
+                    if few { wrapper.flex_shrink_0() } else { wrapper.min_h(floor) }
                 }
                 _ => wrapper.flex_shrink_0(),
             };

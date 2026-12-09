@@ -49,6 +49,37 @@ impl GridState {
         self.held = Held { active: Some(self.key(selection.active)), ranges, all: false };
     }
 
+    /// Keeps an edit in progress on the active cell, wherever its row
+    /// or column went; if the active cell is now on another row or
+    /// column, the one edited is gone (filtered out, deleted, hidden)
+    /// and so is the edit. Call after restoring the selection.
+    pub(crate) fn follow_edit(&mut self) {
+        if self.editing.is_none() {
+            return;
+        }
+        let active = self.selection.active;
+        let row = self.row_id(active.row);
+        let column = self.spec(active.column).map(|spec| spec.id.clone());
+        match &mut self.editing {
+            Some(editing) if editing.row == row && editing.column == column => {
+                editing.cell = active;
+            }
+            _ => self.editing = None,
+        }
+    }
+
+    /// Where the row with an ID is now in the view; `None` when it is
+    /// not shown, or is not loaded in a paged grid.
+    pub(crate) fn row_position(&mut self, id: RowId) -> Option<usize> {
+        if self.is_paged() {
+            return self.paged_position(id).flatten();
+        }
+        self.result()
+            .rows
+            .iter()
+            .position(|row| matches!(row, ViewRow::Data { id: at, .. } if *at == id))
+    }
+
     /// Puts the selection back on the rows and columns it was on. A
     /// range keeps the corners it has left; a selection whose rows are
     /// all gone falls back to the cell now at the old position. Call

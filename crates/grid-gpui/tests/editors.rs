@@ -158,6 +158,8 @@ fn a_date_steps_with_keys_and_is_picked_from_its_month(cx: &mut TestAppContext) 
     let editing = |view: &Entity<GridView>, cx: &mut VisualTestContext| {
         with(view, cx, |state, _| state.editing().map(|e| e.text().to_owned()))
     };
+    assert_eq!(editing(&view, cx).as_deref(), Some("2026-12-08"), "from empty, Down is today");
+    keys(cx, "down");
     assert_eq!(editing(&view, cx).as_deref(), Some("2026-12-09"), "Down is a day on");
     keys(cx, "up up");
     assert_eq!(editing(&view, cx).as_deref(), Some("2026-12-07"));
@@ -178,6 +180,31 @@ fn a_date_steps_with_keys_and_is_picked_from_its_month(cx: &mut TestAppContext) 
     press(cx, "editor-day-1-2");
     assert_eq!(text(&view, cx, 1, 2), "2026-11-04");
     assert!(with(&view, cx, |state, _| state.editing().is_none()));
+}
+
+#[ui::test]
+fn the_first_step_from_an_empty_date_is_today(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    with(&view, cx, |state, cx| state.set_filter_context(on(day(2026, 12, 8)), cx));
+    // Up from an empty cell lands on today too; a month's step goes
+    // a month from today.
+    for (row, key, to) in
+        [(0, "up", "2026-12-08"), (1, "pageup", "2026-11-08"), (2, "pagedown", "2027-01-08")]
+    {
+        click(&view, cx, row, 2, Modifiers::none());
+        keys(cx, &format!("enter {key} enter"));
+        assert_eq!(text(&view, cx, row, 2), to, "{key} from empty");
+    }
+    // Text that names no day goes to today as well.
+    click(&view, cx, 3, 2, Modifiers::none());
+    cx.simulate_input("soon");
+    keys(cx, "down");
+    let edited = with(&view, cx, |state, _| state.editing().map(|e| e.text().to_owned()));
+    assert_eq!(edited.as_deref(), Some("2026-12-08"));
+    // An empty date-time goes to today at midnight.
+    click(&view, cx, 0, 3, Modifiers::none());
+    keys(cx, "enter down enter");
+    assert_eq!(text(&view, cx, 0, 3), "2026-12-08T00:00:00Z");
 }
 
 #[ui::test]

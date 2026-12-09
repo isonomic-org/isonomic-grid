@@ -102,7 +102,8 @@ fn the_menu_stays_inside_a_short_window_and_scrolls_to_its_last_value(cx: &mut T
 #[ui::test]
 fn the_keyboard_focus_is_scrolled_into_view(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 30);
-    cx.simulate_resize(size(px(480.), px(240.)));
+    // Short enough that the menu scrolls as well as its checklist.
+    cx.simulate_resize(size(px(480.), px(220.)));
     settle(cx);
     open_last_menu(&view, cx);
     // Scrolled to the end, the menu hides "Select all" and the checklist
@@ -112,6 +113,10 @@ fn the_keyboard_focus_is_scrolled_into_view(cx: &mut TestAppContext) {
     let list = bounds(cx, "filter-values");
     scroll_down(cx, list.center());
     let menu = bounds(cx, "filter-menu");
+    // However short the window, the checklist keeps four whole rows.
+    let (first, second) = (bounds(cx, "filter-value-0"), bounds(cx, "filter-value-1"));
+    let four = (second.top() - first.top()) * 3. + first.size.height;
+    assert!(list.size.height >= four, "the checklist {list:?} holds four rows of {first:?}");
     assert!(!inside(bounds(cx, "filter-needle"), menu), "scrolled, the search field is hidden");
     let list = bounds(cx, "filter-values");
     assert!(!inside(bounds(cx, "filter-value-0"), list), "scrolled, the first value is hidden");
@@ -188,4 +193,47 @@ fn tiny_windows_leave_the_menu_and_builder_open(cx: &mut TestAppContext) {
         next_frames(cx);
         assert!(view.read_with(cx, |view, _| view.builder_open()));
     }
+}
+
+#[ui::test]
+fn the_builder_scrolls_the_keyboard_focus_into_view(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 30);
+    cx.simulate_resize(size(px(480.), px(240.)));
+    settle(cx);
+    cx.dispatch_action(BuildFilter);
+    next_frames(cx);
+    assert!(view.read_with(cx, |view, _| view.builder_open()));
+    for _ in 0..6 {
+        if let Some(tree) = cx.debug_bounds("builder-tree") {
+            scroll_down(cx, tree.center());
+        }
+        let add = bounds(cx, "builder-add-root");
+        cx.simulate_click(add.center(), Modifiers::default());
+        next_frames(cx);
+    }
+    let shows = |cx: &mut VisualTestContext, selector: &'static str| {
+        let tree = bounds(cx, "builder-tree");
+        cx.debug_bounds(selector).is_some_and(|part| inside(part, tree))
+    };
+    // Scrolled to the end, the conditions hide the group's heading.
+    let tree = bounds(cx, "builder-tree");
+    scroll_down(cx, tree.center());
+    assert!(!shows(cx, "builder-join-root"), "scrolled, the heading is hidden");
+    assert!(shows(cx, "builder-first-5"));
+    let step = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| window.focus_next(cx));
+        next_frames(cx);
+    };
+    // The focus moving to the heading's switch brings it back.
+    step(cx);
+    assert!(shows(cx, "builder-join-root"), "the heading shows with the focus");
+    assert!(!shows(cx, "builder-first-5"), "and the last condition is scrolled away");
+    // On through the conditions, the last one comes back into view.
+    let mut steps = 0;
+    while !shows(cx, "builder-first-5") {
+        steps += 1;
+        assert!(steps <= 30, "the last condition never shows");
+        step(cx);
+    }
+    assert!(inside(bounds(cx, "builder-tree"), bounds(cx, "builder")));
 }

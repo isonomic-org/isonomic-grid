@@ -42,8 +42,10 @@ pub(crate) enum Drag {
     /// it. `moved` is set once the pointer has gone far enough to be a
     /// drag.
     Column { column: usize, from: Pixels, moved: bool },
-    /// Dragging the fill handle; the cell under the pointer, if any.
-    Fill { to: Option<Cell> },
+    /// Dragging the fill handle; the cell under the pointer, if any,
+    /// and its row's ID, by which it is found again when the rows
+    /// change under the drag (see [`GridView::follow_fill`]).
+    Fill { to: Option<Cell>, row: Option<grid_core::RowId> },
     /// Dragging the selected rows by their handle; the pointer was
     /// last at `at`, over the view row `over.0`, in its lower half if
     /// `over.1`: the rows would go just below it, or else just above.

@@ -99,3 +99,37 @@ fn a_double_click_on_the_box_flips_it_once(cx: &mut TestAppContext) {
     let more = view.read_with(cx, |view, cx| view.state().read(cx).can_undo());
     assert!(!more, "nothing else is left to undo");
 }
+
+#[ui::test]
+fn yes_or_no_cells_are_drawn_as_boxes_checked_by_their_value(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    let drawn = |row, column, cx: &mut ui::VisualTestContext| {
+        view.read_with(cx, |view, _| view.drawn_check(row, column))
+    };
+    // No, yes and empty: an empty cell is an unchecked box. A
+    // read-only column is drawn the same; a text column has no box.
+    assert_eq!(drawn(0, 1, cx), Some(false));
+    assert_eq!(drawn(1, 1, cx), Some(true));
+    assert_eq!(drawn(2, 1, cx), Some(false));
+    assert_eq!(drawn(0, 2, cx), Some(false));
+    assert_eq!(drawn(0, 0, cx), None);
+    assert_eq!(drawn(3, 1, cx), None, "past the last row nothing is drawn");
+
+    // A flip is drawn in the next frame, and so is its undo.
+    keys(cx, "down right space");
+    assert_eq!(active(&view, cx), Cell { row: 1, column: 1 });
+    assert_eq!(drawn(1, 1, cx), Some(false));
+    keys(cx, "secondary-z");
+    assert_eq!(drawn(1, 1, cx), Some(true));
+
+    // Sorted by the column, the boxes follow their rows: no and empty
+    // first, then yes.
+    view.update(cx, |view, cx| view.state().update(cx, |state, cx| state.sort_by(1, cx)));
+    settle(cx);
+    let names: Vec<String> = (0..3).map(|row| text(&view, cx, row, 0)).collect();
+    let checks: Vec<Option<bool>> = (0..3).map(|row| drawn(row, 1, cx)).collect();
+    let yes = names.iter().position(|name| name == "b").unwrap();
+    for (row, check) in checks.iter().enumerate() {
+        assert_eq!(*check, Some(row == yes), "row {row} ({})", names[row]);
+    }
+}
