@@ -52,9 +52,27 @@ impl GridState {
     /// Keeps an edit in progress on the active cell, wherever its row
     /// or column went; if the active cell is now on another row or
     /// column, the one edited is gone (filtered out, deleted, hidden)
-    /// and so is the edit. Call after restoring the selection.
+    /// and so is the edit. In a paged grid, an edit whose row is not
+    /// loaded waits for it, unless every row of the query is loaded
+    /// and it is not among them. Call after restoring the selection.
     pub(crate) fn follow_edit(&mut self) {
-        if self.editing.is_none() {
+        let Some(editing) = &self.editing else { return };
+        if let Some(id) = editing.row
+            && self.paged_position(id) == Some(None)
+        {
+            let wanted = editing.column.clone();
+            let specs = self.table().specs();
+            let column = self.columns.iter().position(|index| {
+                specs.get(*index).is_some_and(|spec| Some(&spec.id) == wanted.as_ref())
+            });
+            let gone = self.paged_has_all();
+            match (&mut self.editing, column) {
+                (Some(editing), Some(column)) if !gone => {
+                    editing.away = true;
+                    editing.cell.column = column;
+                }
+                _ => self.editing = None,
+            }
             return;
         }
         let active = self.selection.active;
@@ -63,6 +81,7 @@ impl GridState {
         match &mut self.editing {
             Some(editing) if editing.row == row && editing.column == column => {
                 editing.cell = active;
+                editing.away = false;
             }
             _ => self.editing = None,
         }

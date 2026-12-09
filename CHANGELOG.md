@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed
+
+- Over a paged source, an open editor whose row is not loaded after a new query or after scrolling keeps its text and comes back on its row when it is loaded again, instead of closing. It closes, writing nothing, when the source deletes the row, or when every row of the query is loaded without it. A commit while the row is not loaded is refused with `GridEvent::Refused` ("the row being edited is not loaded").
+
+### Added
+
+- `Editing::is_shown`: whether the edited row is loaded, so the editor is drawn in its cell.
+
 ## 1.0.0-rc.2, 9 December 2026
 
 The second release candidate for 1.0.0, for apps to integrate against. This section also holds what 1.0.0-rc.1 (8 December) brought, as that tag had no section of its own; the version number goes from `1.0.0` at 1.0.0-rc.1 to `1.0.0-rc.2`, so pin this release by commit or tag, not by a `1` requirement.

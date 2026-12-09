@@ -185,6 +185,16 @@ impl GridState {
             }
         }
         self.marks.flash(&polled.changes, now);
+        // An edit whose row the source deleted is gone with it, loaded
+        // or not.
+        let taken = polled.settled.iter().filter_map(|settled| settled.outcome.as_ref().ok());
+        let deleted = polled.changes.iter().chain(taken.flatten()).any(|change| {
+            matches!(change, Change::Deleted { row, .. }
+                if self.editing.as_ref().is_some_and(|editing| editing.row == Some(*row)))
+        });
+        if deleted {
+            self.editing = None;
+        }
         for refusal in refusals {
             cx.emit(GridEvent::Refused(refusal));
         }
@@ -271,6 +281,20 @@ impl GridState {
             rows.extend(loaded.filter(|id| seen.insert(*id)));
         }
         Some(rows)
+    }
+
+    /// Whether every row of the paged query is loaded, so that a row
+    /// not among them is known not to be in it. False until the
+    /// source has answered the query with an exact count.
+    pub(crate) fn paged_has_all(&self) -> bool {
+        let Some(paged) = &self.paged else { return false };
+        let rows = &paged.rows;
+        match rows.count() {
+            Count::Exact(total) => {
+                total <= rows.cached_rows() && (0..total).all(|row| rows.row(row).is_some())
+            }
+            _ => false,
+        }
     }
 
     /// Where a row is on screen in a paged grid; the inner `None` is

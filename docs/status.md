@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-09: a paged grid's editor keeps its text while its row is not loaded
+
+- **Editor over a paged source.** An open editor closed and dropped the typed text when its row was not loaded after a change: a new query from `GridState::set_query` or a sort, which empties the loaded rows, or scrolling far enough that the row's block was dropped from memory. It now stays open, held by row ID and column ID, and is not drawn (`Editing::is_shown` is false) until the row is loaded again, when it is back on the row, with the active cell, wherever the row now is.
+- **When it closes.** Only when the row is known gone: the source reports it deleted (from elsewhere or by an edit batch it took), or the source's exact count is all loaded and the row is not among those rows; a hidden column closes it as before. A row filtered out of a large result that is not all loaded leaves the editor waiting; Escape closes it.
+- **Commit.** Refused while the row is not loaded, with `GridEvent::Refused` and "the row being edited is not loaded", since the source window can only send cell edits for loaded rows (it needs the value before for undo); the editor stays open with the reason. A commit over a paged source finds its row by ID at that moment, never by position.
+- Tests: `crates/grid-gpui/tests/paged_editor.rs` (a sort with a refused commit and the editor landing on its row, eviction by scrolling, deletion by the source while not loaded and while loaded, a search that leaves the row out of a large and then a fully loaded result).
+- **Code and specification.** `docs/spec/view.md` B8 said the editor closes when its row is not loaded; the specification is changed to the behavior above.
+- Pipeline: no query stage changed, so no new numbers.
+
 ## 2026-12-09: 1.0.0-rc.2
 
 - The workspace is at version `1.0.0-rc.2`, the second release candidate for 1.0.0; `CHANGELOG.md` says what changed since 1.0.0-rc.1. 1.0.0 follows once apps have integrated against it.

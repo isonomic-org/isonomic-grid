@@ -70,7 +70,7 @@ impl GridView {
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let state = self.state.read(cx);
-        let editing = state.editing()?;
+        let editing = state.editing().filter(|editing| editing.is_shown())?;
         let (kind, error) = (state.editor_kind()?, editing.error.clone());
         let cell = editing.cell;
         let bounds = self.cell_bounds(cell.row, cell.column)?;

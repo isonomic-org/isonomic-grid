@@ -218,7 +218,9 @@ impl Element for GridElement {
                         }
                         let width = if *group { right_edge - x } else { *width };
                         let cell = Cell { row: *row, column: *column };
-                        let editing = editing.as_ref().filter(|editing| editing.cell == cell);
+                        let editing = editing
+                            .as_ref()
+                            .filter(|editing| editing.cell == cell && editing.is_shown());
                         let check = (checks[position] && !*group && editing.is_none())
                             .then(|| state.is_checked(*row, *column));
                         if let Some(checked) = check {

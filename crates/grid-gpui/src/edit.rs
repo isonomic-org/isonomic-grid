@@ -21,6 +21,8 @@ pub(crate) const MOST_CELLS: usize = 200_000;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Editing {
     /// The cell, by view position; it follows its row when rows move.
+    /// While the row is not loaded in a paged grid, it is where the
+    /// row last was, and the editor is not drawn there.
     pub cell: Cell,
     /// The row and column edited, by ID. When a change to the rows or
     /// columns leaves the active cell on another row or column, as
@@ -28,6 +30,9 @@ pub struct Editing {
     /// rather than move to it.
     pub(crate) row: Option<RowId>,
     pub(crate) column: Option<ColumnId>,
+    /// The row is not loaded in a paged grid: the editor keeps its
+    /// text and waits for the row.
+    pub(crate) away: bool,
     /// The text and caret.
     pub line: LineEdit,
     /// Why the last attempt to commit was refused.
@@ -50,6 +55,16 @@ impl Editing {
     /// The text as edited so far.
     pub fn text(&self) -> &str {
         self.line.text()
+    }
+
+    /// Whether the edited row is loaded, so the editor is drawn in
+    /// [`cell`](Self::cell). Always true over a table. In a paged
+    /// grid, while the row is not loaded (after a new query, or when
+    /// its rows were dropped from memory while scrolling), the editor
+    /// stays open with its text, is not drawn, and refuses to commit;
+    /// it comes back on the row when the row is loaded again.
+    pub fn is_shown(&self) -> bool {
+        !self.away
     }
 }
 
@@ -176,6 +191,7 @@ impl GridState {
             cell,
             row,
             column,
+            away: false,
             line,
             error: None,
             amend: replace.is_none(),
@@ -211,6 +227,20 @@ impl GridState {
         // committed is what the editor then shows.
         let Some(text) = self.resolved_text() else { return true };
         let Some(mut editing) = self.editing.take() else { return true };
+        if self.is_paged() {
+            // Found by ID now, so the edit never goes to the row that
+            // took the place it was at.
+            let at = editing.row.and_then(|id| self.paged_position(id).flatten());
+            let Some(row) = at else {
+                let why = "the row being edited is not loaded".to_owned();
+                editing.error = Some(why.clone());
+                self.editing = Some(editing);
+                cx.emit(GridEvent::Refused(why));
+                cx.notify();
+                return false;
+            };
+            editing.cell.row = row;
+        }
         let Cell { row, column } = editing.cell;
         let now = self.cell_value(row, column).unwrap_or(Value::Null);
         if !now.same_key(&editing.original) {
