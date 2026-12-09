@@ -153,10 +153,13 @@ impl Value {
 
 /// Orders two values the way every executor must: by class first
 /// (values, not-a-number, null), numbers by magnitude across numeric
-/// types, text by folded form then by bytes. Integers, decimals,
-/// dates, date-times, durations, choices and references compare
-/// exactly, with one another and with floats, as the filters compare
-/// them; references are unsigned.
+/// types, text by folded form then by bytes. Integers, dates,
+/// date-times, durations, choices and references compare exactly with
+/// one another and with floats, as the filters compare them;
+/// references are unsigned. Decimals compare exactly with decimals and
+/// integers only: against a date, date-time, duration or choice a
+/// decimal goes through a float, and against a reference it is not
+/// ordered (equal).
 pub fn compare(a: &Value, b: &Value) -> Ordering {
     let classes = a.class().cmp(&b.class());
     if classes != Ordering::Equal || a.class() != 0 {
