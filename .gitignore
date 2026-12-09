@@ -4,3 +4,5 @@
 /runs/*/*
 !/runs/*/README.md
 __pycache__/
+/qa/host/Cargo.lock
+/qa/host/target
