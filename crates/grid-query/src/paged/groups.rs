@@ -75,8 +75,9 @@ pub(super) struct Tree {
     pub shown: usize,
     /// Group rows came since levels were last pruned.
     regrouped: bool,
-    /// The last view row wanted, shown or in the margin.
-    horizon: usize,
+    /// The last view row the view reaches, shown or in the margin,
+    /// whether laid out yet or not.
+    pub horizon: usize,
 }
 
 /// A group row's path: its level's path and its key.
@@ -306,7 +307,6 @@ impl Tree {
     /// The blocks the view rows want, those shown first, then the
     /// margin, then levels not answered whose place is among them.
     pub fn want(&mut self, shown: Range<usize>, margin: Range<usize>) {
-        self.horizon = shown.end.max(margin.end);
         let mut wanted: Vec<(usize, usize)> = Vec::new();
         if !self.answered() {
             wanted.push((0, 0));
