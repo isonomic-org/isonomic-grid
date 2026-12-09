@@ -114,6 +114,15 @@ Changes made by someone else go in with `receive(&edits, now_ms, cx)`. They are 
 
 Rows shown as a tree by a column of parents, groups of columns under shared titles, and pivots the user opens, orders and drills into, with how to save and restore them: [`docs/integration-pivot.md`](docs/integration-pivot.md).
 
+## Master and detail
+
+```rust
+view.update(cx, |view, _| view.set_detail(|id, window, cx| order_lines(id, window, cx)));
+state.update(cx, |state, cx| state.set_detail_rems(Some(12.0), cx));
+```
+
+Rows then show an arrow at the start of their first cell (not where it is a yes-or-no box); a press on it, Alt+Enter, or Alt+Right / Alt+Left on a row with no tree of its own opens the band under the row, with the host's element for that row's ID in it. `set_detail_open(id, open, cx)`, `is_detail_open(id)` and `toggle_detail(row, cx)` do the same from code. The band is held by row ID, so it stays with its row through sorting and filtering; pinned rows show none. The grid names the band's region for assistive technology; the element inside it describes itself.
+
 ## Rows that live elsewhere
 
 Rows in a database or behind a service, fetched as they are shown, with edits, undo, checklists, find, copy and export through the source: [`docs/integration-paged.md`](docs/integration-paged.md).

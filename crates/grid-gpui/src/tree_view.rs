@@ -94,7 +94,7 @@ impl GridState {
             Some(_) => {}
             // A data row opens and closes its detail band, if rows have one.
             None => {
-                if let Some(id) = self.row_id(row).filter(|_| self.detail_rems().is_some()) {
+                if let Some(id) = self.row_id(row).filter(|_| self.can_show_detail(row)) {
                     self.set_detail_open(id, open, cx);
                 }
             }
@@ -120,13 +120,17 @@ impl GridView {
                 return None;
             }
             let depth = state.tree_depth(row)?;
-            Some(if state.pivot.is_some() { 0 } else { depth })
+            let depth = if state.pivot.is_some() { 0 } else { depth };
+            Some((depth, state.detail_arrow_rems(row, column)))
         });
-        let (Some(depth), Some(cell)) = (depth, self.cell_bounds(row, column)) else {
+        let (Some((depth, detail)), Some(cell)) = (depth, self.cell_bounds(row, column)) else {
             return false;
         };
+        // A detail arrow before it pushes it right; a press on that one
+        // is taken first.
         let rem = f32::from(window.rem_size());
-        let reach = rem * (PADDING_REMS + TREE_INDENT_REMS * depth as f32 + TREE_ARROW_REMS);
+        let reach =
+            rem * (PADDING_REMS + detail + TREE_INDENT_REMS * depth as f32 + TREE_ARROW_REMS);
         f32::from(at.x - cell.origin.x) < reach
     }
 }

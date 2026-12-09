@@ -17,6 +17,8 @@
 | Shift with Space | Select the active cell's row |
 | Control with Space | Select the active cell's column |
 | Command with A | Select everything |
+| Alt with Right, Alt with Left | Open or close the active row: a group, a tree row with rows under it, or else its detail band |
+| Alt with Enter | Open or close the active row's detail band, in a tree too; not while a cell is being edited |
 
 ## Editing
 
@@ -90,6 +92,7 @@ When a cell being edited changes elsewhere, the editor keeps what was typed. The
 | Click | Make a cell active; with Shift extend the range to it; with Command start another range |
 | Drag from a cell | Select a range; held past an edge, scroll that way |
 | Double click a cell | Open it with its own text |
+| Click a row's arrow | Open or close the group, tree row or detail band it belongs to; a detail band's arrow is the first thing in the row's first cell, hollow (▹ ▿) in a tree or pivot, so it is told apart from the tree's own |
 | Click a yes-or-no cell's box | Flip it, as Space does; with Shift or Command the click only selects |
 | Click a choice or a day under an editor | Commit it; the arrows by the month's name go a month back or on |
 | Drag the square on the selection's corner | Fill: down, up, left or right to the cell let go over, each column or row continuing its own series. The cells it would reach are outlined while it is held; one step of undo. Hidden while a cell is edited |

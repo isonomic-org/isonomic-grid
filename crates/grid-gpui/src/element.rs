@@ -185,7 +185,7 @@ impl Element for GridElement {
                 })
                 .collect();
             let ids: Vec<_> = rows.iter().map(|(row, ..)| state.row_id(*row)).collect();
-            lines.use_data(state.data_version());
+            lines.use_data(state.shown_version());
             state.show_rows(row_bands[1].indices.clone());
             for layer in 0..=2 {
                 for ((((row, y, height, row_pinned), group), id), figured) in
