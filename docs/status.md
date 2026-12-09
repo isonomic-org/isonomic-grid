@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: 1.0.0-rc.3
+
+- The workspace is at version `1.0.0-rc.3`, the third release candidate for 1.0.0; `CHANGELOG.md` says what changed since 1.0.0-rc.2. It is the release apps integrate first: its error, change, request and event enums are `#[non_exhaustive]`.
+
 ## 2026-12-09: the grid for assistive technology and the keyboard
 
 - **Accessibility** (`grid-gpui`, `a11y.rs`, `element.rs`, `view.rs`). The drawn element is a node of the accessibility tree with the grid role, the row count (titles included) and the column count, and multiselectable. While assistive technology is connected, or a host asked (`describe_for_assistive_technology`), each frame gives as synthetic nodes under it the column titles in view (column headers, with their sort) and the cells in view (grid cells with their row and column index, the column's title as name, the shown text as value, selected, read-only), and each group row in view as a row header with its text and whether it is open; bounds are in device pixels. The active cell is named the grid's active descendant. The focused frame is a group named by `set_accessible_name` ("Table" by default), whose value says the active cell: its title, text and row. `accessible_nodes` reads what the last frame gave.
