@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-09: duration totals in their own unit
+
+- **Aggregates** (`grid-query`). The sum and average of a duration column were floats of microseconds, so a grouped or whole-view total of 1 s and 2 s showed "3000000" where the cells show "1" and "2". Both are now durations: the sum is exact, a float of microseconds only past the range of a duration, and the average is rounded to the microsecond, half away from zero. Shown with the column's spec they read "3" and "1.5", as its cells do. Tests: `sums_of_numbers_stay_numbers` (with a sum past the range), `a_duration_column_totals_show_as_its_cells_do`.
+- **Selection summary** (`grid-query`, `grid-gpui`). A summary over durations totals them the same way. A selection of durations with integers, floats or decimals no longer adds microseconds to plain numbers or compares them: its sum, average, minimum and maximum are null, and the status bar shows its count only. Tests: `durations_and_plain_numbers_are_not_added_together`, `the_status_bar_totals_durations_as_durations`.
+- **Shared cases** (`grid_query::semantics`). The duration case now expects durations (`Duration(3)`, `Duration(2)`), and a new case checks that a negative mean rounds half away from zero. The memory executor is the only one that aggregates; a paged source refuses aggregates.
+- **Code and specification.** `docs/spec/data.md` (Aggregates) and `docs/spec/view.md` (Status bar) say the above; the specification did not say what a duration total is, and the code is changed to give a duration.
+- Pipeline: a duration column's sum and average take their own loop; other columns take the same path as before. `bench`, before and after on the Linux machine: group by city with sum and average 51.7 and 54.5 ms, summary of a whole column 15.4 and 15.8 ms, no query 26.5 and 30.9 ms (run to run noise; the bench has no duration column).
+- **Specification layout.** The semantics shared by every executor (B21) moved from `docs/spec/data.md` to `docs/spec/semantics.md`, so both stay under the size limit; `CLAUDE.md` and the QA notes point there.
+
 ## 2026-12-09: a row with one empty field survives copy, export and paste (#37)
 
 - **Writer** (`grid-formats`). `write_delimited` wrote a row whose only field is empty as a bare line break, which `read_delimited` skipped, so a one-column copy or export with an empty cell lost that row and a paste put the values after it one row up. Such a row is now written `""`. `export_delimited`, the text of a copy (and so the text the typed clipboard payload is tied to) go through it.

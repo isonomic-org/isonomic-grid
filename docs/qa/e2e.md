@@ -35,7 +35,7 @@ example.
   the most, ungrouped: the demo's amounts read `1250.50`, `89.90` and
   `2400.00`. The values stay floats, so sorting, filters, sums and plain
   export are unchanged; a declared column keeps its own format. The rule is
-  in `docs/spec/data.md` (B21, imported numbers). Tests:
+  in `docs/spec/semantics.md` (B21, imported numbers). Tests:
   `imported_amounts_show_the_places_they_were_written_with` in
   `crates/grid-formats/tests/delimited_edges.rs`, and the `demo` scenario of
   the end-to-end run, which reads every amount with two places.

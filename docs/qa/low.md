@@ -50,7 +50,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** `Float(3.0)`, the sum of the option indices. Dates give the sum of day counts; booleans count the trues.
 - **Where:** `crates/grid-query/src/aggregate.rs:102`; the integer path takes every type stored as an integer.
 - **Test:** `crates/grid-query/tests/qa_semantics.rs`, `sums_of_what_is_not_a_quantity_are_null`.
-- **Status:** fixed. Sum and average are of numbers only (integers, floats, decimals and durations) and null for every other type; `docs/spec/data.md` B21 now says so. The test runs in CI, with `sums_of_numbers_stay_numbers` beside it.
+- **Status:** fixed. Sum and average are of numbers only (integers, floats, decimals and durations) and null for every other type; `docs/spec/semantics.md` B21 now says so. The test runs in CI, with `sums_of_numbers_stay_numbers` beside it.
 
 ### QA-016: integers are compared with floats in floating point
 

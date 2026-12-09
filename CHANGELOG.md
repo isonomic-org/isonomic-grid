@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- The sum and average of a duration column are durations, shown in the column's own form, instead of floats of microseconds; the average is rounded to the microsecond. The selection summary totals durations the same way.
+- A selection that mixes durations with other numbers shows its count only in the status bar: a length of time and a plain number are neither added nor compared.
+
 ### Fixed
 
 - A row whose only field is empty is written as `""`, so a one-column copy, export or paste with an empty cell keeps every row in its place (#37). `read_delimited` reads a blank line in one-column text as an empty field, as import does, and a paste keeps a last row that is empty; a blank last line is still dropped. Other programs receive a copied empty cell as `""`.

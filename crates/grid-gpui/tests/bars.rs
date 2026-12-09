@@ -93,6 +93,31 @@ fn the_status_bar_counts_rows_and_selected_cells(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn the_status_bar_totals_durations_as_durations(cx: &mut TestAppContext) {
+    let mut table = Table::new(vec![
+        ColumnSpec::new("t", "Took", ColumnType::Duration),
+        ColumnSpec::new("n", "N", ColumnType::Int),
+    ]);
+    for (seconds, n) in [(1, 10), (2, 20)] {
+        table.push(&[Value::Duration(seconds * 1_000_000), Value::Int(n)]).unwrap();
+    }
+    let (view, cx) = open_table(cx, table);
+    // A duration column's figures are durations, in seconds as its
+    // cells show them, the sum and average as well as the extremes.
+    click(&view, cx, 0, 0, Modifiers::default());
+    click(&view, cx, 1, 0, shift());
+    assert_eq!(figures(&view, cx), ["Count 2", "Sum 3", "Average 1.5", "Min 1", "Max 2"]);
+    // Durations with plain numbers neither add nor compare: the count
+    // alone shows.
+    click(&view, cx, 1, 1, shift());
+    assert_eq!(figures(&view, cx), ["Count 4"]);
+    // The plain numbers alone are totalled as before.
+    click(&view, cx, 0, 1, Modifiers::default());
+    click(&view, cx, 1, 1, shift());
+    assert_eq!(figures(&view, cx), ["Count 2", "Sum 30", "Average 15", "Min 10", "Max 20"]);
+}
+
+#[ui::test]
 fn the_status_bar_groups_large_counts(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 12_345);
     assert_eq!(status(&view, cx).rows, "12,345 rows");

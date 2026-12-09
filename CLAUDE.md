@@ -9,7 +9,7 @@ Read `docs/spec.md` before changing behavior, and `docs/status.md` for where thi
 3. **Headless crates stay headless.** `grid-core`, `grid-query`, `grid-layout`, `grid-interact` and `grid-formats` name no UI framework and touch no network, file or process. `cargo xtask deps` enforces the allow-list.
 4. **Only `ui` names the component library.**
 5. **The view query is plain data.** Anything a view asks of its data fits in `ViewQuery`; nothing reaches around it.
-6. **One set of semantics for every executor** (`docs/spec/data.md`): nulls sort last in both directions; not-a-number sorts after numbers and before nulls; ties break by row ID; search ignores case and accents; date-times are UTC; aggregates skip nulls.
+6. **One set of semantics for every executor** (`docs/spec/semantics.md`): nulls sort last in both directions; not-a-number sorts after numbers and before nulls; ties break by row ID; search ignores case and accents; date-times are UTC; aggregates skip nulls.
 7. **Rows are never compared by collating strings.** Text goes through a dictionary and is compared by rank.
 8. **Edits against a source are all or nothing,** and undo applies inverse edits through the same source.
 9. **Layout does arithmetic, not allocation.** A uniform axis holds no per-row state. Offsets are 64-bit.

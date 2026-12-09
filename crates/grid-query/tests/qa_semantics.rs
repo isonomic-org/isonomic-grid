@@ -107,7 +107,17 @@ fn sums_of_numbers_stay_numbers() {
     ]);
     table.push(&[Value::Duration(5), Value::Float(1.5)]).unwrap();
     table.push(&[Value::Duration(7), Value::Float(2.5)]).unwrap();
-    assert_eq!(aggregate(&table, 0, AggregateFn::Sum, &[0, 1]), Value::Float(12.0));
+    assert_eq!(aggregate(&table, 0, AggregateFn::Sum, &[0, 1]), Value::Duration(12));
+    assert_eq!(aggregate(&table, 0, AggregateFn::Average, &[0, 1]), Value::Duration(6));
+    // Past the range of a duration the sum is a float of microseconds;
+    // the average always fits.
+    let mut long = Table::new(vec![ColumnSpec::new("t", "T", ColumnType::Duration)]);
+    for micros in [i64::MAX, i64::MAX - 2] {
+        long.push(&[Value::Duration(micros)]).unwrap();
+    }
+    let sum = aggregate(&long, 0, AggregateFn::Sum, &[0, 1]);
+    assert_eq!(sum, Value::Float(2.0 * i64::MAX as f64));
+    assert_eq!(aggregate(&long, 0, AggregateFn::Average, &[0, 1]), Value::Duration(i64::MAX - 1));
     assert_eq!(aggregate(&table, 1, AggregateFn::Average, &[0, 1]), Value::Float(2.0));
 }
 

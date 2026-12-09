@@ -5,6 +5,7 @@ use std::ops::RangeInclusive;
 
 use grid_core::{ColumnId, Decimal, SourceError, Table, Value, ViewQuery, compare};
 
+use crate::aggregate::duration_totals;
 use crate::{ViewResult, ViewRow};
 
 /// What the status bar says about the selected cells.
@@ -16,13 +17,16 @@ pub struct Summary {
     pub values: usize,
     /// Of those, the numbers: integers, decimals, durations and
     /// floats that are not not-a-number, as [`crate::aggregate`]
-    /// sums them. The figures below are over these.
+    /// sums them. The figures below are over these, and all four are
+    /// null when durations are among them with other numbers, since a
+    /// length of time and a plain number neither add nor compare.
     pub numbers: usize,
-    /// Exact while every number is an integer or a decimal and the
-    /// sum fits; a float otherwise, as with a duration among them (in
-    /// microseconds, as the column's sum is). Null with no numbers.
+    /// Of plain numbers, exact while every one is an integer or a
+    /// decimal and the sum fits, a float otherwise. Of durations, a
+    /// duration, as the column's sum is. Null with no numbers.
     pub sum: Value,
-    /// The mean of the numbers, as a float; null with none.
+    /// The mean of the numbers: a float of plain numbers, a duration
+    /// of durations, as the column's average is. Null with none.
     pub average: Value,
     /// The smallest number; null with none.
     pub min: Value,
@@ -73,6 +77,8 @@ pub fn summarize(
     let mut summary = Summary::default();
     let (mut float, mut exact) = (0.0f64, Some(Decimal { mantissa: 0, scale: 0 }));
     let mut decimals = false;
+    // Durations are added apart, exactly, in microseconds.
+    let (mut micros, mut durations) = (0i128, 0usize);
     for (at, id) in columns.iter().enumerate() {
         let spans: Vec<(usize, usize)> = blocks
             .iter()
@@ -100,7 +106,11 @@ pub fn summarize(
                         Some(*d)
                     }
                     Value::Float(x) if !x.is_nan() => None,
-                    Value::Duration(_) => None,
+                    Value::Duration(v) => {
+                        micros += i128::from(*v);
+                        durations += 1;
+                        None
+                    }
                     _ => continue,
                 };
                 summary.numbers += 1;
@@ -118,7 +128,17 @@ pub fn summarize(
             }
         }
     }
-    if summary.numbers > 0 {
+    if durations > 0 {
+        // Durations alone total as durations; with other numbers
+        // there is no total and no least or greatest.
+        (summary.sum, summary.average) = duration_totals(micros, durations);
+        if durations < summary.numbers {
+            summary.sum = Value::Null;
+            summary.average = Value::Null;
+            summary.min = Value::Null;
+            summary.max = Value::Null;
+        }
+    } else if summary.numbers > 0 {
         summary.sum = match exact {
             Some(sum) if !decimals => {
                 i64::try_from(sum.mantissa).map_or(Value::Decimal(sum), Value::Int)
