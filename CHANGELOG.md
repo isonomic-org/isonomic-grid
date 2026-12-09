@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.0-rc.3, 9 December 2026
+
+The third release candidate for 1.0.0, for apps to integrate against. It brings paging by key, grouping over a paged source made whole (budget, edits, figures), and accessibility, and it opens the enums a host matches on to new variants (`#[non_exhaustive]`), so later candidates can add reasons, changes, requests and events without breaking a host. Pin it by commit or tag.
+
 ### Added
 
 - The grid is a node of the accessibility tree, a grid with its row and column counts, and gives the column titles (with their sort) and the cells in view (row and column index, title as name, shown text as value, selected, read-only) as nodes under it, and group rows as row headers that say whether they are open, while assistive technology is connected. The active cell is the grid's active descendant and the focused frame's value. `GridView::set_accessible_name`, `describe_for_assistive_technology`, `accessible_nodes` and `focus_outline`; `AccessibleNode` and `AccessibleRole`.
