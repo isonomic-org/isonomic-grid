@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-09: exact integers against floats, text order by rank, choices by label, sums of numbers only
+
+Four low findings in `grid-query`, all fixed; their tests are no longer ignored.
+
+- **Sums and averages** (QA-015). Of a choice, date, date-time or yes-or-no column they added up option positions, day counts and ticks; they are now null, as for text. Sum and average are of numbers only: integers, floats, decimals and durations. Tests: `sums_of_what_is_not_a_quantity_are_null` and `sums_of_numbers_stay_numbers` in `crates/grid-query/tests/qa_semantics.rs`.
+- **Integers against floats** (QA-016). A filter on an integer column against a float turned each cell into a float, so 2^53 + 1 equalled 2^53; a float column against an integer did the same the other way. Both now compare exactly through `grid_core::compare_whole_float`, which `grid_core::compare` uses too; not-a-number stays above every number and the infinities beyond every integer. Tests: `an_integer_compares_with_a_float_exactly` and `integers_and_floats_order_exactly_both_ways` (both directions, `i64::MAX` against 2^63, fractions, not-a-number, infinities).
+- **Text order tests** (QA-017). "Less than" and the rest on a text column folded and compared every row's text. The wanted text is now placed among the dictionary's ranks once, by its own rank when the column holds it or by a binary search otherwise, and each row is decided by its code. A unit test, `an_order_test_folds_a_few_strings_not_every_row` in `crates/grid-query/src/text_order.rs`, counts the strings folded: at most 11 for 1,000 distinct strings over 20,000 rows, and none for a string the column holds. `text_order_tests_agree_with_the_shared_order_for_any_text` checks the answers against `grid_core::compare` for strings in and out of the column.
+- **Text tests on choices** (QA-018). "Contains" and "starts with" on a choice column matched nothing; they now test the option labels, folding case and accents as search does. Tests: `contains_on_a_choice_column_tests_its_labels` and `text_tests_on_choices_fold_case_and_accents`.
+- **Code and specification.** `docs/spec/data.md` B21 did not say what sums of non-numbers give, how integers meet floats, or what a text test on choices does; the spec is updated to the new behavior in its Numbers, Text search and Aggregates rows.
+- **Pipeline** (release, `cargo run --release -p grid-query --example costs`): text `Lt` over 200,000 rows of 1,000 strings 33.7 ms before, 0.40 ms after; `Eq` 0.29 ms and 0.30 ms. `--example bench` is unchanged within noise (numeric filter 2.24 and 2.27 ms, text contains 25.3 and 25.4 ms, group with sum and average 51.6 and 53.1 ms).
+- Not done: a text test on a multi-choice column still matches nothing, as search does there.
+
 ## 2026-12-08: bars that cover no cell, amounts with their written places
 
 The last two findings of the end-to-end run.
