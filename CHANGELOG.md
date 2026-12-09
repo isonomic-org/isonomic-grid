@@ -2,17 +2,24 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.0-rc.8, 9 December 2026
+
+The eighth release candidate for 1.0.0. The headless pivot orders its rows by a figure as the grid does, a pivot's saved view keeps its active cell on the same group, a filtered column's title carries a mark, and hosts are told how to build one copy of the component library. Pin it by commit or tag.
+
 ### Added
 
+- `docs/integration-pivot.md`: trees, header groups and pivots in an app, saved and restored; `INTEGRATION.md` gives the stanzas a host needs to build one copy of the component library, checked by a small host in CI (`qa/host/check.sh`).
 - A filtered column's title carries a dot after it (and after its sort arrow), from a column's menu or the filter builder; `GridState::is_filtered(column)`; assistive technology hears "Filtered" as the title's description (`AccessibleNode::filtered`).
 - The headless pivot orders its rows by a figure: `PivotSpec::row_order` with `PivotOrder { column, direction }`, the groups under each parent by their figure in that column, nulls last, ties in key order. A grid on an ordered pivot shows sorted by that column; `GridState::pivot_query()` carries the grid's order.
-
 - A grid on a pivot keeps its active cell on the same group over the pivot laid out again: `GridViewState::active_pivot_row` with `PivotRowRef` (`Group(keys)`, `Totals`).
 
 ### Changed
 
 - `GridViewState` has a new field, `active_pivot_row`: a `GridViewState` written field by field names it or ends in `..Default::default()`.
 - `PivotSpec` has a new field, `row_order`: a `PivotSpec` written field by field names it or ends in `..Default::default()`.
+- `AccessibleNode` has a new field, `filtered` (the struct is non-exhaustive).
 
 ## 1.0.0-rc.7, 9 December 2026
 
