@@ -70,4 +70,4 @@ Over a table of 100,000 rows or more, every query and pivot runs off the window'
 | Windowed source, 100 million rows | scroll and jump stay exact (rule 7) | n/a |
 | Memory, 1 million rows by 20 mixed columns | under 400 MB | n/a |
 
-CI enforces deterministic counters (cells painted per frame, text shapes per frame, shadow elements per frame, pipeline stages re-run per change), not timings. Timings come from `cargo xtask report` and go in `docs/status.md`.
+CI enforces deterministic counters (cells painted per frame, text shapes per frame, shadow elements per frame, pipeline stages re-run per change), not timings. Timings come from `cargo xtask perf` (scroll, sort and edit at 100,000 and 1,000,000 rows, as ratios to a reference pass measured in the same run), the `frames` example and the `bench` example, and go in `docs/status.md`. The baseline for 1.0, and where each budget stands against it, is [`docs/perf-baseline.md`](../perf-baseline.md).

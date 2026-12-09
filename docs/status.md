@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-09: a performance baseline for 1.0
+
+- **The baseline** (`crates/grid-formats/examples/perf`, `cargo xtask perf`). Scroll, sort and edit at 100,000 and 1,000,000 rows of 30 seeded columns, each the median of 5 runs and a ratio to R, the time to sum an integer column of 1,000,000 rows, measured in the same run. Scroll is one frame's work for 200 viewports at seeded offsets: the layout's visible rows and columns, each cell's place, its value through the view row and its text in the column's format. Sorts by the integer ID and by a mostly distinct name, first (just after a new word) and later. Edits under a filter and a sort: one cell, a paste of 100 by 10 cells and a fill of 1,000 down, and the undo of each, each followed by the view worked out again. `cargo xtask perf` runs it in a release build and never fails on a time. The `frames` example now prints R and each mean's ratio to it.
+- **Numbers** (8-core arm64 Linux, R = 5.56 ms; `docs/perf-baseline.md` has every line). At 1,000,000 rows: a frame's cells 0.72 ms (0.13 R), sort by integer 69 ms (12.4 R), first text sort 536 ms (96 R), later text sort 75 ms (13 R), a cell edit with the view again 43 ms (7.8 R), a 1,000-cell paste or fill 44 ms (7.9 R) and its undo the same. At 100,000 rows everything is under 3 ms but the first text sort, 31 ms. `frames` at 1,000,000 rows: 4.0 to 4.4 ms scrolling three rows a frame (0.74 to 0.82 R), 5.0 to 5.3 ms a screen a frame.
+- **Budgets** (B16). Sorts by a number, first and later sorts of text are met at 1,000,000 rows with room. The frame is met on this machine and thin on the Intel Mac the budget is set for; the 99th percentile frame is over 6 ms when new text comes in. B16 sets no budget for edits; from 100,000 rows the query an edit sets off runs off the window's thread.
+- **Tests.** The example's tests (6): a frame reads the same cells at 2,000 and 20,000 rows over the same offsets; the top of the view reads every visible cell once; a paste and a fill write 1,000 cells and undo puts every value back; an edit is in the view worked out again; a new word makes the next text sort rank the words again; the reference sums every row.
+- **Code and specification.** `docs/spec/view.md` (B16) named `cargo xtask report`, which did not exist; it now names `cargo xtask perf` and the baseline.
+
 ## 2026-12-09: 1.0.0-rc.13
 
 - The workspace is at version `1.0.0-rc.13`; `CHANGELOG.md` says what changed since 1.0.0-rc.12.
