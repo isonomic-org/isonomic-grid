@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Nothing yet.
+
 ## 1.0.0-rc.6, 9 December 2026
 
 The sixth release candidate for 1.0.0. It brings a pivot's outer keys in a header of several levels and its row groups opening and closing in the grid, and the component library at ef4cf32, whose accessibility types the grid now takes by the library's own names and whose context menu code can close. Pin it by commit or tag.
@@ -13,9 +15,10 @@ The sixth release candidate for 1.0.0. It brings a pivot's outer keys in a heade
 
 ### Changed
 
-- `PivotTable::new` lays out every row group, whatever the query's expansion, so each can be opened in a grid (only those the expansion shows when every group would pass `MAX_PIVOT_CELLS`); `GridState::pivot_table_with` asks a paged source the same way, with `every_row(query)`, and asks again with the query's expansion when the source refuses every group at that limit. `PivotTable::table` therefore holds the rows under closed groups too.
+- `PivotTable::new` lays out every row group, whatever the query's expansion, so each can be opened in a grid (only those the expansion shows when every group would pass `MAX_PIVOT_CELLS`); `GridState::pivot_table_with` asks a paged source the same way, with `grid_gpui::every_row(query)`, and asks again with the query's expansion when the source refuses every group at that limit. `PivotTable::table` therefore holds the rows under closed groups too.
 - `PivotTable::grouped` gives a last column, `PIVOT_PARENT`, holding each row's parent.
-- The component library is at ef4cf32. Accessibility code takes its types from `isonomic_ui::a11y`, by name.
+- The component library is at ef4cf32. Accessibility code takes its types from `isonomic_ui::a11y`, by name. Its repository has a new address, which `crates/ui/Cargo.toml` names: a host that also depends on the library pins it by that address, or it gets a second copy whose types do not match the grid's.
+- `PivotTable::from_result` refuses a source's pivot whose header has more levels than the pivot has fields across the top.
 
 ### Fixed
 
