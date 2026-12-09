@@ -11,7 +11,7 @@ use std::ops::Range;
 
 use grid_core::{
     Count, Facet, FacetRequest, FetchRequest, FindReply, FindRequest, Page, PageRequest, PageRow,
-    RequestId, SourceError, SourceReply, SourceRequest, Value,
+    RequestId, SourceError, SourceReply, SourceRequest, Value, ViewQuery,
 };
 
 use super::cache::{PagedRow, row_bytes};
@@ -29,6 +29,16 @@ pub enum Answer {
     /// Every row of the span gathered, in order, as the view shows
     /// them; or why not one is given.
     Rows(Result<Vec<PagedRow>, SourceError>),
+    /// A query's pivot, laid out by the source.
+    Pivot(Result<Box<grid_core::PivotResult>, SourceError>),
+}
+
+/// What a facet, find or pivot waiting for its answer asked.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Lookup {
+    Facet,
+    Find,
+    Pivot,
 }
 
 /// Rows being gathered: the pages asked for and those in.
@@ -48,7 +58,7 @@ struct Gathering {
 #[derive(Default)]
 pub(super) struct Asks {
     /// Facets and finds waiting, each with whether it is a find.
-    lookups: HashMap<RequestId, bool>,
+    lookups: HashMap<RequestId, Lookup>,
     gathers: BTreeMap<RequestId, Gathering>,
     /// Which gather each page fetch belongs to.
     pages: HashMap<RequestId, RequestId>,
@@ -75,7 +85,7 @@ impl PagedRows {
         }
         self.check(&request.query)?;
         let id = self.id();
-        self.asks.lookups.insert(id, false);
+        self.asks.lookups.insert(id, Lookup::Facet);
         self.source.start(id, SourceRequest::Facet(Box::new(request)));
         Ok(id)
     }
@@ -90,8 +100,27 @@ impl PagedRows {
         }
         self.check(&request.query)?;
         let id = self.id();
-        self.asks.lookups.insert(id, true);
+        self.asks.lookups.insert(id, Lookup::Find);
         self.source.start(id, SourceRequest::Find(Box::new(request)));
+        Ok(id)
+    }
+
+    /// Asks the source for a query's pivot over the whole result. The
+    /// answer comes from [`poll`](Self::poll) as [`Answer::Pivot`].
+    /// Refused at once when the source's capabilities do not say
+    /// `pivot`, for a query with no pivot, or for a stage of it the
+    /// source does not run.
+    pub fn ask_pivot(&mut self, query: ViewQuery) -> Result<RequestId, SourceError> {
+        if !self.capabilities().pivot {
+            return Err(SourceError::Unsupported("pivot"));
+        }
+        if query.pivot.is_none() {
+            return Err(SourceError::Refused("the query has no pivot"));
+        }
+        self.check(&ViewQuery { pivot: None, ..query.clone() })?;
+        let id = self.id();
+        self.asks.lookups.insert(id, Lookup::Pivot);
+        self.source.start(id, SourceRequest::Pivot(Box::new(query)));
         Ok(id)
     }
 
@@ -182,7 +211,8 @@ impl PagedRows {
             SourceReply::Page(Err(error))
             | SourceReply::Applied(Err(error))
             | SourceReply::Facet(Err(error))
-            | SourceReply::Found(Err(error)) => error.clone(),
+            | SourceReply::Found(Err(error))
+            | SourceReply::Pivot(Err(error)) => error.clone(),
             _ => SourceError::Unsupported("a reply of another kind"),
         };
         let fetched = self.fetches.contains_key(&id)
@@ -193,9 +223,12 @@ impl PagedRows {
             _ if fetched => SourceReply::Page(Err(error)),
             (SourceReply::Applied(_), _) if self.sent.contains_key(&id) => reply,
             _ if self.sent.contains_key(&id) => SourceReply::Applied(Err(error)),
-            (SourceReply::Facet(_), Some(false)) | (SourceReply::Found(_), Some(true)) => reply,
-            (_, Some(false)) => SourceReply::Facet(Err(error)),
-            (_, Some(true)) => SourceReply::Found(Err(error)),
+            (SourceReply::Facet(_), Some(Lookup::Facet))
+            | (SourceReply::Found(_), Some(Lookup::Find))
+            | (SourceReply::Pivot(_), Some(Lookup::Pivot)) => reply,
+            (_, Some(Lookup::Facet)) => SourceReply::Facet(Err(error)),
+            (_, Some(Lookup::Find)) => SourceReply::Found(Err(error)),
+            (_, Some(Lookup::Pivot)) => SourceReply::Pivot(Err(error)),
             (_, None) => reply,
         }
     }
@@ -205,6 +238,7 @@ impl PagedRows {
         let answer = match reply {
             SourceReply::Facet(facet) => Answer::Facet(facet),
             SourceReply::Found(found) => Answer::Found(found),
+            SourceReply::Pivot(pivot) => Answer::Pivot(pivot.map(Box::new)),
             SourceReply::Page(page) => return self.gathered(id, page, polled),
             // Edits are settled in `poll`. A reply of a kind added to
             // the contract later is routed here once this window asks

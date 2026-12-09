@@ -69,6 +69,9 @@ pub(crate) struct Asks {
     /// Why a find was refused before the source was asked.
     pub(crate) refusal: Option<String>,
     gather: Option<(RequestId, Gather)>,
+    /// A pivot asked of the source, with its query and what runs when
+    /// it is in.
+    pub(crate) pivot: Option<(RequestId, ViewQuery, crate::pivot_ask::PivotDone)>,
 }
 
 impl GridState {
@@ -145,6 +148,7 @@ impl GridState {
                 }
                 Answer::Found(found) => self.found_paged(id, found, cx),
                 Answer::Rows(rows) => self.gathered(id, rows, cx),
+                Answer::Pivot(pivot) => self.pivoted(id, pivot, cx),
                 // An answer of a kind added later is for no ask here.
                 _ => {}
             }

@@ -127,3 +127,63 @@ fn a_largest_choice_shows_its_label_and_an_average_keeps_the_format() {
     assert_eq!(average.format, Format::Currency { symbol: "$".into(), decimals: 2 });
     assert_eq!(laid.table.get(0, 2), Value::Float(1.5));
 }
+
+#[ui::test]
+fn a_paged_source_is_asked_for_the_pivot(cx: &mut TestAppContext) {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use grid_gpui::{GridState, GridView};
+    use grid_query::{DelayedSource, MemorySource, PagedConfig};
+    use ui::{AppContext as _, Focusable as _};
+
+    cx.update(|cx| {
+        ui::init(cx);
+        grid_gpui::init(cx);
+    });
+    let source = DelayedSource::new(MemorySource::new(sales()), 40);
+    let boxed: Box<dyn PagedSource> = Box::new(source.clone());
+    let (view, cx) = cx.add_window_view(move |window, cx| {
+        let state = cx.new(|cx| GridState::paged_with(boxed, PagedConfig::default(), cx));
+        let view = GridView::new(state, cx);
+        window.focus(&view.focus_handle(cx), cx);
+        view
+    });
+    settle(cx);
+    let laid = Rc::new(RefCell::new(None));
+    let into = laid.clone();
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| {
+            state.pivot_table_with(by_region_and_year(vec![sum()]), cx, move |table, _| {
+                *into.borrow_mut() = Some(table);
+            });
+        })
+    });
+    assert!(laid.borrow().is_none(), "the source answers later");
+    for _ in 0..20 {
+        source.advance(40);
+        let now = source.now();
+        view.update(cx, |view, cx| view.state().update(cx, |state, cx| state.poll_source(now, cx)));
+    }
+    let table = laid.borrow_mut().take().expect("the pivot came").unwrap();
+    let local = PivotTable::new(&sales(), &by_region_and_year(vec![sum()])).unwrap();
+    assert_eq!(table.result, local.result);
+    assert_eq!(table.table.row(0), local.table.row(0));
+}
+
+#[test]
+fn a_pivot_of_another_shape_than_asked_is_refused_not_indexed() {
+    let source = sales();
+    let query = by_region_and_year(vec![sum()]);
+    let good = PivotTable::new(&source, &query).unwrap().result;
+    let mut wide = good.clone();
+    wide.rows[0].cells.push(Value::Int(1));
+    let mut totals = good.clone();
+    totals.totals.push(Value::Int(1));
+    let mut figure = good.clone();
+    figure.columns[0].value = 5;
+    for bad in [wide, totals, figure] {
+        let laid = PivotTable::from_result(source.specs(), &query, bad);
+        assert!(matches!(laid, Err(SourceError::Failed(_))));
+    }
+}

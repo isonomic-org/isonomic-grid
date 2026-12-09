@@ -31,10 +31,31 @@ impl PivotTable {
     /// [`grid_query::pivot`] refuses.
     pub fn new(source: &Table, query: &ViewQuery) -> Result<Self, SourceError> {
         let result = pivot(source, query)?;
+        Self::from_result(source.specs(), query, result)
+    }
+
+    /// Lays out a pivot a source gave, over the source's columns.
+    pub fn from_result(
+        schema: &[ColumnSpec],
+        query: &ViewQuery,
+        result: PivotResult,
+    ) -> Result<Self, SourceError> {
         let spec = query.pivot.as_ref().ok_or(SourceError::Refused("the query has no pivot"))?;
-        let field_spec = |id: &grid_core::ColumnId| {
-            source.column_index(id).and_then(|at| source.specs().get(at)).cloned()
-        };
+        // A source's answer is checked before it is laid out: one of
+        // another shape than the spec asks is refused, never indexed.
+        let width = result.columns.len();
+        let fits = result.columns.iter().all(|column| {
+            column.value < spec.values.len() && column.path.len() <= spec.columns.len()
+        }) && result
+            .rows
+            .iter()
+            .all(|row| row.cells.len() == width && row.path.len() <= spec.rows.len())
+            && (result.totals.is_empty() || result.totals.len() == width);
+        if !fits {
+            return Err(SourceError::Failed("a pivot of another shape than asked".to_owned()));
+        }
+        let field_spec =
+            |id: &grid_core::ColumnId| schema.iter().find(|spec| spec.id == *id).cloned();
         let mut specs = Vec::new();
         for (at, field) in spec.rows.iter().enumerate() {
             let from = field_spec(&field.column).ok_or(SourceError::UnknownColumn)?;

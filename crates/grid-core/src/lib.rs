@@ -98,8 +98,8 @@ pub use groups::{OpenGroups, path_hash};
 pub use lookup::{Facet, FacetRequest, FindMatch, FindReply, FindRequest, FindStep};
 pub use paging::{Immediate, PagedSource, RequestId, SourceReply, SourceRequest};
 pub use pivot::{
-    MAX_PIVOT_CELLS, MAX_PIVOT_COLUMNS, MAX_PIVOT_FIELDS, PivotColumn, PivotField, PivotSpec,
-    PivotTotals,
+    HeaderSpan, MAX_PIVOT_CELLS, MAX_PIVOT_COLUMNS, MAX_PIVOT_FIELDS, PivotColumn, PivotField,
+    PivotResult, PivotRow, PivotSpec, PivotTotals,
 };
 pub use query::{
     Aggregate, AggregateFn, Compare, Direction, Expansion, Filter, SortKey, TreeSpec, ViewQuery,

@@ -99,6 +99,7 @@ mod paged_find;
 mod paged_undo;
 mod paint;
 mod painted;
+mod pivot_ask;
 mod pivot_table;
 mod placement;
 mod pointer;
