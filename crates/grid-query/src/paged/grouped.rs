@@ -169,7 +169,7 @@ impl PagedRows {
             tree.totals = page.totals;
         }
         tree.put(level, &fetch, rows, page.count);
-        tree.evict(self.config.max_rows);
+        tree.evict(self.config.max_rows, self.config.max_bytes);
         tree.expand(&self.query.expanded);
         polled.loaded = true;
         true

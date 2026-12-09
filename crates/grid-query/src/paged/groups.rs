@@ -7,13 +7,14 @@
 //! laid out one after another into view rows; a group that is closed
 //! has no level, so closing it drops its rows.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use grid_core::{Count, Expansion, PageRequest, RequestId, RowId, Value};
+use grid_core::{Count, Expansion, PageRequest, RequestId, RowId, Value, path_hash};
 
 use super::PagedRow;
 use super::cache::row_bytes;
+pub(super) use super::level::{Entry, Level};
 
 /// A group's header in a grouped paged view.
 #[derive(Clone, Debug, PartialEq)]
@@ -28,101 +29,6 @@ pub struct PagedGroup {
     pub aggregates: Vec<Value>,
     /// Whether the group's rows follow.
     pub open: bool,
-}
-
-/// One row of a level.
-pub(super) enum Entry {
-    Group { key: Value, count: usize, aggregates: Vec<Value> },
-    Data(PagedRow),
-}
-
-/// The rows of the top level or of one open group.
-pub(super) struct Level {
-    pub path: Vec<Value>,
-    /// What the source said of the level's size; for a group of data
-    /// rows not answered yet, the group's own count.
-    pub count: Option<Count>,
-    /// Where the rows end, found by a page shorter than asked.
-    pub end: Option<usize>,
-    pub answered: bool,
-    pub rows: BTreeMap<usize, Entry>,
-    /// Blocks fetched since the rows last may have changed.
-    pub fresh: HashSet<usize>,
-    /// Blocks whose fetch failed, and when to ask again.
-    pub failed: HashMap<usize, u64>,
-    /// Blocks whose last fetch by key did not fit: asked by position.
-    pub unkeyed: HashSet<usize>,
-}
-
-impl Level {
-    fn new(path: Vec<Value>, count: Option<Count>) -> Self {
-        let (rows, fresh, failed) = (BTreeMap::new(), HashSet::new(), HashMap::new());
-        let unkeyed = HashSet::new();
-        Self { path, count, end: None, answered: false, rows, fresh, failed, unkeyed }
-    }
-
-    /// The ID of a loaded data row, by its place in the level.
-    pub fn data_id(&self, index: usize) -> Option<RowId> {
-        match self.rows.get(&index)? {
-            Entry::Data(row) => Some(row.id),
-            Entry::Group { .. } => None,
-        }
-    }
-
-    /// How many of a block's rows are loaded and fetched since the
-    /// rows last may have changed.
-    pub fn fresh_rows(&self, block: usize, size: usize) -> usize {
-        if !self.fresh.contains(&block) {
-            return 0;
-        }
-        let first = block.saturating_mul(size);
-        self.rows.range(first..first.saturating_add(size)).count()
-    }
-
-    fn loaded_end(&self) -> usize {
-        self.rows.last_key_value().map_or(0, |(index, _)| index + 1)
-    }
-
-    /// How many rows to lay out: as many as known, and one more block
-    /// while the end is not.
-    pub fn len(&self, block: usize) -> usize {
-        match (self.count, self.end) {
-            (Some(Count::Exact(rows)), _) => rows,
-            (_, Some(end)) => end,
-            _ if !self.answered => 0,
-            (Some(Count::AtLeast(rows)), None) => rows.max(self.loaded_end()).saturating_add(block),
-            _ => self.loaded_end().saturating_add(block),
-        }
-    }
-
-    fn is_exact(&self) -> bool {
-        // A group of data rows not answered yet has its group's count.
-        matches!(self.count, Some(Count::Exact(_))) || (self.answered && self.end.is_some())
-    }
-
-    /// How many of a block's rows there are to fetch.
-    pub fn expected(&self, block: usize, size: usize) -> usize {
-        let first = block.saturating_mul(size);
-        let end = match (self.count, self.end) {
-            (Some(Count::Exact(rows)), _) | (_, Some(rows)) => rows,
-            _ => usize::MAX,
-        };
-        end.saturating_sub(first).min(size)
-    }
-
-    fn drop_block(&mut self, block: usize, size: usize) {
-        let first = block.saturating_mul(size);
-        let keys: Vec<usize> =
-            self.rows.range(first..first.saturating_add(size)).map(|(at, _)| *at).collect();
-        for key in keys {
-            self.rows.remove(&key);
-        }
-        self.fresh.remove(&block);
-    }
-
-    fn cut(&mut self, end: usize) {
-        drop(self.rows.split_off(&end));
-    }
 }
 
 /// A run of view rows that come from one level.
@@ -150,9 +56,15 @@ pub(super) struct Tree {
     pub block: usize,
     /// The top level first.
     pub levels: Vec<Level>,
+    /// Each level's place in `levels`, by the hash of its path.
+    index: HashMap<u64, Vec<usize>>,
     segs: Vec<Seg>,
+    /// Each level's segments, by place in `segs`, in order.
+    by_level: Vec<Vec<usize>>,
+    /// Where each loaded data row is: its level and its place there.
+    ids: HashMap<RowId, (usize, usize)>,
     /// Levels not answered and holding no rows yet, by the view row
-    /// they would start at.
+    /// they would start at, in order of that row.
     pending: Vec<(usize, usize)>,
     lines: usize,
     /// The view's totals, from the top level's last page.
@@ -164,24 +76,42 @@ pub(super) struct Tree {
     pub shown: usize,
 }
 
+/// A group row's path: its level's path and its key.
+fn child_path(level: &Level, key: &Value) -> Vec<Value> {
+    level.path.iter().chain([key]).cloned().collect()
+}
+
 impl Tree {
     pub fn new(depth: usize, block: usize) -> Self {
-        Self {
+        let mut tree = Self {
             depth,
             block: block.max(1),
             levels: vec![Level::new(Vec::new(), None)],
+            index: HashMap::new(),
             segs: Vec::new(),
+            by_level: Vec::new(),
+            ids: HashMap::new(),
             pending: Vec::new(),
             lines: 0,
             totals: Vec::new(),
             fetches: HashMap::new(),
             wanted: Vec::new(),
             shown: 0,
+        };
+        tree.reindex();
+        tree
+    }
+
+    fn reindex(&mut self) {
+        self.index.clear();
+        for (at, level) in self.levels.iter().enumerate() {
+            self.index.entry(path_hash(&level.path)).or_default().push(at);
         }
     }
 
     pub fn find(&self, path: &[Value]) -> Option<usize> {
-        self.levels.iter().position(|level| Value::same_path(&level.path, path))
+        let bucket = self.index.get(&path_hash(path))?;
+        bucket.iter().copied().find(|at| Value::same_path(&self.levels[*at].path, path))
     }
 
     pub fn answered(&self) -> bool {
@@ -214,43 +144,81 @@ impl Tree {
 
     /// Lays the levels out again after they changed.
     pub fn rebuild(&mut self) {
-        let mut segs = Vec::new();
-        let mut pending = Vec::new();
+        let mut out = Walk::default();
         let mut line = 0;
-        self.walk(0, &mut line, &mut segs, &mut pending);
-        (self.segs, self.pending, self.lines) = (segs, pending, line);
+        self.walk(0, &mut line, &mut out);
+        (self.segs, self.pending, self.lines) = (out.segs, out.pending, line);
+        for level in out.laid {
+            self.levels[level].laid = true;
+        }
+        self.by_level = vec![Vec::new(); self.levels.len()];
+        for (at, seg) in self.segs.iter().enumerate() {
+            self.by_level[seg.level].push(at);
+        }
+        self.ids.clear();
+        for (at, level) in self.levels.iter().enumerate() {
+            for (index, entry) in &level.rows {
+                if let Entry::Data(row) = entry {
+                    self.ids.insert(row.id, (at, *index));
+                }
+            }
+        }
     }
 
-    fn walk(
-        &self,
-        level: usize,
-        line: &mut usize,
-        segs: &mut Vec<Seg>,
-        pending: &mut Vec<(usize, usize)>,
-    ) {
+    fn walk(&self, level: usize, line: &mut usize, out: &mut Walk) {
         let at = &self.levels[level];
         let len = at.len(self.block);
         if !at.answered && len == 0 {
-            pending.push((level, *line));
+            out.pending.push((level, *line));
+            return;
         }
+        // A group of groups just opened shows when the groups of
+        // groups open under it have their first rows too, so that
+        // its rows come in at once, not level by level.
+        if level > 0 && !at.laid && at.path.len() < self.depth {
+            let mut waiting = Vec::new();
+            self.unanswered(level, &mut waiting);
+            if !waiting.is_empty() {
+                out.pending.extend(waiting.into_iter().map(|child| (child, *line)));
+                return;
+            }
+        }
+        out.laid.push(level);
         let mut start = 0;
-        let push = |segs: &mut Vec<Seg>, line: &mut usize, end: usize, start: usize| {
+        let push = |out: &mut Walk, line: &mut usize, end: usize, start: usize| {
             if end > start {
-                segs.push(Seg { level, start, len: end - start, first: *line });
+                out.segs.push(Seg { level, start, len: end - start, first: *line });
                 *line = line.saturating_add(end - start);
             }
         };
         if at.path.len() < self.depth {
             for (index, entry) in at.rows.range(..len) {
                 let Entry::Group { key, .. } = entry else { continue };
-                let path: Vec<Value> = at.path.iter().chain([key]).cloned().collect();
-                let Some(child) = self.find(&path) else { continue };
-                push(segs, line, index + 1, start);
+                let Some(child) = self.find(&child_path(at, key)) else { continue };
+                push(out, line, index + 1, start);
                 start = index + 1;
-                self.walk(child, line, segs, pending);
+                self.walk(child, line, out);
             }
         }
-        push(segs, line, len, start);
+        push(out, line, len, start);
+    }
+
+    /// The open groups of groups under a level, through those that
+    /// have answered, that have not answered yet.
+    fn unanswered(&self, level: usize, out: &mut Vec<usize>) {
+        let at = &self.levels[level];
+        if at.path.len() + 1 >= self.depth {
+            return;
+        }
+        for entry in at.rows.range(..at.len(self.block)).map(|(_, entry)| entry) {
+            let Entry::Group { key, .. } = entry else { continue };
+            let Some(child) = self.find(&child_path(at, key)) else { continue };
+            if self.levels[child].answered {
+                self.unanswered(child, out);
+            } else {
+                out.push(child);
+            }
+        }
     }
 
     /// The level and index of a view row.
@@ -262,10 +230,10 @@ impl Tree {
     }
 
     fn line_of(&self, level: usize, index: usize) -> Option<usize> {
-        let seg = self.segs.iter().find(|seg| {
-            seg.level == level && seg.start <= index && index < seg.start.saturating_add(seg.len)
-        })?;
-        Some(seg.first + (index - seg.start))
+        let segs = self.by_level.get(level)?;
+        let after = segs.partition_point(|seg| self.segs[*seg].start <= index);
+        let seg = &self.segs[*segs.get(after.checked_sub(1)?)?];
+        (index < seg.start.saturating_add(seg.len)).then(|| seg.first + (index - seg.start))
     }
 
     fn entry(&self, line: usize) -> Option<(&Level, usize, &Entry)> {
@@ -285,7 +253,7 @@ impl Tree {
         let (level, _, Entry::Group { key, count, aggregates }) = self.entry(line)? else {
             return None;
         };
-        let path: Vec<Value> = level.path.iter().chain([key]).cloned().collect();
+        let path = child_path(level, key);
         let open = self.find(&path).is_some();
         let (depth, count, aggregates) = (level.path.len(), *count, aggregates.clone());
         Some(PagedGroup { depth, path, count, aggregates, open })
@@ -297,24 +265,19 @@ impl Tree {
     }
 
     pub fn position_of(&self, id: RowId) -> Option<usize> {
-        self.levels.iter().enumerate().find_map(|(at, level)| {
-            let found = level.rows.iter().find_map(|(index, entry)| match entry {
-                Entry::Data(row) if row.id == id => Some(*index),
-                _ => None,
-            })?;
-            self.line_of(at, found)
-        })
+        let (level, index) = *self.ids.get(&id)?;
+        self.line_of(level, index)
     }
 
     /// The view rows of every loaded data row, in order.
     pub fn data_positions(&self) -> Vec<usize> {
-        let mut positions: Vec<usize> = (self.levels.iter().enumerate())
-            .flat_map(|(at, level)| {
-                let data = level.rows.iter().filter(|(_, entry)| matches!(entry, Entry::Data(_)));
-                data.filter_map(move |(index, _)| self.line_of(at, *index))
-            })
-            .collect();
-        positions.sort_unstable();
+        let mut positions = Vec::new();
+        for seg in &self.segs {
+            let level = &self.levels[seg.level];
+            let rows = level.rows.range(seg.start..seg.start.saturating_add(seg.len));
+            let data = rows.filter(|(_, entry)| matches!(entry, Entry::Data(_)));
+            positions.extend(data.map(|(index, _)| seg.first + (index - seg.start)));
+        }
         positions
     }
 
@@ -323,11 +286,7 @@ impl Tree {
     }
 
     pub fn cached_bytes(&self) -> usize {
-        let bytes = |entry: &Entry| match entry {
-            Entry::Data(row) => row_bytes(row),
-            Entry::Group { aggregates, .. } => 64 + 32 * aggregates.len(),
-        };
-        self.levels.iter().flat_map(|level| level.rows.values()).map(bytes).sum()
+        self.levels.iter().flat_map(|level| level.rows.values()).map(entry_bytes).sum()
     }
 
     /// The blocks the view rows want, those shown first, then the
@@ -338,7 +297,8 @@ impl Tree {
             wanted.push((0, 0));
         }
         for lines in [shown.clone(), margin.clone()] {
-            for seg in &self.segs {
+            let from = self.segs.partition_point(|seg| seg.first + seg.len <= lines.start);
+            for seg in self.segs[from..].iter().take_while(|seg| seg.first < lines.end) {
                 let from = lines.start.max(seg.first);
                 let to = lines.end.min(seg.first.saturating_add(seg.len));
                 if from >= to {
@@ -348,11 +308,9 @@ impl Tree {
                 let last = (seg.start + (to - 1 - seg.first)) / self.block;
                 wanted.extend((first..=last).map(|block| (seg.level, block)));
             }
-            for (level, line) in &self.pending {
-                if (lines.start..=lines.end).contains(line) {
-                    wanted.push((*level, 0));
-                }
-            }
+            let from = self.pending.partition_point(|(_, line)| *line < lines.start);
+            let pending = self.pending[from..].iter().take_while(|(_, line)| *line <= lines.end);
+            wanted.extend(pending.map(|(level, _)| (*level, 0)));
             if lines == shown {
                 let mut seen = HashSet::new();
                 self.shown = wanted.iter().filter(|want| seen.insert(**want)).count();
@@ -364,11 +322,14 @@ impl Tree {
     }
 
     /// Opens and closes levels to match the expansion: a closed group
-    /// loses its rows and its groups' rows, an open one gets a level
+    /// loses its rows and its groups' rows, a group no longer among
+    /// its level's rows loses them too, and an open one gets a level
     /// to fetch.
     pub fn expand(&mut self, expansion: &Expansion) {
         let open = |path: &[Value]| (1..=path.len()).all(|end| expansion.is_open(&path[..end]));
         self.levels.retain(|level| level.path.is_empty() || open(&level.path));
+        self.reindex();
+        self.prune();
         // Levels moved: what was wanted is worked out again.
         self.wanted.clear();
         let (mut add, mut counts) = (Vec::new(), Vec::new());
@@ -378,7 +339,7 @@ impl Tree {
             }
             for entry in level.rows.values() {
                 let Entry::Group { key, count, .. } = entry else { continue };
-                let path: Vec<Value> = level.path.iter().chain([key]).cloned().collect();
+                let path = child_path(level, key);
                 match self.find(&path) {
                     None if open(&path) => add.push(self.child(path, *count)),
                     // Not answered yet: the group's count stands.
@@ -393,7 +354,48 @@ impl Tree {
             self.levels[child].count = count;
         }
         self.levels.extend(add);
+        self.reindex();
         self.rebuild();
+    }
+
+    /// Drops the levels of groups no longer among their level's loaded
+    /// rows, as when the source took a group's last row away, and the
+    /// levels under them.
+    fn prune(&mut self) {
+        // Each level's group rows, by the hash of the key.
+        let keys: Vec<HashMap<u64, Vec<usize>>> = (self.levels.iter())
+            .map(|level| {
+                let mut keys: HashMap<u64, Vec<usize>> = HashMap::new();
+                for (index, entry) in &level.rows {
+                    if let Entry::Group { key, .. } = entry {
+                        keys.entry(path_hash(std::slice::from_ref(key))).or_default().push(*index);
+                    }
+                }
+                keys
+            })
+            .collect();
+        let mut order: Vec<usize> = (0..self.levels.len()).collect();
+        order.sort_by_key(|at| self.levels[*at].path.len());
+        let mut keep = vec![false; self.levels.len()];
+        for at in order {
+            let path = &self.levels[at].path;
+            let Some((key, parent)) = path.split_last() else {
+                keep[at] = true;
+                continue;
+            };
+            let Some(parent) = self.find(parent).filter(|parent| keep[*parent]) else { continue };
+            let rows = &self.levels[parent].rows;
+            let named = keys[parent].get(&path_hash(std::slice::from_ref(key)));
+            keep[at] = named.into_iter().flatten().any(|index| {
+                matches!(rows.get(index), Some(Entry::Group { key: found, .. }) if found.same_key(key))
+            });
+        }
+        if keep.iter().all(|kept| *kept) {
+            return;
+        }
+        let mut kept = keep.into_iter();
+        self.levels.retain(|_| kept.next().unwrap_or(true));
+        self.reindex();
     }
 
     fn child(&self, path: Vec<Value>, count: usize) -> Level {
@@ -445,24 +447,48 @@ impl Tree {
         }
     }
 
-    /// Drops data blocks not wanted while more rows are held than the
-    /// budget allows. Group rows stay: the layout stands on them.
-    pub fn evict(&mut self, max_rows: usize) {
+    /// Drops data blocks not wanted while more rows or bytes are held
+    /// than the budget allows. Group rows stay: the layout stands on
+    /// them.
+    pub fn evict(&mut self, max_rows: usize, max_bytes: usize) {
         // With nothing known to be wanted, nothing is known to spare.
-        if self.wanted.is_empty() || self.cached_rows() <= max_rows {
+        if self.wanted.is_empty()
+            || (self.cached_rows() <= max_rows && self.cached_bytes() <= max_bytes)
+        {
             return;
         }
         let size = self.block;
+        let wanted: HashSet<(usize, usize)> = self.wanted.iter().copied().collect();
         for (at, level) in self.levels.iter_mut().enumerate() {
             if level.path.len() < self.depth {
                 continue;
             }
             let blocks: HashSet<usize> = level.rows.keys().map(|index| index / size).collect();
             for block in blocks {
-                if !self.wanted.contains(&(at, block)) {
+                if !wanted.contains(&(at, block)) {
                     level.drop_block(block, size);
                 }
             }
+        }
+    }
+}
+
+/// What a layout walk gives.
+#[derive(Default)]
+struct Walk {
+    segs: Vec<Seg>,
+    pending: Vec<(usize, usize)>,
+    laid: Vec<usize>,
+}
+
+/// Roughly what a level's row takes in memory.
+fn entry_bytes(entry: &Entry) -> usize {
+    match entry {
+        Entry::Data(row) => row_bytes(row),
+        Entry::Group { key, aggregates, .. } => {
+            let values = std::iter::once(key).chain(aggregates);
+            let data = PagedRow { id: RowId(0), values: Vec::new() };
+            row_bytes(&data) + values.map(super::cache::value_bytes).sum::<usize>()
         }
     }
 }

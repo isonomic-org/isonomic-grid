@@ -13,6 +13,7 @@ mod edits;
 mod flat;
 mod grouped;
 mod groups;
+mod level;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;

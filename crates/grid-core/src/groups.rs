@@ -57,9 +57,9 @@ impl<'a> OpenGroups<'a> {
 }
 
 /// A hash of a group path that agrees with [`Value::same_path`]: every
-/// not-a-number hashes alike, and so do both zeros.
-fn path_hash(path: &[Value]) -> u64 {
-    // A fixed hasher, so the same paths hash alike on every run.
+/// not-a-number hashes alike, and so do both zeros. Fixed, so the same
+/// paths hash alike on every run.
+pub fn path_hash(path: &[Value]) -> u64 {
     let mut state = DefaultHasher::new();
     path.len().hash(&mut state);
     for value in path {

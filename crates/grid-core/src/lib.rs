@@ -93,7 +93,7 @@ pub use column::{Column, ColumnId, ColumnSpec, ColumnType, Format};
 pub use condition::{
     ColumnFilter, Condition, ConditionKind, DatePreset, FilterContext, conditions_for, span,
 };
-pub use groups::OpenGroups;
+pub use groups::{OpenGroups, path_hash};
 pub use lookup::{Facet, FacetRequest, FindMatch, FindReply, FindRequest, FindStep};
 pub use paging::{Immediate, PagedSource, RequestId, SourceReply, SourceRequest};
 pub use query::{
