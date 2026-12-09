@@ -16,6 +16,9 @@ use crate::state::{GridEvent, GridState, UNDO_STEPS};
 
 /// Why a step whose rows the source has not confirmed waits.
 const WAITING: &str = "the source has not answered the last change to rows yet";
+/// Why the result of an undo or redo the source has not answered
+/// waits.
+const STEPPING: &str = "the source has not answered the last undo or redo yet";
 
 /// One step of undo or redo.
 struct Step {
@@ -42,6 +45,9 @@ struct Back {
     undo: bool,
     /// Where it was on its stack.
     at: usize,
+    /// A redo with a new edit made after it: refused, it does not come
+    /// back, as nothing can be redone past a new edit.
+    passed: bool,
 }
 
 /// The steps of undo and redo over a paged source.
@@ -68,17 +74,26 @@ impl PagedLog {
         }
         self.done.push(Step { changes: shown, id, waiting: true, rows });
         self.undone.clear();
+        // A redo refused after this has no place to come back to.
+        for back in self.backs.values_mut().filter(|back| !back.undo) {
+            back.passed = true;
+        }
         if self.done.len() > UNDO_STEPS {
             self.done.remove(0);
         }
     }
 
     /// Takes the newest step to undo or redo, with where it was. A
-    /// step whose rows the source has not confirmed stays.
+    /// step whose rows the source has not confirmed stays, and so does
+    /// the result of an undo or redo the source has not answered.
     fn take(&mut self, undo: bool) -> Result<Option<(Step, usize)>, &'static str> {
         let stack = if undo { &mut self.done } else { &mut self.undone };
-        if stack.last().is_some_and(|step| step.rows && step.waiting) {
-            return Err(WAITING);
+        match stack.last() {
+            Some(step) if step.waiting && self.backs.contains_key(&step.id) => {
+                return Err(STEPPING);
+            }
+            Some(step) if step.waiting && step.rows => return Err(WAITING),
+            _ => {}
         }
         let at = stack.len().saturating_sub(1);
         Ok(stack.pop().map(|step| (step, at)))
@@ -135,7 +150,9 @@ impl PagedLog {
                 self.refused(id, shown);
                 // A redo whose result is gone has nothing to come back
                 // to; an undo's step is still the source's.
-                if let Some(back) = back.filter(|back| found.is_some() || back.undo) {
+                if let Some(back) =
+                    back.filter(|back| !back.passed && (found.is_some() || back.undo))
+                {
                     let step = Step {
                         changes: back.changes,
                         id: back.id,
@@ -158,13 +175,15 @@ impl PagedLog {
 
     /// A refused batch's cells hold what they held before it: a step
     /// made after it that went from a refused value goes from that
-    /// instead.
+    /// instead, and so does one waiting to come back.
     fn refused(&mut self, id: RequestId, shown: &[Change]) {
         for refused in shown {
             let Change::Cell { row, column, old, new } = refused else { continue };
             let steps = self.done.iter_mut().chain(&mut self.undone);
-            let later = steps.filter(|step| step.id > id);
-            for change in later.flat_map(|step| &mut step.changes) {
+            let later = steps.filter(|step| step.id > id).map(|step| &mut step.changes);
+            let backs = self.backs.values_mut().filter(|back| back.id > id);
+            let later = later.chain(backs.map(|back| &mut back.changes));
+            for change in later.flatten() {
                 if let Change::Cell { row: at, column: c, old: from, .. } = change
                     && at == row
                     && c == column
@@ -212,11 +231,14 @@ impl GridState {
         }
         match paged.send(&mut self.marks, &edits) {
             Ok((id, shown)) => {
-                if step.waiting {
-                    // Its batch's answer no longer moves it.
-                    paged.log.backs.remove(&step.id);
-                }
-                let back = Back { changes: step.changes, id: step.id, rows: step.rows, undo, at };
+                let back = Back {
+                    changes: step.changes,
+                    id: step.id,
+                    rows: step.rows,
+                    undo,
+                    at,
+                    passed: false,
+                };
                 paged.log.stepped(id, shown, back);
                 Some(Ok(true))
             }

@@ -210,3 +210,88 @@ fn a_new_edit_while_an_undo_waits_keeps_the_step_if_the_undo_is_refused(cx: &mut
     pump(&source, &view, cx);
     assert_eq!(text(&view, cx, 4, 0), "row 000004");
 }
+
+#[ui::test]
+fn a_redo_refused_after_a_new_edit_does_not_come_back(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx, 300);
+    let refused = refusals(&view, cx);
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "5", cx)).unwrap();
+    pump(&source, &view, cx);
+    with(&view, cx, |state, cx| state.undo(cx));
+    pump(&source, &view, cx);
+    // The redo is answered after the new edit, and refused.
+    source.set_latency(LATENCY * 3);
+    with(&view, cx, |state, cx| state.redo(cx));
+    source.set_latency(LATENCY);
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "7", cx)).unwrap();
+    source.advance(LATENCY);
+    let now = source.now();
+    with(&view, cx, |state, cx| state.poll_source(now, cx));
+    assert_eq!(stored(&source, 0, 2), Value::Int(7));
+    source.fail_edits(Some("no"));
+    pump(&source, &view, cx);
+    source.fail_edits(None);
+    assert_eq!(refused.borrow().last().unwrap(), "could not redo: the source failed: no");
+    assert!(!with(&view, cx, |state, _| state.can_redo()), "nothing to redo past the new edit");
+    with(&view, cx, |state, cx| state.redo(cx));
+    pump(&source, &view, cx);
+    assert_eq!(stored(&source, 0, 2), Value::Int(7));
+}
+
+#[ui::test]
+fn an_undo_or_redo_waits_for_the_source_before_it_is_stepped_back(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx, 300);
+    let refused = refusals(&view, cx);
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "5", cx)).unwrap();
+    pump(&source, &view, cx);
+    with(&view, cx, |state, cx| state.undo(cx));
+    let sent = batches(&source);
+    with(&view, cx, |state, cx| state.redo(cx));
+    assert_eq!(
+        *refused.borrow(),
+        ["could not redo: the source has not answered the last undo or redo yet"]
+    );
+    assert_eq!(batches(&source), sent);
+    // Refused by the source, the step is back to undo, once.
+    source.fail_edits(Some("no"));
+    pump(&source, &view, cx);
+    source.fail_edits(None);
+    with(&view, cx, |state, cx| state.dismiss_failures(cx));
+    let steps = with(&view, cx, |state, _| (state.can_undo(), state.can_redo()));
+    assert_eq!(steps, (true, false));
+    with(&view, cx, |state, cx| state.undo(cx));
+    pump(&source, &view, cx);
+    assert_eq!(stored(&source, 0, 2), Value::Int(300));
+    assert!(!with(&view, cx, |state, _| state.can_undo()));
+}
+
+#[ui::test]
+fn a_step_waiting_to_come_back_forgets_a_refused_value(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx, 300);
+    // 5 is refused; 7 is taken; the undo of 7, sent before either
+    // answer, is refused.
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "5", cx)).unwrap();
+    source.set_latency(LATENCY * 2);
+    with(&view, cx, |state, cx| state.set_cell_text(0, 2, "7", cx)).unwrap();
+    source.set_latency(LATENCY * 3);
+    with(&view, cx, |state, cx| state.undo(cx));
+    source.set_latency(LATENCY);
+    let poll = |cx: &mut VisualTestContext| {
+        source.advance(LATENCY);
+        let now = source.now();
+        with(&view, cx, |state, cx| state.poll_source(now, cx));
+    };
+    source.fail_edits(Some("no"));
+    poll(cx);
+    source.fail_edits(None);
+    poll(cx);
+    source.fail_edits(Some("no"));
+    poll(cx);
+    source.fail_edits(None);
+    assert_eq!(stored(&source, 0, 2), Value::Int(7));
+    with(&view, cx, |state, cx| state.dismiss_failures(cx));
+    // Undone again, 7 goes back to what the source held before it.
+    with(&view, cx, |state, cx| state.undo(cx));
+    pump(&source, &view, cx);
+    assert_eq!(stored(&source, 0, 2), Value::Int(300));
+}
