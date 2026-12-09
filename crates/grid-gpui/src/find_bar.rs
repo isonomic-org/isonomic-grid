@@ -32,6 +32,8 @@ pub(crate) struct FindBar {
     pub(crate) waiting: bool,
     /// Only the loaded rows of a paged grid were looked through.
     pub(crate) loaded_only: bool,
+    /// Why the last find over a paged grid found nothing to say.
+    pub(crate) refused: Option<String>,
 }
 
 impl FindBar {
@@ -40,6 +42,9 @@ impl FindBar {
         let total = if more { format!("{total}+") } else { total.to_string() };
         let label = match self.place {
             _ if self.waiting => return "Finding…".to_owned(),
+            _ if self.refused.is_some() => {
+                return format!("Could not find: {}", self.refused.as_deref().unwrap_or_default());
+            }
             _ if self.total.0 == 0 => "No matches".to_owned(),
             Some(place) => format!("{place} of {total}"),
             None if self.total.0 == 1 => "1 match".to_owned(),
@@ -68,6 +73,7 @@ impl GridView {
                     text: String::new(),
                     waiting: false,
                     loaded_only: false,
+                    refused: None,
                 });
                 input
             }
@@ -137,6 +143,7 @@ impl GridView {
         find.place = found.place;
         find.total = found.total;
         find.loaded_only = found.loaded_only;
+        find.refused = found.refused;
         if let Some(cell) = found.reveal {
             self.reveal(cell, cx);
         }

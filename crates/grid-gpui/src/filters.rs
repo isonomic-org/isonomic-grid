@@ -270,6 +270,9 @@ impl GridState {
                 Step::Here => FindStep::Here,
             };
             let hit = self.find_paged(text, step, true);
+            if let Some(why) = self.take_find_refusal() {
+                self.refuse(why, cx);
+            }
             if hit.is_some() {
                 cx.emit(GridEvent::SelectionChanged);
                 cx.notify();
