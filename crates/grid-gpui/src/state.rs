@@ -266,7 +266,7 @@ impl GridState {
     /// or past the end.
     pub fn row_id(&mut self, row: usize) -> Option<RowId> {
         if let Some(paged) = &self.paged {
-            return paged.rows.row_id(row);
+            return paged.rows.row_id(row).or_else(|| paged.asks.held.id(row));
         }
         match self.result().rows.get(row) {
             Some(ViewRow::Data { id, .. }) => Some(*id),

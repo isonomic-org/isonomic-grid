@@ -43,7 +43,24 @@ impl Paged {
         marks: &mut CellMarks,
         edits: &[Edit],
     ) -> Result<(RequestId, Vec<Change>), SourceError> {
-        let (id, shown) = self.rows.send(edits)?;
+        self.send_known(marks, edits, &HashMap::new())
+    }
+
+    /// Like [`send`](Self::send), and cells of rows not loaded may be
+    /// set when what they hold is known: from rows fetched for this
+    /// edit, or, for undo, from what the step set them to, by row and
+    /// the column's place in the schema.
+    pub(crate) fn send_known(
+        &mut self,
+        marks: &mut CellMarks,
+        edits: &[Edit],
+        known: &HashMap<(RowId, usize), Value>,
+    ) -> Result<(RequestId, Vec<Change>), SourceError> {
+        let held = &self.asks.held;
+        let known = |row: RowId, schema: usize| {
+            held.value_of(row, schema).or_else(|| known.get(&(row, schema)).cloned())
+        };
+        let (id, shown) = self.rows.send_known(edits, &known)?;
         let old = |row: RowId, column: &grid_core::ColumnId| {
             let before = shown.iter().find_map(|change| match change {
                 Change::Cell { row: at, column: c, old, .. } if *at == row && c == column => {
@@ -272,7 +289,8 @@ impl GridState {
         let mut rows: Vec<RowId> = Vec::new();
         for (top, bottom) in spans {
             let end = (*bottom).min(last?).min(top.saturating_add(MOST_ROWS));
-            let loaded = (*top..=end).filter_map(|row| paged.rows.row_id(row));
+            let id = |row| paged.rows.row_id(row).or_else(|| paged.asks.held.id(row));
+            let loaded = (*top..=end).filter_map(id);
             rows.extend(loaded.filter(|id| seen.insert(*id)));
         }
         Some(rows)
@@ -303,6 +321,7 @@ impl GridState {
     /// column's place in the schema; the inner `None` is a row not
     /// loaded.
     pub(crate) fn paged_value(&self, row: usize, schema: usize) -> Option<Option<&Value>> {
-        Some(self.paged.as_ref()?.rows.value(row, schema))
+        let paged = self.paged.as_ref()?;
+        Some(paged.rows.value(row, schema).or_else(|| paged.asks.held.value(row, schema)))
     }
 }

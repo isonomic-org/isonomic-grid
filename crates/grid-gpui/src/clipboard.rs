@@ -141,7 +141,9 @@ impl GridState {
         if range.cell_count() > MOST_CELLS {
             return self.refuse(format!("{} cells is too many to paste", range.cell_count()), cx);
         }
-        if self.refuse_unloaded(&[range.rows()], "paste over", cx) {
+        let again = pasted.clone();
+        let then = move |state: &mut Self, cx: &mut Context<Self>| state.paste_cells(again, cx);
+        if self.unless_loaded(&[range.rows()], "paste over", then, cx) {
             return;
         }
         let (mut rows, columns) = self.targets(range);

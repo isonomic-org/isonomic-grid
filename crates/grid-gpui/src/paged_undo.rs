@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use grid_core::{Change, Edit, RequestId, SourceError};
+use grid_core::{Change, Edit, RequestId, RowId, SourceError, Value};
 use ui::Context;
 
 use crate::state::{GridEvent, GridState, UNDO_STEPS};
@@ -248,7 +248,19 @@ impl GridState {
             // Nothing the source said can be taken back.
             return Some(Ok(false));
         }
-        match paged.send(&mut self.marks, &edits) {
+        // A cell of a row not loaded holds what the step set it to.
+        let specs = self.source.table().specs();
+        let set: HashMap<(RowId, usize), Value> = (step.changes.iter())
+            .filter_map(|change| match change {
+                Change::Cell { row, column, new, .. } => {
+                    let schema = specs.iter().position(|spec| spec.id == *column)?;
+                    Some(((*row, schema), new.clone()))
+                }
+                _ => None,
+            })
+            .collect();
+        let paged = self.paged.as_deref_mut()?;
+        match paged.send_known(&mut self.marks, &edits, &set) {
             Ok((id, shown)) => {
                 let back = Back {
                     changes: step.changes,

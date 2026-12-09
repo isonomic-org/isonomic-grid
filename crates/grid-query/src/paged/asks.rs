@@ -136,7 +136,7 @@ impl PagedRows {
             return Err(SourceError::Limit("rows gathered at once"));
         }
         if self.groups.is_some() {
-            let why = "rows not loaded cannot be copied or exported while a paged view is grouped";
+            let why = "rows not loaded cannot be fetched while a paged view is grouped";
             return Err(SourceError::Refused(why));
         }
         let id = self.id();

@@ -144,7 +144,7 @@ fn row_edits_and_gathers_are_refused_with_the_reason() {
     let gather = paged.gather(0..5).unwrap_err();
     assert_eq!(
         gather.to_string(),
-        "rows not loaded cannot be copied or exported while a paged view is grouped"
+        "rows not loaded cannot be fetched while a paged view is grouped"
     );
     // A cell of a row not loaded is still refused.
     let edit = set(RowId(9_999), "n", Value::Int(1));

@@ -218,35 +218,9 @@ fn an_export_is_all_or_nothing_when_the_rows_move(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn bulk_edits_over_rows_not_loaded_are_refused(cx: &mut TestAppContext) {
+fn bulk_edits_over_loaded_rows_go_ahead_at_once(cx: &mut TestAppContext) {
     let (source, view, cx) = open(cx, 1_000);
     pump(&source, &view, cx);
-    let seen = events(&view, cx);
-    click(&view, cx, 0, 0, Modifiers::default());
-    keys(cx, "secondary-a delete");
-    keys(cx, "secondary-x");
-    keys(cx, "secondary-d");
-    assert_eq!(
-        refusals(&seen),
-        [
-            "cannot clear rows that are not loaded",
-            "cannot cut rows that are not loaded",
-            "cannot fill rows that are not loaded",
-        ]
-    );
-    with(&view, cx, |state, cx| state.paste_text("x", cx));
-    assert_eq!(
-        refusals(&seen).last().map(String::as_str),
-        Some("cannot paste over rows that are not loaded")
-    );
-    // Deleting rows too: only the loaded ones would go.
-    assert_eq!(with(&view, cx, |state, cx| state.delete_rows(cx)), 0);
-    assert_eq!(
-        refusals(&seen).last().map(String::as_str),
-        Some("cannot delete rows that are not loaded")
-    );
-    assert_eq!(edits_sent(&source), 0);
-    // Over loaded rows they go ahead.
     click(&view, cx, 1, 0, Modifiers::default());
     click(&view, cx, 3, 0, Modifiers::shift());
     keys(cx, "delete");
