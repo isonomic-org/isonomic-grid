@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use grid_core::{RowId, Value};
+use grid_core::{RowId, TreePlace, Value};
 
 /// One loaded row.
 #[derive(Clone, Debug, PartialEq)]
@@ -15,6 +15,8 @@ pub struct PagedRow {
     pub id: RowId,
     /// One value per column of the schema, in order.
     pub values: Vec<Value>,
+    /// Where it sits, when the query is a tree.
+    pub tree: Option<TreePlace>,
 }
 
 struct Block {

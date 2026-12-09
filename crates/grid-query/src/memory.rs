@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use grid_core::{
     Capabilities, Change, ColumnSpec, Count, DataSource, Edit, Expansion, Facet, FacetRequest,
-    FetchRequest, FindReply, FindRequest, Page, PageRequest, PageRow, SourceError, Table, Value,
-    ViewQuery,
+    FetchRequest, FindReply, FindRequest, Page, PageRequest, PageRow, RowId, SourceError, Table,
+    TreePlace, Value, ViewQuery,
 };
 
 use crate::{ViewResult, ViewRow, execute, facet_for, find_step};
@@ -92,6 +92,59 @@ impl MemorySource {
     }
 }
 
+impl MemorySource {
+    /// A page of a tree's rows, in tree order as the query's expansion
+    /// shows them, each with where it sits.
+    fn fetch_tree(&mut self, request: &FetchRequest) -> Result<Page, SourceError> {
+        if !request.group_path.is_empty() {
+            return Err(SourceError::Unsupported("a group path in a tree"));
+        }
+        let result = self.view(&request.query)?;
+        let len = result.rows.len();
+        let at = |id: RowId| {
+            (result.rows.iter())
+                .position(|row| matches!(row, ViewRow::Data { id: found, .. } if *found == id))
+        };
+        let range = match &request.page {
+            PageRequest::Range(range) => {
+                let end = range.end.min(len);
+                range.start.min(end)..end
+            }
+            PageRequest::After { row, limit } => {
+                let start = at(*row).ok_or(SourceError::UnknownRow(*row))? + 1;
+                start..start.saturating_add(*limit).min(len)
+            }
+            PageRequest::Before { row, limit } => {
+                let end = at(*row).ok_or(SourceError::UnknownRow(*row))?;
+                end.saturating_sub(*limit)..end
+            }
+        };
+        let mut wanted = Vec::new();
+        for id in &request.query.columns {
+            wanted.push(self.table.column_index(id).ok_or(SourceError::UnknownColumn)?);
+        }
+        let mut rows = Vec::with_capacity(range.len());
+        let mut tree = Vec::with_capacity(range.len());
+        for at in range {
+            let ViewRow::Data { row, id, depth } = &result.rows[at] else { continue };
+            let all = self.table.row(*row as usize);
+            let values = if wanted.is_empty() {
+                all
+            } else {
+                wanted.iter().map(|column| all[*column].clone()).collect()
+            };
+            rows.push(PageRow::Data { id: *id, values });
+            let node = result.tree.get(at).copied().flatten();
+            tree.push(TreePlace {
+                depth: *depth,
+                children: node.map_or(0, |node| node.children),
+                open: node.is_some_and(|node| node.open),
+            });
+        }
+        Ok(Page { rows, count: Count::Exact(len), totals: result.totals.clone(), tree })
+    }
+}
+
 impl DataSource for MemorySource {
     fn schema(&self) -> &[ColumnSpec] {
         self.table.specs()
@@ -111,10 +164,14 @@ impl DataSource for MemorySource {
             // Positions are as cheap as keys here.
             seek: false,
             pivot: true,
+            tree: true,
         }
     }
 
     fn fetch(&mut self, request: &FetchRequest) -> Result<Page, SourceError> {
+        if request.query.tree.is_some() {
+            return self.fetch_tree(request);
+        }
         // A fetch names its group, so it reads the full tree.
         let mut query = request.query.clone();
         query.expanded = Expansion::All;
@@ -189,7 +246,7 @@ impl DataSource for MemorySource {
                 }
             })
             .collect();
-        Ok(Page { rows, count: Count::Exact(level.len()), totals })
+        Ok(Page { rows, count: Count::Exact(level.len()), totals, tree: Vec::new() })
     }
 
     fn apply(&mut self, edits: &[Edit]) -> Result<Vec<Change>, SourceError> {

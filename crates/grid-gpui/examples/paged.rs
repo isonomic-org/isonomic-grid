@@ -85,7 +85,12 @@ impl Remote {
                 };
                 let end = range.end.min(ROWS);
                 let rows = (range.start.min(end)..end).map(|at| self.row(at)).collect();
-                SourceReply::Page(Ok(Page { rows, count: Count::Exact(ROWS), totals: Vec::new() }))
+                SourceReply::Page(Ok(Page {
+                    rows,
+                    count: Count::Exact(ROWS),
+                    totals: Vec::new(),
+                    tree: Vec::new(),
+                }))
             }
             SourceRequest::Apply(edits) => SourceReply::Applied(self.apply(&edits)),
             // Its capabilities say it neither lists values nor finds.

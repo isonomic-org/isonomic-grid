@@ -149,4 +149,4 @@ For servers, agents and tests, the headless crates answer the same `ViewQuery`: 
 
 ## Not in v1
 
-For a paged source: edits over rows not loaded, trees, and the items listed under "Rows that live elsewhere". A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. Density and theming are not built. `docs/status.md` has where things stand.
+For a paged source: edits over rows not loaded and the items listed under "Rows that live elsewhere". A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. Density and theming are not built. `docs/status.md` has where things stand.

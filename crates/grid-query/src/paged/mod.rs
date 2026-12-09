@@ -207,8 +207,8 @@ impl PagedRows {
     pub fn check(&self, query: &ViewQuery) -> Result<(), SourceError> {
         let can = self.source.capabilities();
         let refuse = |what| Err(SourceError::Unsupported(what));
-        // A tree needs every row's parent: not asked of a source yet.
-        if query.tree.is_some() {
+        // A tree needs every row's parent: the source lays it out.
+        if query.tree.is_some() && !can.tree {
             return refuse("tree data");
         }
         // A pivot is asked whole (`ask_pivot`), not as rows.

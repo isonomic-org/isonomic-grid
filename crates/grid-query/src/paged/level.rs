@@ -206,7 +206,7 @@ pub(in crate::paged) fn entry_bytes(entry: &Entry) -> usize {
         Entry::Data(row) => row_bytes(row),
         Entry::Group { key, aggregates, .. } => {
             let values = std::iter::once(key).chain(aggregates);
-            let data = PagedRow { id: RowId(0), values: Vec::new() };
+            let data = PagedRow { id: RowId(0), values: Vec::new(), tree: None };
             row_bytes(&data) + values.map(super::cache::value_bytes).sum::<usize>()
         }
     }
