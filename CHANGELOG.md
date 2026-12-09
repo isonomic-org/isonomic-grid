@@ -10,7 +10,7 @@ A fix to 1.0.0-rc.3 for read-only tables.
 
 ### Fixed
 
-- A read-only table (every column read-only, or a source that takes no edits) refuses a paste with `GridEvent::Refused("the table is read-only")`, as it refuses adding, deleting and filling rows; before, a paste past the last row added its extra lines as new, empty rows, which `take_changes` handed on. Every batch that adds, deletes or moves rows is checked the same way, whatever action makes it, and the menu's Paste entry is disabled on such a table. A cut there still copies and changes nothing.
+- A read-only table (every column read-only, or a source that takes no edits) refuses a paste with `GridEvent::Refused("the table is read-only")`, as it refuses adding, deleting and filling rows; before, a paste past the last row added its extra lines as new, empty rows, which `take_changes` handed on. Every edit a user makes that adds, deletes or moves rows is checked the same way, whatever action makes it, and the menu's Paste entry is disabled on such a table. A cut there still copies and changes nothing.
 
 ## 1.0.0-rc.3, 9 December 2026
 

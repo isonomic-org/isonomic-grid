@@ -237,6 +237,9 @@ fn the_menu_entries_for_rows_and_fills_are_disabled(cx: &mut TestAppContext) {
     let (view, cx) = open_table(cx, locked(5));
     let before = cells(&view, cx);
     let refused = refusals(&view, cx);
+    // Something to paste, so that an enabled Paste would be refused.
+    let clip = ClipboardItem::new_string("a\tb\t1".to_owned());
+    cx.update(|_, cx| cx.write_to_clipboard(clip));
     for label in ["Insert row above", "Insert row below", "Delete rows", "Fill down", "Paste"] {
         press_entry(&view, cx, label);
     }
