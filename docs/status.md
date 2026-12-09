@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2026-12-09: import, limit and date edges (QA-006, QA-010, QA-011, QA-019 to QA-021)
+
+Six low QA findings fixed.
+
+- **Column limit** (QA-006). `Table::try_new` and `Table::try_with_limits` refuse a schema past the column limit with `SourceError::Limit("columns")`. `import_delimited` refuses text wider than the limit the same way, and `import_delimited_with` with no columns given refuses it with `ImportError::TooManyColumns`. `Table::new` and `Table::with_limits` keep their signatures and still keep the first so many columns, so no caller changes. The stress test that recorded the old cut now checks the refusal.
+- **Dates outside 0 to 9999** (QA-010, #46). The plain form of a year outside 0 to 9999 has a sign and at least four digits (`-0221-09-04`, `+10000-01-01`), and the parser reads it, so every `Date` and `DateTime` value, `i32::MIN` to `i32::MAX` days and `i64::MIN` to `i64::MAX` microseconds, reads back exactly. Unsigned years still have exactly four digits. `micros_from_datetime` computes in 128 bits and gives `None` where it overflowed. `days_from_date` keeps its -9999 to 9999 bound. Decimals with a scale above 28 (#59) are left open.
+- **Percent** (QA-011). A decimal, integer or float whose percentage does not fit the arithmetic shows its digits with the point moved two places and the percent sign, exactly, instead of the plain number.
+- **Range count** (QA-019). `CellRange::cell_count` saturates on both sides.
+- **Import shape** (QA-020). Fields past the header get columns titled by their position (`Column 3`); a blank line in text one column wide is a row with an empty cell, and is skipped in wider text; blank lines before the header line are not rows. `import_delimited_with` finds a position on any line, so `NoField` means no line has the field, as it says. `read_delimited` is unchanged and still skips blank lines (#37 stays open for it).
+- **Inference** (QA-021). A column holding an integer too long for 64 bits is a decimal when every field is a plain number, else text; a float field must write a digit, so `nan`, `inf` and `Infinity` are text. A declared float column still reads them.
+- **Tests.** The ignored tests for QA-010, QA-011 and QA-019 run; new: `the_checked_constructors_refuse_columns_past_the_limit` (grid-core), `years_outside_four_digits_are_written_with_a_sign` (dates), `fields_past_the_header_get_columns_of_their_own`, `a_blank_line_in_one_column_is_an_empty_row` and `long_integers_stay_exact_and_words_stay_text` (import). Tests that recorded the old behaviour (inference cases, the import cut, the percent fallback) state the new one.
+- **Code and specification.** `docs/spec/data.md` B21 has the plain date form, the imported shape and the percent rule, and the inference rule for long integers and words; `docs/spec/integration.md` says where a position is found.
+- Pipeline: no query stage changed, so no new numbers.
+
 ## 2026-12-08: bars that cover no cell, amounts with their written places
 
 The last two findings of the end-to-end run.
