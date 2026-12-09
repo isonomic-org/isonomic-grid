@@ -85,8 +85,11 @@ impl GridState {
     /// what it returns. With no
     /// known column left every column is shown, but for a pivot's
     /// column of parents, which is never shown. The open editor
-    /// closes, the selection goes to the saved active cell or the
-    /// first cell, and the undo history is kept. On a grid on a pivot,
+    /// closes, the selection goes to the saved active cell (or the end
+    /// of the last saved range found, or the first cell) and the saved
+    /// ranges found, rows are pinned as saved, the view scrolls to the
+    /// saved row and column in the next frame, and the undo history is
+    /// kept. On a grid on a pivot,
     /// the saved expansion and active row are read by keys and a sort
     /// keeps the row of totals last. Never refuses.
     pub fn set_view_state(
@@ -271,8 +274,11 @@ impl GridState {
             Some((cell, Some(_))) => {
                 self.scroll_to_anchor(Some((cell.row, cell.column.clone())));
             }
-            Some((_, None)) => lost = true,
-            None => {}
+            Some((_, None)) => {
+                lost = true;
+                self.scroll_to_anchor(None);
+            }
+            None => self.scroll_to_anchor(None),
         }
         if lost {
             skipped.push(Skipped::Selection);
