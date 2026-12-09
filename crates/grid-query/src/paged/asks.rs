@@ -267,7 +267,7 @@ impl PagedRows {
                     match row {
                         PageRow::Data { id, mut values } => {
                             values.resize(width, Value::Null);
-                            rows.push(PagedRow { id, values });
+                            rows.push(PagedRow { id, values, tree: None });
                         }
                         PageRow::Group { .. } => flat = false,
                     }

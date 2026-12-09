@@ -176,7 +176,7 @@ impl PagedRows {
                 }
                 PageRow::Data { id, mut values } if !groups => {
                     values.resize(width, Value::Null);
-                    rows.push(Entry::Data(PagedRow { id, values }));
+                    rows.push(Entry::Data(PagedRow { id, values, tree: None }));
                 }
                 _ => {
                     let why = "rows of another kind than the level holds";

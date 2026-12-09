@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: tree data over a paged source
+
+- **The contract** (`grid-core`). `Capabilities::tree`; `Page::tree`, one `TreePlace { depth, children, open }` per row for a tree query, empty otherwise. Breaking: a `Page` written field by field names `tree` (a `Capabilities` one ends in `..Default::default()` or names it).
+- **The source and window** (`grid-query`). `MemorySource::fetch` answers a tree query with the rows in tree order as its expansion shows them, windowed by range or key, each with its place, a group path refused. `PagedRows` takes a tree query from a source with the capability (refused without), and keeps each row's place (`PagedRow::tree`).
+- **The view** (`tree_view.rs`). Over a paged source a tree draws as over a table: indent, arrows, a press on the arrow and Alt+Right / Alt+Left, by row ID; opening or closing a row fetches the rows again. `GridState::tree_node` and the assistive state read the loaded rows' places.
+- **Tests.** `crates/grid-query/tests/paged_tree.rs` (2): through the window in blocks, the tree the table gives, sorted, closed, filtered and with a row closed by its ID; refused without the capability, and a group path in a tree refused. `crates/grid-gpui/tests/paged_tree.rs` (2): a paged tree drawn, closed by Alt+Left, opened by a press on the arrow and filtered as over a table; a source without the capability refuses it.
+
 ## 2026-12-09: a saved view keeps the selection, the pinned rows and the scroll
 
 - **The contract** (`grid-core`). `GridViewState` has `selection` (the ranges, each a `RangeRef` of two `CellRef` corners), `pinned_top` and `pinned_bottom`, and `scroll_anchor` (the first row and column of the part of the view that scrolls). `Skipped::Selection`: a range's corner or the anchor is not there. Views saved without them read as before (serde default). Breaking: a `GridViewState` written field by field names them or ends in `..Default::default()`.

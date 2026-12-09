@@ -313,8 +313,12 @@ fn rows_of_the_wrong_kind_for_a_level_are_an_error_not_a_panic() {
             // Groups where data rows belong, or the other way round;
             // and counts past any table.
             let row = if fetch.group_path.is_empty() == self.2 { group } else { data };
-            let page =
-                Page { rows: vec![row], count: Count::Exact(usize::MAX), totals: Vec::new() };
+            let page = Page {
+                rows: vec![row],
+                count: Count::Exact(usize::MAX),
+                totals: Vec::new(),
+                tree: Vec::new(),
+            };
             self.1.push((id, SourceReply::Page(Ok(page))));
         }
         fn poll(&mut self) -> Vec<(RequestId, SourceReply)> {

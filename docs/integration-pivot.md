@@ -10,7 +10,7 @@ A column of type `Ref` holding each row's parent row ID makes a tree:
 state.update(cx, |state, cx| state.set_tree(Some(ColumnId::new("parent")), cx));   // None: flat again
 ```
 
-Rows show under their parents, indented, with an arrow on a row that has rows under it. `toggle_group(row, cx)`, `set_row_open(row, open, cx)`, a press on the arrow and Alt+Right / Alt+Left open and close a row, held by its ID, so the state survives sorting and filtering. A filter keeps the ancestors of the rows it keeps; a sort orders siblings. `tree_node(row)` says whether a row has rows under it and whether they show. A tree cannot be grouped, and on a paged grid `set_tree` is refused with `GridEvent::Refused`.
+Rows show under their parents, indented, with an arrow on a row that has rows under it. `toggle_group(row, cx)`, `set_row_open(row, open, cx)`, a press on the arrow and Alt+Right / Alt+Left open and close a row, held by its ID, so the state survives sorting and filtering. A filter keeps the ancestors of the rows it keeps; a sort orders siblings. `tree_node(row)` says whether a row has rows under it and whether they show. A tree cannot be grouped. Over a paged source whose capabilities say `tree`, the source lays the tree out: it answers a tree query's fetch with rows in tree order as `expanded` shows them, and `Page::tree` with a `TreePlace` per row (depth, children, open), as `MemorySource` does; without the capability `set_tree` is refused with `GridEvent::Refused`.
 
 ## Groups of columns in the header
 

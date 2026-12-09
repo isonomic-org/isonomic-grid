@@ -107,7 +107,7 @@ pub use query::{
 pub use rule::{Invalid, Rule, validate, validate_edits};
 pub use source::{
     Capabilities, Change, Count, DataSource, Edit, FetchRequest, Page, PageRequest, PageRow,
-    SourceError,
+    SourceError, TreePlace,
 };
 pub use table::{Limits, RowId, Table};
 pub use text::TextColumn;

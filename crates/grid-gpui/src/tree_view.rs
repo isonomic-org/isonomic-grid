@@ -33,22 +33,33 @@ impl GridState {
     /// The tree node a view row is: `None` for a row with nothing under
     /// it, a group row, or a view that is not a tree.
     pub fn tree_node(&mut self, row: usize) -> Option<TreeNode> {
-        if self.query.tree.is_none() || self.paged.is_some() {
-            return None;
+        self.query.tree.as_ref()?;
+        if let Some(paged) = &self.paged {
+            // A paged source says where its loaded rows sit.
+            let place = paged.rows.row(row)?.tree?;
+            return (place.children > 0)
+                .then_some(TreeNode { children: place.children, open: place.open });
         }
         *self.result().tree.get(row)?
+    }
+
+    /// How deep a tree row is: `None` for a group row, a row not loaded
+    /// or a view that is not a tree.
+    pub(crate) fn tree_depth(&mut self, row: usize) -> Option<usize> {
+        self.query.tree.as_ref()?;
+        if let Some(paged) = &self.paged {
+            return Some(paged.rows.row(row)?.tree?.depth);
+        }
+        match self.result().rows.get(row)? {
+            ViewRow::Data { depth, .. } => Some(*depth),
+            ViewRow::Group { .. } => None,
+        }
     }
 
     /// What a tree row's first cell shows before its text: its depth's
     /// indent and an arrow when rows are under it.
     pub(crate) fn tree_prefix(&mut self, row: usize) -> Option<String> {
-        if self.query.tree.is_none() || self.paged.is_some() {
-            return None;
-        }
-        let depth = match self.result().rows.get(row)? {
-            ViewRow::Data { depth, .. } => *depth,
-            ViewRow::Group { .. } => return None,
-        };
+        let depth = self.tree_depth(row)?;
         // A pivot's rows of the last field never have an arrow, so no
         // room is kept for one.
         let leaf = self.pivot.as_ref().is_some_and(|pivot| depth + 1 >= pivot.fields);
@@ -100,11 +111,8 @@ impl GridView {
             if !state.is_tree_column(row, column) {
                 return None;
             }
-            match state.result().rows.get(row)? {
-                ViewRow::Data { .. } if state.pivot.is_some() => Some(0),
-                ViewRow::Data { depth, .. } => Some(*depth),
-                ViewRow::Group { .. } => None,
-            }
+            let depth = state.tree_depth(row)?;
+            Some(if state.pivot.is_some() { 0 } else { depth })
         });
         let (Some(depth), Some(cell)) = (depth, self.cell_bounds(row, column)) else {
             return false;

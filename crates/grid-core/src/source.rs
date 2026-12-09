@@ -40,6 +40,9 @@ pub struct Capabilities {
     /// that row, as an index answers at any depth. Jumps, and blocks
     /// with no loaded neighbour, still ask by position.
     pub seek: bool,
+    /// Runs [`ViewQuery::tree`]: a page of a tree's rows in tree order,
+    /// as its expansion shows them, each with its [`TreePlace`].
+    pub tree: bool,
 }
 
 /// Which rows of a level a fetch wants.
@@ -118,6 +121,21 @@ pub struct Page {
     /// order: for the top level, the view's totals; for a group, the
     /// group's own figures. Empty when the query asks for none.
     pub totals: Vec<Value>,
+    /// For a query with a tree, where each row sits in it, one per row
+    /// in order; empty otherwise.
+    pub tree: Vec<TreePlace>,
+}
+
+/// Where a row of a tree sits: how deep, and whether rows are under it
+/// and show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct TreePlace {
+    /// How many ancestors the row has shown above it.
+    pub depth: usize,
+    /// How many rows are directly under it.
+    pub children: usize,
+    /// Whether they follow it.
+    pub open: bool,
 }
 
 /// One edit against a source.

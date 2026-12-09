@@ -204,13 +204,19 @@ impl PagedRows {
         self.totals = page.totals;
         let width = self.source.schema().len();
         let mut rows = Vec::with_capacity(page.rows.len().min(fetch.asked));
+        // A tree's rows say where they sit; one that does not is a root
+        // with nothing under it.
+        let is_tree = self.query.tree.is_some();
+        let mut places = page.tree.into_iter();
         for row in page.rows.into_iter().take(fetch.asked) {
+            let place = places.next();
             let PageRow::Data { id, mut values } = row else {
                 let error = SourceError::Unsupported("group rows in a page of flat rows");
                 return self.fail(fetch.block, Some(error), polled);
             };
             values.resize(width, Value::Null);
-            rows.push(PagedRow { id, values });
+            let tree = is_tree.then(|| place.unwrap_or_default());
+            rows.push(PagedRow { id, values, tree });
         }
         let start = fetch.block * self.config.block_rows + fetch.offset;
         self.answered = true;
