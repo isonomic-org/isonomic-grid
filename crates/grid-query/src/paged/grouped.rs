@@ -6,7 +6,7 @@
 
 use grid_core::{FetchRequest, Page, PageRequest, PageRow, SourceError, SourceRequest, Value};
 
-use super::groups::{Entry, GroupFetch, PagedGroup, Tree};
+use super::groups::{Entry, GroupFetch, Level, PagedGroup, Tree};
 use super::{PagedRow, PagedRows, Polled};
 
 impl PagedRows {
@@ -69,7 +69,8 @@ impl PagedRows {
             self.source.cancel(id);
         }
         let mut asks = Vec::new();
-        for (level, block) in tree.wanted.clone() {
+        let seek = self.source.capabilities().seek;
+        for (place, (level, block)) in tree.wanted.clone().into_iter().enumerate() {
             let at = &tree.levels[level];
             let waiting = tree
                 .fetches
@@ -86,16 +87,21 @@ impl PagedRows {
             if tree.fetches.len() + asks.len() >= self.config.max_fetches {
                 break;
             }
-            asks.push(GroupFetch { path: at.path.clone(), block, asked });
+            let seek = seek && at.path.len() == tree.depth && !at.unkeyed.contains(&block);
+            let page = level_page(at, block, size, asked, seek);
+            let by_place = matches!(page, PageRequest::Range(_));
+            if seek && by_place && place >= tree.shown && waits(tree, level, block) {
+                continue;
+            }
+            asks.push(GroupFetch { path: at.path.clone(), block, asked, page });
         }
         for fetch in asks {
             self.next += 1;
             let id = grid_core::RequestId(self.next);
-            let start = fetch.block * size;
             let request = FetchRequest {
                 query: self.query.clone(),
                 group_path: fetch.path.clone(),
-                page: PageRequest::Range(start..start + fetch.asked),
+                page: fetch.page.clone(),
             };
             if let Some(tree) = &mut self.groups {
                 tree.fetches.insert(id, fetch);
@@ -120,7 +126,19 @@ impl PagedRows {
             tree.levels[level].failed.insert(fetch.block, retry);
             polled.errors.push(error);
         };
+        let seek = !matches!(fetch.page, PageRequest::Range(_));
+        let before = matches!(fetch.page, PageRequest::Before { .. });
         let page = match page.take() {
+            // The row it was asked next to has gone, or rows before
+            // one fell short of the block: ask by position.
+            Some(Err(SourceError::UnknownRow(_))) if seek => {
+                tree.levels[level].unkeyed.insert(fetch.block);
+                return true;
+            }
+            Some(Ok(page)) if before && page.rows.len() != fetch.asked => {
+                tree.levels[level].unkeyed.insert(fetch.block);
+                return true;
+            }
             Some(Ok(page)) => page,
             Some(Err(error)) => {
                 fail(tree, error);
@@ -156,4 +174,40 @@ impl PagedRows {
         polled.loaded = true;
         true
     }
+}
+
+/// How to ask for a whole block of a level: after the last row of a
+/// full block before it, or before the first row of the next, when
+/// `seek` and such a row is loaded; else by position.
+fn level_page(at: &Level, block: usize, size: usize, asked: usize, seek: bool) -> PageRequest {
+    let start = block.saturating_mul(size);
+    if seek {
+        let full = |block: usize| at.fresh_rows(block, size) == size;
+        if block > 0
+            && full(block - 1)
+            && let Some(row) = at.data_id(start - 1)
+        {
+            return PageRequest::After { row, limit: asked };
+        }
+        let next = block + 1;
+        if asked == size
+            && at.fresh_rows(next, size) > 0
+            && let Some(row) = at.data_id(start + size)
+        {
+            return PageRequest::Before { row, limit: asked };
+        }
+    }
+    PageRequest::Range(start..start + asked)
+}
+
+/// Whether a block of the margin waits for a block next to it in the
+/// same level, wanted and still to come, to be asked next to its rows.
+fn waits(tree: &Tree, level: usize, block: usize) -> bool {
+    let at = &tree.levels[level];
+    let size = tree.block;
+    let next = [block.checked_sub(1), block.checked_add(1)];
+    next.into_iter().flatten().any(|near| {
+        let wanted = tree.wanted.contains(&(level, near));
+        wanted && at.fresh_rows(near, size) < at.expected(near, size)
+    })
 }

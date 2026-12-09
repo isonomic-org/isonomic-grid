@@ -23,6 +23,7 @@ struct Inner<S> {
     fetch_error: Option<String>,
     edit_error: Option<String>,
     hide_count: bool,
+    seek: bool,
     /// Changes made underneath, held for the grid to hear of.
     others: Vec<Change>,
 }
@@ -59,6 +60,7 @@ impl<S: DataSource> DelayedSource<S> {
             fetch_error: None,
             edit_error: None,
             hide_count: false,
+            seek: false,
             others: Vec::new(),
         };
         Self { inner: Rc::new(RefCell::new(inner)), schema }
@@ -95,6 +97,12 @@ impl<S: DataSource> DelayedSource<S> {
     /// cannot count does.
     pub fn hide_count(&self, hide: bool) {
         self.inner.borrow_mut().hide_count = hide;
+    }
+
+    /// Makes the source say it prefers rows by key, so that blocks
+    /// next to loaded rows are asked for after or before them.
+    pub fn prefer_seek(&self, seek: bool) {
+        self.inner.borrow_mut().seek = seek;
     }
 
     /// Reads or changes the source underneath, as another party
@@ -167,7 +175,8 @@ impl<S: DataSource> PagedSource for DelayedSource<S> {
     fn capabilities(&self) -> Capabilities {
         let inner = self.inner.borrow();
         let can = inner.source.capabilities();
-        Capabilities { exact_count: can.exact_count && !inner.hide_count, ..can }
+        let seek = can.seek || inner.seek;
+        Capabilities { exact_count: can.exact_count && !inner.hide_count, seek, ..can }
     }
 
     fn start(&mut self, id: RequestId, request: SourceRequest) {

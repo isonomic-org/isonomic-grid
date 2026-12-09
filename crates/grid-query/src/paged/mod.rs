@@ -14,7 +14,7 @@ mod flat;
 mod grouped;
 mod groups;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
 use grid_core::{
@@ -59,6 +59,10 @@ struct Fetching {
     /// The first row asked for, counted from the block's first.
     offset: usize,
     asked: usize,
+    /// Asked before a known row, not by position or after one.
+    before: bool,
+    /// Asked next to a known row.
+    seek: bool,
 }
 
 /// The rows of one query against a [`PagedSource`], by position.
@@ -124,6 +128,9 @@ pub struct PagedRows {
     fetches: HashMap<RequestId, Fetching>,
     /// Blocks whose fetch failed, and when to ask again.
     failed: HashMap<usize, u64>,
+    /// Blocks whose last fetch by key did not fit, as when the row
+    /// it was asked next to has gone: they are asked by position.
+    unkeyed: HashSet<usize>,
     sent: BTreeMap<RequestId, edits::Sent>,
     /// Refused cells kept on screen until put back.
     held: edits::Held,
@@ -160,6 +167,7 @@ impl PagedRows {
             unsure: false,
             fetches: HashMap::new(),
             failed: HashMap::new(),
+            unkeyed: HashSet::new(),
             sent: BTreeMap::new(),
             held: edits::Held::default(),
             asks: asks::Asks::default(),
@@ -390,6 +398,7 @@ impl PagedRows {
             self.source.cancel(id);
         }
         self.failed.clear();
+        self.unkeyed.clear();
     }
 
     /// The rows may have changed at the source. The rows on screen
