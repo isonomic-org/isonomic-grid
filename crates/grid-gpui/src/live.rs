@@ -72,8 +72,8 @@ impl GridState {
         cx.notify();
     }
 
-    /// The marks on cells, for a host that sends edits to a source
-    /// that answers later and records them there.
+    /// The marks on cells: changed, pending and failed, as the grid
+    /// draws them.
     pub fn marks(&self) -> &CellMarks {
         &self.marks
     }

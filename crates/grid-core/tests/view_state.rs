@@ -5,9 +5,9 @@
 //! fields missing, and ignores fields it does not know.
 
 use grid_core::{
-    CellRef, ColumnFilter, ColumnId, ColumnLayout, Compare, Condition, Density, Direction,
-    Expansion, Filter, FilterTree, GridViewState, PivotRowRef, RangeRef, RowId, Skipped, SortKey,
-    Value, ViewQuery,
+    Aggregate, AggregateFn, CellRef, ColumnFilter, ColumnId, ColumnLayout, Compare, Condition,
+    Density, Direction, Expansion, Filter, FilterTree, GridViewState, PivotField, PivotRowRef,
+    PivotSpec, RangeRef, RowId, Skipped, SortKey, TreeSpec, Value, ViewQuery,
 };
 
 fn full() -> GridViewState {
@@ -17,13 +17,21 @@ fn full() -> GridViewState {
             ColumnLayout { column: ColumnId::new("name"), width: 12.0 },
         ],
         pinned_left: 1,
-        pinned_right: 0,
+        pinned_right: 1,
         query: ViewQuery {
+            columns: vec![ColumnId::new("n"), ColumnId::new("name")],
+            filter: Some(Filter::Not(Box::new(Filter::IsNull { column: ColumnId::new("team") }))),
             search: "ro".into(),
             sort: vec![SortKey { column: ColumnId::new("n"), direction: Direction::Descending }],
             group_by: vec![ColumnId::new("team")],
+            aggregates: vec![Aggregate::new("n", AggregateFn::Sum)],
             expanded: Expansion::AllExcept(vec![vec![Value::text("core")]]),
-            ..ViewQuery::default()
+            tree: Some(TreeSpec { parent: ColumnId::new("parent") }),
+            pivot: Some(PivotSpec::new(
+                vec![PivotField::new("team")],
+                vec![PivotField::new("name")],
+                vec![Aggregate::new("n", AggregateFn::Average)],
+            )),
         },
         column_filters: vec![ColumnFilter::new("n", Condition::AtLeast(Value::Int(2)))],
         filter_tree: Some(FilterTree::Filter(Filter::Is {
@@ -82,8 +90,9 @@ fn what_a_restore_left_out_reads_plainly() {
 }
 
 /// A view saved by 1.0, kept as written then: every later version
-/// reads it as the same view. A field renamed or a form changed since
-/// fails here.
+/// reads it as the same view. Every field of the view and of its query
+/// is set away from its default, so one renamed or a form changed
+/// since fails here.
 #[test]
 fn a_view_saved_by_1_0_reads_the_same() {
     let saved = include_str!("data/view_state_1_0.json");

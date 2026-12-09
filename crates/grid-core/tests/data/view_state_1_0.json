@@ -10,10 +10,19 @@
     }
   ],
   "pinned_left": 1,
-  "pinned_right": 0,
+  "pinned_right": 1,
   "query": {
-    "columns": [],
-    "filter": null,
+    "columns": [
+      "n",
+      "name"
+    ],
+    "filter": {
+      "Not": {
+        "IsNull": {
+          "column": "team"
+        }
+      }
+    },
     "search": "ro",
     "sort": [
       {
@@ -24,7 +33,12 @@
     "group_by": [
       "team"
     ],
-    "aggregates": [],
+    "aggregates": [
+      {
+        "column": "n",
+        "function": "Sum"
+      }
+    ],
     "expanded": {
       "AllExcept": [
         [
@@ -34,8 +48,35 @@
         ]
       ]
     },
-    "tree": null,
-    "pivot": null
+    "tree": {
+      "parent": "parent"
+    },
+    "pivot": {
+      "rows": [
+        {
+          "column": "team",
+          "direction": "Ascending"
+        }
+      ],
+      "columns": [
+        {
+          "column": "name",
+          "direction": "Ascending"
+        }
+      ],
+      "values": [
+        {
+          "column": "n",
+          "function": "Average"
+        }
+      ],
+      "totals": {
+        "grand_row": true,
+        "grand_column": true,
+        "column_subtotals": false
+      },
+      "row_order": null
+    }
   },
   "column_filters": [
     {

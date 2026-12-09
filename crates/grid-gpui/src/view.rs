@@ -90,6 +90,7 @@ impl GridView {
     ///     let state = cx.new(|cx| GridState::new(table, cx));
     ///     GridView::new(state, cx)
     /// });
+    /// // Draw one frame, as a running window does, so the cells are laid out.
     /// cx.run_until_parked();
     /// cx.update(|window, cx| window.draw(cx).clear(cx));
     /// assert!(grid.read_with(cx, |grid, _| grid.cell_bounds(0, 0)).is_some());
