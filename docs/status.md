@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: 1.0.0-rc.14
+
+- The workspace is at version `1.0.0-rc.14`; `CHANGELOG.md` says what changed since 1.0.0-rc.13.
+
 ## 2026-12-09: five enums may gain variants
 
 - **The API.** `DatePreset` (`grid-core`), `Move` and `Mark` (`grid-interact`), `Hit` (`grid-layout`) and `ViewRow` (`grid-query`) are `#[non_exhaustive]`, so a variant added after 1.0 is not a breaking change. A host's `match` on one of them ends with a wildcard arm.
