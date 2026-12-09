@@ -168,3 +168,51 @@ fn a_group_of_groups_opens_in_one_step() {
     assert_eq!(counts, [23, 23 + 3 * (1 + 2 * 3)], "the rows shifted more than once");
     settle(&source, &mut paged);
 }
+
+#[test]
+fn a_group_of_groups_shows_though_a_level_under_it_fails() {
+    let config = paged_common::config(50);
+    let (source, mut paged) = window(nested(2, 2, 1, 1), config);
+    paged.set_query(grouped(&["a", "b", "c"], Expansion::None)).unwrap();
+    load_all(&source, &mut paged);
+    assert_eq!(paged.row_count(), 2);
+    paged.set_query(grouped(&["a", "b", "c"], Expansion::All)).unwrap();
+    paged.show(0..50, source.now());
+    // The groups under a0 and a1 answer; the levels under those fail.
+    source.advance(LATENCY);
+    paged.poll(source.now());
+    paged.show(0..50, source.now());
+    source.fail_fetches(Some("down"));
+    for _ in 0..3 {
+        source.advance(LATENCY);
+        paged.poll(source.now());
+        paged.show(0..50, source.now());
+    }
+    // a0 and a1, each with its two groups, whose rows are still to come.
+    assert_eq!(paged.row_count(), 6);
+    source.fail_fetches(None);
+}
+
+#[test]
+fn a_group_that_moved_to_a_block_not_fetched_again_keeps_its_rows() {
+    let config = PagedConfig { block_rows: 2, overscan_rows: 0, ..PagedConfig::default() };
+    let (source, mut paged) = window(nested(3, 1, 1, 1), config);
+    paged.set_query(grouped(&["a"], Expansion::All)).unwrap();
+    load_all(&source, &mut paged);
+    assert_eq!(paged.cached_rows(), 6);
+    // A new group comes before a1, which moves to the second block of
+    // groups; only the first lines are shown.
+    source.with(|memory| {
+        let values = vec![Value::text("a05"), Value::text("b0"), Value::text("c0"), Value::Int(9)];
+        memory.apply(&[Edit::InsertRow { values, before: None }]).unwrap();
+    });
+    paged.show(0..2, source.now());
+    paged.poll(source.now());
+    settle(&source, &mut paged);
+    // Three group rows held and the rows of a0, a1 and a2: a1's level
+    // stays, though its group row is in a block not fetched again yet;
+    // a05's row, off screen, is still to come.
+    assert_eq!(paged.cached_rows(), 3 + 3);
+    load_all(&source, &mut paged);
+    assert_eq!(paged.row_count(), 8);
+}
