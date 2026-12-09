@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.0-rc.10, 9 December 2026
+
+The tenth release candidate for 1.0.0, an API pass before 1.0: the structs a host builds that may gain fields are built with constructors (or literals ending in `..Default::default()`), and the types a host reads and the enums that may grow are non-exhaustive, so later additions do not break hosts. Pin it by commit or tag.
+
 ### Breaking
 
 Structs a host builds or reads that may gain fields no longer break hosts when they do:

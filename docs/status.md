@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: 1.0.0-rc.10
+
+- The workspace is at version `1.0.0-rc.10`; `CHANGELOG.md` says what changed since 1.0.0-rc.9.
+
 ## 2026-12-09: types that may grow no longer break hosts
 
 - **The API** (all crates). Structs a host builds that may gain fields are `#[non_exhaustive]` with constructors (`Page::new` with `with_totals` and `with_tree`, `TreePlace::new`, `FetchRequest::new`, `FacetRequest::new`, `FindRequest::new`, `FindMatch::new`, `PivotColumn::new`, `PivotOrder::new`, `PivotRow::new`, `ViewResult::new`, `ColumnGroup::new`; `PivotSpec::new` with `with_totals` and `with_row_order`); structs a host only reads are `#[non_exhaustive]` (`HeaderSpan`, `PagedRow`, `PagedGroup`, `Polled`, `Settled`, `RowStatus`, `Summary`, `StatusLine`, `StatusText`, `Copied`, `Outgoing`, `DrillThrough`, and `Export` and `TreeNode` with `new`); `ImportColumn` is built with `named`, `at` and `inferred`; `PageRow`, `PageRequest`, `Density`, `PivotRowRef` and `EditorKind` may gain variants. `SortKey::new` and `Aggregate::new` are new for the small types that stay plain. Structs with a `Default` stay open to literals ending in `..Default::default()` (`Facet` gains one). `CHANGELOG.md` shows how hosts write each now.
