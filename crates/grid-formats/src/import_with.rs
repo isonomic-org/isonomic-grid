@@ -152,7 +152,9 @@ impl fmt::Display for ImportError {
             Self::NoHeaderLine(name) => {
                 write!(f, "column {name:?} is read by header and the text has no header line")
             }
-            Self::NoField(at) => write!(f, "no line has a field at position {at}"),
+            Self::NoField(at) => {
+                write!(f, "no line has a field at position {at}, counting from 0")
+            }
             Self::SameId(id) => write!(f, "two columns have the ID {:?}", id.as_str()),
             Self::EmptyId => f.write_str("a column has an empty ID"),
             Self::TooManyColumns { given, most } => {
@@ -241,10 +243,19 @@ pub fn import_delimited_with(text: &str, options: &ImportOptions) -> Result<Tabl
         return Err(ImportError::TooManyColumns { given, most });
     }
     let at = positions(&columns, header.as_deref(), width)?;
+    // A title not given is the header's text, else made from the
+    // position, unique among the titles.
+    let given = columns.iter().zip(&at).map(|(column, &at)| {
+        let title = Some(column.spec.title.as_str()).filter(|title| !title.trim().is_empty());
+        let header = header.as_ref().and_then(|header| header.get(at)).map(String::as_str);
+        (title.or(header), at)
+    });
+    let titles = crate::import::titles(given.collect());
     let specs: Vec<ColumnSpec> = columns
         .into_iter()
         .zip(&at)
-        .map(|(column, &at)| {
+        .zip(titles)
+        .map(|((column, &at), title)| {
             let mut spec = column.spec;
             if column.infer {
                 spec.ty = infer_type(lines.iter().map(move |line| field(line, at)));
@@ -253,11 +264,7 @@ pub fn import_delimited_with(text: &str, options: &ImportOptions) -> Result<Tabl
                 }
             }
             if spec.title.trim().is_empty() {
-                let given = header.as_ref().and_then(|header| header.get(at));
-                spec.title = match given.map(|text| text.trim()) {
-                    Some(text) if !text.is_empty() => text.to_owned(),
-                    _ => format!("Column {}", at + 1),
-                };
+                spec.title = title;
             }
             spec
         })

@@ -208,3 +208,38 @@ fn long_integers_stay_exact_and_words_stay_text() {
     assert_eq!(table.get(0, 0), Value::Decimal(big));
     assert_eq!(table.get(1, 1), Value::text("inf"));
 }
+
+#[test]
+fn titles_made_from_positions_never_repeat_a_title() {
+    let titles = |table: &grid_core::Table| -> Vec<String> {
+        table.specs().iter().map(|spec| spec.title.clone()).collect()
+    };
+    // The third field's made-up title is already the first header.
+    let csv = "Column 3,b\nx,y,z\n";
+    let table = import_delimited(csv, ',', Limits::default()).unwrap();
+    assert_eq!(titles(&table), ["Column 3", "b", "Column 3 2"]);
+    let inferred = import_delimited_with(csv, &ImportOptions::new(',')).unwrap();
+    assert_eq!(inferred.specs(), table.specs());
+    // Case and accents do not make a title different; an empty header
+    // is titled by its position too; a suffix taken is skipped.
+    let csv = "cOlUmN 4,,Column 4 2\n1,2,3,4\n";
+    let table = import_delimited(csv, ',', Limits::default()).unwrap();
+    assert_eq!(titles(&table), ["cOlUmN 4", "Column 2", "Column 4 2", "Column 4 3"]);
+    // A declared title counts as taken; one given is kept as it is.
+    let options = ImportOptions::new(',').columns(vec![
+        ImportColumn::at(1, ColumnSpec::new("b", "Column 3", ColumnType::Text)),
+        ImportColumn::at(2, ColumnSpec::new("c", "", ColumnType::Text)),
+        ImportColumn::at(2, ColumnSpec::new("d", "Column 3", ColumnType::Text)),
+    ]);
+    let table = import_delimited_with("a,b\n1,2,3\n", &options).unwrap();
+    assert_eq!(titles(&table), ["Column 3", "Column 3 2", "Column 3"]);
+}
+
+#[test]
+fn a_missing_position_says_how_it_counts() {
+    let options = ImportOptions::new(',')
+        .columns(vec![ImportColumn::at(2, ColumnSpec::new("c", "", ColumnType::Text))]);
+    let error = import_delimited_with("a\n1,2\n", &options).unwrap_err();
+    assert_eq!(error, ImportError::NoField(2));
+    assert_eq!(error.to_string(), "no line has a field at position 2, counting from 0");
+}

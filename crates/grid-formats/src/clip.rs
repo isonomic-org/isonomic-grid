@@ -7,10 +7,12 @@
 //! text again.
 
 use std::fmt;
+use std::marker::PhantomData;
 use std::sync::Arc;
 
 use grid_core::limits::{MAX_EXPORT_ROWS, MAX_PASTE_BYTES};
 use grid_core::{ColumnId, ColumnSpec, ColumnType, Format, Limits, Value, fold};
+use serde::de::{DeserializeSeed, Deserializer, Error as _, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
 
 use crate::{ParseError, format_value, parse_value};
@@ -111,8 +113,60 @@ struct Wire {
     version: u32,
     /// A fingerprint of the text copied with the payload.
     text: String,
+    #[serde(deserialize_with = "capped_columns")]
     columns: Vec<ClipColumn>,
+    #[serde(deserialize_with = "capped_rows")]
     rows: Vec<Vec<Cell>>,
+}
+
+/// Why a payload past a cap is refused, while it is read.
+const OUT_OF_BOUNDS: &str = "the payload's size is out of bounds";
+
+/// Reads a list of at most `most` items with `item`, refusing a
+/// longer one as soon as it reaches past the cap, so a payload past
+/// it costs no memory for the items it would not keep.
+#[derive(Clone, Copy)]
+struct Capped<S> {
+    most: usize,
+    item: S,
+}
+
+impl<'de, S: DeserializeSeed<'de> + Clone> DeserializeSeed<'de> for Capped<S> {
+    type Value = Vec<S::Value>;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_seq(self)
+    }
+}
+
+impl<'de, S: DeserializeSeed<'de> + Clone> Visitor<'de> for Capped<S> {
+    type Value = Vec<S::Value>;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "a list of at most {} items", self.most)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut out = Vec::new();
+        while let Some(item) = seq.next_element_seed(self.item.clone())? {
+            if out.len() >= self.most {
+                return Err(A::Error::custom(OUT_OF_BOUNDS));
+            }
+            out.push(item);
+        }
+        Ok(out)
+    }
+}
+
+fn capped_columns<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<ClipColumn>, D::Error> {
+    Capped { most: Limits::default().columns, item: PhantomData }.deserialize(d)
+}
+
+/// At most as many rows as one copy takes, each at most as wide as
+/// the column limit.
+fn capped_rows<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Vec<Cell>>, D::Error> {
+    let row = Capped { most: Limits::default().columns, item: PhantomData };
+    Capped { most: MAX_EXPORT_ROWS, item: row }.deserialize(d)
 }
 
 fn to_cell(value: &Value) -> Cell {
@@ -196,14 +250,24 @@ impl Clip {
 
     /// Reads a payload that came with `text`. It is refused when it is
     /// too large, not a payload of this version, made for other text,
-    /// or not a rectangle of values its columns hold.
+    /// or not a rectangle of values its columns hold. Its bytes are
+    /// checked before it is read, and its columns and rows while it is
+    /// read: past the column limit or the rows one copy takes, reading
+    /// stops there.
     pub fn decode(payload: &str, text: &str) -> Result<Self, ClipError> {
         let refuse = |why: &str| Err(ClipError(why.to_owned()));
         if payload.len() > MAX_PASTE_BYTES {
             return refuse("the payload is too large");
         }
-        let wire: Wire = serde_json::from_str(payload)
-            .map_err(|error| ClipError(format!("not a cell payload: {error}")))?;
+        // The caps on columns and rows hold while the payload is
+        // read, before any part of it past them is kept.
+        let wire: Wire = serde_json::from_str(payload).map_err(|error| {
+            let why = error.to_string();
+            match why.starts_with(OUT_OF_BOUNDS) {
+                true => ClipError(OUT_OF_BOUNDS.to_owned()),
+                false => ClipError(format!("not a cell payload: {why}")),
+            }
+        })?;
         if wire.kind != CLIP_KIND || wire.version != CLIP_VERSION {
             return refuse("not a cell payload of this version");
         }
@@ -212,7 +276,7 @@ impl Clip {
         }
         let width = wire.columns.len();
         if width == 0 || width > Limits::default().columns || wire.rows.len() > MAX_EXPORT_ROWS {
-            return refuse("the payload's size is out of bounds");
+            return refuse(OUT_OF_BOUNDS);
         }
         let mut rows = Vec::with_capacity(wire.rows.len());
         for line in wire.rows {
