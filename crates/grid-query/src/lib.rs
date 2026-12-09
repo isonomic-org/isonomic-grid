@@ -93,6 +93,7 @@ mod paged;
 mod radix;
 pub mod semantics;
 mod summary;
+mod text_order;
 
 pub use aggregate::aggregate;
 pub use bitmap::Bitmap;

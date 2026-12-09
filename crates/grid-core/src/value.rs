@@ -118,6 +118,19 @@ impl Value {
         }
     }
 
+    /// The exact whole number a numeric value holds: integers, dates,
+    /// date-times, durations, choices and booleans. Floats and
+    /// decimals have none.
+    pub fn as_whole(&self) -> Option<i128> {
+        match self {
+            Self::Int(v) | Self::DateTime(v) | Self::Duration(v) => Some(i128::from(*v)),
+            Self::Date(v) => Some(i128::from(*v)),
+            Self::Choice(v) => Some(i128::from(*v)),
+            Self::Bool(v) => Some(i128::from(*v)),
+            _ => None,
+        }
+    }
+
     /// The text of a text, JSON or custom value.
     pub fn as_str(&self) -> Option<&str> {
         match self {
@@ -162,6 +175,12 @@ pub fn compare(a: &Value, b: &Value) -> Ordering {
         (Value::Int(x), Value::Decimal(y)) => {
             Decimal { mantissa: i128::from(*x), scale: 0 }.compare(*y)
         }
+        (Value::Float(x), other) | (other, Value::Float(x))
+            if !matches!(other, Value::Float(_)) && other.as_whole().is_some() =>
+        {
+            let ordering = compare_whole_float(other.as_whole().unwrap_or(0), *x);
+            if matches!(a, Value::Float(_)) { ordering.reverse() } else { ordering }
+        }
         (Value::Text(x), Value::Text(y)) => fold(x).cmp(&fold(y)).then_with(|| x.cmp(y)),
         (Value::Choices(x), Value::Choices(y)) => x.cmp(y),
         (Value::Bytes(x), Value::Bytes(y)) => x.cmp(y),
@@ -175,6 +194,32 @@ pub fn compare(a: &Value, b: &Value) -> Ordering {
             },
         },
     }
+}
+
+/// Orders a whole number against a float exactly, with no rounding
+/// of either: not-a-number lies above every number, and the
+/// infinities beyond every whole number.
+pub fn compare_whole_float(whole: i128, float: f64) -> Ordering {
+    // 2^127: every float at or past it, either way, is beyond `i128`.
+    const BOUND: f64 = (1u128 << 127) as f64;
+    if float.is_nan() || float >= BOUND {
+        return Ordering::Less;
+    }
+    if float < -BOUND {
+        return Ordering::Greater;
+    }
+    let truncated = float.trunc();
+    // A float's integer part within the bound is a whole number that
+    // `i128` holds exactly.
+    whole.cmp(&(truncated as i128)).then_with(|| {
+        if float > truncated {
+            Ordering::Less
+        } else if float < truncated {
+            Ordering::Greater
+        } else {
+            Ordering::Equal
+        }
+    })
 }
 
 /// Text folded for search and for sort keys: lower case, with the

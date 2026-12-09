@@ -50,6 +50,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** `Float(3.0)`, the sum of the option indices. Dates give the sum of day counts; booleans count the trues.
 - **Where:** `crates/grid-query/src/aggregate.rs:102`; the integer path takes every type stored as an integer.
 - **Test:** `crates/grid-query/tests/qa_semantics.rs`, `sums_of_what_is_not_a_quantity_are_null`.
+- **Status:** fixed. Sum and average are of numbers only (integers, floats, decimals and durations) and null for every other type; `docs/spec/data.md` B21 now says so. The test runs in CI, with `sums_of_numbers_stay_numbers` beside it.
 
 ### QA-016: integers are compared with floats in floating point
 
@@ -59,6 +60,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** one match: the cell is turned into a float and rounds to 2^53.
 - **Where:** `crates/grid-query/src/filter.rs:84`.
 - **Test:** `qa_semantics.rs`, `an_integer_compares_with_a_float_exactly`.
+- **Status:** fixed. A whole number and a float are compared exactly (`grid_core::compare_whole_float`), in filters on integer and float columns both ways and in `grid_core::compare`; not-a-number stays above every number. The test runs in CI, with `integers_and_floats_order_exactly_both_ways`.
 
 ### QA-017: text order tests fold every row's text
 
@@ -68,6 +70,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** 32 ms against 0.27 ms for `Eq` in release; each row's text is folded and compared. No column menu builds this test today, but the view query allows it.
 - **Where:** `crates/grid-query/src/filter.rs:117`, the general branch of `leaf`.
 - **Measure:** `cargo run --release -p grid-query --example costs`. Tests do not read the clock, and the work done cannot be counted from outside the filter, so the fix should come with a check on work done.
+- **Status:** fixed. The wanted text is placed among the dictionary's ranks once (by its own rank when the column holds it, else by a binary search), and rows are decided by rank: `Lt` takes 0.40 ms against 0.30 ms for `Eq` (33.7 ms before). The unit test `an_order_test_folds_a_few_strings_not_every_row` in `crates/grid-query/src/text_order.rs` counts the strings folded (at most 11 for 1,000 distinct over 20,000 rows; none for a string the column holds), and `text_order_tests_agree_with_the_shared_order_for_any_text` in `qa_semantics.rs` checks the answers.
 
 ### QA-018: a text test on a choice column matches nothing
 
@@ -77,6 +80,7 @@ Part of the findings log; the summary and the IDs are in [`QA_FINDINGS.md`](../.
 - **Actual:** no row. The menus do not offer "contains" for choices, so only a host's query meets it.
 - **Where:** `crates/grid-query/src/filter.rs:117`; the general branch refuses every text test.
 - **Test:** `qa_semantics.rs`, `contains_on_a_choice_column_tests_its_labels`.
+- **Status:** fixed. "Contains" and "starts with" on a choice column test the option labels, folding case and accents as search does. The test runs in CI, with `text_tests_on_choices_fold_case_and_accents`.
 
 ### QA-019: counting a range over every position overflows
 

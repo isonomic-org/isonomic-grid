@@ -4,7 +4,7 @@ A review and QA pass over `main` as of 8 December 2026 (1.0.0): stress tests at 
 
 Every QA- finding but QA-004, QA-005, QA-006, QA-017, QA-020 and QA-021 has a test that shows it, marked `#[ignore]` with the finding's ID so CI stays green; run one with `cargo test -p <crate> --test <file> -- --ignored`. QA-004, QA-005 and QA-017 are costs, not wrong answers: tests do not read the clock, so they are measured with `cargo run --release -p grid-query --example costs`. Where an open issue already tracks the same defect, it is named. The UI- findings come from the frames of the end-to-end run and have a video instead of a test.
 
-QA-001, QA-002, QA-003, QA-004, QA-005, QA-006, QA-007, QA-008, QA-009, QA-010, QA-011, QA-012, QA-013, QA-014, QA-019, QA-020 and QA-021 are fixed: their tests are no longer ignored and run in CI. QA-006, QA-020 and QA-021 have tests of their own: `the_checked_constructors_refuse_columns_past_the_limit` in `crates/grid-core/tests/table.rs`, and `fields_past_the_header_get_columns_of_their_own`, `a_blank_line_in_one_column_is_an_empty_row` and `long_integers_stay_exact_and_words_stay_text` in `crates/grid-formats/tests/import_with.rs`. QA-004 is also checked by `crates/grid-query/tests/checklist.rs`, and QA-005 by `crates/grid-core/tests/groups.rs`, which counts the work done.
+QA-001, QA-002, QA-003, QA-004, QA-005, QA-006, QA-007, QA-008, QA-009, QA-010, QA-011, QA-012, QA-013, QA-014, QA-015, QA-016, QA-017, QA-018, QA-019, QA-020 and QA-021 are fixed: their tests are no longer ignored and run in CI. QA-006, QA-020 and QA-021 have tests of their own: `the_checked_constructors_refuse_columns_past_the_limit` in `crates/grid-core/tests/table.rs`, and `fields_past_the_header_get_columns_of_their_own`, `a_blank_line_in_one_column_is_an_empty_row` and `long_integers_stay_exact_and_words_stay_text` in `crates/grid-formats/tests/import_with.rs`. QA-004 is also checked by `crates/grid-query/tests/checklist.rs`, QA-005 by `crates/grid-core/tests/groups.rs`, and QA-017 by a unit test in `crates/grid-query/src/text_order.rs`; the last two count the work done.
 
 Every UI- finding is fixed. UI-1, UI-2 and UI-3 have tests in a headless window: `crates/grid-gpui/tests/bars.rs` (`the_status_bar_groups_large_counts`, `the_search_and_find_bars_cover_no_cell`) and `crates/grid-gpui/tests/columns.rs` (`the_menu_stays_inside_a_short_window`); UI-4 has `imported_amounts_show_the_places_they_were_written_with` in `crates/grid-formats/tests/delimited_edges.rs`. The end-to-end run checks UI-2 in its `search` scenario and UI-4 in its `demo` scenario.
 
@@ -35,10 +35,10 @@ Every UI- finding is fixed. UI-1, UI-2 and UI-3 have tests in a headless window:
 | QA-009 | Low | Parsing | Offsets over a day and minutes past 59 are accepted (#36) | Fixed |
 | QA-010 | Low | Export | Dates outside the years 0 to 9999 do not read back from plain export (#46) | Fixed |
 | QA-011 | Low | Display | A percent too large to scale is shown as a plain number | Fixed |
-| QA-015 | Low | Aggregates | Sum and average of choices, dates and booleans give numbers | Open |
-| QA-016 | Low | Filter semantics | Integers are compared with floats in floating point | Open |
-| QA-017 | Low | Filter performance | Text order tests fold every row's text | Open |
-| QA-018 | Low | Filter semantics | A text test on a choice column matches nothing | Open |
+| QA-015 | Low | Aggregates | Sum and average of choices, dates and booleans give numbers | Fixed |
+| QA-016 | Low | Filter semantics | Integers are compared with floats in floating point | Fixed |
+| QA-017 | Low | Filter performance | Text order tests fold every row's text | Fixed |
+| QA-018 | Low | Filter semantics | A text test on a choice column matches nothing | Fixed |
 | QA-019 | Low | Selection | Counting a range over every position overflows | Fixed |
 | QA-020 | Low | Import | Fields past the header and blank lines are dropped silently | Fixed |
 | QA-021 | Low | Import | Type inference: integers past 64 bits become floats; "nan" and "inf" make a column numeric | Fixed |

@@ -64,8 +64,10 @@ fn distinct(ty: ColumnType, column: &Column, rows: &[u32]) -> usize {
 
 /// One aggregate over the given rows of one column. Nulls are
 /// skipped; so is not-a-number, except by the distinct count, where
-/// it is one value. A sum of decimals is exact while it fits. An
-/// aggregate over no values is null, except the counts.
+/// it is one value. A sum of decimals is exact while it fits. Sum and
+/// average are of numbers (integers, floats, decimals and durations)
+/// only, and null for any other type. An aggregate over no values is
+/// null, except the counts.
 pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32]) -> Value {
     if function == AggregateFn::Count {
         return Value::Int(rows.len() as i64);
@@ -98,6 +100,11 @@ pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32
             cells.max_by(compare)
         };
         return best.unwrap_or(Value::Null);
+    }
+    // Sum and average are of quantities only: of choices, dates,
+    // date-times, booleans, text and the rest they are null.
+    if !spec.ty.is_numeric() {
+        return Value::Null;
     }
     // Sum and average. Integers stay integers until they overflow.
     let mut count = 0usize;
