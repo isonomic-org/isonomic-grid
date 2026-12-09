@@ -18,6 +18,8 @@ The seventh release candidate for 1.0.0. It completes the pivot in the grid: a f
 
 - A saved view of a grid on a pivot holds its open groups by keys; one saved before, holding them by row ID, restores with its groups open.
 - `GridEvent` is `PartialEq` but no longer `Eq`.
+- `PivotTable::grouped` gives `PIVOT_TOTALS` after `PIVOT_PARENT`, which is no longer last.
+- On a grid on a pivot, a sort (from a title, the menu, `set_query` or a saved view) starts with an ascending key on `PIVOT_TOTALS`, which `GridState::query().sort` and saved views show.
 - The element the grid's menu hangs from takes the view's own ID, as the component library asks of every menu trigger.
 
 ## 1.0.0-rc.6, 9 December 2026
