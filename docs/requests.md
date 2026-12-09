@@ -58,6 +58,8 @@ Landed in the component library (762f29a, `isonomic_ui::a11y`) and adopted.
 
 ### G11. Close a context menu from code
 
+Landed in the component library (ef4cf32) and adopted.
+
 **Need.** `ContextMenuHandle::close`, or the menu closing itself when focus moves out of it by code, so a host that moves focus elsewhere does not leave the menu drawn without the keyboard.
 
 **Today.** The grid opens its menu from the keyboard through `ContextMenuHandle::open_at` (G8). A click outside or Escape closes it, but focus moved by the host's code leaves it open until the next click; the grid's test of that case is ignored until this lands.
