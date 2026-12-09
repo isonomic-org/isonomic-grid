@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: 1.0.0-rc.11
+
+- The workspace is at version `1.0.0-rc.11`; `CHANGELOG.md` says what changed since 1.0.0-rc.10.
+
 ## 2026-12-09: master and detail
 
 - **The view** (`detail.rs`). `GridState::set_detail_rems(Some(rems), cx)` gives rows a detail band of that height (at most 100 rem; not a finite height above zero is none), and `set_detail_open(id, open, cx)`, `is_detail_open(id)` and `toggle_detail(row, cx)` open and close a row's band by its ID, so it stays with the row through sorting and filtering; Alt+Right and Alt+Left do so on a data row when rows have bands. `GridView::set_detail(|id, window, cx| element)` gives the host's element for a row's band, drawn under the row across the grid, between the header and pinned rows, taking presses over it and passing the wheel on to the grid. A row with its band open is taller by the band (an exception on the axis); its cells keep their height above it (`cell_bounds`, the accessible cells, the drag's scroll step), and moving onto it shows its cells, not the band. A band moves with its row in the frame that scrolls; after other changes it follows in the next frame. The open rows' places are found once per result and change, and a deleted row's band goes with it. Bands are drawn for scrolling rows; a pinned row shows none and is not made taller. `GridLayout::reveal_cell` reveals a cell no taller than a height.
