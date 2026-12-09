@@ -61,6 +61,7 @@ fn names(table: &Table, result: &ViewResult) -> Vec<String> {
                     key.as_str().map_or_else(|| format!("{key:?}"), str::to_owned)
                 )
             }
+            other => format!("{other:?}"),
         })
         .collect()
 }

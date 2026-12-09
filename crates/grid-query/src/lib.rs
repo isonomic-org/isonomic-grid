@@ -46,9 +46,9 @@
 //! };
 //! let view = source.view(&query)?;
 //! assert_eq!(view.matched, 2);
-//! let first = match &view.rows[0] {
-//!     ViewRow::Data { id, .. } => *id,
-//!     ViewRow::Group { .. } => unreachable!(),
+//! // Not grouped, so every row shown is a data row.
+//! let ViewRow::Data { id: first, .. } = view.rows[0] else {
+//!     panic!("a data row first, not {:?}", view.rows[0]);
 //! };
 //!
 //! // Edit by row ID; the change says how to undo it.

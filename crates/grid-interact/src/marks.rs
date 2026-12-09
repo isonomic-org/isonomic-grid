@@ -10,6 +10,7 @@ pub const FLASH_MS: u64 = 1_000;
 
 /// What a cell shows beside its value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Mark<'a> {
     /// Changed by someone else a moment ago.
     Flash,

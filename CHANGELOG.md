@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Breaking
+
+- `DatePreset`, `Move`, `Hit`, `ViewRow` and `Mark` are `#[non_exhaustive]`. Before, a `match` on one of them could list its variants and nothing else. Now it must end with a wildcard arm (`_ => ...`), since a later version may add variants. Building a value, naming a variant and matching with a wildcard are unchanged, so only an exhaustive `match` in a host breaks.
+
 ### Added
 
 - A performance baseline for 1.0 (`docs/perf-baseline.md`): `cargo xtask perf` times a frame's reading of the visible cells, sorts by an integer and a text column, a cell edit and a 1,000-cell paste and fill with their undo, each followed by the view worked out again, at 100,000 and 1,000,000 rows, and gives each median as a ratio to a reference pass measured in the same run (summing 1,000,000 integers in a plain vector). The `frames` example gives its means as ratios to the same reference. The example's tests check its counters, not times.

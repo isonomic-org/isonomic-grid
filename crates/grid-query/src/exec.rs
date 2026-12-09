@@ -8,6 +8,7 @@ use crate::{Bitmap, aggregate, matching, search};
 
 /// One row of a flattened result.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ViewRow {
     /// A group's header.
     Group {

@@ -42,7 +42,7 @@ impl GridView {
                 });
                 Some(column)
             }
-            Hit::Outside => None,
+            _ => None,
         };
         cx.notify();
     }

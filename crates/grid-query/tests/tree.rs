@@ -43,6 +43,7 @@ fn shown(table: &Table, result: &ViewResult) -> Vec<String> {
                 format!("{}{}", "  ".repeat(*depth), name.as_str().unwrap_or_default())
             }
             ViewRow::Group { .. } => "group".to_owned(),
+            other => format!("{other:?}"),
         })
         .collect()
 }

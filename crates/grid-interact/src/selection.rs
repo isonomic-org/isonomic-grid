@@ -51,6 +51,7 @@ impl CellRange {
 
 /// A keyboard movement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Move {
     /// One row up.
     Up,

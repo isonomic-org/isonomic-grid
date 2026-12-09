@@ -330,7 +330,7 @@ impl GridState {
         let rows: Vec<usize> = (result.rows.iter())
             .filter_map(|row| match row {
                 ViewRow::Data { row, id, .. } => self.position_of(*row, *id),
-                ViewRow::Group { .. } => None,
+                _ => None,
             })
             .collect();
         export_delimited(self.source.table(), rows, &self.columns, options)

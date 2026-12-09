@@ -96,7 +96,7 @@ fn amounts(query: &ViewQuery) -> Vec<Value> {
         .iter()
         .filter_map(|row| match row {
             grid_query::ViewRow::Data { row, .. } => Some(source.get(*row as usize, amount)),
-            grid_query::ViewRow::Group { .. } => None,
+            _ => None,
         })
         .collect()
 }
