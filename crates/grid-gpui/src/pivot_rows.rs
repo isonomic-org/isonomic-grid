@@ -5,12 +5,14 @@
 //! the next field out, each opened and closed in the grid, with the
 //! arrow in the column of the row's own key.
 
-use grid_core::{ColumnId, Expansion, OpenGroups, PivotColumn, TreeSpec, Value, ViewQuery};
+use grid_core::{
+    ColumnId, Expansion, OpenGroups, PivotColumn, SortKey, TreeSpec, Value, ViewQuery,
+};
 use grid_interact::Cell;
 use grid_query::ViewRow;
 use ui::Context;
 
-use crate::pivot_table::{PIVOT_PARENT, PivotTable};
+use crate::pivot_table::{PIVOT_PARENT, PIVOT_TOTALS, PivotTable};
 use crate::state::GridState;
 
 /// What a grid on a pivot keeps of it: each table row's path of keys
@@ -56,9 +58,12 @@ impl GridState {
         let mut state = Self::new(table, cx);
         state.column_groups = groups;
         let Some(parent_at) = parent_at else { return state };
-        if let Some(at) = state.columns.iter().position(|column| *column == parent_at) {
-            state.columns.remove(at);
-            state.widths.remove(at);
+        let totals_at = state.table().column_index(&ColumnId::new(PIVOT_TOTALS));
+        for hidden in [Some(parent_at), totals_at].into_iter().flatten() {
+            if let Some(at) = state.columns.iter().position(|column| *column == hidden) {
+                state.columns.remove(at);
+                state.widths.remove(at);
+            }
         }
         let fields = pivot.spec().map_or(0, |spec| spec.rows.len());
         let paths: Vec<Option<Vec<Value>>> =
@@ -139,6 +144,33 @@ impl GridState {
         let made = pivot.figures.iter().find(|(at, _)| *at == id)?.1.clone();
         let query = pivot.query.drill_through(&rows, &made.path)?;
         Some(DrillThrough { rows, column: made, query })
+    }
+
+    /// A sort as a grid on a pivot keeps it: first by the row of
+    /// totals, so it stays last, then as asked. No sort stays none, and
+    /// a grid not on a pivot keeps the sort as given.
+    pub(crate) fn totals_last(&self, sort: Vec<SortKey>) -> Vec<SortKey> {
+        let totals = ColumnId::new(PIVOT_TOTALS);
+        if self.pivot.is_none() || self.table().column_index(&totals).is_none() {
+            return sort;
+        }
+        let rest: Vec<SortKey> = sort.into_iter().filter(|key| key.column != totals).collect();
+        if rest.is_empty() {
+            return rest;
+        }
+        let first = SortKey { column: totals, direction: grid_core::Direction::Ascending };
+        std::iter::once(first).chain(rest).collect()
+    }
+
+    /// The figure the pivot's rows are ordered by, and which way: the
+    /// first figure the grid sorts by; `None` when it sorts by none, or
+    /// only by columns of keys.
+    pub fn pivot_order(&self) -> Option<(PivotColumn, grid_core::Direction)> {
+        let pivot = self.pivot.as_ref()?;
+        self.query.sort.iter().find_map(|key| {
+            let (_, column) = pivot.figures.iter().find(|(id, _)| *id == key.column)?;
+            Some((column.clone(), key.direction))
+        })
     }
 
     /// Tells the host what the figure at a cell is made of, when it is

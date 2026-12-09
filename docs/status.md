@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: a pivot's rows ordered by a figure
+
+- **The view** (`pivot_rows.rs`, `pivot_table.rs`). On a grid on a pivot, a press on a figure's title (or a sort from the menu) orders the row groups under each parent by that figure, as a tree's siblings are sorted: nulls last either way, ties in key order. `PivotTable::grouped` adds a second hidden column, `PIVOT_TOTALS`, true on the row of totals, and a grid on the pivot sorts by it first, so that row stays last. `GridState::pivot_order()` gives the figure's `PivotColumn` and the direction, `None` with no sort or a sort by keys alone. A sort the host sets (`set_query`) or a saved view restores keeps the totals last too.
+- **Tests.** `crates/grid-gpui/tests/pivot_order.rs` (3): presses on a figure's title order the groups under each parent up, down and back to key order, an empty figure last, the totals last, and `pivot_order` follows; a sort from the menu, one the host sets and one a saved view restores keep the totals last, the title shows its arrow, and a sort by a key gives no figure order.
+
 ## 2026-12-09: drill-through from a pivot's figure
 
 - **The view** (`pivot_rows.rs`, `edit.rs`). On a grid on a pivot, opening a figure (Enter, F2 or a double click; typing still does nothing on a read-only cell) emits `GridEvent::DrillThrough` with a `DrillThrough`: the keys of the figure's row group (none on the row of totals), its `PivotColumn` (keys across the top and which figure), and the flat query whose rows make it (`ViewQuery::drill_through`: the pivot's filter and search with a test per key). `GridState::drill_through(row, column)` gives the same for any figure shown; `None` on a column of keys or a grid not on a pivot.

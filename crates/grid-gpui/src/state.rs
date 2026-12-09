@@ -275,7 +275,8 @@ impl GridState {
     /// filters and the built filter, and becomes the built filter. A
     /// query the data cannot answer, such as one naming a column the
     /// table lacks, is refused and the view keeps its query.
-    pub fn set_query(&mut self, query: ViewQuery, cx: &mut Context<Self>) {
+    pub fn set_query(&mut self, mut query: ViewQuery, cx: &mut Context<Self>) {
+        query.sort = self.totals_last(query.sort);
         if !self.answerable(&query, cx) {
             return;
         }
@@ -296,6 +297,8 @@ impl GridState {
             }
             Some(Direction::Descending) => Vec::new(),
         };
+        let sort = std::mem::take(&mut self.query.sort);
+        self.query.sort = self.totals_last(sort);
         self.changed(cx);
     }
 
