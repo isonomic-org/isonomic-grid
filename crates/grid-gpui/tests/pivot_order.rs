@@ -179,3 +179,52 @@ fn a_pivot_ordered_by_a_figure_shows_sorted_and_gives_its_order_back(cx: &mut Te
     let plain = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.pivot_query()));
     assert_eq!(order_of(plain), None);
 }
+
+#[ui::test]
+fn the_pivot_query_orders_by_keys_once_the_grid_sorts_first_by_a_key(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        ui::init(cx);
+        grid_gpui::init(cx);
+    });
+    // Ordered by the grand total, then sorted by the region by hand.
+    let mut query = by_place();
+    if let Some(spec) = query.pivot.as_mut() {
+        let grand = PivotColumn { path: Vec::new(), value: 0 };
+        spec.row_order = Some(PivotOrder { column: grand, direction: Direction::Descending });
+        // And a second figure: the first city's name, which the pivot
+        // cannot order by.
+        spec.values.push(Aggregate { column: ColumnId::new("city"), function: AggregateFn::Min });
+    }
+    let pivot = PivotTable::new(&sales(), &query).unwrap();
+    let (view, cx) = cx.add_window_view(move |window, cx| {
+        let state = cx.new(|cx| GridState::from_pivot(&pivot, cx));
+        let view = GridView::new(state, cx);
+        window.focus(&view.focus_handle(cx), cx);
+        view
+    });
+    settle(cx);
+    let order_of = |view: &Entity<GridView>, cx: &mut VisualTestContext| {
+        let query = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.pivot_query()));
+        query.and_then(|q| q.pivot).and_then(|s| s.row_order)
+    };
+    assert!(order_of(&view, cx).is_some());
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| state.sort(0, Some(Direction::Descending), cx))
+    });
+    settle(cx);
+    assert_eq!(pivot_order(&view, cx), None);
+    assert_eq!(order_of(&view, cx), None, "the keys' order is the grid's");
+    // Sorted by the first city's name, the grid orders by its text; the
+    // pivot's query does not carry that order.
+    let first_city = PivotColumn { path: Vec::new(), value: 1 }.id();
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| {
+            let sort = vec![SortKey { column: first_city, direction: Direction::Ascending }];
+            let query = ViewQuery { sort, ..state.query().clone() };
+            state.set_query(query, cx);
+        })
+    });
+    settle(cx);
+    assert!(pivot_order(&view, cx).is_some());
+    assert_eq!(order_of(&view, cx), None);
+}

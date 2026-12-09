@@ -10,9 +10,8 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use grid_core::{
-    AggregateFn, ColumnType, Direction, MAX_PIVOT_CELLS, MAX_PIVOT_COLUMNS, MAX_PIVOT_FIELDS,
-    OpenGroups, PivotColumn, PivotField, PivotResult, PivotRow, PivotSpec, SourceError, Table,
-    Value, ViewQuery, compare,
+    Direction, MAX_PIVOT_CELLS, MAX_PIVOT_COLUMNS, MAX_PIVOT_FIELDS, OpenGroups, PivotColumn,
+    PivotField, PivotResult, PivotRow, PivotSpec, SourceError, Table, Value, ViewQuery, compare,
 };
 
 use crate::aggregate;
@@ -141,15 +140,10 @@ fn fields(
     }
     // Rows are never ordered by collating text: the smallest or largest
     // text of a column is not a figure to order by.
-    if let Some(order) = &spec.row_order {
-        let value = spec.values.get(order.column.value);
-        let column = value.and_then(|value| table.column_index(&value.column));
-        let ty = column.and_then(|index| table.specs().get(index)).map(|spec| spec.ty);
-        let picks =
-            value.is_some_and(|v| matches!(v.function, AggregateFn::Min | AggregateFn::Max));
-        if picks && matches!(ty, Some(ColumnType::Text | ColumnType::Bytes)) {
-            return Err(SourceError::Unsupported("ordering a pivot by a text figure"));
-        }
+    if let Some(order) = &spec.row_order
+        && !spec.can_order_by(&order.column, table.specs())
+    {
+        return Err(SourceError::Unsupported("ordering a pivot by a text figure"));
     }
     Ok((rows, columns))
 }
@@ -185,6 +179,17 @@ pub fn pivot(table: &Table, query: &ViewQuery) -> Result<PivotResult, SourceErro
         let path = group.map_or_else(Vec::new, |group| across.path(length - 1, group));
         columns.extend((0..values).map(|value| PivotColumn { path: path.clone(), value }));
     }
+    // The rows shown, by the expansion, in key order: their count is
+    // checked before anything else is worked out.
+    let open = OpenGroups::new(&query.expanded);
+    let mut shown: Vec<(usize, Option<u32>, bool)> = Vec::new();
+    lay_rows(&down, 0, None, &open, &|_, children| children.to_vec(), &mut shown);
+    if spec.rows.is_empty() {
+        shown.push((0, None, false));
+    }
+    if shown.len().saturating_mul(columns.len()) > MAX_PIVOT_CELLS {
+        return Err(SourceError::Limit("pivot cells"));
+    }
     // Each row kept, the heads of the columns it counts in: one per
     // length of column path in use, and the grand total.
     let place: HashMap<(usize, Option<u32>), u32> =
@@ -215,9 +220,6 @@ pub fn pivot(table: &Table, query: &ViewQuery) -> Result<PivotResult, SourceErro
             members[depth][*group as usize].push(at as u32);
         }
     }
-    // The rows shown, by the expansion.
-    let open = OpenGroups::new(&query.expanded);
-    let mut shown: Vec<(usize, Option<u32>, bool)> = Vec::new();
     let order = row_order(spec, &columns);
     let figure = |under: &[u32], at: usize| {
         let (head, value) = (at / values, at % values);
@@ -238,12 +240,10 @@ pub fn pivot(table: &Table, query: &ViewQuery) -> Result<PivotResult, SourceErro
         }
         children
     };
-    lay_rows(&down, 0, None, &open, &sorted, &mut shown);
-    if spec.rows.is_empty() {
-        shown.push((0, None, false));
-    }
-    if shown.len().saturating_mul(columns.len()) > MAX_PIVOT_CELLS {
-        return Err(SourceError::Limit("pivot cells"));
+    // Ordered by a figure: the same rows, each parent's in its order.
+    if order.is_some() && !spec.rows.is_empty() {
+        shown.clear();
+        lay_rows(&down, 0, None, &open, &sorted, &mut shown);
     }
     let figures = |rows: &[u32]| -> Vec<Value> {
         let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); heads.len()];

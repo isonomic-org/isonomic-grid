@@ -162,3 +162,21 @@ fn an_order_reads_back_and_a_spec_without_one_still_reads() {
     let spec: PivotSpec = serde_json::from_str(older).unwrap();
     assert_eq!(spec.row_order, None);
 }
+
+#[test]
+fn the_largest_document_or_custom_value_is_not_a_figure_to_order_by_either() {
+    for ty in [ColumnType::Json, ColumnType::Custom, ColumnType::Bytes, ColumnType::Text] {
+        let schema = vec![ColumnSpec::new("doc", "Doc", ty)];
+        let spec = PivotSpec {
+            values: vec![Aggregate { column: col("doc"), function: AggregateFn::Max }],
+            ..PivotSpec::default()
+        };
+        let column = PivotColumn { path: Vec::new(), value: 0 };
+        assert!(!spec.can_order_by(&column, &schema), "{ty:?}");
+        let counted = PivotSpec {
+            values: vec![Aggregate { column: col("doc"), function: AggregateFn::CountValues }],
+            ..PivotSpec::default()
+        };
+        assert!(counted.can_order_by(&column, &schema), "{ty:?}");
+    }
+}

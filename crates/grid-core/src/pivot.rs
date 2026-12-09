@@ -87,6 +87,24 @@ pub struct PivotOrder {
     pub direction: Direction,
 }
 
+impl PivotSpec {
+    /// Whether rows can be ordered by a column this spec makes, with
+    /// the columns of the table it reads: not by the smallest or largest
+    /// of text, bytes, documents or custom values, which would order
+    /// rows by collating text. A column past the spec's figures can.
+    pub fn can_order_by(&self, column: &PivotColumn, schema: &[crate::ColumnSpec]) -> bool {
+        let Some(value) = self.values.get(column.value) else { return true };
+        let picks = matches!(value.function, crate::AggregateFn::Min | crate::AggregateFn::Max);
+        let ty = schema.iter().find(|spec| spec.id == value.column).map(|spec| spec.ty);
+        let textual = matches!(
+            ty,
+            Some(crate::ColumnType::Text | crate::ColumnType::Bytes)
+                | Some(crate::ColumnType::Json | crate::ColumnType::Custom)
+        );
+        !(picks && textual)
+    }
+}
+
 /// A column a pivot makes: the keys across the top that head it, and
 /// which of the figures it shows. A path shorter than the fields
 /// across the top is a subtotal; an empty one, the grand total.

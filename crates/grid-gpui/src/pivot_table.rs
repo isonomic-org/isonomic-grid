@@ -158,6 +158,11 @@ impl PivotTable {
         self.query.pivot.as_ref()
     }
 
+    /// The columns of the table the pivot reads.
+    pub(crate) fn source_specs(&self) -> &[ColumnSpec] {
+        &self.source
+    }
+
     /// The query the pivot was laid out for; its expansion says which
     /// row groups a grid of it shows open.
     pub fn query(&self) -> &ViewQuery {

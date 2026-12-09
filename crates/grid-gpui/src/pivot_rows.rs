@@ -24,6 +24,8 @@ pub(crate) struct PivotRows {
     pub(crate) fields: usize,
     /// The pivot's query, which drill-through narrows.
     query: ViewQuery,
+    /// The columns of the table the pivot reads.
+    schema: Vec<grid_core::ColumnSpec>,
     /// Each column of figures by ID, with what it is.
     figures: Vec<(ColumnId, PivotColumn)>,
 }
@@ -82,6 +84,7 @@ impl GridState {
             has_rows,
             fields,
             query: pivot.query().clone(),
+            schema: pivot.source_specs().to_vec(),
             figures: figures.collect(),
         }));
         state.query.expanded =
@@ -154,18 +157,15 @@ impl GridState {
     pub fn pivot_query(&mut self) -> Option<ViewQuery> {
         let mut query = self.pivot.as_ref()?.query.clone();
         let expanded = self.pivot_expanded().unwrap_or_else(|| query.expanded.clone());
-        // The grid's order by a figure, or by keys alone when it sorts
-        // by nothing else.
+        // The grid's order by a figure; by keys when it sorts by
+        // nothing, first by a key, or by a figure the pivot cannot
+        // order by (the smallest or largest text).
         let order = self.pivot_order();
-        let by_keys = self.query.sort.is_empty();
+        let schema = &self.pivot.as_ref()?.schema;
         if let Some(spec) = query.pivot.as_mut() {
-            match order {
-                Some((column, direction)) => {
-                    spec.row_order = Some(grid_core::PivotOrder { column, direction });
-                }
-                None if by_keys => spec.row_order = None,
-                None => {}
-            }
+            let order = order.filter(|(column, _)| spec.can_order_by(column, schema));
+            spec.row_order =
+                order.map(|(column, direction)| grid_core::PivotOrder { column, direction });
         }
         Some(ViewQuery { expanded, ..query })
     }
@@ -201,14 +201,13 @@ impl GridState {
     }
 
     /// The figure the pivot's rows are ordered by, and which way: the
-    /// first figure the grid sorts by; `None` when it sorts by none, or
-    /// only by columns of keys.
+    /// figure the grid sorts by first; `None` when it sorts by nothing,
+    /// or first by a column of keys.
     pub fn pivot_order(&self) -> Option<(PivotColumn, grid_core::Direction)> {
         let pivot = self.pivot.as_ref()?;
-        self.query.sort.iter().find_map(|key| {
-            let (_, column) = pivot.figures.iter().find(|(id, _)| *id == key.column)?;
-            Some((column.clone(), key.direction))
-        })
+        let first = self.query.sort.iter().find(|key| key.column.as_str() != PIVOT_TOTALS)?;
+        let (_, column) = pivot.figures.iter().find(|(id, _)| *id == first.column)?;
+        Some((column.clone(), first.direction))
     }
 
     /// Tells the host what the figure at a cell is made of, when it is
