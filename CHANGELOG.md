@@ -2,9 +2,24 @@
 
 ## Unreleased
 
+## 1.0.0-rc.6, 9 December 2026
+
+The sixth release candidate for 1.0.0. It brings a pivot's outer keys in a header of several levels and its row groups opening and closing in the grid, and the component library at ef4cf32, whose accessibility types the grid now takes by the library's own names and whose context menu code can close. Pin it by commit or tag.
+
 ### Added
 
 - Levels of column groups above the titles: `GridState::set_column_groups` with `ColumnGroup` (a title over columns by ID), one row of the header per level, a span per stretch of neighbouring columns; `column_groups` and `GridView::drawn_column_groups`. A pivot's outer keys shown that way: `PivotTable::grouped` and `GridState::from_pivot`.
+- A pivot's row groups open and close in the grid: `GridState::from_pivot` shows them as a tree under the row of the next field out, by a column of parents `PivotTable::grouped` adds (`PIVOT_PARENT`, never shown), opened and closed as a tree's rows are (`toggle_group`, `set_row_open`, a press on the arrow, Alt+Right and Alt+Left), with the arrow in the column of the row's own key and the open state told to assistive technology there. The grid starts with the groups the pivot's query closes closed; `GridState::pivot_path(row)` and `GridState::pivot_expanded()` give a row's keys and the grid's expansion by keys, to lay the pivot out again as shown. `PivotTable::query` and `PivotTable::path`.
+
+### Changed
+
+- `PivotTable::new` lays out every row group, whatever the query's expansion, so each can be opened in a grid (only those the expansion shows when every group would pass `MAX_PIVOT_CELLS`); `GridState::pivot_table_with` asks a paged source the same way, with `every_row(query)`, and asks again with the query's expansion when the source refuses every group at that limit. `PivotTable::table` therefore holds the rows under closed groups too.
+- `PivotTable::grouped` gives a last column, `PIVOT_PARENT`, holding each row's parent.
+- The component library is at ef4cf32. Accessibility code takes its types from `isonomic_ui::a11y`, by name.
+
+### Fixed
+
+- The cell and column menu closes when the host moves focus to the grid in code, through the component library's `ContextMenuHandle::close`; before, it stayed drawn without the keyboard.
 
 ## 1.0.0-rc.5, 9 December 2026
 
