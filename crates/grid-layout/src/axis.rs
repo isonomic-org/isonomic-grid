@@ -88,6 +88,7 @@ pub enum Axis {
 }
 
 /// Opaque prefix sums of a variable axis.
+#[doc(hidden)]
 #[derive(Clone, Debug)]
 pub struct SumsBox(Sums);
 

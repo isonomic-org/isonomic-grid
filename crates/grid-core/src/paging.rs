@@ -68,6 +68,52 @@ pub enum SourceReply {
 /// Facets and find are asked only of a source whose capabilities say
 /// so; a source that gets one anyway answers it with
 /// [`SourceError::Unsupported`].
+///
+/// # Example
+///
+/// A source that hands each request to the host's own worker and
+/// keeps the answers until the grid collects them:
+///
+/// ```
+/// use grid_core::*;
+///
+/// struct Remote {
+///     schema: Vec<ColumnSpec>,
+///     /// Requests for the host's worker to send on.
+///     outbox: Vec<(RequestId, SourceRequest)>,
+///     /// Answers back from the worker.
+///     inbox: Vec<(RequestId, SourceReply)>,
+/// }
+///
+/// impl PagedSource for Remote {
+///     fn schema(&self) -> &[ColumnSpec] {
+///         &self.schema
+///     }
+///     fn capabilities(&self) -> Capabilities {
+///         Capabilities { filter: true, sort: true, exact_count: true, ..Default::default() }
+///     }
+///     fn start(&mut self, id: RequestId, request: SourceRequest) {
+///         self.outbox.push((id, request));
+///     }
+///     fn poll(&mut self) -> Vec<(RequestId, SourceReply)> {
+///         std::mem::take(&mut self.inbox)
+///     }
+/// }
+///
+/// let mut source = Remote {
+///     schema: vec![ColumnSpec::new("name", "Name", ColumnType::Text)],
+///     outbox: Vec::new(),
+///     inbox: Vec::new(),
+/// };
+/// let fetch = FetchRequest::new(ViewQuery::default(), Vec::new(), PageRequest::Range(0..50));
+/// source.start(RequestId(1), SourceRequest::Fetch(Box::new(fetch)));
+/// assert!(source.poll().is_empty()); // nothing has come back yet
+///
+/// // The worker answers later.
+/// let page = Page::new(vec![PageRow::Data { id: RowId(7), values: vec![Value::text("Ada")] }], Count::Exact(1));
+/// source.inbox.push((RequestId(1), SourceReply::Page(Ok(page))));
+/// assert_eq!(source.poll().len(), 1);
+/// ```
 pub trait PagedSource {
     /// The columns, in order.
     fn schema(&self) -> &[ColumnSpec];

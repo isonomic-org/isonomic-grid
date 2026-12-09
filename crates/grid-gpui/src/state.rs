@@ -26,46 +26,7 @@ pub(crate) const MIN_COLUMN_REMS: f32 = 2.0;
 pub(crate) const MAX_COLUMN_REMS: f32 = 500.0;
 pub(crate) const UNDO_STEPS: usize = 200;
 
-/// What a [`GridState`] tells its observers. More events may come in
-/// later versions, so a host's match ends with a wildcard.
-///
-/// ```compile_fail,E0004
-/// fn name(event: &grid_gpui::GridEvent) -> &'static str {
-///     use grid_gpui::GridEvent::*;
-///     match event {
-///         Changed => "changed",
-///         SelectionChanged => "selection",
-///         ColumnsChanged => "columns",
-///         Refused(_) => "refused",
-///         Notice(_) => "notice",
-///     }
-/// }
-/// ```
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub enum GridEvent {
-    /// The rows shown changed: an edit, or a new query.
-    Changed,
-    /// The active cell or the selected ranges changed.
-    SelectionChanged,
-    /// Columns were moved, hidden, shown, resized or pinned, or a saved
-    /// view was restored: what [`GridState::view_state`] saves outside
-    /// the query changed.
-    ColumnsChanged,
-    /// A paste, an edit or a query was refused, and why. Nothing was
-    /// changed.
-    Refused(String),
-    /// Something the user should know about an action that went
-    /// ahead, such as rows left out of a copy at the limit.
-    Notice(String),
-    /// A figure of a pivot was activated (Enter, F2 or a double click
-    /// on it): its row group's and column's keys and the flat query
-    /// whose rows make it, for the host to show.
-    DrillThrough(Box<crate::DrillThrough>),
-    /// Work on the rows of a big table started, finished or was
-    /// cancelled in the background ([`GridState::is_computing`]).
-    Computing(crate::Computing),
-}
+pub(crate) use crate::event::GridEvent;
 
 /// One grid: its data, what it shows of it, and where the user is.
 pub struct GridState {
@@ -128,6 +89,30 @@ impl EventEmitter<GridEvent> for GridState {}
 impl GridState {
     /// A grid over a table: every column shown in the table's order,
     /// no filter or sort, the first cell active.
+    ///
+    /// The state needs no window: a host or a test drives it alone.
+    ///
+    /// ```
+    /// use grid_core::{ColumnSpec, ColumnType, Table, Value};
+    /// use grid_gpui::GridState;
+    /// use ui::{AppContext as _, TestAppContext};
+    ///
+    /// let mut table = Table::new(vec![ColumnSpec::new("n", "N", ColumnType::Int)]);
+    /// for n in [3, 1, 2] {
+    ///     table.push(&[Value::Int(n)]).unwrap();
+    /// }
+    /// let mut cx = TestAppContext::single();
+    /// let state = cx.new(|cx| GridState::new(table, cx));
+    /// state.update(&mut cx, |state, cx| {
+    ///     state.sort_by(0, cx);
+    ///     assert_eq!(state.cell_text(0, 0), "1");
+    ///     // Edits are by text, as typed, and undone the same way.
+    ///     state.set_cell_text(0, 0, "10", cx).unwrap();
+    ///     assert_eq!(state.take_changes().len(), 1);
+    ///     state.undo(cx);
+    ///     assert_eq!(state.cell_text(0, 0), "1");
+    /// });
+    /// ```
     pub fn new(table: Table, _cx: &mut Context<Self>) -> Self {
         let columns: Vec<usize> = (0..table.specs().len()).collect();
         let mut state = Self {

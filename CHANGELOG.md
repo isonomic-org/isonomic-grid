@@ -6,6 +6,13 @@
 
 - `DatePreset`, `Move`, `Hit`, `ViewRow` and `Mark` are `#[non_exhaustive]`. Before, a `match` on one of them could list its variants and nothing else. Now it must end with a wildcard arm (`_ => ...`), since a later version may add variants. Building a value, naming a variant and matching with a wildcard are unchanged, so only an exhaustive `match` in a host breaks.
 
+### Added
+
+- A performance baseline for 1.0 (`docs/perf-baseline.md`): `cargo xtask perf` times a frame's reading of the visible cells, sorts by an integer and a text column, a cell edit and a 1,000-cell paste and fill with their undo, each followed by the view worked out again, at 100,000 and 1,000,000 rows, and gives each median as a ratio to a reference pass measured in the same run (summing 1,000,000 integers in a plain vector). The `frames` example gives its means as ratios to the same reference. The example's tests check its counters, not times.
+- Examples that run as tests on `Table`, `ViewQuery`, `PagedSource`, `GridViewState`, `MemorySource`, `DelayedSource`, `GridState::new`, `GridState::paged`, `GridView::new` and `GridTheme`; the view's run in a headless window.
+- A Stability section in `README.md`: what 1.0 promises and what it does not.
+- A saved view as this version writes it, kept in the tests, so a later version that reads it differently fails them.
+
 ### Fixed
 
 - Over a big table, edits faster than a run of the query start it again twice at most; then it ends over the table it began with, its rows are shown in step with the table, and it runs again, so the rows are never held back for good.
@@ -18,6 +25,9 @@
 
 - `GridView::header_point` returns `None` for a column with no part in view; scroll it into view first.
 - The component library is at 94ece24, past the removal of its former component names (none of which the grid used). Hosts move both revisions in their stanzas, as `INTEGRATION.md` says.
+- `GridView::painted_cells`, `take_line_counts`, `take_line_peak` and `deferred_lines`, which count what the renderer shaped and painted for timing it, are hidden from the documentation and not covered by the stability promise. They still work.
+- `grid_layout::SumsBox`, the opaque prefix sums inside `Axis::Variable`, is hidden from the documentation.
+- `GridState::marks_mut` is hidden from the documentation and not covered by the stability promise: marks changed through it fall out of step with the edits the grid sent. Save through `send_changes` and `settle_changes`.
 
 ## 1.0.0-rc.13, 9 December 2026
 

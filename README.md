@@ -60,6 +60,16 @@ Opens the grid in a window. `cargo run --release -p grid-gpui --example frames` 
 
 Keys and pointer gestures are listed in `docs/keys.md`.
 
+## Stability
+
+From 1.0.0 the crates follow semantic versioning: a minor or patch version does not break code that uses the public API as documented, within the room to grow below (a struct with public fields may gain one). The release candidates before it may still change it.
+
+- **Room to grow.** Enums marked `#[non_exhaustive]` (`GridEvent`, `Edit`, `Change`, `SourceError`, `SourceRequest`, `DatePreset`, `Move`, `Hit`, `ViewRow`, `Mark` and others) may gain variants, so a match on one ends with a wildcard. Structs marked `#[non_exhaustive]` may gain fields and are made with their constructors (`FetchRequest::new`, `Page::new`, `TreePlace::new` and the like). Structs with public fields (`ViewQuery`, `GridViewState`, `GridTheme`, `Capabilities`, `PagedConfig`, `ColumnSpec`, `ImportOptions`, `ExportOptions` and others) may gain fields too, each with a default: build them from their default or a constructor, as a literal ending in `..Default::default()` or `..ImportOptions::new(',')`, and do not destructure them without `..`. Every enum not marked (`Value`, `ColumnType`, `Filter`, `Compare`, `AggregateFn`, `Format`, `Rule`, `Condition`, `Count`, `Axis` among them) is fixed for 1.x: a new variant waits for 2.0. So are the small structs with neither a default nor a constructor, written whole (`CellRef`, `RangeRef`, `ColumnLayout`, `TreeSpec`). New methods, functions and trait methods with a default may be added at any time.
+- **Saved views.** A `GridViewState` serialized by one 1.x version reads in every later one: fields are only added, each with a default, and a field a reader does not know is skipped. A view saved by a newer version reads in an older one as long as it holds nothing the older one lacks a variant for (a new kind of pivot row, say). A view restored over a table that changed since leaves out what the table no longer has, and says so.
+- **Semantics.** Every executor and source follows the rules in [`docs/spec/semantics.md`](docs/spec/semantics.md): nulls last both ways, not-a-number after numbers and before nulls, ties broken by row ID, search that ignores case and accents, UTC date-times, aggregates that skip nulls. A change to them is a breaking change. `grid_query::semantics` states them as cases a source can be run through.
+- **Not covered.** Items marked `#[doc(hidden)]`, which are public only for the workspace's own crates, examples and tests; the exact wording of messages, refusals and errors (do not depend on the text); pixel output, colors taken from the component library's theme and the layout of what is drawn; and performance numbers.
+- **Toolchain.** The workspace declares Rust 1.98 as the oldest toolchain it supports (`rust-version` in `Cargo.toml`); it is built and checked with the current stable one. Raising it is not a breaking change, and is said in `CHANGELOG.md`.
+
 ## Develop
 
 ```sh

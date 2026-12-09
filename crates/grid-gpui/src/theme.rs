@@ -16,6 +16,28 @@ use crate::view::GridView;
 /// default draws as before, and follows the library's theme as it
 /// changes. Build it as a literal ending in `..Default::default()`, so
 /// a color added later does not break it.
+///
+/// ```
+/// use grid_core::{ColumnSpec, ColumnType, Table};
+/// use grid_gpui::{GridState, GridTheme, GridView};
+/// use ui::{AppContext as _, TestAppContext, hsla};
+///
+/// let mut cx = TestAppContext::single();
+/// cx.update(|cx| {
+///     ui::init(cx);
+///     grid_gpui::init(cx);
+/// });
+/// let (grid, cx) = cx.add_window_view(|_, cx| {
+///     let table = Table::new(vec![ColumnSpec::new("name", "Name", ColumnType::Text)]);
+///     let state = cx.new(|cx| GridState::new(table, cx));
+///     GridView::new(state, cx)
+/// });
+/// let stripe = hsla(0.6, 0.2, 0.5, 0.1);
+/// grid.update(cx, |grid, cx| {
+///     grid.set_theme(GridTheme { stripe: Some(stripe), ..Default::default() }, cx)
+/// });
+/// assert_eq!(grid.read_with(cx, |grid, _| grid.theme().stripe), Some(stripe));
+/// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct GridTheme {
     /// Behind the cells. The library's background.

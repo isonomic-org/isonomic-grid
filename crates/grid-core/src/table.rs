@@ -34,6 +34,25 @@ impl Default for Limits {
 
 /// A columnar table in memory: one typed vector per column, with a
 /// row-ID vector beside them.
+///
+/// ```
+/// use grid_core::{ColumnSpec, ColumnType, Table, Value};
+///
+/// let mut table = Table::new(vec![
+///     ColumnSpec::new("name", "Name", ColumnType::Text),
+///     ColumnSpec::new("score", "Score", ColumnType::Int),
+/// ]);
+/// let ada = table.push(&[Value::text("Ada"), Value::Int(9)])?;
+/// let bo = table.push(&[Value::text("Bo"), Value::Int(4)])?;
+///
+/// // A removed row's ID is never given to another row.
+/// table.remove(ada)?;
+/// let cy = table.push(&[Value::text("Cy"), Value::Int(7)])?;
+/// assert_ne!(cy, ada);
+/// assert_eq!(table.row_of(bo), Some(0));
+/// assert_eq!(table.row(1), vec![Value::text("Cy"), Value::Int(7)]);
+/// # Ok::<(), grid_core::SourceError>(())
+/// ```
 #[derive(Clone, Debug)]
 pub struct Table {
     pub(crate) specs: Vec<ColumnSpec>,
