@@ -147,10 +147,14 @@ fn measure(report: &Report, rows: usize, options: &Options) -> Result<(), Source
     // longer than.
     let rank = (every.len() * 99).div_ceil(100).saturating_sub(1);
     let worst = every.get(rank).copied().unwrap_or_default();
-    report.line("scroll: 99th percentile frame", rows, &mut [worst], "under 6 ms a frame, cells only");
+    report.line(
+        "scroll: 99th percentile frame",
+        rows,
+        &mut [worst],
+        "under 6 ms a frame, cells only",
+    );
 
-    let mut times: Vec<Duration> =
-        (0..runs)
+    let mut times: Vec<Duration> = (0..runs)
         .map(|_| {
             let (took, result) = time(|| execute(&table, &by_int()));
             result.map(|_| took)
