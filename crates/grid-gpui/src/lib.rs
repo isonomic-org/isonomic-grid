@@ -78,6 +78,7 @@ mod checkbox;
 mod clipboard;
 mod columns;
 mod density;
+mod detail;
 mod edit;
 mod editors;
 mod editors_view;

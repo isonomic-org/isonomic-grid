@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- Master and detail: `GridState::set_detail_rems`, `set_detail_open`, `is_detail_open`, `toggle_detail`, and `GridView::set_detail(|id, window, cx| element)` for the host's element under an open row, held by row ID; Alt+Right and Alt+Left open and close it.
 
 ## 1.0.0-rc.10, 9 December 2026
 

@@ -114,6 +114,8 @@ pub struct GridState {
     pub(crate) anchor: Option<(RowId, ColumnId)>,
     /// How much room the rows give their text.
     pub(crate) density: grid_core::Density,
+    /// The rows' detail bands.
+    pub(crate) details: crate::detail::Details,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -149,6 +151,7 @@ impl GridState {
             seen_first: None,
             anchor: None,
             density: grid_core::Density::Normal,
+            details: Default::default(),
             shown: Rc::new(ViewResult::default()),
         };
         state.hold_selection();

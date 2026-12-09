@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: master and detail
+
+- **The view** (`detail.rs`). `GridState::set_detail_rems(Some(rems), cx)` gives rows a detail band of that height (at most 100 rem; not a finite height above zero is none), and `set_detail_open(id, open, cx)`, `is_detail_open(id)` and `toggle_detail(row, cx)` open and close a row's band by its ID, so it stays with the row through sorting and filtering; Alt+Right and Alt+Left do so on a data row when rows have bands. `GridView::set_detail(|id, window, cx| element)` gives the host's element for a row's band, drawn under the row across the grid, clipped below the header, taking the pointer over it. A row with its band open is taller by the band (an exception on the uniform axis); its cells keep their height above it (`cell_bounds`). The bands follow their rows in the frame after a change.
+- **Not yet.** A band's element is the host's own and is not given to assistive technology by the grid; there is no arrow to press for it; over a paged source a band shows once its row is loaded.
+- **Tests.** `crates/grid-gpui/tests/detail.rs` (3): a band sits under its row, the rows after it move down by its height and the row keeps its own, and it follows its row through a sort and goes with the bands; Alt+Right and Alt+Left open and close it; a height that is no height is none and a huge one is cut.
+
 ## 2026-12-09: 1.0.0-rc.10
 
 - The workspace is at version `1.0.0-rc.10`; `CHANGELOG.md` says what changed since 1.0.0-rc.9.

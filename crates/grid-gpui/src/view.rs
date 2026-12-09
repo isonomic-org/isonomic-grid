@@ -62,6 +62,8 @@ pub struct GridView {
     pub(crate) menu_handle: ui::component::menu::ContextMenuHandle,
     /// Closes that menu when the grid takes focus back.
     pub(crate) menu_focus: Option<Subscription>,
+    /// Draws the rows' detail bands.
+    pub(crate) detail: Option<crate::detail::DetailFn>,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
@@ -99,6 +101,7 @@ impl GridView {
             accessible_name: "Table".into(),
             menu_handle: ui::component::menu::ContextMenuHandle::new(),
             menu_focus: None,
+            detail: None,
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
@@ -240,7 +243,12 @@ impl GridView {
         row: usize,
         column: usize,
     ) -> Option<Bounds<Pixels>> {
-        let rect = frame.layout.as_ref()?.cell_rect(frame.viewport.as_ref()?, row, column)?;
+        let layout = frame.layout.as_ref()?;
+        let mut rect = layout.cell_rect(frame.viewport.as_ref()?, row, column)?;
+        // A row taller by its detail band keeps its cells' height.
+        if let grid_layout::Axis::Uniform { size, .. } = &layout.rows {
+            rect.height = rect.height.min(*size);
+        }
         Some(Bounds::new(
             frame.origin + point(px(rect.x), px(rect.y)),
             size(px(rect.width), px(rect.height)),
@@ -405,8 +413,10 @@ impl Render for GridView {
                 this.fit_column(column, window, cx)
             }))
             .on_scroll(cx.listener(Self::scroll));
+        let bands = self.detail_bands(f32::from(header), window, cx);
         let grid = grid
             .child(element)
+            .children(bands)
             .child(
                 div()
                     .absolute()

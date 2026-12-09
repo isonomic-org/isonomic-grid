@@ -122,7 +122,7 @@ impl Element for GridElement {
                 state.scroll.1 = y.max(0.0);
             }
             let layout = GridLayout {
-                rows: Axis::uniform(state.row_count(), row_height),
+                rows: state.row_axis(row_height, rem),
                 columns: Axis::variable(state.widths().iter().map(|rems| rems * rem).collect()),
                 row_pins: state.row_pins,
                 column_pins: state.column_pins,
@@ -147,8 +147,7 @@ impl Element for GridElement {
             let page = row_bands[1].indices.len();
             let columns: Vec<_> =
                 column_bands.iter().flat_map(|band| slots(band, &layout.columns)).collect();
-            let rows: Vec<_> =
-                row_bands.iter().flat_map(|band| slots(band, &layout.rows)).collect();
+            let rows = state.row_slots(&row_bands, &layout.rows, (row_height, layout.header));
             let mut cells = Vec::with_capacity((rows.len() + 1) * columns.len());
             // Scrolling cells first, pinned ones after, so pinned
             // cells paint over what scrolls beneath them.
@@ -336,6 +335,7 @@ impl Element for GridElement {
             }
             (cells, layout, viewport, page, spans)
         });
+        crate::detail::follow(&self.state, &self.view, cx);
         let body = Bounds::new(
             bounds.origin + point(px(0.), px(layout.header)),
             size(bounds.size.width, (bounds.size.height - px(layout.header)).max(px(0.))),

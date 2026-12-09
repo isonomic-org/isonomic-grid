@@ -89,8 +89,15 @@ impl GridState {
             Some((_, is_open)) => Some(is_open),
             None => self.group_open(row),
         };
-        if is_open.is_some_and(|is_open| is_open != open) {
-            self.toggle_group(row, cx);
+        match is_open {
+            Some(is_open) if is_open != open => self.toggle_group(row, cx),
+            Some(_) => {}
+            // A data row opens and closes its detail band, if rows have one.
+            None => {
+                if let Some(id) = self.row_id(row).filter(|_| self.detail_rems().is_some()) {
+                    self.set_detail_open(id, open, cx);
+                }
+            }
         }
     }
 }
