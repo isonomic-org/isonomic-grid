@@ -42,6 +42,12 @@ What Isonomic Grid needs from repositories it does not own. Each is written to b
 
 **Today.** The test platform never activates accessibility, so the tree is not built in tests. The grid keeps a description of the nodes it gives, on request, and tests read that.
 
+### G10. Accessibility node types under the library's own names
+
+**Need.** The node, rectangle and sort-direction types an element writes into the accessibility tree, re-exported under the library's own names, as `Role` and `Toggled` already are, so a crate need not name the crate underneath.
+
+**Today.** Only `Role`, `Toggled`, `Orientation` and the actions are re-exported; the grid reaches the node, rectangle and sort direction through the framework's re-export of the underlying crate.
+
 ## To the SDK
 
 ### G4. Reserve a `grid` module in the app crate

@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: the keyboard menu closes when focus moves
+
+- **The view** (`grid-gpui`, `menu.rs`). The menu that Shift+F10 opens closes when focus leaves it, whoever moves it; before, a host that moved focus in code left it open and drawn, without the keyboard, until the next click outside. A window going to the back is not focus moved, and the menu stays. `GridView::is_key_menu_open` says whether it is open.
+- **Tests.** `crates/grid-gpui/tests/accessibility.rs`: the key menu closes when the host moves focus (fails on the code before).
+- **Requests.** `docs/requests.md` G10: the accessibility node types under the library's own names. There is no such re-export yet, so the grid still reaches them through the framework's re-export of the crate underneath.
+- **Docs.** `docs/PROGRESS.md` (M6) and `qa/ci/README.md` no longer speak of listed machines for the workflow.
+
 ## 2026-12-09: a read-only table takes no paste; 1.0.0-rc.4
 
 - **The view** (`grid-gpui`, `clipboard.rs`, `edit.rs`, `menu.rs`). A paste on a read-only table is refused with "the table is read-only" before anything is laid out; before, its lines past the last row became new rows, empty since every column was read-only, and were handed on by `take_changes` with no refusal. The check every edit goes through refuses a batch that adds, deletes or moves rows on a read-only table, whatever the action. The menu's Paste entry is disabled there. Cut still copies and passes over read-only cells, as before. Import builds a new table and does not reach a grid's rows, so it has no such path.
