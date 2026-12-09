@@ -40,6 +40,7 @@ fn by_place() -> ViewQuery {
         columns: vec![PivotField::new("year")],
         values: vec![Aggregate { column: ColumnId::new("amount"), function: AggregateFn::Sum }],
         totals: PivotTotals::default(),
+        row_order: None,
     };
     ViewQuery { pivot: Some(spec), ..ViewQuery::default() }
 }

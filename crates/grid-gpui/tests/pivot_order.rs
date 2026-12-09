@@ -35,6 +35,7 @@ fn by_place() -> ViewQuery {
         columns: vec![PivotField::new("year")],
         values: vec![Aggregate { column: ColumnId::new("amount"), function: AggregateFn::Sum }],
         totals: PivotTotals::default(),
+        row_order: None,
     };
     ViewQuery { pivot: Some(spec), ..ViewQuery::default() }
 }
@@ -138,4 +139,92 @@ fn a_sort_the_host_sets_or_a_view_restores_keeps_the_totals_last(cx: &mut TestAp
     // Sorted by a key, the rows follow no figure.
     press_title(&view, cx, 0);
     assert_eq!(pivot_order(&view, cx), None);
+}
+
+#[ui::test]
+fn a_pivot_ordered_by_a_figure_shows_sorted_and_gives_its_order_back(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        ui::init(cx);
+        grid_gpui::init(cx);
+    });
+    let mut query = by_place();
+    let grand = PivotColumn { path: Vec::new(), value: 0 };
+    if let Some(spec) = query.pivot.as_mut() {
+        spec.row_order =
+            Some(PivotOrder { column: grand.clone(), direction: Direction::Ascending });
+    }
+    let pivot = PivotTable::new(&sales(), &query).unwrap();
+    let (view, cx) = cx.add_window_view(move |window, cx| {
+        let state = cx.new(|cx| GridState::from_pivot(&pivot, cx));
+        let view = GridView::new(state, cx);
+        window.focus(&view.focus_handle(cx), cx);
+        view
+    });
+    settle(cx);
+    // Grand totals: a 11 (x 9, y 2), b 4.
+    assert_eq!(order(&view, cx), ["b", "z", "a", "y", "x", "Total"]);
+    assert_eq!(pivot_order(&view, cx), Some((Vec::new(), Direction::Ascending)));
+    let header = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.header_text(4)));
+    assert_eq!(header, "Total ↑");
+    // The grid's order goes back into the pivot's query, and out of it
+    // once the grid sorts by nothing.
+    press_title(&view, cx, 2);
+    let again = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.pivot_query()));
+    let order_of = |query: Option<ViewQuery>| query.and_then(|q| q.pivot).and_then(|s| s.row_order);
+    let expected = PivotColumn { path: vec![Value::Int(2024)], value: 0 };
+    let ordered = order_of(again).unwrap();
+    assert_eq!((ordered.column, ordered.direction), (expected, Direction::Ascending));
+    press_title(&view, cx, 2);
+    press_title(&view, cx, 2);
+    let plain = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.pivot_query()));
+    assert_eq!(order_of(plain), None);
+}
+
+#[ui::test]
+fn the_pivot_query_orders_by_keys_once_the_grid_sorts_first_by_a_key(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        ui::init(cx);
+        grid_gpui::init(cx);
+    });
+    // Ordered by the grand total, then sorted by the region by hand.
+    let mut query = by_place();
+    if let Some(spec) = query.pivot.as_mut() {
+        let grand = PivotColumn { path: Vec::new(), value: 0 };
+        spec.row_order = Some(PivotOrder { column: grand, direction: Direction::Descending });
+        // And a second figure: the first city's name, which the pivot
+        // cannot order by.
+        spec.values.push(Aggregate { column: ColumnId::new("city"), function: AggregateFn::Min });
+    }
+    let pivot = PivotTable::new(&sales(), &query).unwrap();
+    let (view, cx) = cx.add_window_view(move |window, cx| {
+        let state = cx.new(|cx| GridState::from_pivot(&pivot, cx));
+        let view = GridView::new(state, cx);
+        window.focus(&view.focus_handle(cx), cx);
+        view
+    });
+    settle(cx);
+    let order_of = |view: &Entity<GridView>, cx: &mut VisualTestContext| {
+        let query = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.pivot_query()));
+        query.and_then(|q| q.pivot).and_then(|s| s.row_order)
+    };
+    assert!(order_of(&view, cx).is_some());
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| state.sort(0, Some(Direction::Descending), cx))
+    });
+    settle(cx);
+    assert_eq!(pivot_order(&view, cx), None);
+    assert_eq!(order_of(&view, cx), None, "the keys' order is the grid's");
+    // Sorted by the first city's name, the grid orders by its text; the
+    // pivot's query does not carry that order.
+    let first_city = PivotColumn { path: Vec::new(), value: 1 }.id();
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| {
+            let sort = vec![SortKey { column: first_city, direction: Direction::Ascending }];
+            let query = ViewQuery { sort, ..state.query().clone() };
+            state.set_query(query, cx);
+        })
+    });
+    settle(cx);
+    assert!(pivot_order(&view, cx).is_some());
+    assert_eq!(order_of(&view, cx), None);
 }

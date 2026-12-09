@@ -36,6 +36,7 @@ fn by_place(expanded: Expansion) -> ViewQuery {
         columns: vec![PivotField::new("year")],
         values: vec![Aggregate { column: ColumnId::new("amount"), function: AggregateFn::Sum }],
         totals: PivotTotals::default(),
+        row_order: None,
     };
     ViewQuery { pivot: Some(spec), expanded, ..ViewQuery::default() }
 }
@@ -195,6 +196,7 @@ fn three_deep() -> (Table, ViewQuery) {
         columns: Vec::new(),
         values: vec![Aggregate { column: ColumnId::new("amount"), function: AggregateFn::Sum }],
         totals: PivotTotals::default(),
+        row_order: None,
     };
     (table, ViewQuery { pivot: Some(spec), ..ViewQuery::default() })
 }
@@ -258,6 +260,7 @@ fn past_the_cell_limit_only_the_groups_shown_are_laid_out(cx: &mut TestAppContex
         columns: vec![PivotField::new("day")],
         values: vec![Aggregate { column: ColumnId::new("day"), function: AggregateFn::Count }],
         totals: PivotTotals::default(),
+        row_order: None,
     };
     let every = ViewQuery { pivot: Some(spec), ..ViewQuery::default() };
     let refused = PivotTable::new(&table, &every).unwrap_err();

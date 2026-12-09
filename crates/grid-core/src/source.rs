@@ -347,8 +347,9 @@ pub trait DataSource {
     fn find(&mut self, _request: &FindRequest) -> Result<FindReply, SourceError> {
         Err(SourceError::Unsupported("find"))
     }
-    /// A query's pivot over the whole result, laid out. A source that
-    /// does not pivot says so, and a view shows no pivot.
+    /// A query's pivot over the whole result, laid out, its rows in
+    /// the spec's `row_order` as `grid_query::pivot` orders them. A
+    /// source that does not pivot says so, and a view shows no pivot.
     fn pivot(&mut self, _query: &ViewQuery) -> Result<crate::PivotResult, SourceError> {
         Err(SourceError::Unsupported("pivot"))
     }

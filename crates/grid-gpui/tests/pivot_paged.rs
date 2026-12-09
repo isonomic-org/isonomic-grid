@@ -39,6 +39,7 @@ fn by_city(expanded: Expansion) -> ViewQuery {
         columns: vec![PivotField::new("day")],
         values: vec![Aggregate { column: ColumnId::new("day"), function: AggregateFn::Count }],
         totals: PivotTotals::default(),
+        row_order: None,
     };
     ViewQuery { pivot: Some(spec), expanded, ..ViewQuery::default() }
 }

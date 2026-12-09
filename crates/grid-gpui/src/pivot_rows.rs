@@ -24,6 +24,8 @@ pub(crate) struct PivotRows {
     pub(crate) fields: usize,
     /// The pivot's query, which drill-through narrows.
     query: ViewQuery,
+    /// The columns of the table the pivot reads.
+    schema: Vec<grid_core::ColumnSpec>,
     /// Each column of figures by ID, with what it is.
     figures: Vec<(ColumnId, PivotColumn)>,
 }
@@ -47,7 +49,8 @@ impl GridState {
     /// A grid on a pivot: its table titled by the innermost keys, with
     /// the outer keys in levels of column groups above them, and its
     /// row groups as a tree, each open or closed as the pivot's query
-    /// says, opened and closed as a tree's rows are
+    /// says (and sorted by the figure the pivot's rows are ordered by,
+    /// if any), opened and closed as a tree's rows are
     /// ([`toggle_group`](Self::toggle_group), the arrow, Left and
     /// Right). The column of parents is not shown.
     pub fn from_pivot(pivot: &PivotTable, cx: &mut Context<Self>) -> Self {
@@ -81,10 +84,19 @@ impl GridState {
             has_rows,
             fields,
             query: pivot.query().clone(),
+            schema: pivot.source_specs().to_vec(),
             figures: figures.collect(),
         }));
         state.query.expanded =
             state.pivot_expansion_by_ids(&pivot.query().expanded).unwrap_or_default();
+        // A pivot ordered by a figure shows as sorted by that column.
+        let order = pivot.spec().and_then(|spec| spec.row_order.as_ref());
+        if let Some(order) =
+            order.filter(|order| state.table().column_index(&order.column.id()).is_some())
+        {
+            let key = SortKey { column: order.column.id(), direction: order.direction };
+            state.query.sort = state.totals_last(vec![key]);
+        }
         state
     }
 
@@ -138,12 +150,23 @@ impl GridState {
         Some(DrillThrough { rows, column: made, query })
     }
 
-    /// The pivot's query, with the grid's expansion by keys, to lay the
-    /// pivot out again as it is shown: `None` for a grid not on a pivot.
+    /// The pivot's query, with the grid's expansion by keys and its
+    /// order by a figure (`row_order`), to lay the pivot out again as it
+    /// is shown: `None` for a grid not on a pivot.
     /// With [`view_state`](Self::view_state), what a host saves.
     pub fn pivot_query(&mut self) -> Option<ViewQuery> {
-        let query = self.pivot.as_ref()?.query.clone();
+        let mut query = self.pivot.as_ref()?.query.clone();
         let expanded = self.pivot_expanded().unwrap_or_else(|| query.expanded.clone());
+        // The grid's order by a figure; by keys when it sorts by
+        // nothing, first by a key, or by a figure the pivot cannot
+        // order by (the smallest or largest text).
+        let order = self.pivot_order();
+        let schema = &self.pivot.as_ref()?.schema;
+        if let Some(spec) = query.pivot.as_mut() {
+            let order = order.filter(|(column, _)| spec.can_order_by(column, schema));
+            spec.row_order =
+                order.map(|(column, direction)| grid_core::PivotOrder { column, direction });
+        }
         Some(ViewQuery { expanded, ..query })
     }
 
@@ -178,14 +201,13 @@ impl GridState {
     }
 
     /// The figure the pivot's rows are ordered by, and which way: the
-    /// first figure the grid sorts by; `None` when it sorts by none, or
-    /// only by columns of keys.
+    /// figure the grid sorts by first; `None` when it sorts by nothing,
+    /// or first by a column of keys.
     pub fn pivot_order(&self) -> Option<(PivotColumn, grid_core::Direction)> {
         let pivot = self.pivot.as_ref()?;
-        self.query.sort.iter().find_map(|key| {
-            let (_, column) = pivot.figures.iter().find(|(id, _)| *id == key.column)?;
-            Some((column.clone(), key.direction))
-        })
+        let first = self.query.sort.iter().find(|key| key.column.as_str() != PIVOT_TOTALS)?;
+        let (_, column) = pivot.figures.iter().find(|(id, _)| *id == first.column)?;
+        Some((column.clone(), first.direction))
     }
 
     /// Tells the host what the figure at a cell is made of, when it is

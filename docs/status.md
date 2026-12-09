@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-09: the headless pivot orders its rows by a figure
+
+- **The contract** (`grid-core`). `PivotSpec::row_order: Option<PivotOrder>` (`PivotOrder { column: PivotColumn, direction }`): the row groups under each parent ordered by their figure in that column, nulls last and not-a-number after numbers either way, ties in key order; a column the pivot does not make leaves key order. A spec without it reads as before (serde default). Breaking: a `PivotSpec` written field by field names `row_order` or ends in `..Default::default()`.
+- **The executor** (`grid-query`, `pivot.rs`). Siblings are ordered as they are laid out, each group's figure worked out from its rows with the shared aggregates, so a host without the grid (or a paged source answering with `MemorySource`) gets the grid's order. Ordering by the smallest or largest of a text, bytes, document or custom column is refused (`Unsupported`), since rows are never ordered by collating text (`PivotSpec::can_order_by` says which columns can). The number of rows is checked against the cell limit before any figure is worked out for the order.
+- **The view** (`pivot_rows.rs`). A grid on a pivot with an order shows sorted by that column, its title with the arrow; `pivot_query()` puts the grid's order by a figure into `row_order`, and leaves none once the grid sorts by nothing, first by a key, or by a figure the pivot cannot order by. `DataSource::pivot` says a source answers in the spec's order.
+- **Pipeline.** `bench` (1,000,000 rows, release, this machine): the pivot with one field each way 143 ms (138 to 143 between runs), and with its rows ordered by the grand total 151 ms, against a 250 ms budget; no query 32 ms, group by city 54 ms.
+- **Tests.** `crates/grid-query/tests/pivot_order.rs` (7): groups under each parent follow the grand total either way, ties in key order, every row keeping its figures; an empty figure last either way; a figure of only skipped values (not-a-number, null) empty and last; a column the pivot does not make leaves key order; the smallest text refused; an order read back and a spec without one still read; the largest document, custom value, bytes or text not orderable, a count of them orderable. `crates/grid-gpui/tests/pivot_order.rs`: a pivot ordered by a figure shows sorted with the arrow, and the grid's order goes into and out of `pivot_query`; once the grid sorts first by a key, or by the first city's name, the pivot's query orders by keys.
+
 ## 2026-12-09: one copy of the component library in a host
 
 - **Docs** (`INTEGRATION.md`). A new section gives the stanzas a host needs to build one copy of the component library: the library named by its current address at the grid's revision, and a patch of its earlier address to the same revision while any dependency still names it; for another revision or a checkout of one's own, both addresses patched to that one place (a patch cannot point an address at itself).

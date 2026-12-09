@@ -70,6 +70,39 @@ pub struct PivotSpec {
     pub values: Vec<Aggregate>,
     /// Which totals are shown.
     pub totals: PivotTotals,
+    /// What the row groups under each parent are ordered by; `None`,
+    /// their keys.
+    pub row_order: Option<PivotOrder>,
+}
+
+/// A pivot's rows ordered by one of the columns it makes: the row
+/// groups under each parent by their figure there, nulls last and
+/// not-a-number after numbers either way, ties in key order. A column
+/// the pivot does not make leaves the rows in key order.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PivotOrder {
+    /// The column whose figures order the rows.
+    pub column: PivotColumn,
+    /// Which way.
+    pub direction: Direction,
+}
+
+impl PivotSpec {
+    /// Whether rows can be ordered by a column this spec makes, with
+    /// the columns of the table it reads: not by the smallest or largest
+    /// of text, bytes, documents or custom values, which would order
+    /// rows by collating text. A column past the spec's figures can.
+    pub fn can_order_by(&self, column: &PivotColumn, schema: &[crate::ColumnSpec]) -> bool {
+        let Some(value) = self.values.get(column.value) else { return true };
+        let picks = matches!(value.function, crate::AggregateFn::Min | crate::AggregateFn::Max);
+        let ty = schema.iter().find(|spec| spec.id == value.column).map(|spec| spec.ty);
+        let textual = matches!(
+            ty,
+            Some(crate::ColumnType::Text | crate::ColumnType::Bytes)
+                | Some(crate::ColumnType::Json | crate::ColumnType::Custom)
+        );
+        !(picks && textual)
+    }
 }
 
 /// A column a pivot makes: the keys across the top that head it, and

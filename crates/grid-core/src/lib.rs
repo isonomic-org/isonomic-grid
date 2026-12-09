@@ -99,7 +99,7 @@ pub use lookup::{Facet, FacetRequest, FindMatch, FindReply, FindRequest, FindSte
 pub use paging::{Immediate, PagedSource, RequestId, SourceReply, SourceRequest};
 pub use pivot::{
     HeaderSpan, MAX_PIVOT_CELLS, MAX_PIVOT_COLUMNS, MAX_PIVOT_FIELDS, PivotColumn, PivotField,
-    PivotResult, PivotRow, PivotSpec, PivotTotals,
+    PivotOrder, PivotResult, PivotRow, PivotSpec, PivotTotals,
 };
 pub use query::{
     Aggregate, AggregateFn, Compare, Direction, Expansion, Filter, SortKey, TreeSpec, ViewQuery,

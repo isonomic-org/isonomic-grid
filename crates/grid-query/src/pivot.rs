@@ -6,11 +6,12 @@
 //! the spec's figures in each cell, every one worked out from the rows
 //! under it with the shared aggregates.
 
+use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use grid_core::{
-    MAX_PIVOT_CELLS, MAX_PIVOT_COLUMNS, MAX_PIVOT_FIELDS, OpenGroups, PivotColumn, PivotField,
-    PivotResult, PivotRow, PivotSpec, SourceError, Table, Value, ViewQuery,
+    Direction, MAX_PIVOT_CELLS, MAX_PIVOT_COLUMNS, MAX_PIVOT_FIELDS, OpenGroups, PivotColumn,
+    PivotField, PivotResult, PivotRow, PivotSpec, SourceError, Table, Value, ViewQuery, compare,
 };
 
 use crate::aggregate;
@@ -137,6 +138,13 @@ fn fields(
     for value in &spec.values {
         table.column_index(&value.column).ok_or(SourceError::UnknownColumn)?;
     }
+    // Rows are never ordered by collating text: the smallest or largest
+    // text of a column is not a figure to order by.
+    if let Some(order) = &spec.row_order
+        && !spec.can_order_by(&order.column, table.specs())
+    {
+        return Err(SourceError::Unsupported("ordering a pivot by a text figure"));
+    }
     Ok((rows, columns))
 }
 
@@ -171,10 +179,11 @@ pub fn pivot(table: &Table, query: &ViewQuery) -> Result<PivotResult, SourceErro
         let path = group.map_or_else(Vec::new, |group| across.path(length - 1, group));
         columns.extend((0..values).map(|value| PivotColumn { path: path.clone(), value }));
     }
-    // The rows shown, by the expansion.
+    // The rows shown, by the expansion, in key order: their count is
+    // checked before anything else is worked out.
     let open = OpenGroups::new(&query.expanded);
     let mut shown: Vec<(usize, Option<u32>, bool)> = Vec::new();
-    lay_rows(&down, 0, None, &open, &mut shown);
+    lay_rows(&down, 0, None, &open, &|_, children| children.to_vec(), &mut shown);
     if spec.rows.is_empty() {
         shown.push((0, None, false));
     }
@@ -203,6 +212,39 @@ pub fn pivot(table: &Table, query: &ViewQuery) -> Result<PivotResult, SourceErro
     let value_columns: Vec<usize> = (spec.values.iter())
         .map(|value| table.column_index(&value.column).unwrap_or(usize::MAX))
         .collect();
+    // The rows kept under each group of each level down the side.
+    let mut members: Vec<Vec<Vec<u32>>> =
+        down.groups.iter().map(|groups| vec![Vec::new(); groups.len()]).collect();
+    for (depth, of_row) in down.of_row.iter().enumerate() {
+        for (at, group) in of_row.iter().enumerate() {
+            members[depth][*group as usize].push(at as u32);
+        }
+    }
+    let order = row_order(spec, &columns);
+    let figure = |under: &[u32], at: usize| {
+        let (head, value) = (at / values, at % values);
+        let rows: Vec<u32> = (under.iter())
+            .filter(|row| row_heads[**row as usize * per_row..][..per_row].contains(&(head as u32)))
+            .map(|row| kept[*row as usize])
+            .collect();
+        aggregate(table, value_columns[value], spec.values[value].function, &rows)
+    };
+    let sorted = |level: usize, children: &[u32]| -> Vec<u32> {
+        let mut children = children.to_vec();
+        if let Some((at, direction)) = order {
+            let mut keyed: Vec<(Value, u32)> = (children.iter())
+                .map(|group| (figure(&members[level][*group as usize], at), *group))
+                .collect();
+            keyed.sort_by(|a, b| by_figure(&a.0, &b.0, direction));
+            children = keyed.into_iter().map(|(_, group)| group).collect();
+        }
+        children
+    };
+    // Ordered by a figure: the same rows, each parent's in its order.
+    if order.is_some() && !spec.rows.is_empty() {
+        shown.clear();
+        lay_rows(&down, 0, None, &open, &sorted, &mut shown);
+    }
     let figures = |rows: &[u32]| -> Vec<Value> {
         let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); heads.len()];
         for at in rows {
@@ -220,14 +262,6 @@ pub fn pivot(table: &Table, query: &ViewQuery) -> Result<PivotResult, SourceErro
         }
         cells
     };
-    // The rows kept under each group of each level down the side.
-    let mut members: Vec<Vec<Vec<u32>>> =
-        down.groups.iter().map(|groups| vec![Vec::new(); groups.len()]).collect();
-    for (depth, of_row) in down.of_row.iter().enumerate() {
-        for (at, group) in of_row.iter().enumerate() {
-            members[depth][*group as usize].push(at as u32);
-        }
-    }
     let all: Vec<u32> = (0..kept.len() as u32).collect();
     let mut rows = Vec::with_capacity(shown.len());
     for (depth, group, is_open) in shown {
@@ -271,14 +305,37 @@ fn lay_rows(
     level: usize,
     parent: Option<u32>,
     open: &OpenGroups,
+    sorted: &dyn Fn(usize, &[u32]) -> Vec<u32>,
     out: &mut Vec<(usize, Option<u32>, bool)>,
 ) {
     let last = down.groups.len().saturating_sub(1);
-    for group in down.children(level, parent).iter().copied() {
+    for group in sorted(level, down.children(level, parent)) {
         let is_open = level < last && open.is_open(&down.path(level, group));
         out.push((level, Some(group), is_open));
         if is_open {
-            lay_rows(down, level + 1, Some(group), open, out);
+            lay_rows(down, level + 1, Some(group), open, sorted, out);
         }
+    }
+}
+
+/// The column the rows are ordered by, and which way: `None` with no
+/// order or one by a column the pivot does not make.
+fn row_order(spec: &PivotSpec, columns: &[PivotColumn]) -> Option<(usize, Direction)> {
+    let order = spec.row_order.as_ref()?;
+    let at = columns.iter().position(|column| {
+        column.value == order.column.value && Value::same_path(&column.path, &order.column.path)
+    })?;
+    Some((at, order.direction))
+}
+
+/// Two figures in a direction: numbers either way, then not-a-number,
+/// then nulls, whichever the direction.
+fn by_figure(a: &Value, b: &Value, direction: Direction) -> Ordering {
+    match a.class().cmp(&b.class()) {
+        Ordering::Equal if a.class() == 0 => match direction {
+            Direction::Ascending => compare(a, b),
+            Direction::Descending => compare(b, a),
+        },
+        other => other,
     }
 }
