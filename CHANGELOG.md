@@ -4,6 +4,7 @@
 
 ### Added
 
+- A filtered column's title carries a dot after it (and after its sort arrow), from a column's menu or the filter builder; `GridState::is_filtered(column)`; assistive technology hears "Filtered" as the title's description (`AccessibleNode::filtered`).
 - The headless pivot orders its rows by a figure: `PivotSpec::row_order` with `PivotOrder { column, direction }`, the groups under each parent by their figure in that column, nulls last, ties in key order. A grid on an ordered pivot shows sorted by that column; `GridState::pivot_query()` carries the grid's order.
 
 - A grid on a pivot keeps its active cell on the same group over the pivot laid out again: `GridViewState::active_pivot_row` with `PivotRowRef` (`Group(keys)`, `Totals`).
