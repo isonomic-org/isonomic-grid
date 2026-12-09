@@ -112,6 +112,10 @@ impl GridState {
         query.group_by.retain(|id| known(id));
         query.aggregates.retain(|aggregate| known(&aggregate.column));
         query.columns.retain(|id| known(id));
+        if let Some(tree) = saved.query.tree.as_ref().filter(|tree| !known(&tree.parent)) {
+            unknown(&tree.parent, &mut skipped);
+            query.tree = None;
+        }
 
         // The filters, each on its own.
         let context = self.filter_context;
