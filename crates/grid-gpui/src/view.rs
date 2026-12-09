@@ -60,6 +60,8 @@ pub struct GridView {
     accessible_name: ui::SharedString,
     /// Opens the cell and column menu from the keyboard.
     pub(crate) menu_handle: ui::component::menu::ContextMenuHandle,
+    /// Closes that menu when the grid takes focus back.
+    pub(crate) menu_focus: Option<Subscription>,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
@@ -96,6 +98,7 @@ impl GridView {
             reveal_active: false,
             accessible_name: "Table".into(),
             menu_handle: ui::component::menu::ContextMenuHandle::new(),
+            menu_focus: None,
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
@@ -313,6 +316,7 @@ impl Focusable for GridView {
 
 impl Render for GridView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.watch_menu_focus(window, cx);
         if std::mem::take(&mut self.autoscroll) {
             self.drag_step(cx);
             if self.autoscroll {

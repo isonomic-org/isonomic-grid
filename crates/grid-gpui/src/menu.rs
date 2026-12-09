@@ -189,6 +189,19 @@ impl GridView {
         self.menu_handle.open_at(at, window, cx);
     }
 
+    /// Closes the menu whenever the grid takes focus while it is open,
+    /// as when the host focuses the grid in code: the menu would
+    /// otherwise stay drawn without the keyboard. Watched once.
+    pub(crate) fn watch_menu_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu_focus.is_some() {
+            return;
+        }
+        let focus = self.focus.clone();
+        self.menu_focus = Some(cx.on_focus(&focus, window, |this, window, cx| {
+            this.menu_handle.close(window, cx);
+        }));
+    }
+
     /// Whether the menu is open, opened from the keyboard or by a
     /// secondary click.
     pub fn is_key_menu_open(&self) -> bool {

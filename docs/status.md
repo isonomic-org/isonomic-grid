@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: the menu closes when the host moves focus
+
+- **The component library** moves to ef4cf32, which lets code close a context menu and closes one when focus moves outside it and its trigger (G11).
+- **The view** (`menu.rs`). The grid closes its cell and column menu whenever it takes focus back while the menu is open, as when the host focuses the grid in code (the grid is the menu's trigger, so the library leaves it open then); the keyboard is the grid's again.
+- **Tests.** `crates/grid-gpui/tests/accessibility.rs`: the host-moves-focus test, ignored until now, passes; the other menu tests pass as before.
+
 ## 2026-12-09: accessibility types by the library's own names
 
 - **The component library** moves to 762f29a, which names the accessibility node types under `isonomic_ui::a11y` (G10). The grid's accessibility code (`a11y.rs`, `element.rs`, `view.rs`) takes the node, rectangle, sort direction, role, subtree builder and synthetic node from there, by name, and no longer names the crate underneath.
