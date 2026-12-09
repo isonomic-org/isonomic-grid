@@ -54,7 +54,7 @@ struct Gathering {
     again: Vec<(usize, usize)>,
     bytes: usize,
     /// Where a page that came back short, under a count not known,
-    /// says the rows end, and the latest such page's request.
+    /// says the rows end, and the request of the page that found it.
     end: Option<(usize, u64)>,
 }
 
@@ -281,8 +281,13 @@ impl PagedRows {
                     Count::Exact(total) => total,
                     _ if rows.len() < asked => {
                         let end = start + rows.len();
-                        let at = gathering.end.map_or(end, |(at, _)| at.min(end));
-                        gathering.end = Some((at, page_id));
+                        // The smallest end, with the request of the page
+                        // that found it: the latest of those that did.
+                        gathering.end = Some(match gathering.end {
+                            Some((at, by)) if at < end => (at, by),
+                            Some((at, by)) if at == end => (at, by.max(page_id)),
+                            _ => (end, page_id),
+                        });
                         end
                     }
                     _ => usize::MAX,

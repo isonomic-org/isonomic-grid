@@ -390,3 +390,24 @@ fn a_short_menu_on_a_sorted_column_opens_at_the_checked_entry(cx: &mut TestAppCo
     let (ascending, _) = entry(cx, "Sort ascending");
     assert!(inside(ascending, menu), "\"Sort ascending\" {ascending:?} is reached in {menu:?}");
 }
+
+#[ui::test]
+fn a_titles_point_is_on_its_column_with_rows_or_none(cx: &mut TestAppContext) {
+    for rows in [0, 5] {
+        let (view, cx) = open(cx, rows);
+        let point = |column, cx: &mut VisualTestContext| {
+            view.read_with(cx, |view, _| view.header_point(column)).unwrap()
+        };
+        let (first, second) = (point(0, cx), point(1, cx));
+        assert!(second.x > first.x, "{rows} rows: {first:?} {second:?}");
+        // A press there sorts that column.
+        cx.simulate_click(second, ui::Modifiers::none());
+        settle(cx);
+        let sorted = view.read_with(cx, |view, cx| view.state().read(cx).query().sort.clone());
+        assert_eq!(
+            sorted.first().map(|key| key.column.clone()),
+            Some(ColumnId::new("team")),
+            "{rows} rows"
+        );
+    }
+}
