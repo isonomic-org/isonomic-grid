@@ -49,18 +49,18 @@ Keyboard operation is complete without a pointer: every entry of the cell and co
 
 ## B16. Performance budgets
 
-Budgets are for an Intel Mac, release build, one million rows unless stated. The "measured" column is the scratch benchmark on a 2-core 2.1 GHz Linux machine: single operations in isolation, not the full pipeline.
+Budgets are for an Intel Mac, release build, one million rows unless stated. The "measured" column is single operations in isolation, not the full pipeline: the frame, the sort by one numeric key and the text sorts from the 1.0 baseline on an 8-core arm64 Linux machine ([`docs/perf-baseline.md`](../perf-baseline.md), which also gives them as ratios to a reference pass), the rest from the scratch benchmark on a 2-core 2.1 GHz Linux machine.
 
 Over a table of 100,000 rows or more, every query and pivot runs off the window's thread, the old rows shown until the new ones are in: [`background.md`](background.md).
 
 | Measure | Budget | Measured in isolation |
 |---|---|---|
-| Frame time while scrolling, about 2,500 visible cells | under 6 ms; 60 fps held | **Met on the Intel Mac for scrolling:** 5.4 to 5.8 ms at 2,496 cells on the default backend, 5.2 ms on the faster one, for the grid's share before the renderer and without the semantic shadow, which is not built. A scrollbar drag that shows a new screen every frame is 7.0 to 7.2 ms on the default backend. 3.7 to 3.9 ms on the Linux machine. See `docs/status.md` |
+| Frame time while scrolling, about 2,500 visible cells | under 6 ms; 60 fps held | **Met on the Intel Mac for scrolling:** 5.4 to 5.8 ms at 2,496 cells on the default backend, 5.2 ms on the faster one, for the grid's share before the renderer and without the semantic shadow, which is not built. A scrollbar drag that shows a new screen every frame is 7.0 to 7.2 ms on the default backend. On the 8-core Linux machine, at 2,880 cells and 100,000 or 1,000,000 rows, 4.0 to 4.3 ms mean scrolling and 5.1 to 5.4 ms a screen a frame, 99th percentile 8.3 to 10.3 ms when new text comes in, so 60 fps is not held throughout. See `docs/status.md` |
 | Open 1 million rows by 50 columns (memory) to first frame | under 100 ms after load | n/a |
-| Sort by one numeric key | under 150 ms, off the main thread | 51 ms |
+| Sort by one numeric key | under 150 ms, off the main thread | 65 to 66 ms |
 | Sort by two keys | under 200 ms | 68 ms |
-| First sort of a text column by collation (250,000 distinct values) | under 1.5 s, with progress, old order kept | 1,071 ms |
-| Later sorts of the same text column | under 150 ms | an integer sort, about 50 ms |
+| First sort of a text column by collation (250,000 distinct values) | under 1.5 s, with progress, old order kept | 489 to 499 ms, about 906,000 distinct values |
+| Later sorts of the same text column | under 150 ms | 70 ms |
 | Filter, numeric predicate | under 50 ms | 5.8 ms |
 | Filter, text contains | under 150 ms | 16 to 69 ms |
 | Group by one column with two aggregates | under 150 ms | 2.5 to 49 ms |
@@ -70,4 +70,4 @@ Over a table of 100,000 rows or more, every query and pivot runs off the window'
 | Windowed source, 100 million rows | scroll and jump stay exact (rule 7) | n/a |
 | Memory, 1 million rows by 20 mixed columns | under 400 MB | n/a |
 
-CI enforces deterministic counters (cells painted per frame, text shapes per frame, shadow elements per frame, pipeline stages re-run per change), not timings. Timings come from `cargo xtask report` and go in `docs/status.md`.
+CI enforces deterministic counters (cells painted per frame, text shapes per frame, shadow elements per frame, pipeline stages re-run per change), not timings. Timings come from `cargo xtask perf` (scroll, sort and edit at 100,000 and 1,000,000 rows, as ratios to a reference pass measured in the same run), the `frames` example and the `bench` example, and go in `docs/status.md`. The baseline for 1.0, and where each budget stands against it, is [`docs/perf-baseline.md`](../perf-baseline.md).

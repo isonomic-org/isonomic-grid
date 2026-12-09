@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- A performance baseline for 1.0 (`docs/perf-baseline.md`): `cargo xtask perf` times a frame's reading of the visible cells, sorts by an integer and a text column, a cell edit and a 1,000-cell paste and fill with their undo, each followed by the view worked out again, at 100,000 and 1,000,000 rows, and gives each median as a ratio to a reference pass measured in the same run (summing 1,000,000 integers in a plain vector). The `frames` example gives its means as ratios to the same reference. The example's tests check its counters, not times.
+
 ### Fixed
 
 - Over a big table, edits faster than a run of the query start it again twice at most; then it ends over the table it began with, its rows are shown in step with the table, and it runs again, so the rows are never held back for good.
