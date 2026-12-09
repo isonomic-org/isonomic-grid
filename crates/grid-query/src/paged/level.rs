@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use grid_core::{Count, RowId, Value};
 
 use super::PagedRow;
+use super::cache::row_bytes;
 
 /// One row of a level.
 pub(in crate::paged) enum Entry {
@@ -83,6 +84,14 @@ impl Level {
         matches!(self.count, Some(Count::Exact(_))) || (self.answered && self.end.is_some())
     }
 
+    /// Whether every row of the level is loaded and fetched since the
+    /// rows last may have changed, so a row not among them is not in it.
+    pub fn is_whole(&self, size: usize) -> bool {
+        let Some(Count::Exact(rows)) = self.count else { return false };
+        let size = size.max(1);
+        self.rows.len() >= rows && (0..rows.div_ceil(size)).all(|block| self.fresh.contains(&block))
+    }
+
     /// How many of a block's rows there are to fetch.
     pub fn expected(&self, block: usize, size: usize) -> usize {
         let first = block.saturating_mul(size);
@@ -105,5 +114,17 @@ impl Level {
 
     pub fn cut(&mut self, end: usize) {
         drop(self.rows.split_off(&end));
+    }
+}
+
+/// Roughly what a level's row takes in memory.
+pub(in crate::paged) fn entry_bytes(entry: &Entry) -> usize {
+    match entry {
+        Entry::Data(row) => row_bytes(row),
+        Entry::Group { key, aggregates, .. } => {
+            let values = std::iter::once(key).chain(aggregates);
+            let data = PagedRow { id: RowId(0), values: Vec::new() };
+            row_bytes(&data) + values.map(super::cache::value_bytes).sum::<usize>()
+        }
     }
 }
