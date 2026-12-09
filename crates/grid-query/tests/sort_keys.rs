@@ -34,7 +34,7 @@ fn places(result: &ViewResult) -> Vec<u64> {
         .iter()
         .filter_map(|row| match row {
             ViewRow::Data { id, .. } => Some(id.0 - 1),
-            ViewRow::Group { .. } => None,
+            _ => None,
         })
         .collect()
 }
@@ -99,7 +99,7 @@ fn not_a_number_payloads_are_one_value() {
         .iter()
         .filter_map(|row| match row {
             ViewRow::Group { count, .. } => Some(*count),
-            ViewRow::Data { .. } => None,
+            _ => None,
         })
         .collect();
     assert_eq!(counts, [1, 4], "every not-a-number falls in one group");

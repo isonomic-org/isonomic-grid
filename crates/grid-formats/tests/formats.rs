@@ -125,7 +125,7 @@ fn import_infers_types_and_export_round_trips() {
                 .map(|(c, spec)| format_value(&table.get(*row as usize, c), spec))
                 .collect(),
         ),
-        ViewRow::Group { .. } => None,
+        _ => None,
     });
     let text = write_delimited(std::iter::once(header).chain(lines), '\t');
     assert_eq!(

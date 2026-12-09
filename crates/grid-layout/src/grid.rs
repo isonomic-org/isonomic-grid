@@ -54,6 +54,7 @@ pub struct Band {
 
 /// What a point in the view falls on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Hit {
     /// A column's header.
     Header {

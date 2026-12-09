@@ -118,7 +118,7 @@ fn sorted_by(
             .iter()
             .filter_map(|row| match row {
                 ViewRow::Data { row, .. } => Some(*row as usize),
-                ViewRow::Group { .. } => None,
+                _ => None,
             })
             .collect();
         positions.sort_by_key(|at| case.table.row_id(*at));
@@ -215,7 +215,7 @@ fn the_not_a_number_group_opens_closes_and_pages_like_any_other() {
         let result = execute(&table, &grouped(expanded)).unwrap();
         let ids = result.rows.iter().filter_map(|row| match row {
             ViewRow::Data { id, .. } => Some(id.0),
-            ViewRow::Group { .. } => None,
+            _ => None,
         });
         ids.collect::<Vec<_>>()
     };

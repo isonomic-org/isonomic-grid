@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: five enums may gain variants
+
+- **The API.** `DatePreset` (`grid-core`), `Move` and `Mark` (`grid-interact`), `Hit` (`grid-layout`) and `ViewRow` (`grid-query`) are `#[non_exhaustive]`, so a variant added after 1.0 is not a breaking change. A host's `match` on one of them ends with a wildcard arm.
+- **The view.** A variant it does not know degrades: a date span is labelled "Date range", a press on an unknown part of the view does nothing and opens the menu for no column, a cell with an unknown mark draws none, and a row of a kind it does not know is left out where only data or group rows count (export, a row's tree depth, a group's figures).
+- **Tests.** Matches over rows in the tests of other crates end with a wildcard; where a test lists every row, a row of another kind shows as itself and fails the comparison.
+- **Code and specification.** No behavior changed.
+
 ## 2026-12-09: a big table's rows keep up with edits
 
 - **The view** (`background.rs`). An edit that starts a run of the query again counts as a restart; past two (`MOST_RESTARTS`), further edits let the run under way end over the table it began with. Its rows are then shown in step with the table as it is (each row where it is now, rows deleted left out, edited cells showing their values; rows added wait for the next run), the grid handles them as any new rows (the selection held by row ID, pins kept within the rows, `Changed`), the run starts again for the table as edited, and `Computing::Finished` is emitted. Before, edits faster than a run kept it from ever finishing.

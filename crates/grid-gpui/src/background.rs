@@ -143,7 +143,7 @@ impl GridState {
         let table = self.source.table();
         let moved = self.shown.rows.iter().any(|row| match row {
             ViewRow::Data { row, id, .. } => table.row_id(*row as usize) != Some(*id),
-            ViewRow::Group { .. } => false,
+            _ => false,
         });
         if !moved {
             return;
@@ -248,7 +248,7 @@ impl GridState {
             Some((path, _)) => path,
             None => match self.result().rows.get(row)? {
                 ViewRow::Group { path, .. } => path.clone(),
-                ViewRow::Data { .. } => return None,
+                _ => return None,
             },
         };
         Some(grid_core::OpenGroups::new(&self.query.expanded).is_open(&path))

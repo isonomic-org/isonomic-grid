@@ -89,16 +89,18 @@ fn the_radix_path_matches_a_comparison_sort() {
     ];
     for sort in cases {
         let query = ViewQuery { sort: sort.clone(), ..Default::default() };
-        let got: Vec<RowId> = execute(&table, &query)
+        // Only data rows: anything else shows as `None` and fails.
+        let got: Vec<Option<RowId>> = execute(&table, &query)
             .unwrap()
             .rows
             .iter()
             .map(|row| match row {
-                ViewRow::Data { id, .. } => *id,
-                ViewRow::Group { .. } => unreachable!(),
+                ViewRow::Data { id, .. } => Some(*id),
+                _ => None,
             })
             .collect();
-        assert!(got == expected(&table, &sort), "sort {sort:?}");
+        let want: Vec<Option<RowId>> = expected(&table, &sort).into_iter().map(Some).collect();
+        assert!(got == want, "sort {sort:?}");
     }
 }
 
@@ -122,7 +124,7 @@ fn text_stays_correct_as_the_dictionary_changes() {
             .iter()
             .map(|row| match row {
                 ViewRow::Group { path, .. } => path[0].as_str().unwrap().to_owned(),
-                ViewRow::Data { .. } => unreachable!(),
+                other => format!("{other:?}"),
             })
             .collect()
     };

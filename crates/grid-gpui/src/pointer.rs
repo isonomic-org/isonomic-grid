@@ -373,7 +373,7 @@ impl GridView {
                     self.drag = Some(Drag::Select { at: event.position });
                 }
             }
-            Hit::Outside => {}
+            _ => {}
         }
     }
 

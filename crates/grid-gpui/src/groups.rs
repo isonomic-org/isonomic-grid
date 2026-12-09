@@ -87,7 +87,7 @@ impl GridState {
             Some(paged) => paged.rows.group(row)?.aggregates.get(index)?.clone(),
             None => match self.result().rows.get(row)? {
                 ViewRow::Group { aggregates, .. } => aggregates.get(index)?.clone(),
-                ViewRow::Data { .. } => return None,
+                _ => return None,
             },
         };
         self.figure(index, &value)

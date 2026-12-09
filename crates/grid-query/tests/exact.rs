@@ -33,7 +33,7 @@ fn sorted(table: &Table, direction: Direction) -> Vec<Value> {
         .iter()
         .map(|row| match row {
             ViewRow::Data { row, .. } => table.get(*row as usize, 0),
-            ViewRow::Group { .. } => Value::Null,
+            _ => Value::Null,
         })
         .collect()
 }
@@ -95,7 +95,7 @@ fn equal_decimals_at_different_scales_form_one_group() {
         .iter()
         .map(|row| match row {
             ViewRow::Group { count, .. } => *count,
-            ViewRow::Data { .. } => 0,
+            _ => 0,
         })
         .collect();
     assert_eq!(counts, [2, 1]);

@@ -240,7 +240,7 @@ impl Element for GridElement {
                                     Some(Mark::Flash) => 1,
                                     Some(Mark::Pending) => 2,
                                     Some(Mark::Failed(_)) => 3,
-                                    None => 0,
+                                    _ => 0,
                                 }
                             }
                             (_, None, _) if !*group && state.is_paged() => 4,
