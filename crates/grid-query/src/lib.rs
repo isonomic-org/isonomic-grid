@@ -100,7 +100,7 @@ pub use bitmap::Bitmap;
 pub use exec::{ViewResult, ViewRow, execute};
 pub use facet::{facet, facet_for, facet_over};
 pub use filter::{matching, search};
-pub use find::{Found, find, find_step};
+pub use find::{Found, find, find_step, value_holds};
 pub use grid_core::{Facet, FindMatch};
 pub use memory::MemorySource;
 pub use paged::{Answer, DelayedSource, PagedConfig, PagedRow, PagedRows, Polled, Settled};

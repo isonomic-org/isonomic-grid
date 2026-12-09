@@ -89,6 +89,18 @@ impl Cache {
         self.blocks.get(&(position / self.block_rows))?.rows.get(position % self.block_rows)
     }
 
+    /// The loaded rows' positions, in order.
+    pub fn positions(&self) -> Vec<usize> {
+        let mut blocks: Vec<(usize, usize)> =
+            self.blocks.iter().map(|(index, block)| (*index, block.rows.len())).collect();
+        blocks.sort_unstable();
+        let size = self.block_rows;
+        blocks
+            .into_iter()
+            .flat_map(|(index, rows)| (0..rows).map(move |i| index * size + i))
+            .collect()
+    }
+
     /// Where a row is, if it is loaded.
     pub fn position_of(&self, id: RowId) -> Option<usize> {
         let position = *self.ids.get(&id)?;

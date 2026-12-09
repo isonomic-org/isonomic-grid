@@ -29,6 +29,8 @@ pub(crate) struct Paged {
     told: Option<String>,
     /// Why the source's columns were refused, said on the first poll.
     refused: Option<String>,
+    /// Facets, finds and gathers asked of the source.
+    pub(crate) asks: crate::paged_asks::Asks,
 }
 
 /// Sends edits to the paged source in the shape the edit log takes:
@@ -105,7 +107,8 @@ impl GridState {
         };
         let mut state = Self::new(table, cx);
         let rows = PagedRows::new(source, config);
-        let paged = Paged { rows, tickets: HashMap::new(), told: None, refused };
+        let asks = Default::default();
+        let paged = Paged { rows, tickets: HashMap::new(), told: None, refused, asks };
         state.paged = Some(Box::new(paged));
         state
     }
@@ -157,9 +160,12 @@ impl GridState {
         if let Some(why) = paged.refused.take() {
             cx.emit(GridEvent::Refused(why));
         }
-        let polled = paged.rows.poll(now);
-        let waiting = paged.rows.is_loading() || paged.rows.unsettled() > 0;
+        let mut polled = paged.rows.poll(now);
+        let answers = std::mem::take(&mut polled.answers);
+        let rows = &paged.rows;
+        let waiting = rows.is_loading() || rows.unsettled() > 0 || rows.is_asking();
         if polled.is_empty() {
+            self.answered(answers, cx);
             return waiting;
         }
         if polled.loaded {
@@ -199,6 +205,7 @@ impl GridState {
             cx.emit(GridEvent::Refused(refusal));
         }
         self.changed(cx);
+        self.answered(answers, cx);
         waiting
     }
 

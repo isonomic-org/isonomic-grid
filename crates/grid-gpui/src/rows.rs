@@ -316,6 +316,9 @@ impl GridState {
             cx.emit(GridEvent::Refused(format!("{cells} cells is too many to fill")));
             return false;
         }
+        if self.refuse_unloaded(&[rows], "fill", cx) {
+            return false;
+        }
         // Lines of cells along the fill, each from its seed outward.
         let mut lines: Vec<Vec<Cell>> = Vec::new();
         if vertical {

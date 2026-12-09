@@ -3,8 +3,8 @@
 
 use grid_core::limits::MAX_FIND_MATCHES;
 use grid_core::{
-    Column, ColumnId, ColumnType, FindMatch, FindReply, FindRequest, FindStep, RowId, SourceError,
-    Table, fold,
+    Column, ColumnId, ColumnSpec, ColumnType, FindMatch, FindReply, FindRequest, FindStep, RowId,
+    SourceError, Table, Value, fold,
 };
 
 use crate::ViewRow;
@@ -127,6 +127,21 @@ pub fn find_step(
     };
     let ordinal = hit.as_ref().map(|_| ordinal);
     Ok(FindReply { hit, ordinal, total: Some(total) })
+}
+
+/// Whether a cell's value holds a needle already folded (see
+/// [`grid_core::fold`]), as [`find`] matches it: text, and a choice's
+/// label, ignoring case and accents. An empty needle holds nothing.
+pub fn value_holds(value: &Value, spec: &ColumnSpec, needle: &str) -> bool {
+    let label = match value {
+        Value::Text(text) => &**text,
+        Value::Choice(choice) => match spec.choices.get(*choice as usize) {
+            Some(label) => label.as_str(),
+            None => return false,
+        },
+        _ => return false,
+    };
+    !needle.is_empty() && text_matches(label, needle, false)
 }
 
 /// Calls `found` with each matching cell, in reading order, until it

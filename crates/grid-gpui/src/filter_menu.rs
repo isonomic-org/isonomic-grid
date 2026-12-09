@@ -21,6 +21,7 @@ use ui::{
 
 use crate::actions::{BuildFilter, ClearColumnFilter, ClearFilters, FilterColumn};
 
+use crate::paged_asks::Lookup;
 use crate::view::GridView;
 
 /// How many of a column's values the checklist draws at once; a
@@ -172,6 +173,11 @@ pub(crate) struct FilterMenu {
     pub(crate) checklist: Checklist,
     /// The values listed under the needle, with the rows each keeps.
     pub(crate) facet: Option<Facet>,
+    /// A paged source has been asked for the values and has not
+    /// answered.
+    pub(crate) waiting: bool,
+    /// Why the values are not listed, when they cannot be.
+    pub(crate) unlisted: Option<String>,
     pub(crate) error: Option<String>,
     /// The fields' text when the error was given.
     pub(crate) refused: Option<String>,
@@ -249,7 +255,7 @@ impl GridView {
         let first = field(first_text, "Value", window, cx);
         let second = field(second_text, "Value", window, cx);
         let needle = field(String::new(), "Search values", window, cx);
-        let facet = self.state.read(cx).facet(column, "");
+        self.state.update(cx, |state, _| state.forget_facets());
         let menu = FilterMenu {
             column,
             id: spec.id.clone(),
@@ -263,7 +269,9 @@ impl GridView {
                 _ => DatePreset::Today,
             },
             checklist: Checklist::from_condition(current.as_ref()),
-            facet,
+            facet: None,
+            waiting: false,
+            unlisted: None,
             error: None,
             refused: None,
             spec,
@@ -278,6 +286,7 @@ impl GridView {
             _ => menu.first.clone(),
         };
         self.filter_menu = Some(menu);
+        self.refresh_values(cx);
         focus.focus_handle(cx).focus(window, cx);
         cx.notify();
     }
@@ -318,6 +327,39 @@ impl GridView {
         self.close_filter_menu(window, cx);
     }
 
+    /// Looks up the values the open menu lists under its needle: at
+    /// once over a table, and over a paged source once it answers,
+    /// which the menu waits for.
+    pub(crate) fn refresh_values(&mut self, cx: &mut Context<Self>) {
+        let Some(menu) = &self.filter_menu else { return };
+        let (column, needle) = (menu.column, menu.needle.read(cx).value().to_string());
+        let lookup = self.state.update(cx, |state, _| state.facet_lookup(column, &needle));
+        let Some(menu) = &mut self.filter_menu else { return };
+        menu.waiting = lookup == Lookup::Waiting;
+        match lookup {
+            Lookup::Ready(facet) => {
+                menu.facet = Some(facet);
+                menu.unlisted = None;
+            }
+            Lookup::Waiting => {}
+            Lookup::Unavailable(why) => {
+                menu.facet = None;
+                menu.unlisted = Some(why);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Whether the open menu waits for a paged source's values.
+    pub fn filter_menu_waiting(&self) -> bool {
+        self.filter_menu.as_ref().is_some_and(|menu| menu.waiting)
+    }
+
+    /// Why the open menu lists no values, when they cannot be had.
+    pub fn filter_menu_unlisted(&self) -> Option<String> {
+        self.filter_menu.as_ref()?.unlisted.clone()
+    }
+
     pub(crate) fn with_filter_menu(
         &mut self,
         cx: &mut Context<Self>,
@@ -342,9 +384,8 @@ impl GridView {
         match event {
             InputEvent::PressEnter { .. } => self.apply_filter_menu(window, cx),
             InputEvent::Change if *input == menu.needle => {
-                let needle = input.read(cx).value().to_string();
-                let facet = self.state.read(cx).facet(menu.column, &needle);
-                self.with_filter_menu(cx, |menu| menu.facet = facet);
+                self.with_filter_menu(cx, |_| {});
+                self.refresh_values(cx);
             }
             // Typing clears a refusal, once the text is not what was
             // refused.

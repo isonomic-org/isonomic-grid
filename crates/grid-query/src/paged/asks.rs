@@ -135,6 +135,20 @@ impl PagedRows {
         }
     }
 
+    /// The most rows [`gather`](Self::gather) takes at once.
+    pub fn max_gather_rows(&self) -> usize {
+        self.config.max_gather_rows
+    }
+
+    /// The positions of the rows loaded, in order, within the rows
+    /// laid out.
+    pub fn loaded_positions(&self) -> Vec<usize> {
+        let rows = self.row_count();
+        let mut positions = self.cache.positions();
+        positions.retain(|at| *at < rows);
+        positions
+    }
+
     /// Whether anything asked is still waiting for its answer.
     pub fn is_asking(&self) -> bool {
         !self.asks.is_empty()

@@ -9,6 +9,7 @@ use ui::{ClipboardEntry, ClipboardItem, Context, InteractiveElement};
 
 use crate::actions::*;
 use crate::clipboard::Copied;
+use crate::state::GridEvent;
 use crate::view::GridView;
 
 /// The clipboard item for a copy: the text, with the typed payload
@@ -17,6 +18,19 @@ fn clipboard_item(copied: Copied) -> ClipboardItem {
     match copied.payload() {
         Some(payload) => ClipboardItem::new_string_with_metadata(copied.export.text, payload),
         None => ClipboardItem::new_string(copied.export.text),
+    }
+}
+
+impl GridView {
+    /// Copies the selection to the clipboard: at once, or over a paged
+    /// source once the rows not loaded have arrived.
+    fn copy_to_clipboard(&mut self, cx: &mut Context<Self>) {
+        self.state.update(cx, |state, cx| {
+            state.copy_cells_with(cx, |copied, cx| match copied {
+                Ok(copied) => cx.write_to_clipboard(clipboard_item(copied)),
+                Err(why) => cx.emit(GridEvent::Refused(why)),
+            })
+        });
     }
 }
 
@@ -90,10 +104,7 @@ impl GridView {
         grid.on_action(cx.listener(|this, _: &SelectAll, _, cx| {
             this.state.update(cx, |state, cx| state.select_all(cx));
         }))
-        .on_action(cx.listener(|this, _: &Copy, _, cx| {
-            let copied = this.state.update(cx, |state, cx| state.copy_cells(cx));
-            cx.write_to_clipboard(clipboard_item(copied));
-        }))
+        .on_action(cx.listener(|this, _: &Copy, _, cx| this.copy_to_clipboard(cx)))
         .on_action(
             cx.listener(|this, _: &Undo, _, cx| this.state.update(cx, |state, cx| state.undo(cx))),
         )
@@ -130,6 +141,10 @@ impl GridView {
         }))
         .on_action(cx.listener(|this, _: &Cut, _, cx| {
             if this.state.read(cx).editing().is_some() {
+                return;
+            }
+            let spans = this.state.read(cx).selected_spans();
+            if this.state.update(cx, |state, cx| state.refuse_unloaded(&spans, "cut", cx)) {
                 return;
             }
             let copied = this.state.update(cx, |state, cx| state.copy_cells(cx));
