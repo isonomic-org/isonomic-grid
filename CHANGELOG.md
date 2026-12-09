@@ -4,7 +4,7 @@
 
 ### Added
 
-- Over a paged source, clear, cut, paste, fill and delete over a range that holds rows not loaded fetch those rows first, in pages, then run over the selection they were asked for and go to the source as one batch; undo and redo send the inverse batch whether or not the rows are loaded. More rows than `PagedConfig::max_gather_rows` are refused with the reason. `grid_query::PagedRows::send_known` sends cells of rows not loaded when what they hold is known.
+- Over a paged source, clear, cut, paste, fill and delete over a range that holds rows not loaded fetch those rows first, in pages, then run over the selection they were asked for and go to the source as one batch; undo and redo send the inverse batch whether or not the rows are loaded. More rows than `PagedConfig::max_gather_rows` are refused with the reason. `grid_query::PagedRows::send_known` sends cells of rows not loaded when what they hold is known. A gather that finds the end under a count not known sets the view's end, as a fetch does.
 
 ### Changed
 

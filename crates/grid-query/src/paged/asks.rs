@@ -53,6 +53,9 @@ struct Gathering {
     /// The rest of pages that came back short, to ask for again.
     again: Vec<(usize, usize)>,
     bytes: usize,
+    /// Where a page that came back short, under a count not known,
+    /// says the rows end.
+    end: Option<usize>,
 }
 
 #[derive(Default)]
@@ -147,6 +150,7 @@ impl PagedRows {
             waiting: HashMap::new(),
             again: Vec::new(),
             bytes: 0,
+            end: None,
         };
         if gathering.span.is_empty() {
             self.asks.ready.push((id, Answer::Rows(Ok(Vec::new()))));
@@ -274,7 +278,11 @@ impl PagedRows {
                 }
                 let end = match page.count {
                     Count::Exact(total) => total,
-                    _ if rows.len() < asked => start + rows.len(),
+                    _ if rows.len() < asked => {
+                        let end = start + rows.len();
+                        gathering.end = Some(gathering.end.map_or(end, |at| at.min(end)));
+                        end
+                    }
                     _ => usize::MAX,
                 };
                 gathering.bytes += rows.iter().map(row_bytes).sum::<usize>();
@@ -306,6 +314,17 @@ impl PagedRows {
         let done = gathering.waiting.is_empty() && gathering.again.is_empty();
         if done && gathering.next >= gathering.span.end {
             let Some(gathering) = self.asks.gathers.remove(&id) else { return };
+            // The end a short page found is the view's end too, as a
+            // fetch finds it, so rows past it are no longer laid out.
+            if let Some(end) = gathering.end
+                && self.groups.is_none()
+                && !matches!(self.count, Count::Exact(_))
+            {
+                let end = self.end.map_or(end, |at| at.min(end));
+                self.end = Some(end);
+                self.cache.truncate(end);
+                self.version += 1;
+            }
             let mut rows: Vec<PagedRow> = gathering.pages.into_values().flatten().collect();
             rows.truncate(gathering.span.len());
             // A loaded row shows the edits that wait on it.

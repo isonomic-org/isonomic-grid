@@ -216,9 +216,12 @@ fn a_column_moved_before_the_rows_are_in_drops_the_edit(cx: &mut TestAppContext)
     assert_eq!(held(&source, ROWS - 1, 0), Value::text("row 000999"));
 }
 
-#[ui::test]
-fn under_a_count_not_known_the_edit_stops_at_the_last_row(cx: &mut TestAppContext) {
-    let source = DelayedSource::new(MemorySource::new(table(150)), LATENCY);
+/// A grid over a source that does not say how many rows it has.
+fn open_unknown(
+    cx: &mut TestAppContext,
+    rows: usize,
+) -> (Source, Entity<GridView>, &mut VisualTestContext) {
+    let source = DelayedSource::new(MemorySource::new(table(rows)), LATENCY);
     source.hide_count(true);
     cx.update(|cx| {
         ui::init(cx);
@@ -234,12 +237,77 @@ fn under_a_count_not_known_the_edit_stops_at_the_last_row(cx: &mut TestAppContex
     });
     settle(cx);
     pump(&source, &view, cx);
+    (source, view, cx)
+}
+
+/// The rows a batch sets cells of.
+fn rows_set(batch: &[Edit]) -> Vec<RowId> {
+    let mut rows: Vec<RowId> = batch
+        .iter()
+        .filter_map(|edit| match edit {
+            Edit::SetCell { row, .. } => Some(*row),
+            _ => None,
+        })
+        .collect();
+    rows.dedup();
+    rows
+}
+
+#[ui::test]
+fn under_a_count_not_known_the_edit_stops_at_the_last_row(cx: &mut TestAppContext) {
+    let (source, view, cx) = open_unknown(cx, 150);
     let seen = refusals(&view, cx);
     click(&view, cx, 0, 0, Modifiers::default());
     keys(cx, "secondary-a delete");
     pump(&source, &view, cx);
     assert_eq!(batches(&source).len(), 1, "{:?}", seen.borrow());
     assert_eq!(held(&source, 149, 0), Value::Null);
+    // The end found is the view's end now.
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 150);
+}
+
+#[ui::test]
+fn a_range_past_the_end_edits_nothing_and_no_row_before_it(cx: &mut TestAppContext) {
+    let (source, view, cx) = open_unknown(cx, 150);
+    // Row 10, and rows laid out past the end, which are not there.
+    let at = |row| grid_interact::Cell { row, column: 0 };
+    with(&view, cx, |state, cx| {
+        state.click(at(10), false, false, cx);
+        state.click(at(180), false, true, cx);
+        state.click(at(190), true, false, cx);
+    });
+    keys(cx, "delete");
+    pump(&source, &view, cx);
+    let sent = batches(&source);
+    assert_eq!(sent.len(), 1);
+    assert_eq!(rows_set(&sent[0]), [RowId(11)]);
+    assert_eq!(held(&source, 149, 0), Value::text("row 000149"));
+}
+
+#[ui::test]
+fn rows_all_past_the_end_edit_nothing(cx: &mut TestAppContext) {
+    let (source, view, cx) = open_unknown(cx, 100);
+    let at = |row| grid_interact::Cell { row, column: 0 };
+    with(&view, cx, |state, cx| {
+        state.click(at(100), false, false, cx);
+        state.click(at(110), true, false, cx);
+    });
+    keys(cx, "delete");
+    pump(&source, &view, cx);
+    assert!(batches(&source).iter().all(|batch| batch.is_empty()));
+    assert_eq!(held(&source, 99, 0), Value::text("row 000099"));
+}
+
+#[ui::test]
+fn a_fill_past_the_end_stops_at_the_last_row(cx: &mut TestAppContext) {
+    let (source, view, cx) = open_unknown(cx, 150);
+    let seen = refusals(&view, cx);
+    click(&view, cx, 0, 0, Modifiers::default());
+    let to = grid_interact::Cell { row: 199, column: 0 };
+    with(&view, cx, |state, cx| state.fill_to(to, cx));
+    pump(&source, &view, cx);
+    assert_eq!(batches(&source).len(), 1, "{:?}", seen.borrow());
+    assert_eq!(held(&source, 149, 0), Value::text("row 000000"));
 }
 
 #[ui::test]
