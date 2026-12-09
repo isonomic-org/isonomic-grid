@@ -271,3 +271,20 @@ fn a_payload_past_the_caps_is_refused_while_it_is_read() {
     let error = Clip::decode(&at, "").unwrap_err().to_string();
     assert!(error.starts_with("not a cell payload"), "{error}");
 }
+
+#[test]
+fn decimals_of_every_scale_survive_the_payload() {
+    let decimals = column("d", ColumnType::Decimal);
+    let rows: Vec<Vec<Value>> = [(1, 29), (i128::MAX, 38), (i128::MIN, 255), (-7, 255)]
+        .into_iter()
+        .map(|(mantissa, scale)| vec![Value::Decimal(Decimal { mantissa, scale })])
+        .collect();
+    let clip = Clip { columns: vec![decimals.clone()], rows: rows.clone() };
+    let text = "copied\n";
+    let back = Clip::decode(&clip.encode(text).unwrap(), text).expect("reads back");
+    assert_eq!(back.rows, rows);
+    let spec = decimals.spec();
+    for row in &rows {
+        assert_eq!(clip_value(&row[0], &decimals, &spec).as_ref(), Ok(&row[0]));
+    }
+}
