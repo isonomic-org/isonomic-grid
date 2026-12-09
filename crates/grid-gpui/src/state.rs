@@ -459,19 +459,20 @@ impl GridState {
 
     /// Whether there is a step to undo.
     pub fn can_undo(&self) -> bool {
-        self.log.can_undo()
+        self.paged.as_ref().map_or_else(|| self.log.can_undo(), |paged| paged.log.can_undo())
     }
 
     /// Whether there is a step to redo.
     pub fn can_redo(&self) -> bool {
-        self.log.can_redo()
+        self.paged.as_ref().map_or_else(|| self.log.can_redo(), |paged| paged.log.can_redo())
     }
 
     /// Takes back the last step. When the source refuses, as when a
     /// row it names was deleted elsewhere, it says so with a
-    /// [`GridEvent::Refused`] and the step stays to try again.
+    /// [`GridEvent::Refused`] and the step stays to try again. A paged
+    /// source answers later; a refusal then puts the step back.
     pub fn undo(&mut self, cx: &mut Context<Self>) {
-        let done = self.step_paged(true);
+        let done = self.step_paged(true, cx);
         match done.unwrap_or_else(|| self.log.undo(&mut self.source).map(|step| step.is_some())) {
             Ok(true) => self.changed(cx),
             Ok(false) => {}
@@ -482,7 +483,7 @@ impl GridState {
     /// Makes the last undone step again; a refusal is reported as
     /// [`undo`](Self::undo)'s is.
     pub fn redo(&mut self, cx: &mut Context<Self>) {
-        let done = self.step_paged(false);
+        let done = self.step_paged(false, cx);
         match done.unwrap_or_else(|| self.log.redo(&mut self.source).map(|step| step.is_some())) {
             Ok(true) => self.changed(cx),
             Ok(false) => {}

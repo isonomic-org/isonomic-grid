@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Edits against a paged source: shown at once, sent as one batch,
-//! and kept or put back by the source's answer.
+//! and kept or put back by the source's answer, or held as refused
+//! until put back.
+
+use std::collections::HashMap;
 
 use grid_core::{Change, ColumnId, Edit, RequestId, RowId, SourceError, SourceRequest, Value};
 
 use super::PagedRows;
 
 /// One cell a batch set, with the value before and after.
+#[derive(Clone)]
 struct Patch {
     row: RowId,
     column: usize,
@@ -24,6 +28,21 @@ pub(super) struct Sent {
     structural: bool,
 }
 
+/// A cell by row ID and its column's place in the schema.
+type Key = (RowId, usize);
+
+/// Refused cells that keep showing the refused value, and the newest
+/// batch over each cell while one is unanswered.
+#[derive(Default)]
+pub(super) struct Held {
+    /// Refusals are held rather than put back at once.
+    on: bool,
+    /// Each held cell: `old` is what the source holds, `new` what it
+    /// refused.
+    cells: HashMap<Key, Patch>,
+    latest: HashMap<Key, RequestId>,
+}
+
 /// The source's answer to a batch of edits.
 #[derive(Debug, PartialEq)]
 pub struct Settled {
@@ -33,7 +52,8 @@ pub struct Settled {
     /// it set, in order.
     pub shown: Vec<Change>,
     /// What the source changed; or why it refused, and then the cells
-    /// are back as they were.
+    /// are back as they were, or held (see
+    /// [`PagedRows::hold_refused`]).
     pub outcome: Result<Vec<Change>, SourceError>,
 }
 
@@ -79,14 +99,20 @@ impl PagedRows {
                 Edit::DeleteRow { .. } | Edit::MoveRow { .. } => {}
             }
         }
+        let request = self.id();
         let mut patches = Vec::with_capacity(cells.len());
         for (position, row, column, id, new) in cells {
-            if let Some(old) = self.cache.set(position, column, new.clone()) {
+            if let Some(shown) = self.cache.set(position, column, new.clone()) {
+                // Typed again over a refused value: what the source
+                // holds is what there was before.
+                let held = self.held.cells.remove(&(row, column));
+                let old = held.map_or(shown, |held| held.old);
+                self.held.latest.insert((row, column), request);
                 patches.push(Patch { row, column, id, old, new });
             }
         }
         let shown = changes(&patches);
-        let id = self.id();
+        let id = request;
         let structural = edits.iter().any(Edit::is_structural);
         self.sent.insert(id, Sent { cells: patches, structural });
         self.source.start(id, SourceRequest::Apply(edits.to_vec()));
@@ -120,6 +146,9 @@ impl PagedRows {
         let mut moved = false;
         for change in changes {
             let Change::Cell { row, column, new, .. } = change else {
+                if let Change::Deleted { row, .. } = change {
+                    self.held.cells.retain(|(at, _), _| at != row);
+                }
                 moved = true;
                 continue;
             };
@@ -133,7 +162,11 @@ impl PagedRows {
                     patch.old = new.clone();
                     self.unsure = true;
                 }
-                None => self.set_loaded(*row, index, new),
+                None => {
+                    // The source's value replaces a refused one.
+                    self.held.cells.remove(&(*row, index));
+                    self.set_loaded(*row, index, new);
+                }
             }
         }
         moved || (self.reorders() && !changes.is_empty())
@@ -166,14 +199,24 @@ impl PagedRows {
                     let later = self.sent.values_mut().flat_map(|sent| &mut sent.cells).find(|p| {
                         p.row == patch.row && p.column == patch.column && p.old.same_key(&patch.new)
                     });
+                    let key = (patch.row, patch.column);
+                    let newest = self.held.latest.get(&key) == Some(&id);
+                    let held = self.held.cells.get_mut(&key);
                     if let Some(later) = later {
                         later.old = patch.old.clone();
+                    } else if newest && self.held.on {
+                        self.held.cells.insert(key, patch.clone());
+                    } else if let Some(held) = held.filter(|held| held.old.same_key(&patch.new)) {
+                        // A later refusal shows here: going back goes
+                        // to what the source holds.
+                        held.old = patch.old.clone();
                     } else {
                         self.put_back(patch);
                     }
                 }
             }
         }
+        self.held.latest.retain(|_, newest| *newest != id);
         if self.unsure && self.sent.is_empty() {
             self.reload();
         }
@@ -188,12 +231,48 @@ impl PagedRows {
         }
     }
 
+    /// Keeps the cells of a refused batch showing the values refused,
+    /// until each is put back with [`release`](Self::release), typed
+    /// again, or given a value by the source or by someone else; a
+    /// row deleted takes its cells with it. Off at first: a refusal
+    /// puts the old values back at once. Turning it off puts back
+    /// every cell held.
+    pub fn hold_refused(&mut self, hold: bool) {
+        self.held.on = hold;
+        if !hold {
+            for (_, patch) in std::mem::take(&mut self.held.cells) {
+                self.put_back(&patch);
+            }
+            self.version += 1;
+        }
+    }
+
+    /// Whether a refused cell is held, showing the value refused.
+    pub fn is_held(&self, row: RowId, column: &ColumnId) -> bool {
+        let index = self.source.schema().iter().position(|spec| spec.id == *column);
+        index.is_some_and(|index| self.held.cells.contains_key(&(row, index)))
+    }
+
+    /// Puts back what the source holds in a held cell, and stops
+    /// holding it. Says whether the cell was held.
+    pub fn release(&mut self, row: RowId, column: &ColumnId) -> bool {
+        let index = self.source.schema().iter().position(|spec| spec.id == *column);
+        let Some(patch) = index.and_then(|index| self.held.cells.remove(&(row, index))) else {
+            return false;
+        };
+        self.put_back(&patch);
+        self.version += 1;
+        true
+    }
+
     /// Shows again, over a block that just arrived, the cells of
-    /// batches the source has not answered.
+    /// batches the source has not answered and the refused cells
+    /// held.
     pub(super) fn overlay(&mut self, block: usize) {
         let size = self.config.block_rows;
         let mut patches = Vec::new();
-        for patch in self.sent.values().flat_map(|sent| &sent.cells) {
+        let held = self.held.cells.values();
+        for patch in self.sent.values().flat_map(|sent| &sent.cells).chain(held) {
             if let Some(position) = self.cache.position_of(patch.row)
                 && position / size == block
             {

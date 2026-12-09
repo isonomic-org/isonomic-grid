@@ -146,6 +146,8 @@ pub struct PagedRows {
     /// Blocks whose fetch failed, and when to ask again.
     failed: HashMap<usize, u64>,
     sent: BTreeMap<RequestId, edits::Sent>,
+    /// Refused cells kept on screen until put back.
+    held: edits::Held,
     next: u64,
     version: u64,
     now: u64,
@@ -175,6 +177,7 @@ impl PagedRows {
             fetches: HashMap::new(),
             failed: HashMap::new(),
             sent: BTreeMap::new(),
+            held: edits::Held::default(),
             next: 0,
             version: 0,
             now: 0,

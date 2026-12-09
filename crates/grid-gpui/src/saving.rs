@@ -112,9 +112,15 @@ impl GridState {
     /// so it needs no update; a filter tried out since does not hide
     /// it.
     pub fn failure(&self, row: usize, column: usize) -> Option<String> {
-        let Some(ViewRow::Data { id, .. }) = self.shown.rows.get(row) else { return None };
+        let id = match &self.paged {
+            Some(paged) => paged.rows.row_id(row)?,
+            None => match self.shown.rows.get(row) {
+                Some(ViewRow::Data { id, .. }) => *id,
+                _ => return None,
+            },
+        };
         let column = &self.spec(column)?.id;
-        match self.marks.mark(*id, column, self.now)? {
+        match self.marks.mark(id, column, self.now)? {
             Mark::Failed(why) => Some(why.to_owned()),
             _ => None,
         }
@@ -129,7 +135,9 @@ impl GridState {
     /// Dismisses a cell's failure, by view row and visible column, and
     /// puts back the value the store still holds. It is not a step of
     /// undo and is not handed to the host, which never took the
-    /// refused value. `false` when the cell shows no failure.
+    /// refused value. `false` when the cell shows no failure. Over a
+    /// paged source nothing is sent: the cell shows again what it
+    /// showed before the refused batch.
     pub fn dismiss_failure(&mut self, row: usize, column: usize, cx: &mut Context<Self>) -> bool {
         let Some(id) = self.row_id(row) else { return false };
         let Some(column) = self.spec(column).map(|spec| spec.id.clone()) else { return false };
@@ -159,7 +167,7 @@ impl GridState {
     fn put_back_present(&mut self, edits: &[Edit], cx: &mut Context<Self>) {
         for edit in edits {
             if let Edit::SetCell { row, .. } = edit
-                && self.table().row_of(*row).is_some()
+                && (self.is_paged() || self.table().row_of(*row).is_some())
             {
                 self.put_back(std::slice::from_ref(edit), cx);
             }
@@ -169,6 +177,15 @@ impl GridState {
     /// Puts back a dismissed failure's stored value, saying so when
     /// the cell no longer takes it.
     fn put_back(&mut self, edits: &[Edit], cx: &mut Context<Self>) {
+        if let Some(paged) = &mut self.paged {
+            // The rows hold the value to go back to.
+            for edit in edits {
+                if let Edit::SetCell { row, column, .. } = edit {
+                    paged.rows.release(*row, column);
+                }
+            }
+            return;
+        }
         if let Err(error) = self.apply_outside(edits) {
             cx.emit(GridEvent::Refused(format!("could not put the saved value back: {error}")));
         }

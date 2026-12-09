@@ -91,6 +91,7 @@ mod lines;
 mod live;
 mod menu;
 mod paged;
+mod paged_undo;
 mod paint;
 mod painted;
 mod placement;
