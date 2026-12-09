@@ -102,7 +102,12 @@ impl ViewQuery {
         if rows.len() > pivot.rows.len() || columns.len() > pivot.columns.len() {
             return None;
         }
-        let mut parts: Vec<Filter> = self.filter.iter().cloned().collect();
+        // Into the filter's own "all" when it is one, so the query is
+        // no deeper than the filter.
+        let mut parts: Vec<Filter> = match &self.filter {
+            Some(Filter::All(parts)) => parts.clone(),
+            other => other.iter().cloned().collect(),
+        };
         let fields = pivot.rows.iter().zip(rows).chain(pivot.columns.iter().zip(columns));
         for (field, key) in fields {
             let column = field.column.clone();

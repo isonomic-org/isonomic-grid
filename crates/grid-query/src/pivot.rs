@@ -89,6 +89,9 @@ struct Axis {
     of_row: Vec<Vec<u32>>,
     /// Per level, each group's key, parent group and row count.
     groups: Vec<Vec<(Value, Key, u32, usize)>>,
+    /// Per level, each parent's groups in key order (one parent, 0,
+    /// at the first level).
+    kids: Vec<Vec<Vec<u32>>>,
 }
 
 impl Axis {
@@ -104,7 +107,12 @@ impl Axis {
                 let parent = if level == 0 { 0 } else { of_row[level - 1][at] };
                 let key = level_keys[at];
                 let group = *seen.entry((parent, key)).or_insert_with(|| {
-                    these.push((table.get(*row as usize, *index), key, parent, 0));
+                    // Both zeros are one key: the group shows zero.
+                    let value = match table.get(*row as usize, *index) {
+                        Value::Float(zero) if zero == 0.0 => Value::Float(0.0),
+                        value => value,
+                    };
+                    these.push((value, key, parent, 0));
                     (these.len() - 1) as u32
                 });
                 these[group as usize].3 += 1;
@@ -113,18 +121,37 @@ impl Axis {
             of_row.push(mine);
             groups.push(these);
         }
-        Self { of_row, groups }
+        // Each parent's groups, sorted once.
+        let mut kids = Vec::with_capacity(groups.len());
+        for (level, these) in groups.iter().enumerate() {
+            let parents = if level == 0 { 1 } else { groups[level - 1].len() };
+            let mut under: Vec<Vec<u32>> = vec![Vec::new(); parents];
+            for (group, (_, _, parent, _)) in these.iter().enumerate() {
+                under[*parent as usize].push(group as u32);
+            }
+            for list in &mut under {
+                list.sort_by_key(|group| these[*group as usize].1);
+            }
+            kids.push(under);
+        }
+        Self { of_row, groups, kids }
     }
 
-    /// The groups of a level under a parent (any parent at level 0),
-    /// in key order.
-    fn children(&self, level: usize, parent: Option<u32>) -> Vec<u32> {
-        let Some(these) = self.groups.get(level) else { return Vec::new() };
-        let mut out: Vec<u32> = (0..these.len() as u32)
-            .filter(|group| parent.is_none_or(|parent| these[*group as usize].2 == parent))
-            .collect();
-        out.sort_by_key(|group| these[*group as usize].1);
-        out
+    /// The groups of a level under a parent (the one parent at the
+    /// first level), in key order.
+    fn children(&self, level: usize, parent: Option<u32>) -> &[u32] {
+        let parent = parent.unwrap_or(0) as usize;
+        self.kids.get(level).and_then(|under| under.get(parent)).map_or(&[], Vec::as_slice)
+    }
+
+    /// How many columns the heads of an axis make at most: every group
+    /// of the last level, and every group above it when subtotals show.
+    fn heads_at_most(&self, subtotals: bool) -> usize {
+        let levels = self.groups.len();
+        (self.groups.iter().enumerate())
+            .filter(|(level, _)| level + 1 == levels || subtotals)
+            .map(|(_, groups)| groups.len())
+            .sum()
     }
 
     fn path(&self, level: usize, group: u32) -> Vec<Value> {
@@ -188,6 +215,11 @@ pub fn pivot(table: &Table, query: &ViewQuery) -> Result<PivotResult, SourceErro
     let kept = crate::exec::kept(table, query.filter.as_ref(), query)?.ones();
     let down = Axis::new(table, &row_fields, &kept);
     let across = Axis::new(table, &column_fields, &kept);
+    // Too many columns is refused before any is laid out.
+    let most = across.heads_at_most(spec.totals.column_subtotals);
+    if most.saturating_mul(spec.values.len()) > MAX_PIVOT_COLUMNS {
+        return Err(SourceError::Limit("pivot columns"));
+    }
     // The columns: each group of the last field across the top, with
     // subtotals after their groups and the grand total last.
     let mut heads: Vec<(usize, Option<u32>)> = Vec::new();
@@ -286,7 +318,7 @@ fn lay_columns(
     if level >= spec.columns.len() {
         return;
     }
-    for group in across.children(level, parent) {
+    for group in across.children(level, parent).iter().copied() {
         if level + 1 == spec.columns.len() {
             out.push((level + 1, Some(group)));
             continue;
@@ -307,7 +339,7 @@ fn lay_rows(
     out: &mut Vec<(usize, Option<u32>, bool)>,
 ) {
     let last = down.groups.len().saturating_sub(1);
-    for group in down.children(level, parent) {
+    for group in down.children(level, parent).iter().copied() {
         let is_open = level < last && open.is_open(&down.path(level, group));
         out.push((level, Some(group), is_open));
         if is_open {
