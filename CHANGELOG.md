@@ -17,7 +17,7 @@
 - The sum and average of a duration column are durations, shown in the column's own form, instead of floats of microseconds; the average is rounded to the microsecond. The selection summary totals durations the same way.
 - A selection that mixes durations with other numbers shows its count only in the status bar: a length of time and a plain number are neither added nor compared.
 - `SourceRequest`, `SourceReply` and `Capabilities` have new variants and fields: a `PagedSource` that matches requests exhaustively answers `Facet` and `Find` (with `Unsupported` when its capabilities leave them out), and a `Capabilities` written field by field names `facet` and `find` or ends in `..Default::default()`. `Facet` and `FindMatch` live in `grid_core`; `grid_query` still names them.
-- Over a paged source, copy (and the Copy key) fetches the rows of the range not loaded and writes the clipboard when all are in; clear, cut, fill and paste over rows not loaded are refused instead of touching only the loaded ones.
+- Over a paged source, copy (and the Copy key) fetches the rows of the range not loaded and writes the clipboard when all are in; clear, cut, fill, paste and deleting rows over rows not loaded are refused instead of touching only the loaded ones.
 
 ### Fixed
 

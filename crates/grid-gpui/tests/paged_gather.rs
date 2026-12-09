@@ -239,6 +239,12 @@ fn bulk_edits_over_rows_not_loaded_are_refused(cx: &mut TestAppContext) {
         refusals(&seen).last().map(String::as_str),
         Some("cannot paste over rows that are not loaded")
     );
+    // Deleting rows too: only the loaded ones would go.
+    assert_eq!(with(&view, cx, |state, cx| state.delete_rows(cx)), 0);
+    assert_eq!(
+        refusals(&seen).last().map(String::as_str),
+        Some("cannot delete rows that are not loaded")
+    );
     assert_eq!(edits_sent(&source), 0);
     // Over loaded rows they go ahead.
     click(&view, cx, 1, 0, Modifiers::default());

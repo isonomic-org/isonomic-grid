@@ -146,7 +146,7 @@ impl GridState {
     /// the rows of the range not loaded are fetched first, in pages;
     /// `done` gets the copy once every row is in, or why there is none.
     /// All or nothing: a page refused, more bytes than the cache's
-    /// budget, or the query or rows changing meanwhile gives no copy.
+    /// budget, or a new query or reload meanwhile gives no copy.
     /// Past the export limit or the source's gather limit
     /// ([`grid_query::PagedConfig::max_gather_rows`]), the first rows
     /// are copied and a [`GridEvent::Notice`] says so. When every row

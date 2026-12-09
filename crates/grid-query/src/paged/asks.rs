@@ -97,7 +97,8 @@ impl PagedRows {
     /// Asks the source for every row of a span of the current query,
     /// in pages of a block, a few at a time. The answer is all of them
     /// or an error: a page refused, the rows' bytes past the cache's
-    /// budget, or the query or the rows changing meanwhile. A span
+    /// budget, or a new query or reload meanwhile. A cell changed
+    /// elsewhere on a row already gathered keeps its gathered value. A span
     /// past the end ends at it. Refused at once past
     /// [`PagedConfig::max_gather_rows`](super::PagedConfig::max_gather_rows).
     pub fn gather(&mut self, span: Range<usize>) -> Result<RequestId, SourceError> {

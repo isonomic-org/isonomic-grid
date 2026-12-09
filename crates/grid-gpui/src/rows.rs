@@ -129,9 +129,10 @@ impl GridState {
     }
 
     /// Deletes every data row the selection touches, as one step.
-    /// Says how many went. Refused on a read-only table.
+    /// Says how many went. Refused on a read-only table, and over
+    /// rows of a paged source that are not loaded.
     pub fn delete_rows(&mut self, cx: &mut Context<Self>) -> usize {
-        if self.refuse_read_only(cx) {
+        if self.refuse_read_only(cx) || self.refuse_unloaded(&self.selected_spans(), "delete", cx) {
             return 0;
         }
         let rows = self.selected_rows();
