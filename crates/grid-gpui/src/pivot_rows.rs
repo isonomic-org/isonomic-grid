@@ -74,17 +74,7 @@ impl GridState {
                 *has = true;
             }
         }
-        let expanded = OpenGroups::new(&pivot.query().expanded);
-        let closed: Vec<Vec<Value>> = ids
-            .iter()
-            .enumerate()
-            .filter(|(row, _)| has_rows[*row])
-            .filter(|(row, _)| paths[*row].as_ref().is_some_and(|path| !expanded.is_open(path)))
-            .map(|(_, id)| vec![Value::Ref(id.0)])
-            .collect();
         state.query.tree = Some(TreeSpec { parent });
-        state.query.expanded =
-            if closed.is_empty() { Expansion::All } else { Expansion::AllExcept(closed) };
         let figures = pivot.result.columns.iter().map(|column| (column.id(), column.clone()));
         state.pivot = Some(Box::new(PivotRows {
             paths,
@@ -93,6 +83,8 @@ impl GridState {
             query: pivot.query().clone(),
             figures: figures.collect(),
         }));
+        state.query.expanded =
+            state.pivot_expansion_by_ids(&pivot.query().expanded).unwrap_or_default();
         state
     }
 
@@ -144,6 +136,28 @@ impl GridState {
         let made = pivot.figures.iter().find(|(at, _)| *at == id)?.1.clone();
         let query = pivot.query.drill_through(&rows, &made.path)?;
         Some(DrillThrough { rows, column: made, query })
+    }
+
+    /// The pivot's query, with the grid's expansion by keys, to lay the
+    /// pivot out again as it is shown: `None` for a grid not on a pivot.
+    /// With [`view_state`](Self::view_state), what a host saves.
+    pub fn pivot_query(&mut self) -> Option<ViewQuery> {
+        let expanded = self.pivot_expanded().unwrap_or_default();
+        Some(ViewQuery { expanded, ..self.pivot.as_ref()?.query.clone() })
+    }
+
+    /// An expansion by keys, as saved, as the grid's tree holds it:
+    /// by the IDs of its rows. `None` for a grid not on a pivot.
+    pub(crate) fn pivot_expansion_by_ids(&self, by_keys: &Expansion) -> Option<Expansion> {
+        let pivot = self.pivot.as_ref()?;
+        let open = OpenGroups::new(by_keys);
+        let ids = self.table().row_ids();
+        let closed: Vec<Vec<Value>> = (0..pivot.paths.len())
+            .filter(|at| pivot.has_rows[*at])
+            .filter(|at| pivot.paths[*at].as_ref().is_some_and(|path| !open.is_open(path)))
+            .filter_map(|at| ids.get(at).map(|id| vec![Value::Ref(id.0)]))
+            .collect();
+        Some(if closed.is_empty() { Expansion::All } else { Expansion::AllExcept(closed) })
     }
 
     /// A sort as a grid on a pivot keeps it: first by the row of

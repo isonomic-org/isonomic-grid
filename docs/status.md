@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: a pivot's saved view restored over the pivot laid out again
+
+- **The view** (`view_state.rs`, `pivot_rows.rs`). On a grid on a pivot, `view_state()` saves the open row groups by their keys (as `pivot_expanded` gives them) rather than by row IDs, and `set_view_state` reads them back by keys, so a saved view restores over the pivot laid out again after the data changed. Columns (figures by their stable `PivotColumn::id`, keys by level), widths, pins and the order by a figure come back as saved. `GridState::pivot_query()` gives the pivot's query with the grid's expansion by keys: the host saves it with the view, lays the pivot out again from it (`PivotTable::new`, `GridState::from_pivot`) and restores the view over it. The active cell is held by row ID and is found again only while the rows keep their IDs.
+- **Tests.** `crates/grid-gpui/tests/pivot_saved.rs` (2): a closed group, an order by a figure, a moved, widened and hidden column all survive the pivot laid out again over changed data whose rows have other IDs, and saving again gives the same view; a saved view with every group closed restores closed.
+
 ## 2026-12-09: a pivot's rows ordered by a figure
 
 - **The view** (`pivot_rows.rs`, `pivot_table.rs`). On a grid on a pivot, a press on a figure's title (or a sort from the menu) orders the row groups under each parent by that figure, as a tree's siblings are sorted: nulls last either way, ties in key order. `PivotTable::grouped` adds a second hidden column, `PIVOT_TOTALS`, true on the row of totals, and a grid on the pivot sorts by it first, so that row stays last. `GridState::pivot_order()` gives the figure's `PivotColumn` and the direction, `None` with no sort or a sort by keys alone. A sort the host sets (`set_query`) or a saved view restores keeps the totals last too.
