@@ -160,6 +160,8 @@ impl PagedRows {
         let short = cut && reach < floor;
         match count {
             Count::Exact(rows) if older && rows < floor => (Count::AtLeast(floor), false),
+            // Asked before, it does not speak for the pages after it.
+            Count::Exact(_) if older => (count, true),
             Count::Exact(_) => {
                 self.known = None;
                 (count, true)
