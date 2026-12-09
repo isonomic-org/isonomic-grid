@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: the grid QA on GitHub's Linux and Windows machines
+
+- **The workflow** (`.github/workflows/grid-qa.yml`). A thin caller of the organisation's shared UI QA workflow, pinned to a full commit: the plan's tests, the workspace's tests and every end-to-end scenario (`qa/ci/run.sh runs/grid/hosted`) on GitHub's Linux and Windows machines, nightly and by hand; macOS off. No keys and no extra steps: the extra-steps action is gone. Each system's `runs/grid/hosted` is its artifact.
+- **Runs.** On this branch both systems passed the workspace's tests and all 21 end-to-end scenarios (Linux with the real renderer and frames saved; Windows with checks only, as it has no offscreen renderer).
+- **Tests.** `xtask/src/qa_plan.rs` checks the new shape: started nightly and by hand only, the shared workflow at a full commit, Linux and Windows on and macOS off, no keys, no expression in the command, the scripts it runs present.
+
 ## 2026-12-09: 1.0.0-rc.3
 
 - The workspace is at version `1.0.0-rc.3`, the third release candidate for 1.0.0; `CHANGELOG.md` says what changed since 1.0.0-rc.2. It is the release apps integrate first: its error, change, request and event enums are `#[non_exhaustive]`.
