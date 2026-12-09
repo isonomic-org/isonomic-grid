@@ -97,7 +97,7 @@ pub use groups::{OpenGroups, path_hash};
 pub use lookup::{Facet, FacetRequest, FindMatch, FindReply, FindRequest, FindStep};
 pub use paging::{Immediate, PagedSource, RequestId, SourceReply, SourceRequest};
 pub use query::{
-    Aggregate, AggregateFn, Compare, Direction, Expansion, Filter, SortKey, ViewQuery,
+    Aggregate, AggregateFn, Compare, Direction, Expansion, Filter, SortKey, TreeSpec, ViewQuery,
 };
 pub use rule::{Invalid, Rule, validate, validate_edits};
 pub use source::{

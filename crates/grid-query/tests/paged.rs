@@ -276,7 +276,7 @@ fn flat_cases_of_the_shared_semantics_hold_through_a_paged_source() {
                 break;
             }
         }
-        Ok(ViewResult { matched: rows.len(), rows, totals: Vec::new() })
+        Ok(ViewResult { matched: rows.len(), rows, totals: Vec::new(), tree: Vec::new() })
     });
     assert!(failures.is_empty(), "{failures:#?}");
 }

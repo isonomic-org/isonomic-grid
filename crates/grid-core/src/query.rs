@@ -179,6 +179,20 @@ pub struct ViewQuery {
     pub group_by: Vec<ColumnId>,
     /// Figures worked out per group and over all rows.
     pub aggregates: Vec<Aggregate>,
-    /// Which groups are open.
+    /// Which groups are open. In a tree, a row with children is open
+    /// when the path holding its ID alone, `[Value::Ref(id)]`, is.
     pub expanded: Expansion,
+    /// Shows the rows as a tree by a column holding each row's parent.
+    pub tree: Option<TreeSpec>,
+}
+
+/// Rows shown as a tree: each row under the row its parent column
+/// names, by ID (`Value::Ref`). A row whose parent is empty, not among
+/// the rows, or under the row itself is a root. Siblings follow the
+/// query's sort; a row the filter or search keeps brings its
+/// ancestors with it, and only kept rows are counted.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TreeSpec {
+    /// The column holding each row's parent, of type `Ref`.
+    pub parent: ColumnId,
 }

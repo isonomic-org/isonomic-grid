@@ -51,6 +51,9 @@ pub struct ViewResult {
     pub matched: usize,
     /// The aggregates over every matched row.
     pub totals: Vec<Value>,
+    /// In a tree, one entry per row: the node it is when it has rows
+    /// under it. Empty when the query is not a tree.
+    pub tree: Vec<Option<crate::TreeNode>>,
 }
 
 struct Plan<'a> {
@@ -142,7 +145,19 @@ pub(crate) fn kept(
 pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceError> {
     let column = |id| table.column_index(id).ok_or(SourceError::UnknownColumn);
     let keep = kept(table, query.filter.as_ref(), query)?;
-    let rows = keep.ones();
+    let kept_rows = keep.ones();
+    let tree = match &query.tree {
+        Some(_) if !query.group_by.is_empty() => {
+            return Err(SourceError::Unsupported("grouping the rows of a tree"));
+        }
+        Some(spec) => Some(crate::tree::parent_column(table, &spec.parent)?),
+        None => None,
+    };
+    // A tree shows the ancestors of the rows kept, for where they are.
+    let rows = match tree {
+        Some(parent) => crate::tree::with_ancestors(table, parent, &kept_rows),
+        None => kept_rows.clone(),
+    };
     let mut group_columns = Vec::new();
     for id in &query.group_by {
         group_columns.push(column(id)?);
@@ -180,9 +195,21 @@ pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceErr
         aggregates.push((column(&spec.column)?, spec.function));
     }
     let open = OpenGroups::new(&query.expanded);
+    if let Some(parent) = tree {
+        let laid = crate::tree::lay_out(table, parent, &sorted, &open);
+        let plan = Plan { table, open, rows: kept_rows, group_keys, group_columns, aggregates };
+        let totals = plan.totals(&plan.rows);
+        return Ok(ViewResult {
+            matched: plan.rows.len(),
+            totals,
+            rows: laid.rows,
+            tree: laid.nodes,
+        });
+    }
     let plan = Plan { table, open, rows: sorted, group_keys, group_columns, aggregates };
     let mut out =
         Vec::with_capacity(if plan.group_columns.is_empty() { plan.rows.len() } else { 64 });
     plan.emit(0, 0, plan.rows.len(), &mut Vec::new(), &mut out);
-    Ok(ViewResult { matched: plan.rows.len(), totals: plan.totals(&plan.rows), rows: out })
+    let (matched, totals) = (plan.rows.len(), plan.totals(&plan.rows));
+    Ok(ViewResult { matched, totals, rows: out, tree: Vec::new() })
 }
