@@ -84,8 +84,10 @@ fn distinct(ty: ColumnType, column: &Column, rows: &[u32]) -> usize {
 /// it is one value. A sum of decimals is exact while it fits. Sum and
 /// average are of numbers (integers, floats, decimals and durations)
 /// only, and null for any other type. Of durations both are
-/// durations, as [`duration_totals`] gives them. An aggregate over no values is
-/// null, except the counts.
+/// durations: the sum is exact (a float of microseconds only past the
+/// range of a duration) and the average is rounded to the microsecond,
+/// half away from zero. An aggregate over no values is null, except
+/// the counts.
 pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32]) -> Value {
     if function == AggregateFn::Count {
         return Value::Int(rows.len() as i64);

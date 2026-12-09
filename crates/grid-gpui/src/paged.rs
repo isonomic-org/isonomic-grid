@@ -87,6 +87,29 @@ impl GridState {
     /// aggregates are run by the source, and a group's rows are
     /// fetched when it is opened; edits go to it and are pending
     /// until it answers.
+    ///
+    /// ```
+    /// use grid_core::{ColumnSpec, ColumnType, Table, Value};
+    /// use grid_gpui::GridState;
+    /// use grid_query::{DelayedSource, MemorySource};
+    /// use ui::{AppContext as _, TestAppContext};
+    ///
+    /// let mut table = Table::new(vec![ColumnSpec::new("n", "N", ColumnType::Int)]);
+    /// table.push(&[Value::Int(7)]).unwrap();
+    /// // A source that answers 50 ms after it is asked, on a clock the
+    /// // example moves.
+    /// let source = DelayedSource::new(MemorySource::new(table), 50);
+    /// let mut cx = TestAppContext::single();
+    /// let state = cx.new(|cx| GridState::paged(Box::new(source.clone()), cx));
+    /// state.update(&mut cx, |state, cx| {
+    ///     state.poll_source(0, cx); // asks for the first rows
+    ///     assert!(!state.is_row_loaded(0));
+    ///     source.advance(50);
+    ///     state.poll_source(50, cx);
+    ///     assert!(state.is_row_loaded(0));
+    ///     assert_eq!(state.cell_text(0, 0), "7");
+    /// });
+    /// ```
     pub fn paged(source: Box<dyn PagedSource>, cx: &mut Context<Self>) -> Self {
         Self::paged_with(source, PagedConfig::default(), cx)
     }

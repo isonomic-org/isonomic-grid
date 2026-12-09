@@ -177,6 +177,30 @@ impl ViewQuery {
 
 /// Everything a view asks of its data, as plain serializable data: a
 /// saved view, an agent's request and a remote fetch are all this.
+///
+/// Build it as a literal ending in `..Default::default()`; every field
+/// left out keeps everything: all columns, every row, the source's
+/// order, no groups.
+///
+/// ```
+/// use grid_core::{
+///     Aggregate, AggregateFn, ColumnId, Compare, Direction, Filter, SortKey, Value, ViewQuery,
+/// };
+///
+/// let query = ViewQuery {
+///     filter: Some(Filter::Is {
+///         column: ColumnId::new("score"),
+///         compare: Compare::Ge,
+///         value: Value::Int(5),
+///     }),
+///     search: "ada".into(),
+///     sort: vec![SortKey::new("score", Direction::Descending)],
+///     group_by: vec![ColumnId::new("team")],
+///     aggregates: vec![Aggregate::new("score", AggregateFn::Sum)],
+///     ..Default::default()
+/// };
+/// assert!(query.columns.is_empty());
+/// ```
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct ViewQuery {

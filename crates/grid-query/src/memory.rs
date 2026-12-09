@@ -13,6 +13,25 @@ use grid_core::{
 use crate::{ViewResult, ViewRow, execute, facet_for, find_step};
 
 /// A data source over an in-memory table. It does everything itself.
+///
+/// ```
+/// use grid_core::*;
+/// use grid_query::MemorySource;
+///
+/// let mut table = Table::new(vec![ColumnSpec::new("n", "N", ColumnType::Int)]);
+/// let row = table.push(&[Value::Int(1)])?;
+/// let mut source = MemorySource::new(table);
+///
+/// // Edits go in all or nothing: the second is refused, so the first
+/// // is not made either.
+/// let set = Edit::SetCell { row, column: ColumnId::new("n"), value: Value::Int(2) };
+/// let wrong = Edit::SetCell { row, column: ColumnId::new("n"), value: Value::text("two") };
+/// assert!(source.apply(&[set.clone(), wrong]).is_err());
+/// assert_eq!(source.table().get(0, 0), Value::Int(1));
+/// source.apply(&[set])?;
+/// assert_eq!(source.table().get(0, 0), Value::Int(2));
+/// # Ok::<(), SourceError>(())
+/// ```
 pub struct MemorySource {
     /// Shared with queries worked out elsewhere; an edit while one
     /// runs goes to a copy, so the query sees the table as it was.
