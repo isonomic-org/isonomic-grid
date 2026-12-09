@@ -5,6 +5,9 @@
 //!
 //! - `deps`: headless crates depend only on what the allow-list names.
 //! - `sizes`: every source and document file stays under 20 KB.
+//! - `perf [rows ...] [--runs N] [--frames N]`: the performance
+//!   baseline, in a release build (`docs/perf-baseline.md`). It
+//!   reports; it never fails on a time.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -86,12 +89,34 @@ fn sizes() -> Result<(), String> {
     if problems.is_empty() { Ok(()) } else { Err(problems.join("\n")) }
 }
 
+/// Runs the baseline example in a release build, passing the rest of
+/// the arguments on.
+fn perf() -> Result<(), String> {
+    let status = Command::new(env!("CARGO"))
+        .args([
+            "run",
+            "--release",
+            "--locked",
+            "--quiet",
+            "-p",
+            "grid-formats",
+            "--example",
+            "perf",
+        ])
+        .arg("--")
+        .args(std::env::args().skip(2))
+        .status()
+        .map_err(|error| error.to_string())?;
+    if status.success() { Ok(()) } else { Err(format!("the baseline stopped: {status}")) }
+}
+
 fn main() -> ExitCode {
     let command = std::env::args().nth(1).unwrap_or_default();
     let result = match command.as_str() {
         "deps" => deps(),
         "sizes" => sizes(),
-        _ => Err("usage: cargo xtask <deps|sizes>".to_owned()),
+        "perf" => perf(),
+        _ => Err("usage: cargo xtask <deps|sizes|perf>".to_owned()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

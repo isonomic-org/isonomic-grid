@@ -3036,6 +3036,7 @@ name = "grid-formats"
 version = "1.0.0-rc.13"
 dependencies = [
  "grid-core",
+ "grid-layout",
  "grid-query",
  "serde",
  "serde_json",
