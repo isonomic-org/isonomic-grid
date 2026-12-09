@@ -50,6 +50,8 @@ Landed in the component library (b63c64c) and adopted.
 
 ### G10. Accessibility node types under the library's own names
 
+Landed in the component library (762f29a, `isonomic_ui::a11y`) and adopted.
+
 **Need.** The node, rectangle and sort-direction types an element writes into the accessibility tree, re-exported under the library's own names, as `Role` and `Toggled` already are, so a crate need not name the crate underneath.
 
 **Today.** Only `Role`, `Toggled`, `Orientation` and the actions are re-exported; the grid reaches the node, rectangle and sort direction through the framework's re-export of the underlying crate.

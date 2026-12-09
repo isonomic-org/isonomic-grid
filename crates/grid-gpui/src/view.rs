@@ -365,7 +365,7 @@ impl Render for GridView {
             .then(|| self.state.update(cx, |state, _| crate::a11y::active_text(state)));
         let grid = div()
             .id("isonomic-grid")
-            .role(ui::Role::Group)
+            .role(ui::a11y::Role::Group)
             .aria_label(self.accessible_name.clone())
             .when_some(active, |grid, active| grid.aria_value(active))
             .on_hover(cx.listener(|this, over: &bool, _, cx| {

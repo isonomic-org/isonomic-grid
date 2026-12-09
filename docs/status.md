@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: accessibility types by the library's own names
+
+- **The component library** moves to 762f29a (its repository is now `isonomic-ui-kit`), which names the accessibility node types under `isonomic_ui::a11y` (G10). The grid's accessibility code (`a11y.rs`, `element.rs`, `view.rs`) takes the node, rectangle, sort direction, role, subtree builder and synthetic node from there, by name, and no longer names the crate underneath.
+- **Tests.** No behaviour changes; the accessibility tests pass as before.
+
 ## 2026-12-09: a header of several levels
 
 - **The view** (`grid-gpui`, `header_groups.rs`, `element.rs`, `painted.rs`). `GridState::set_column_groups(levels)` draws levels of `ColumnGroup`s above the titles, the outermost first: the header grows a row per level, and every place that reads the header's height (hit tests, scrolling, overlays, the cells) follows. Each level is drawn as spans over the shown columns its groups hold, one per stretch of neighbouring columns in the same band, so a group whose columns are moved apart is drawn in pieces; a column no group holds has none. Titles and spans are built by one `Painted::header`. `GridView::drawn_column_groups` says what the last frame drew.
