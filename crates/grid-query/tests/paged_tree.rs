@@ -142,3 +142,37 @@ fn a_tree_is_refused_without_the_capability_and_with_a_grouping() {
     };
     assert!(memory.fetch(&request).is_err());
 }
+
+#[test]
+fn a_changed_parent_lays_the_tree_out_again() {
+    // a, b, and c under a; then c goes under b.
+    let mut table = Table::new(vec![
+        ColumnSpec::new("name", "Name", ColumnType::Text),
+        ColumnSpec::new("parent", "Parent", ColumnType::Ref),
+        ColumnSpec::new("n", "N", ColumnType::Int),
+    ]);
+    let a = table.push(&[Value::text("a"), Value::Null, Value::Int(0)]).unwrap();
+    let b = table.push(&[Value::text("b"), Value::Null, Value::Int(0)]).unwrap();
+    let c = table.push(&[Value::text("c"), Value::Ref(a.0), Value::Int(0)]).unwrap();
+    let source = DelayedSource::new(MemorySource::new(table.clone()), LATENCY);
+    let mut paged = PagedRows::new(Box::new(source.clone()), config(16));
+    paged.set_query(tree(ViewQuery::default())).unwrap();
+    let settle = |paged: &mut PagedRows| {
+        for _ in 0..100 {
+            paged.show(0..paged.row_count().max(1), source.now());
+            source.advance(LATENCY);
+            paged.poll(source.now());
+        }
+    };
+    settle(&mut paged);
+    let order = |paged: &PagedRows| -> Vec<(RowId, usize)> {
+        (0..paged.row_count())
+            .filter_map(|at| paged.row(at).map(|row| (row.id, row.tree.unwrap().depth)))
+            .collect()
+    };
+    assert_eq!(order(&paged), [(a, 0), (c, 1), (b, 0)]);
+    let edit = Edit::SetCell { row: c, column: ColumnId::new("parent"), value: Value::Ref(b.0) };
+    paged.send(&[edit]).unwrap();
+    settle(&mut paged);
+    assert_eq!(order(&paged), [(a, 0), (b, 0), (c, 1)]);
+}

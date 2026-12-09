@@ -69,8 +69,10 @@ impl GridState {
             None if leaf => "",
             None => "   ",
         };
-        // A pivot's levels are its columns of keys: no indent.
-        let indent = if self.pivot.is_some() { 0 } else { depth };
+        // A pivot's levels are its columns of keys: no indent. A depth
+        // past what is painted, as a source may say, is cut there.
+        let most = grid_core::limits::MAX_PAINTED_CHARS / 2;
+        let indent = if self.pivot.is_some() { 0 } else { depth.min(most) };
         Some(format!("{}{arrow}", "  ".repeat(indent)))
     }
 

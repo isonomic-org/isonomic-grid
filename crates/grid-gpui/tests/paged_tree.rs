@@ -106,3 +106,40 @@ fn a_source_that_lays_out_no_tree_refuses_one(cx: &mut TestAppContext) {
     assert!(with(&view, cx, |state, _| state.query().tree.is_none()));
     assert_eq!(firsts(&view, cx), ["a", "b", "c", "d"]);
 }
+
+#[ui::test]
+fn a_depth_past_what_is_painted_is_cut_not_a_panic(cx: &mut TestAppContext) {
+    /// A source that says every row sits impossibly deep.
+    struct Deep(MemorySource);
+    impl DataSource for Deep {
+        fn schema(&self) -> &[ColumnSpec] {
+            self.0.schema()
+        }
+        fn capabilities(&self) -> Capabilities {
+            self.0.capabilities()
+        }
+        fn fetch(&mut self, request: &FetchRequest) -> Result<Page, SourceError> {
+            let mut page = self.0.fetch(request)?;
+            for place in &mut page.tree {
+                place.depth = usize::MAX;
+                place.children = usize::MAX;
+            }
+            Ok(page)
+        }
+        fn apply(&mut self, edits: &[Edit]) -> Result<Vec<Change>, SourceError> {
+            self.0.apply(edits)
+        }
+        fn changes(&mut self) -> Vec<Change> {
+            self.0.changes()
+        }
+    }
+    let (view, cx) = open_on(cx, Box::new(Immediate::new(Deep(MemorySource::new(family())))));
+    with(&view, cx, |state, cx| state.poll_source(0, cx));
+    with(&view, cx, |state, cx| state.set_tree(Some(ColumnId::new("parent")), cx));
+    for now in 1..5 {
+        with(&view, cx, |state, cx| state.poll_source(now, cx));
+    }
+    let first = firsts(&view, cx);
+    assert_eq!(first.len(), 4);
+    assert!(first.iter().all(|text| text.chars().count() <= 2_001), "cut at the painted length");
+}

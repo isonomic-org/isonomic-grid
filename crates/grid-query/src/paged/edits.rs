@@ -144,11 +144,13 @@ impl PagedRows {
         cells.find(|patch| patch.row == row && patch.column == column)
     }
 
-    /// Whether a changed cell can move its row or drop it from view.
+    /// Whether a changed cell can move its row or drop it from view: in
+    /// a tree, a changed parent moves the row and its rows under it.
     pub(super) fn reorders(&self) -> bool {
         self.query.filter.is_some()
             || !self.query.search.trim().is_empty()
             || !self.query.sort.is_empty()
+            || self.query.tree.is_some()
     }
 
     /// A loaded cell's value, by row ID and the column's place in the
