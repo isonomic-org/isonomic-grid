@@ -80,9 +80,12 @@ impl GridState {
             return Ok(());
         }
         self.check_edits(edits)?;
-        let sent = self.send_paged(edits);
-        sent.unwrap_or_else(|| self.log.apply(&mut self.source, edits).map(drop))
-            .map_err(|error| error.to_string())?;
+        let (sent, version) = (self.send_paged(edits), self.table().version());
+        let done = sent.unwrap_or_else(|| self.log.apply(&mut self.source, edits).map(drop));
+        if let Err(error) = done {
+            self.after_refused(version, cx);
+            return Err(error.to_string());
+        }
         self.changed(cx);
         Ok(())
     }
@@ -119,8 +122,8 @@ impl GridState {
             return value.cloned();
         }
         let result = self.result();
-        let ViewRow::Data { row, .. } = result.rows.get(row)? else { return None };
-        Some(self.table().get(*row as usize, schema))
+        let ViewRow::Data { row, id, .. } = result.rows.get(row)? else { return None };
+        Some(self.table().get(self.position_of(*row, *id)?, schema))
     }
 
     /// Whether a cell takes edits: its column is editable and the host
@@ -292,7 +295,8 @@ impl GridState {
         if cells > MOST_CELLS {
             return self.refuse(format!("{cells} cells is too many to clear at once"), cx);
         }
-        if self.refuse_unloaded(&self.selected_spans(), "clear", cx) {
+        let spans = self.selected_spans();
+        if self.unless_loaded(&spans, "clear", |state, cx| state.clear_selection(cx), cx) {
             return;
         }
         let mut edits = Vec::new();
@@ -323,10 +327,12 @@ impl GridState {
     /// [`export_text_with`](Self::export_text_with) fetches them.
     pub fn export_text(&mut self, options: ExportOptions) -> Export {
         let result = self.result();
-        let rows = result.rows.iter().filter_map(|row| match row {
-            ViewRow::Data { row, .. } => Some(*row as usize),
-            ViewRow::Group { .. } => None,
-        });
+        let rows: Vec<usize> = (result.rows.iter())
+            .filter_map(|row| match row {
+                ViewRow::Data { row, id, .. } => self.position_of(*row, *id),
+                ViewRow::Group { .. } => None,
+            })
+            .collect();
         export_delimited(self.source.table(), rows, &self.columns, options)
     }
 }

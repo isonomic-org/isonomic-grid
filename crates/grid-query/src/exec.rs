@@ -152,12 +152,38 @@ pub(crate) fn kept(
 
 /// Runs a query against a table.
 pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceError> {
+    // With no flag to stop it, the run always finishes.
+    run(table, query, None).map(Option::unwrap_or_default)
+}
+
+/// Runs a query against a table as [`execute`] does, giving up between
+/// its stages once `cancel` is set: then `Ok(None)`. A run that
+/// finishes gives exactly what [`execute`] gives, refusals included;
+/// one stopped gives `Ok(None)` even for a query `execute` refuses
+/// past that stage, so [`check`](crate::check) a query first.
+pub fn execute_until(
+    table: &Table,
+    query: &ViewQuery,
+    cancel: &crate::Cancel,
+) -> Result<Option<ViewResult>, SourceError> {
+    run(table, query, Some(cancel))
+}
+
+fn run(
+    table: &Table,
+    query: &ViewQuery,
+    cancel: Option<&crate::Cancel>,
+) -> Result<Option<ViewResult>, SourceError> {
+    let stopped = || cancel.is_some_and(crate::Cancel::is_cancelled);
     if query.pivot.is_some() {
         // A pivot's rows and columns are not a flat view's.
         return Err(SourceError::Unsupported("a pivot here; use grid_query::pivot"));
     }
     let column = |id| table.column_index(id).ok_or(SourceError::UnknownColumn);
     let keep = kept(table, query.filter.as_ref(), query)?;
+    if stopped() {
+        return Ok(None);
+    }
     let kept_rows = keep.ones();
     let tree = match &query.tree {
         Some(_) if !query.group_by.is_empty() => {
@@ -175,12 +201,19 @@ pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceErr
     for id in &query.group_by {
         group_columns.push(column(id)?);
     }
-    let mut all_keys: Vec<Vec<Key>> = group_columns
-        .iter()
-        .map(|index| keys(table, *index, &rows, Direction::Ascending))
-        .collect();
+    let mut all_keys: Vec<Vec<Key>> = Vec::new();
+    for index in &group_columns {
+        if stopped() {
+            return Ok(None);
+        }
+        all_keys.push(keys(table, *index, &rows, Direction::Ascending));
+    }
     for sort in &query.sort {
-        all_keys.push(keys(table, column(&sort.column)?, &rows, sort.direction));
+        let index = column(&sort.column)?;
+        if stopped() {
+            return Ok(None);
+        }
+        all_keys.push(keys(table, index, &rows, sort.direction));
     }
     let ids = table.row_ids();
     // Ties break by row ID. Sorting is stable and runs from the
@@ -194,6 +227,9 @@ pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceErr
             order.sort_by_key(|at| id_of(*at));
         }
         for keys in all_keys.iter().rev() {
+            if stopped() {
+                return Ok(None);
+            }
             crate::radix::sort_by(&mut order, keys);
         }
     }
@@ -207,22 +243,25 @@ pub fn execute(table: &Table, query: &ViewQuery) -> Result<ViewResult, SourceErr
     for spec in &query.aggregates {
         aggregates.push((column(&spec.column)?, spec.function));
     }
+    if stopped() {
+        return Ok(None);
+    }
     let open = OpenGroups::new(&query.expanded);
     if let Some(parent) = tree {
         let laid = crate::tree::lay_out(table, parent, &sorted, &open);
         let plan = Plan { table, open, rows: kept_rows, group_keys, group_columns, aggregates };
         let totals = plan.totals(&plan.rows);
-        return Ok(ViewResult {
+        return Ok(Some(ViewResult {
             matched: plan.rows.len(),
             totals,
             rows: laid.rows,
             tree: laid.nodes,
-        });
+        }));
     }
     let plan = Plan { table, open, rows: sorted, group_keys, group_columns, aggregates };
     let mut out =
         Vec::with_capacity(if plan.group_columns.is_empty() { plan.rows.len() } else { 64 });
     plan.emit(0, 0, plan.rows.len(), &mut Vec::new(), &mut out);
     let (matched, totals) = (plan.rows.len(), plan.totals(&plan.rows));
-    Ok(ViewResult { matched, totals, rows: out, tree: Vec::new() })
+    Ok(Some(ViewResult { matched, totals, rows: out, tree: Vec::new() }))
 }

@@ -9,8 +9,15 @@ use ui::{ClipboardEntry, ClipboardItem, Context, InteractiveElement};
 
 use crate::actions::*;
 use crate::clipboard::Copied;
-use crate::state::GridEvent;
+use crate::state::{GridEvent, GridState};
 use crate::view::GridView;
+
+/// Copies the selection to the clipboard and clears it.
+fn cut(state: &mut GridState, cx: &mut Context<GridState>) {
+    let copied = state.copy_cells(cx);
+    cx.write_to_clipboard(clipboard_item(copied));
+    state.clear_selection(cx);
+}
 
 /// The clipboard item for a copy: the text, with the typed payload
 /// beside it when there is one.
@@ -158,13 +165,12 @@ impl GridView {
             if this.state.read(cx).editing().is_some() {
                 return;
             }
-            let spans = this.state.read(cx).selected_spans();
-            if this.state.update(cx, |state, cx| state.refuse_unloaded(&spans, "cut", cx)) {
-                return;
-            }
-            let copied = this.state.update(cx, |state, cx| state.copy_cells(cx));
-            cx.write_to_clipboard(clipboard_item(copied));
-            this.state.update(cx, |state, cx| state.clear_selection(cx));
+            this.state.update(cx, |state, cx| {
+                let spans = state.selected_spans();
+                if !state.unless_loaded(&spans, "cut", cut, cx) {
+                    cut(state, cx);
+                }
+            });
         }))
         .on_action(cx.listener(|this, _: &Paste, _, cx| {
             let Some(item) = cx.read_from_clipboard() else { return };

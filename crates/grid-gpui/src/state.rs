@@ -62,6 +62,9 @@ pub enum GridEvent {
     /// on it): its row group's and column's keys and the flat query
     /// whose rows make it, for the host to show.
     DrillThrough(Box<crate::DrillThrough>),
+    /// Work on the rows of a big table started, finished or was
+    /// cancelled in the background ([`GridState::is_computing`]).
+    Computing(crate::Computing),
 }
 
 /// One grid: its data, what it shows of it, and where the user is.
@@ -116,6 +119,8 @@ pub struct GridState {
     pub(crate) density: grid_core::Density,
     /// The rows' detail bands.
     pub(crate) details: crate::detail::Details,
+    /// Queries of a big table worked out in the background.
+    pub(crate) background: crate::background::Background,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -152,6 +157,7 @@ impl GridState {
             anchor: None,
             density: grid_core::Density::Normal,
             details: Default::default(),
+            background: Default::default(),
             shown: Rc::new(ViewResult::default()),
         };
         state.hold_selection();
@@ -185,9 +191,10 @@ impl GridState {
     }
 
     /// The rows to show, in order. Cached until data or query change.
+    /// While a big table's query is worked out in the background, the
+    /// rows shown before it.
     pub fn result(&mut self) -> Rc<ViewResult> {
-        let result =
-            self.source.view(&self.query).unwrap_or_else(|_| Rc::new(ViewResult::default()));
+        let result = self.waiting_result().unwrap_or_else(|| self.fresh_result());
         self.shown = result.clone();
         result
     }
@@ -266,7 +273,7 @@ impl GridState {
     /// or past the end.
     pub fn row_id(&mut self, row: usize) -> Option<RowId> {
         if let Some(paged) = &self.paged {
-            return paged.rows.row_id(row);
+            return paged.rows.row_id(row).or_else(|| paged.asks.held.id(row));
         }
         match self.result().rows.get(row) {
             Some(ViewRow::Data { id, .. }) => Some(*id),
@@ -275,6 +282,7 @@ impl GridState {
     }
 
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
+        self.start_background(cx);
         self.sync_paged(cx);
         self.flush_changes();
         let rows = self.row_count();
@@ -333,7 +341,7 @@ impl GridState {
     /// with [`GridEvent::Refused`].
     fn answerable(&mut self, query: &ViewQuery, cx: &mut Context<Self>) -> bool {
         let paged = self.paged.as_ref().map_or(Ok(()), |paged| paged.rows.check(query));
-        match paged.and_then(|()| self.source.view(query).map(drop)) {
+        match paged.and_then(|()| self.try_query(query)) {
             Ok(()) => true,
             Err(error) => {
                 cx.emit(GridEvent::Refused(error.to_string()));
@@ -471,22 +479,22 @@ impl GridState {
     /// [`GridEvent::Refused`] and the step stays to try again. A paged
     /// source answers later; a refusal then puts the step back.
     pub fn undo(&mut self, cx: &mut Context<Self>) {
-        let done = self.step_paged(true, cx);
+        let (done, version) = (self.step_paged(true, cx), self.table().version());
         match done.unwrap_or_else(|| self.log.undo(&mut self.source).map(|step| step.is_some())) {
             Ok(true) => self.changed(cx),
             Ok(false) => {}
-            Err(error) => cx.emit(GridEvent::Refused(format!("could not undo: {error}"))),
+            Err(error) => self.refused_step("undo", version, &error, cx),
         }
     }
 
     /// Makes the last undone step again; a refusal is reported as
     /// [`undo`](Self::undo)'s is.
     pub fn redo(&mut self, cx: &mut Context<Self>) {
-        let done = self.step_paged(false, cx);
+        let (done, version) = (self.step_paged(false, cx), self.table().version());
         match done.unwrap_or_else(|| self.log.redo(&mut self.source).map(|step| step.is_some())) {
             Ok(true) => self.changed(cx),
             Ok(false) => {}
-            Err(error) => cx.emit(GridEvent::Refused(format!("could not redo: {error}"))),
+            Err(error) => self.refused_step("redo", version, &error, cx),
         }
     }
 }

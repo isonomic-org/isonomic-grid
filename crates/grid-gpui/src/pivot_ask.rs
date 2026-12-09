@@ -19,7 +19,9 @@ pub(crate) type PivotAsk = (RequestId, ViewQuery, PivotDone, bool);
 impl GridState {
     /// Lays out a pivot of the rows: `query`'s pivot, its filter and
     /// search over the grid's columns, as a [`PivotTable`] to show.
-    /// Over a table `done` runs at once; over a paged source whose
+    /// Over a table `done` runs at once, or once the pivot is laid out
+    /// in the background over a big one ([`GridState::is_computing`]),
+    /// laid out again if the table is edited meanwhile; over a paged source whose
     /// capabilities say `pivot`, when the source answers. Every row
     /// group is asked for, so a grid of it can open each, and only
     /// those the query's expansion shows when every one would pass
@@ -34,6 +36,10 @@ impl GridState {
         cx: &mut Context<Self>,
         done: impl FnOnce(Result<PivotTable, String>, &mut Context<Self>) + 'static,
     ) {
+        if self.is_big() {
+            return self.pivot_in_background(query, Box::new(done), cx);
+        }
+        self.drop_waiting_pivot(cx);
         let Some(paged) = self.paged.as_deref_mut() else {
             let laid = PivotTable::new(self.table(), &query).map_err(|error| error.to_string());
             return done(laid, cx);

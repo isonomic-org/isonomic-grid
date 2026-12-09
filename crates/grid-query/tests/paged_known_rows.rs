@@ -56,3 +56,20 @@ fn an_exact_count_asked_after_says_what_holds() {
     show(&source, &mut paged, 0..5);
     assert_eq!(paged.count(), Count::Exact(50));
 }
+
+#[test]
+fn a_gather_asked_before_rows_were_known_does_not_end_the_rows_before_them() {
+    let (source, mut paged) = open(30, config(10));
+    source.hide_count(true);
+    show(&source, &mut paged, 0..5);
+    // One page of a gather on its way would find the end at 30; then a
+    // find says there are 100.
+    paged.gather(25..35).unwrap();
+    assert!(paged.know_rows(100));
+    settle(&source, &mut paged);
+    assert!(paged.row_count() >= 100, "{} rows laid out", paged.row_count());
+    // Asked after, the end it finds holds.
+    paged.gather(25..35).unwrap();
+    settle(&source, &mut paged);
+    assert_eq!(paged.row_count(), 30);
+}

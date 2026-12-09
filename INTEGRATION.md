@@ -99,6 +99,7 @@ Subscribe to the state's `GridEvent`s:
 - `Changed`: the rows shown changed. Call `take_changes()` and write the `Change`s it returns to the app's store; each comes once, oldest first, and `Change::inverse` gives the edit that takes it back.
 - `SelectionChanged`, `ColumnsChanged`: for toolbars and inspectors.
 - `Refused(reason)`, `Notice(text)`: show them to the user.
+- `Computing(_)`: a big table's query runs in the background: [`docs/integration-background.md`](docs/integration-background.md).
 
 A host whose store answers later calls `send_changes(cx)` instead of `take_changes()`. It returns an `Outgoing`: the same changes, under a `Ticket`. The cells they set show as pending until the host answers with `settle_changes(ticket, Ok(()), cx)`, or with `Err(reason)` when the store refused them. Refused cells keep the value the user typed, are marked failed, and the status bar says "Not saved: reason" while one is active; `dismiss_failure(row, column, cx)`, `dismiss_failures(cx)` or "Put back the saved value" in the cell's menu restores the value the store still holds. Rows a refused batch added, deleted or moved are put back at once. Putting back is not a step of undo and is not handed to the host again. Batches are answered on their own, in any order; `unsaved()` counts those not answered yet, and `failure(row, column)` gives a cell's reason. A newer value given to `receive` replaces a failure.
 
@@ -150,4 +151,4 @@ For servers, agents and tests, the headless crates answer the same `ViewQuery`: 
 
 ## Not in v1
 
-For a paged source: edits over rows not loaded and the items listed under "Not for paged sources yet" in [`docs/integration-paged.md`](docs/integration-paged.md). A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. `docs/status.md` has where things stand.
+For a paged source: the items listed under "Not for paged sources yet" in [`docs/integration-paged.md`](docs/integration-paged.md). A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. `docs/status.md` has where things stand.

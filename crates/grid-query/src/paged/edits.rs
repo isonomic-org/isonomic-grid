@@ -79,6 +79,19 @@ impl PagedRows {
     /// again once the source has taken a batch, since a cell can move
     /// its row to another group and change the figures.
     pub fn send(&mut self, edits: &[Edit]) -> Result<(RequestId, Vec<Change>), SourceError> {
+        self.send_known(edits, &|_, _| None)
+    }
+
+    /// Like [`send`](Self::send), and a cell of a row that is not
+    /// loaded may be set too when `known` gives what it holds, by row
+    /// ID and the column's place in the schema, as rows fetched apart
+    /// from the cache do: it is in the changes given back with that
+    /// old value, and nothing on screen changes for it.
+    pub fn send_known(
+        &mut self,
+        edits: &[Edit],
+        known: &dyn Fn(RowId, usize) -> Option<Value>,
+    ) -> Result<(RequestId, Vec<Change>), SourceError> {
         if !self.source.capabilities().edit {
             return Err(SourceError::Unsupported("edits"));
         }
@@ -97,6 +110,7 @@ impl PagedRows {
             }
         };
         let mut cells = Vec::new();
+        let mut unloaded = Vec::new();
         for edit in edits {
             match edit {
                 Edit::SetCell { row, column, value } => {
@@ -108,7 +122,10 @@ impl PagedRows {
                         return Err(SourceError::WrongType(column.clone()));
                     }
                     if self.loaded_cell(*row, index).is_none() {
-                        return Err(SourceError::UnknownRow(*row));
+                        let old = known(*row, index).ok_or(SourceError::UnknownRow(*row))?;
+                        let (row, column, new) = (*row, column.clone(), value.clone());
+                        unloaded.push(Change::Cell { row, column, old, new });
+                        continue;
                     }
                     cells.push((*row, index, column.clone(), value.clone()));
                 }
@@ -129,7 +146,8 @@ impl PagedRows {
                 patches.push(Patch { row, column, id, old, new });
             }
         }
-        let shown = changes(&patches);
+        let mut shown = changes(&patches);
+        shown.extend(unloaded);
         let id = request;
         let structural = edits.iter().any(Edit::is_structural);
         self.sent.insert(id, Sent { cells: patches, structural });

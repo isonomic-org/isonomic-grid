@@ -34,9 +34,10 @@ impl GridState {
         }
         let result = self.result();
         match result.rows.get(row) {
-            Some(ViewRow::Data { row, .. }) => {
+            Some(ViewRow::Data { row, id, .. }) => {
                 let Some(schema) = self.columns.get(column).copied() else { return String::new() };
-                let value = self.table().get(*row as usize, schema);
+                let Some(at) = self.position_of(*row, *id) else { return String::new() };
+                let value = self.table().get(at, schema);
                 self.spec(column).map(|spec| write(&value, spec)).unwrap_or_default()
             }
             Some(ViewRow::Group { path, count, open, depth, .. }) if column == 0 => {
@@ -57,7 +58,8 @@ impl GridState {
         count: usize,
         write: fn(&Value, &ColumnSpec) -> String,
     ) -> String {
-        let column = self.query.group_by.get(depth).and_then(|id| self.table().column_index(id));
+        let grouped = &self.shown_query().group_by;
+        let column = grouped.get(depth).and_then(|id| self.table().column_index(id));
         let spec = column.and_then(|index| self.table().specs().get(index));
         let key = match (key, spec) {
             (Some(Value::Null) | None, _) => "(empty)".to_owned(),
@@ -109,7 +111,7 @@ impl GridState {
     pub(crate) fn group_figures(&mut self, row: usize, column: usize) -> Option<String> {
         let schema = *self.columns.get(column)?;
         let id = self.table().specs().get(schema)?.id.clone();
-        let reads: Vec<(usize, AggregateFn)> = (self.query.aggregates.iter().enumerate())
+        let reads: Vec<(usize, AggregateFn)> = (self.shown_query().aggregates.iter().enumerate())
             .filter(|(_, aggregate)| aggregate.column == id)
             .map(|(index, aggregate)| (index, aggregate.function))
             .collect();
@@ -127,7 +129,7 @@ impl GridState {
     }
 
     fn figure(&self, index: usize, value: &Value) -> Option<String> {
-        let aggregate = self.query.aggregates.get(index)?;
+        let aggregate = self.shown_query().aggregates.get(index)?;
         let counted = matches!(
             aggregate.function,
             AggregateFn::Count | AggregateFn::CountValues | AggregateFn::CountDistinct
@@ -147,8 +149,14 @@ impl GridState {
     /// Over a paged source the group is found by its path of keys:
     /// opening it fetches its rows, closing it drops them.
     pub fn toggle_group(&mut self, row: usize, cx: &mut Context<Self>) {
+        let shown = self.shown_query();
+        if shown.group_by != self.query.group_by || shown.tree != self.query.tree {
+            // The rows shown are of another grouping than the query's:
+            // their groups are not the query's to open or close.
+            return;
+        }
         let tree = self.tree_path(row);
-        let (path, open) = match &self.paged {
+        let (path, mut open) = match &self.paged {
             _ if tree.is_some() => tree.unwrap_or_default(),
             Some(paged) => {
                 let Some(group) = paged.rows.group(row) else { return };
@@ -160,6 +168,11 @@ impl GridState {
                 (path.clone(), *open)
             }
         };
+        if self.paged.is_none() {
+            // As the query has it: the rows shown may be from before an
+            // earlier toggle, while a big table's rows are worked out.
+            open = grid_core::OpenGroups::new(&self.query.expanded).is_open(&path);
+        }
         // Paths are matched as groups are, so a not-a-number key is
         // found again though it is not equal to itself.
         let without = |list: &[Vec<Value>]| {
