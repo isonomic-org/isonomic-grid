@@ -41,6 +41,19 @@ impl PivotTable {
         result: PivotResult,
     ) -> Result<Self, SourceError> {
         let spec = query.pivot.as_ref().ok_or(SourceError::Refused("the query has no pivot"))?;
+        // A source's answer is checked before it is laid out: one of
+        // another shape than the spec asks is refused, never indexed.
+        let width = result.columns.len();
+        let fits = result.columns.iter().all(|column| {
+            column.value < spec.values.len() && column.path.len() <= spec.columns.len()
+        }) && result
+            .rows
+            .iter()
+            .all(|row| row.cells.len() == width && row.path.len() <= spec.rows.len())
+            && (result.totals.is_empty() || result.totals.len() == width);
+        if !fits {
+            return Err(SourceError::Failed("a pivot of another shape than asked".to_owned()));
+        }
         let field_spec =
             |id: &grid_core::ColumnId| schema.iter().find(|spec| spec.id == *id).cloned();
         let mut specs = Vec::new();

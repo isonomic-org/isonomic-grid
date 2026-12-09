@@ -170,3 +170,20 @@ fn a_paged_source_is_asked_for_the_pivot(cx: &mut TestAppContext) {
     assert_eq!(table.result, local.result);
     assert_eq!(table.table.row(0), local.table.row(0));
 }
+
+#[test]
+fn a_pivot_of_another_shape_than_asked_is_refused_not_indexed() {
+    let source = sales();
+    let query = by_region_and_year(vec![sum()]);
+    let good = PivotTable::new(&source, &query).unwrap().result;
+    let mut wide = good.clone();
+    wide.rows[0].cells.push(Value::Int(1));
+    let mut totals = good.clone();
+    totals.totals.push(Value::Int(1));
+    let mut figure = good.clone();
+    figure.columns[0].value = 5;
+    for bad in [wide, totals, figure] {
+        let laid = PivotTable::from_result(source.specs(), &query, bad);
+        assert!(matches!(laid, Err(SourceError::Failed(_))));
+    }
+}

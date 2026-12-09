@@ -12,7 +12,7 @@
 
 ### Changed
 
-- `Capabilities` has a new field, `pivot`.
+- `Capabilities` has a new field, `pivot`: a `Capabilities` written field by field names it or ends in `..Default::default()`.
 - `ViewQuery` has a new field, `pivot`; `execute` refuses a query with one.
 - `ViewQuery` and `ViewResult` have a new field, `tree`; a literal of either names it or, for `ViewQuery`, ends in `..Default::default()`. A paged source is not asked for a tree: it is refused with "the source does not support tree data".
 

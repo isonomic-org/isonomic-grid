@@ -18,8 +18,9 @@ impl GridState {
     /// Over a table `done` runs at once; over a paged source whose
     /// capabilities say `pivot`, when the source answers. A source that
     /// does not pivot, a query with no pivot and the pivot's own
-    /// refusals give `done` the reason. A newer pivot takes the place
-    /// of one that waits, which gets an error.
+    /// refusals give `done` the reason, as does an answer of another
+    /// shape than asked. A newer pivot takes the place of one that
+    /// waits, which gets an error.
     pub fn pivot_table_with(
         &mut self,
         query: ViewQuery,
