@@ -10,8 +10,13 @@
 #
 # Where it runs
 # - On each machine listed in the repository variable ISONOMIC_QA_MACHINES.
-# - On GitHub's own Linux and Windows machines for a system with no machine
-#   listed, or by hand with "hosted" ticked. Never GitHub's macOS machines.
+# - On GitHub's own Linux and Windows machines, nightly and by hand: Linux
+#   for a system with no machine listed, or by hand with "hosted" ticked;
+#   Windows always.
+# - On GitHub's macOS machine only by hand, with "macos" ticked; it is off
+#   by default and never in the nightly run.
+# GitHub's machines run the repository's own steps only: no extra steps and
+# no keys.
 #
 # Each machine's runs/grid folder (status.md, logs, results.json, failure
 # videos, the frames marked for a look) is a run artifact for 7 days.
@@ -27,7 +32,11 @@ on:
         description: "Scenario names separated by spaces, or all"
         default: "all"
       hosted:
-        description: "Also run on GitHub's Linux and Windows machines"
+        description: "Also run on GitHub's Linux machine"
+        type: boolean
+        default: false
+      macos:
+        description: "Also run on GitHub's macOS machine"
         type: boolean
         default: false
 
@@ -60,6 +69,7 @@ jobs:
           ISONOMIC_QA_EVENT: ${{ github.event_name }}
           ISONOMIC_QA_SCENARIOS: ${{ inputs.scenarios }}
           ISONOMIC_QA_HOSTED: ${{ inputs.hosted }}
+          ISONOMIC_QA_MACOS: ${{ inputs.macos }}
           ISONOMIC_QA_MACHINES: ${{ vars.ISONOMIC_QA_MACHINES }}
         run: qa/ci/plan.sh >> "$GITHUB_OUTPUT"
       - id: prefix
@@ -94,12 +104,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: grid-qa
-      - uses: ./.github/actions/extra-steps
-        with:
-          repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
-          key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
-          ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}
-          step: before-run
       - name: Tests and the end-to-end run
         env:
           ISONOMIC_QA_SCENARIOS: ${{ needs.plan.outputs.scenarios }}
@@ -108,15 +112,6 @@ jobs:
           qa/ci/run.sh runs/grid/github-${RUNNER_OS} || code=$?
           cat runs/grid/github-${RUNNER_OS}/status.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           exit $code
-      - uses: ./.github/actions/extra-steps
-        if: always()
-        with:
-          repository: ${{ vars.ISONOMIC_QA_EXTRA_REPO }}
-          key: ${{ secrets.ISONOMIC_QA_EXTRA_KEY }}
-          ref: ${{ vars.ISONOMIC_QA_EXTRA_REF }}
-          step: after-run
-          folder: runs/grid/github-${{ runner.os }}
-          name: ${{ needs.plan.outputs.prefix }}/github-${{ runner.os }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

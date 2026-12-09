@@ -89,7 +89,15 @@ class Hosted(unittest.TestCase):
         got = self.plan(ISONOMIC_QA_EVENT="schedule", ISONOMIC_QA_MACHINES=LINUX)
         self.assertEqual(json.loads(got["hosted"]), ["windows-latest"])
         got = self.plan(ISONOMIC_QA_EVENT="schedule", ISONOMIC_QA_MACHINES=BOTH)
-        self.assertEqual(json.loads(got["hosted"]), [])
+        self.assertEqual(json.loads(got["hosted"]), ["windows-latest"])
+
+    def test_macos_only_by_hand_and_when_ticked(self):
+        got = self.plan(ISONOMIC_QA_EVENT="workflow_dispatch")
+        self.assertNotIn("macos-latest", json.loads(got["hosted"]))
+        got = self.plan(ISONOMIC_QA_EVENT="workflow_dispatch", ISONOMIC_QA_MACOS="true")
+        self.assertEqual(json.loads(got["hosted"])[-1], "macos-latest")
+        got = self.plan(ISONOMIC_QA_EVENT="schedule", ISONOMIC_QA_MACOS="true")
+        self.assertNotIn("macos-latest", json.loads(got["hosted"]))
 
     def test_by_hand_hosted_adds_both(self):
         got = self.plan(

@@ -107,10 +107,12 @@ The repository variable `ISONOMIC_QA_MACHINES` lists the machines, as JSON:
 ```
 
 `os` is `linux`, `macos` or `windows`; `labels` are the labels a job asks
-for. Every run uses every machine listed. For Linux or Windows with no
-machine listed, GitHub's own machine runs instead; by hand, "hosted" adds
-both. GitHub's macOS machines are never used. With the variable unset, the
-run uses GitHub's Linux and Windows machines only.
+for. Every run uses every machine listed. GitHub's Windows machine runs
+every time; its Linux machine runs when no Linux machine is listed, or by
+hand with "hosted". GitHub's macOS machine runs only by hand with "macos"
+ticked, never nightly. GitHub's machines run this repository's steps only,
+with no extra steps and no keys. With the variable unset, the run uses
+GitHub's Linux and Windows machines.
 
 The machines must be registered for this repository (or for a group of
 runners it may use).
