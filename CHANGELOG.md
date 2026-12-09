@@ -5,10 +5,12 @@
 ### Added
 
 - A pivot's rows ordered by a figure in a grid: a press on a figure's title orders the row groups under each parent, the row of totals staying last (`PIVOT_TOTALS`, a second hidden column from `PivotTable::grouped`); `GridState::pivot_order()`.
+- A pivot's saved view restores over the pivot laid out again: on a grid on a pivot, `view_state()` saves open groups by keys and `set_view_state` reads them so, with columns, widths and the order by a figure; `GridState::pivot_query()` gives the query to lay the pivot out again with.
 - Drill-through from a pivot's figure in a grid: Enter, F2 or a double click emits `GridEvent::DrillThrough` with a `DrillThrough` (the row group's keys, the `PivotColumn`, and the flat query whose rows make the figure); `GridState::drill_through(row, column)`.
 
 ### Changed
 
+- A saved view of a grid on a pivot holds its open groups by keys; one saved before, holding them by row ID, restores with its groups open.
 - `GridEvent` is `PartialEq` but no longer `Eq`.
 
 ## 1.0.0-rc.6, 9 December 2026

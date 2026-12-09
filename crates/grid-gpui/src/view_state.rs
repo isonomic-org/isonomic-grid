@@ -17,7 +17,11 @@ impl GridState {
     /// The view as it is now, to save: the columns shown with their
     /// widths, the pinned columns, the query, the filters and the
     /// active cell. The query's filter is the one the column filters
-    /// and the filter tree make together.
+    /// and the filter tree make together. On a grid on a pivot, the
+    /// open row groups are saved by their keys, as
+    /// [`pivot_expanded`](Self::pivot_expanded) gives them, so the view
+    /// restores over the pivot laid out again. The active cell is held
+    /// by row ID: over a pivot laid out again it may name another row.
     pub fn view_state(&mut self) -> GridViewState {
         let specs = self.table().specs();
         let columns = self
@@ -34,11 +38,17 @@ impl GridState {
             (Some(row), Some(column)) => Some(CellRef { row, column }),
             _ => None,
         };
+        // On a pivot, open groups are saved by their keys, which a
+        // pivot laid out again finds; its rows' IDs may differ.
+        let mut query = self.query.clone();
+        if let Some(expanded) = self.pivot_expanded() {
+            query.expanded = expanded;
+        }
         GridViewState {
             columns,
             pinned_left: self.column_pins.leading,
             pinned_right: self.column_pins.trailing,
-            query: self.query.clone(),
+            query,
             column_filters: self.column_filters.clone(),
             filter_tree: self.builder.clone(),
             active,
@@ -55,7 +65,9 @@ impl GridState {
     /// known column left every column is shown, but for a pivot's
     /// column of parents, which is never shown. The open editor
     /// closes, the selection goes to the saved active cell or the
-    /// first cell, and the undo history is kept. Never refuses.
+    /// first cell, and the undo history is kept. On a grid on a pivot,
+    /// the saved expansion is read by keys and a sort keeps the row of
+    /// totals last. Never refuses.
     pub fn set_view_state(
         &mut self,
         saved: &GridViewState,
@@ -115,6 +127,13 @@ impl GridState {
         }
         query.sort.retain(|key| known(&key.column));
         query.sort = self.totals_last(query.sort);
+        let pivot_tree =
+            query.tree.as_ref().is_some_and(|tree| tree.parent.as_str() == crate::PIVOT_PARENT);
+        if let Some(expanded) =
+            self.pivot_expansion_by_ids(&saved.query.expanded).filter(|_| pivot_tree)
+        {
+            query.expanded = expanded;
+        }
         query.group_by.retain(|id| known(id));
         query.aggregates.retain(|aggregate| known(&aggregate.column));
         query.columns.retain(|id| known(id));
