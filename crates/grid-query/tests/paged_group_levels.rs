@@ -216,3 +216,16 @@ fn a_group_that_moved_to_a_block_not_fetched_again_keeps_its_rows() {
     load_all(&source, &mut paged);
     assert_eq!(paged.row_count(), 8);
 }
+
+#[test]
+fn a_group_of_groups_that_fills_the_view_opens_in_one_step() {
+    let config = paged_common::config(50);
+    let (source, mut paged) = window(nested(1, 20, 2, 1), config);
+    paged.set_query(grouped(&["a", "b", "c"], Expansion::None)).unwrap();
+    load_all(&source, &mut paged);
+    assert_eq!(paged.row_count(), 1);
+    let counts =
+        counts_while_opening(&source, &mut paged, grouped(&["a", "b", "c"], Expansion::All));
+    // a0, its 20 groups, each with 2 groups of 1 row.
+    assert_eq!(counts, [1, 1 + 20 * (1 + 2 * 2)], "the rows shifted more than once");
+}

@@ -229,7 +229,8 @@ impl Element for GridElement {
                         if *group && position > 0 && !figured[position] {
                             continue;
                         }
-                        let width = if *group && position == 0 { edge - x } else { *width };
+                        let width =
+                            if *group && position == 0 { (edge - x).max(*width) } else { *width };
                         let cell = Cell { row: *row, column: *column };
                         let editing = editing
                             .as_ref()
@@ -282,8 +283,10 @@ impl Element for GridElement {
                             text,
                             line,
                             key,
+                            // A group row's key, in the first view
+                            // column, reads from the left.
                             right: numeric[position]
-                                && (!*group || position > 0)
+                                && (!*group || *column > 0)
                                 && editing.is_none(),
                             band: layer,
                             header: false,

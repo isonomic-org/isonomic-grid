@@ -11,6 +11,17 @@ use grid_core::{Count, RowId, Value};
 use super::PagedRow;
 use super::cache::row_bytes;
 
+/// Where a page of a level's block goes.
+#[derive(Clone, Copy)]
+pub(in crate::paged) struct Put {
+    pub block: usize,
+    /// The first row asked, counted from the block's first.
+    pub offset: usize,
+    pub asked: usize,
+    /// Rows in a block.
+    pub size: usize,
+}
+
 /// One row of a level.
 pub(in crate::paged) enum Entry {
     Group { key: Value, count: usize, aggregates: Vec<Value> },
@@ -35,6 +46,9 @@ pub(in crate::paged) struct Level {
     pub unkeyed: HashSet<usize>,
     /// Whether the level's rows have been laid out since it opened.
     pub laid: bool,
+    /// Blocks fetched only in part since the rows last may have
+    /// changed, and how many of their rows are in: the rest is asked.
+    pub partial: HashMap<usize, usize>,
 }
 
 impl Level {
@@ -42,7 +56,8 @@ impl Level {
         let (rows, fresh, failed) = (BTreeMap::new(), HashSet::new(), HashMap::new());
         let unkeyed = HashSet::new();
         let (end, answered, laid) = (None, false, false);
-        Self { path, count, end, answered, rows, fresh, failed, unkeyed, laid }
+        let partial = HashMap::new();
+        Self { path, count, end, answered, rows, fresh, failed, unkeyed, laid, partial }
     }
 
     /// The ID of a loaded data row, by its place in the level.
@@ -110,6 +125,66 @@ impl Level {
             self.rows.remove(&key);
         }
         self.fresh.remove(&block);
+        self.partial.remove(&block);
+    }
+
+    /// Takes in a page of a block from its `offset`th row, and says
+    /// where the data rows went, and whether the source gave no rows
+    /// where its count says there are some. A block is current once it
+    /// holds what the count says; a page shorter than that, as one
+    /// sized by bytes, leaves the rest to be asked.
+    pub fn put(
+        &mut self,
+        page: Put,
+        rows: Vec<Entry>,
+        count: Count,
+    ) -> (Vec<(RowId, usize)>, bool) {
+        let Put { block, offset, asked, size } = page;
+        let start = block.saturating_mul(size);
+        let from = start.saturating_add(offset);
+        let got = rows.len();
+        if offset == 0 {
+            self.drop_block(block, size);
+        } else {
+            let stale: Vec<usize> =
+                self.rows.range(from..start.saturating_add(size)).map(|(at, _)| *at).collect();
+            for at in stale {
+                self.rows.remove(&at);
+            }
+        }
+        let mut placed = Vec::new();
+        for (at, entry) in rows.into_iter().enumerate() {
+            if let Entry::Data(row) = &entry {
+                placed.push((row.id, from + at));
+            }
+            self.rows.insert(from + at, entry);
+        }
+        self.answered = true;
+        self.count = Some(count);
+        match count {
+            Count::Exact(total) => {
+                self.end = None;
+                self.cut(total);
+            }
+            _ if got < asked => {
+                let end = match self.end {
+                    Some(end) if got == 0 => end.min(from),
+                    _ => from + got,
+                };
+                self.end = Some(end);
+                self.cut(end);
+            }
+            _ if self.end.is_some_and(|end| end < from + got) => self.end = None,
+            _ => {}
+        }
+        let have = offset.saturating_add(got);
+        if have >= self.expected(block, size) {
+            self.fresh.insert(block);
+            self.partial.remove(&block);
+        } else if got > 0 {
+            self.partial.insert(block, have);
+        }
+        (placed, got == 0 && have < self.expected(block, size))
     }
 
     pub fn cut(&mut self, end: usize) {

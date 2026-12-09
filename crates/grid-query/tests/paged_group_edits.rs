@@ -77,6 +77,26 @@ fn a_cell_that_moves_its_row_to_another_group_is_found_there() {
     let line = paged.position_of(row).unwrap();
     assert!(line > 5, "the row is under b now, at {line}");
     assert_eq!(paged.value(line, 0), Some(&Value::text("b")));
+    // Every row of the group that grew is loaded, the last included.
+    assert_eq!(paged.row_count(), 2 + 10);
+    for line in 0..paged.row_count() {
+        assert!(paged.group(line).is_some() || paged.row(line).is_some(), "line {line}");
+    }
+    assert!(!paged.is_loading());
+}
+
+#[test]
+fn a_row_that_moves_to_a_group_ahead_is_found_and_loaded() {
+    let (source, mut paged) = teams();
+    // Row 6 of "b", at line 8, goes to "a".
+    let row = paged.row_id(8).unwrap();
+    paged.send(&[set(row, "team", Value::text("a"))]).unwrap();
+    settle(&source, &mut paged);
+    show(&source, &mut paged, 0..20);
+    assert!(paged.position_of(row).is_some_and(|line| line < 7));
+    for line in 0..paged.row_count() {
+        assert!(paged.group(line).is_some() || paged.row(line).is_some(), "line {line}");
+    }
 }
 
 #[test]

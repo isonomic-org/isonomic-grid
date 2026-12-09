@@ -53,6 +53,9 @@ impl PagedRows {
             let high = end.saturating_add(self.config.overscan_rows).min(lines);
             (start..end, low..high)
         };
+        // How far down the view reaches, whatever is laid out yet: a
+        // group of groups opening waits for the levels under it as far.
+        tree.horizon = self.shown.end.saturating_add(self.config.overscan_rows);
         tree.want(shown, margin);
         let wanted: Vec<(Vec<Value>, usize)> = tree
             .wanted
@@ -78,7 +81,8 @@ impl PagedRows {
                 .fetches
                 .values()
                 .any(|fetch| fetch.block == block && Value::same_path(&fetch.path, &at.path));
-            let asked = at.expected(block, size);
+            let offset = at.partial.get(&block).copied().unwrap_or(0);
+            let asked = at.expected(block, size).saturating_sub(offset);
             if at.fresh.contains(&block)
                 || asked == 0
                 || waiting
@@ -90,7 +94,13 @@ impl PagedRows {
                 break;
             }
             let seek = seek && at.path.len() == tree.depth && !at.unkeyed.contains(&block);
-            let page = level_page(at, block, size, asked, seek);
+            let page = match offset {
+                0 => level_page(at, block, size, asked, seek),
+                _ => {
+                    let from = block.saturating_mul(size).saturating_add(offset);
+                    PageRequest::Range(from..from.saturating_add(asked))
+                }
+            };
             let by_place = matches!(page, PageRequest::Range(_));
             let coming = |near: usize| {
                 let on_way = |fetch: &GroupFetch| {
@@ -103,7 +113,7 @@ impl PagedRows {
             if seek && by_place && place >= tree.shown && waits {
                 continue;
             }
-            asks.push(GroupFetch { path: at.path.clone(), block, asked, page });
+            asks.push(GroupFetch { path: at.path.clone(), block, offset, asked, page });
         }
         for fetch in asks {
             self.next += 1;
@@ -178,7 +188,11 @@ impl PagedRows {
         if fetch.path.is_empty() {
             tree.totals = page.totals;
         }
-        tree.put(level, &fetch, rows, page.count);
+        if tree.put(level, &fetch, rows, page.count) {
+            // Rows said to be there and none given: ask again later,
+            // not on every poll.
+            tree.levels[level].failed.insert(fetch.block, retry);
+        }
         self.overlay_grouped(&fetch.path, fetch.block);
         polled.loaded = true;
         true
