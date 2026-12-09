@@ -75,7 +75,8 @@ impl PagedRows {
                 continue;
             }
             let id = self.id();
-            self.fetches.insert(id, Fetching { block, offset: have, asked, before, seek });
+            let fetch = Fetching { block, offset: have, asked, before, seek, id: id.0 };
+            self.fetches.insert(id, fetch);
             self.source.start(
                 id,
                 SourceRequest::Fetch(Box::new(FetchRequest {
@@ -143,6 +144,35 @@ impl PagedRows {
         range
     }
 
+    /// A page's count, and whether a short page may end the rows, set
+    /// against the rows a find said are there. A page asked before
+    /// cannot lay out fewer; one asked after says what holds now.
+    fn against_known(
+        &mut self,
+        fetch: &Fetching,
+        count: Count,
+        cut: bool,
+        reach: usize,
+    ) -> (Count, bool) {
+        let Some((floor, since)) = self.known else { return (count, true) };
+        let older = fetch.id <= since;
+        // A page cut short before the rows known would end them there.
+        let short = cut && reach < floor;
+        match count {
+            Count::Exact(rows) if older && rows < floor => (Count::AtLeast(floor), false),
+            Count::Exact(_) => {
+                self.known = None;
+                (count, true)
+            }
+            _ if short && !older => {
+                self.known = None;
+                (count, true)
+            }
+            Count::AtLeast(rows) => (Count::AtLeast(rows.max(floor)), !short),
+            Count::Unknown => (Count::AtLeast(floor), !short),
+        }
+    }
+
     fn fail(&mut self, block: usize, error: Option<SourceError>, polled: &mut Polled) {
         self.failed.insert(block, self.now.saturating_add(self.config.retry_ms));
         polled.errors.extend(error);
@@ -182,9 +212,11 @@ impl PagedRows {
         }
         let start = fetch.block * self.config.block_rows + fetch.offset;
         self.answered = true;
-        self.count = page.count;
+        let cut = rows.len() < fetch.asked;
+        let (count, ends) = self.against_known(&fetch, page.count, cut, start + rows.len());
+        self.count = count;
         polled.loaded = true;
-        match page.count {
+        match count {
             Count::Exact(total) => {
                 self.end = None;
                 rows.truncate(total.saturating_sub(start));
@@ -195,7 +227,7 @@ impl PagedRows {
                     return self.fail(fetch.block, None, polled);
                 }
             }
-            _ if rows.len() < fetch.asked => {
+            _ if rows.len() < fetch.asked && ends => {
                 // Rows that came back move the end to where they stop.
                 // An empty page only says nothing is from there on, so
                 // an end found before it, by another page, stands.

@@ -64,6 +64,9 @@ struct Fetching {
     before: bool,
     /// Asked next to a known row.
     seek: bool,
+    /// The request's number, to tell fetches asked before rows were
+    /// known from those asked after.
+    id: u64,
 }
 
 /// The rows of one query against a [`PagedSource`], by position.
@@ -132,6 +135,10 @@ pub struct PagedRows {
     /// Blocks whose last fetch by key did not fit, as when the row
     /// it was asked next to has gone: they are asked by position.
     unkeyed: HashSet<usize>,
+    /// Rows known to be there, as a find's match past those laid out
+    /// said, and the last request asked before: a page asked before
+    /// cannot lay out fewer.
+    known: Option<(usize, u64)>,
     sent: BTreeMap<RequestId, edits::Sent>,
     /// Refused cells kept on screen until put back.
     held: edits::Held,
@@ -169,6 +176,7 @@ impl PagedRows {
             fetches: HashMap::new(),
             failed: HashMap::new(),
             unkeyed: HashSet::new(),
+            known: None,
             sent: BTreeMap::new(),
             held: edits::Held::default(),
             asks: asks::Asks::default(),
@@ -239,6 +247,7 @@ impl PagedRows {
         self.cache.clear();
         self.count = Count::Unknown;
         self.end = None;
+        self.known = None;
         self.drop_fetches();
         self.drop_gathers();
         self.regroup();
@@ -297,6 +306,10 @@ impl PagedRows {
             _ => rows,
         };
         self.count = Count::AtLeast(least);
+        // Pages asked from now on may say otherwise; those asked before
+        // may not.
+        let floor = self.known.map_or(least, |(known, _)| known.max(least));
+        self.known = Some((floor, self.next));
         self.version += 1;
         true
     }
@@ -439,8 +452,10 @@ impl PagedRows {
             self.carried = self.row_count();
             self.answered = false;
         }
-        // The rows may go on past where they ended.
+        // The rows may go on past where they ended, or stop before rows
+        // a find found.
         self.end = None;
+        self.known = None;
     }
 
     /// Takes in what the source has answered and what others changed,

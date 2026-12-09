@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: rows a find said are there stay laid out
+
+- **The window** (`grid-query`, `paged/flat.rs`). `PagedRows::know_rows` notes the rows known and the last request asked before. A page asked before cannot lay out fewer: its count is raised to them, and a page cut short before them does not end the rows there. A page asked after says what holds: an exact count, or a short page that ends before them, replaces them. A new query or a reload forgets them. Before, a page for a block asked before a find's match arrived could set the count back below the match until the next frame asked again.
+- **Tests.** `crates/grid-query/tests/paged_known_rows.rs` (3): a page asked before rows were known does not lay out fewer; a short page asked before does not end the rows before those known, and the source's answer holds once asked again; an exact count asked after says what holds. The first two fail on the code before.
+- **Code and specification.** `docs/spec/paged.md` (Facets and find) said such a page can set the count back; it says what is built now.
+- Pipeline: the executor is unchanged.
+
 ## 2026-12-09: find, copy and undo over a paged source, when things change while the source answers
 
 - **Columns by ID** (`grid-gpui`, `paged_asks.rs`, `paged_find.rs`). A copy or export that fetches rows keeps the columns shown when it was asked, by their place in the schema, so a column moved or hidden before the rows arrive is still the one copied. A find's match lands on its column by ID wherever it now is, and keeps the active column when its column is no longer shown. Before, both went by the view positions at the time of the answer.
