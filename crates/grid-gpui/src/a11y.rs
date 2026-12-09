@@ -91,7 +91,12 @@ impl GridState {
         let right = columns.iter().map(|(_, x, width, _)| x + width).fold(0.0, f32::max);
         let read_only = self.is_read_only();
         let mut nodes = Vec::with_capacity((rows.len() + 1) * columns.len());
-        for (column, x, width, _) in &columns {
+        let titles: Vec<String> = (columns.iter())
+            .map(|(column, ..)| {
+                self.spec(*column).map(|spec| spec.title.clone()).unwrap_or_default()
+            })
+            .collect();
+        for ((column, x, width, _), title) in columns.iter().zip(&titles) {
             let id = self.spec(*column).map(|spec| spec.id.clone());
             let sorted = (self.query.sort.iter())
                 .find(|key| Some(&key.column) == id.as_ref())
@@ -100,7 +105,7 @@ impl GridState {
                 role: AccessibleRole::ColumnHeader,
                 row: None,
                 column: *column,
-                label: self.header_text(*column),
+                label: title.clone(),
                 value: String::new(),
                 selected: false,
                 active: false,
@@ -129,13 +134,13 @@ impl GridState {
                 });
                 continue;
             }
-            for (column, x, width, _) in &columns {
+            for ((column, x, width, _), title) in columns.iter().zip(&titles) {
                 let cell = Cell { row: *row, column: *column };
                 nodes.push(AccessibleNode {
                     role: AccessibleRole::Cell,
                     row: Some(*row),
                     column: *column,
-                    label: self.header_text(*column),
+                    label: title.clone(),
                     value: self.cell_text(*row, *column),
                     selected: selection.contains(cell),
                     active: selection.active == cell,
@@ -222,10 +227,13 @@ pub(crate) fn give(
 /// title, the text, and the row.
 pub(crate) fn active_text(state: &mut GridState) -> String {
     let active = state.selection.active;
+    if state.row_count() == 0 {
+        return "No rows".to_owned();
+    }
     if state.group_open(active.row).is_some() {
         return state.cell_text(active.row, 0);
     }
-    let title = state.header_text(active.column);
+    let title = state.spec(active.column).map(|spec| spec.title.clone()).unwrap_or_default();
     let text = state.cell_text(active.row, active.column);
     format!("{title}: {text}, row {}", active.row.saturating_add(1))
 }

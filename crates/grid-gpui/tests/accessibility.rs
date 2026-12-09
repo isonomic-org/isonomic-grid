@@ -124,3 +124,34 @@ fn the_active_group_row_is_drawn_with_focus(cx: &mut TestAppContext) {
     // Across the row, not one cell.
     assert!(outline.size.width > cell.size.width, "{outline:?}");
 }
+
+#[ui::test]
+fn an_entry_of_the_key_menu_that_opens_a_panel_keeps_the_keyboard_there(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 20);
+    keys(cx, "right");
+    keys(cx, "shift-f10");
+    // Sort ascending, Sort descending, (Clear sort, off), Filter column.
+    keys(cx, "down down down enter");
+    assert_eq!(view.read_with(cx, |view, _| view.filter_menu_column()), Some(1));
+    // Escape is the filter menu's: it closes, and the grid has the keys.
+    keys(cx, "escape");
+    assert_eq!(view.read_with(cx, |view, _| view.filter_menu_column()), None);
+    keys(cx, "down");
+    let active = view.read_with(cx, |view, cx| view.state().read(cx).selection().active);
+    assert_eq!(active, Cell { row: 1, column: 1 });
+}
+
+#[ui::test]
+fn the_key_menu_opens_on_a_view_with_no_rows(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 20);
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| state.set_search("nothing like it", cx))
+    });
+    let rows = view.update(cx, |view, cx| view.state().update(cx, |state, _| state.row_count()));
+    assert_eq!(rows, 0);
+    keys(cx, "shift-f10");
+    // Escape closes it, and the grid has the keys again.
+    keys(cx, "escape");
+    keys(cx, "secondary-shift-f");
+    assert!(view.read_with(cx, |view, _| view.find_label()).is_some());
+}

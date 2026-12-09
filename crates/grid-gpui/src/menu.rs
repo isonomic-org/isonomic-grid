@@ -193,7 +193,12 @@ impl GridView {
                 let closed =
                     cx.subscribe_in(&menu, window, |this, _, _: &DismissEvent, window, cx| {
                         this.key_menu = None;
-                        window.focus(&this.focus, cx);
+                        // The menu gives the keyboard back to the grid,
+                        // unless the entry chosen opened a panel that took
+                        // it; only with nothing focused is it taken back.
+                        if window.focused(cx).is_none() {
+                            window.focus(&this.focus, cx);
+                        }
                         cx.notify();
                     });
                 this.key_menu = Some((menu, closed));
@@ -206,7 +211,14 @@ impl GridView {
     pub(crate) fn key_menu_panel(&self, window: &Window, cx: &App) -> Option<AnyElement> {
         let (menu, _) = self.key_menu.as_ref()?;
         let active = self.state.read(cx).selection().active;
-        let cell = self.cell_bounds(active.row, active.column)?;
+        // Under the active cell, or under the titles with no row to show.
+        let titles = || {
+            let grid = self.bounds();
+            let header =
+                self.frame.borrow().layout.as_ref().map_or(px(0.), |layout| px(layout.header));
+            ui::Bounds::new(grid.origin, ui::size(grid.size.width, header))
+        };
+        let cell = self.cell_bounds(active.row, active.column).unwrap_or_else(titles);
         let spacing = cx.theme().semantic_tokens().spacing;
         let placement = place(cell, window.viewport_size(), spacing.xs, spacing.sm);
         Some(placement.hang(menu.clone()))
