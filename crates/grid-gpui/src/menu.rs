@@ -92,6 +92,9 @@ impl GridView {
         let filtered =
             state.spec(column).is_some_and(|spec| state.column_filter(&spec.id).is_some());
         let any_filter = !state.column_filters().is_empty() || state.filter_tree().is_some();
+        // A read-only table takes no new, deleted or filled rows; the
+        // actions refuse from the keyboard too.
+        let read_only = state.is_read_only();
         menu.action_context(self.focus.clone())
             .menu_with_check(
                 "Sort ascending",
@@ -129,10 +132,10 @@ impl GridView {
             .menu("Copy", Box::new(Copy))
             .menu("Paste", Box::new(Paste))
             .separator()
-            .menu("Insert row above", Box::new(InsertRowAbove))
-            .menu("Insert row below", Box::new(InsertRowBelow))
-            .menu("Delete rows", Box::new(DeleteRows))
-            .menu("Fill down", Box::new(FillDown))
+            .menu_with_disabled("Insert row above", Box::new(InsertRowAbove), read_only)
+            .menu_with_disabled("Insert row below", Box::new(InsertRowBelow), read_only)
+            .menu_with_disabled("Delete rows", Box::new(DeleteRows), read_only)
+            .menu_with_disabled("Fill down", Box::new(FillDown), read_only)
     }
 
     pub(crate) fn sort_column(&mut self, to: Option<Direction>, cx: &mut Context<Self>) {

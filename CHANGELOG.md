@@ -18,6 +18,7 @@
 
 ### Changed
 
+- On a read-only table, adding, deleting and filling rows are refused with the reason, from the keys, the state's calls and the fill handle, as moving rows is; the menu shows those entries disabled.
 - `GridState::move_rows`, and the keys that move rows, refuse on a read-only table and, over a paged source, next to a row not loaded yet or past the last row while the count is not exact; a move that leaves the rows in place is not made and is no step of undo.
 - Escape lets go of a held fill handle without filling.
 - Resizing a column and pinning columns emit `GridEvent::ColumnsChanged`.
@@ -29,6 +30,7 @@
 
 ### Fixed
 
+- `GridState::set_cell_text` no longer writes into a read-only column; it is refused with "the column is read-only".
 - The menu a secondary click opens stays inside the window: in a window shorter than the menu it is as tall as the window allows and scrolls, so every entry can be reached.
 - Row counts in the status bar are grouped by thousands: "14,225 of 100,000 rows".
 - On a paged grid, moved rows went to the end of the source instead of where they were moved to.
