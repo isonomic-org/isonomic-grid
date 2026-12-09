@@ -139,13 +139,16 @@ impl Axis {
     }
 }
 
+/// Fields with their columns' places.
+type Placed = Vec<(PivotField, usize)>;
+
 /// Checks a spec against the query and the table, and gives each
 /// field its column's place.
 fn fields(
     table: &Table,
     query: &ViewQuery,
     spec: &PivotSpec,
-) -> Result<(Vec<(PivotField, usize)>, Vec<(PivotField, usize)>), SourceError> {
+) -> Result<(Placed, Placed), SourceError> {
     if !query.group_by.is_empty() {
         return Err(SourceError::Unsupported("grouping a pivot"));
     }
@@ -224,7 +227,8 @@ pub fn pivot(table: &Table, query: &ViewQuery) -> Result<PivotResult, SourceErro
     let mut row_heads: Vec<u32> = Vec::with_capacity(kept.len() * per_row);
     for at in 0..kept.len() {
         for length in &lengths {
-            let group = across.of_row[length - 1][at];
+            let group = across.of_row.get(length - 1).and_then(|groups| groups.get(at));
+            let group = group.copied().unwrap_or(u32::MAX);
             row_heads.push(place.get(&(*length, Some(group))).copied().unwrap_or(u32::MAX));
         }
         row_heads.extend(grand);
