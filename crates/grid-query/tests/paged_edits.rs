@@ -324,3 +324,26 @@ fn a_cell_changed_elsewhere_while_an_edit_waits_ends_as_the_source_has_it() {
     settle(&source, &mut paged);
     assert_eq!((n(&paged, 0), stored(&source, 0)), (Some(9), Value::Int(9)));
 }
+
+#[test]
+fn a_cell_of_a_row_not_loaded_is_sent_when_what_it_holds_is_known() {
+    let (source, mut paged) = loaded(10_000);
+    let far = RowId(5_001);
+    assert!(paged.position_of(far).is_none());
+    // Not known: refused before anything is sent.
+    assert_eq!(paged.send(&[set_n(far, 9)]), Err(SourceError::UnknownRow(far)));
+    // Known, as rows fetched apart from the cache are: sent, and the
+    // change names the old value.
+    let known =
+        |row: RowId, column: usize| (row == far && column == 1).then_some(Value::Int(5_000));
+    let (_, shown) = paged.send_known(&[set_n(far, 9)], &known).unwrap();
+    let change = Change::Cell {
+        row: far,
+        column: ColumnId::new("n"),
+        old: Value::Int(5_000),
+        new: Value::Int(9),
+    };
+    assert_eq!(shown, vec![change]);
+    settle(&source, &mut paged);
+    assert_eq!(stored(&source, 5_000), Value::Int(9));
+}

@@ -141,4 +141,4 @@ For servers, agents and tests, the headless crates answer the same `ViewQuery`: 
 
 ## Not in v1
 
-For a paged source: edits over rows not loaded and the items listed under "Not for paged sources yet" in [`docs/integration-paged.md`](docs/integration-paged.md). A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. Theming of the grid apart from the component library's is not built. `docs/status.md` has where things stand.
+For a paged source: the items listed under "Not for paged sources yet" in [`docs/integration-paged.md`](docs/integration-paged.md). A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. Theming of the grid apart from the component library's is not built. `docs/status.md` has where things stand.

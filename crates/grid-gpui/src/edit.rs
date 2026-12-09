@@ -295,7 +295,8 @@ impl GridState {
         if cells > MOST_CELLS {
             return self.refuse(format!("{cells} cells is too many to clear at once"), cx);
         }
-        if self.refuse_unloaded(&self.selected_spans(), "clear", cx) {
+        let spans = self.selected_spans();
+        if self.unless_loaded(&spans, "clear", |state, cx| state.clear_selection(cx), cx) {
             return;
         }
         let mut edits = Vec::new();

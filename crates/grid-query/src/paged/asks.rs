@@ -53,6 +53,9 @@ struct Gathering {
     /// The rest of pages that came back short, to ask for again.
     again: Vec<(usize, usize)>,
     bytes: usize,
+    /// Where a page that came back short, under a count not known,
+    /// says the rows end, and the latest such page's request.
+    end: Option<(usize, u64)>,
 }
 
 #[derive(Default)]
@@ -136,7 +139,7 @@ impl PagedRows {
             return Err(SourceError::Limit("rows gathered at once"));
         }
         if self.groups.is_some() {
-            let why = "rows not loaded cannot be copied or exported while a paged view is grouped";
+            let why = "rows not loaded cannot be fetched while a paged view is grouped";
             return Err(SourceError::Refused(why));
         }
         let id = self.id();
@@ -147,6 +150,7 @@ impl PagedRows {
             waiting: HashMap::new(),
             again: Vec::new(),
             bytes: 0,
+            end: None,
         };
         if gathering.span.is_empty() {
             self.asks.ready.push((id, Answer::Rows(Ok(Vec::new()))));
@@ -253,6 +257,7 @@ impl PagedRows {
 
     fn gathered(&mut self, page: RequestId, reply: Result<Page, SourceError>, polled: &mut Polled) {
         let Some(id) = self.asks.pages.remove(&page) else { return };
+        let page_id = page.0;
         let width = self.source.schema().len();
         let budget = self.config.max_bytes;
         let Some(gathering) = self.asks.gathers.get_mut(&id) else { return };
@@ -274,7 +279,12 @@ impl PagedRows {
                 }
                 let end = match page.count {
                     Count::Exact(total) => total,
-                    _ if rows.len() < asked => start + rows.len(),
+                    _ if rows.len() < asked => {
+                        let end = start + rows.len();
+                        let at = gathering.end.map_or(end, |(at, _)| at.min(end));
+                        gathering.end = Some((at, page_id));
+                        end
+                    }
                     _ => usize::MAX,
                 };
                 gathering.bytes += rows.iter().map(row_bytes).sum::<usize>();
@@ -306,6 +316,32 @@ impl PagedRows {
         let done = gathering.waiting.is_empty() && gathering.again.is_empty();
         if done && gathering.next >= gathering.span.end {
             let Some(gathering) = self.asks.gathers.remove(&id) else { return };
+            // The end a short page found is the view's end too, as a
+            // fetch finds it, so rows past it are no longer laid out.
+            // A page asked before a find said rows are there cannot end
+            // the rows short of them; one asked after says what holds now.
+            if let Some((end, asked)) = gathering.end
+                && self.groups.is_none()
+                && !matches!(self.count, Count::Exact(_))
+            {
+                let holds = match self.known {
+                    Some((floor, since)) if end < floor => {
+                        let newer = asked > since;
+                        if newer {
+                            self.known = None;
+                        }
+                        newer
+                    }
+                    _ => true,
+                };
+                if holds {
+                    let end = self.end.map_or(end, |at| at.min(end));
+                    self.end = Some(end);
+                    self.cache.truncate(end);
+                    self.version += 1;
+                    polled.loaded = true;
+                }
+            }
             let mut rows: Vec<PagedRow> = gathering.pages.into_values().flatten().collect();
             rows.truncate(gathering.span.len());
             // A loaded row shows the edits that wait on it.

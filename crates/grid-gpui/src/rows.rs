@@ -135,7 +135,18 @@ impl GridState {
     /// Says how many went. Refused on a read-only table, and over
     /// rows of a paged source that are not loaded.
     pub fn delete_rows(&mut self, cx: &mut Context<Self>) -> usize {
-        if self.refuse_read_only(cx) || self.refuse_unloaded(&self.selected_spans(), "delete", cx) {
+        if self.refuse_read_only(cx) {
+            return 0;
+        }
+        let spans = self.selected_spans();
+        if self.unless_loaded(
+            &spans,
+            "delete",
+            |state, cx| {
+                state.delete_rows(cx);
+            },
+            cx,
+        ) {
             return 0;
         }
         let rows = self.selected_rows();
@@ -330,7 +341,14 @@ impl GridState {
             cx.emit(GridEvent::Refused(format!("{cells} cells is too many to fill")));
             return false;
         }
-        if self.refuse_unloaded(&[rows], "fill", cx) {
+        if self.unless_loaded(
+            &[rows],
+            "fill",
+            move |state, cx| {
+                state.fill_to(to, cx);
+            },
+            cx,
+        ) {
             return false;
         }
         // Lines of cells along the fill, each from its seed outward.

@@ -56,6 +56,8 @@ enum Gather {
         truncated: bool,
         done: Done<Export>,
     },
+    /// An edit over rows not loaded, which runs once they are in.
+    Edit(crate::paged_held::Waiting),
 }
 
 /// What a paged grid has asked its source and not heard back on.
@@ -72,6 +74,8 @@ pub(crate) struct Asks {
     /// A pivot asked of the source, with its query and what runs when
     /// it is in.
     pub(crate) pivot: Option<crate::pivot_ask::PivotAsk>,
+    /// Rows fetched for an edit, while it runs over them.
+    pub(crate) held: crate::paged_held::Held,
 }
 
 impl GridState {
@@ -219,24 +223,23 @@ impl GridState {
         spans.iter().all(|(top, bottom)| {
             let Some(last) = last else { return true };
             // A group row has no cells to fetch: its text is at hand.
-            let at_hand = |row| paged.rows.row(row).is_some() || paged.rows.group(row).is_some();
+            let at_hand = |row| {
+                paged.rows.row(row).is_some()
+                    || paged.rows.group(row).is_some()
+                    || paged.asks.held.id(row).is_some()
+            };
             (*top..=(*bottom).min(last)).all(at_hand)
         })
     }
 
-    /// Refuses an edit of rows that are not loaded, which no edit can
-    /// name: says why and returns true.
-    pub(crate) fn refuse_unloaded(
+    /// Fetches the rows an edit waits for.
+    pub(crate) fn gather_for_edit(
         &mut self,
-        spans: &[(usize, usize)],
-        what: &str,
+        span: std::ops::Range<usize>,
+        waiting: crate::paged_held::Waiting,
         cx: &mut Context<Self>,
-    ) -> bool {
-        if self.all_loaded(spans) {
-            return false;
-        }
-        self.refuse(format!("cannot {what} rows that are not loaded"), cx);
-        true
+    ) {
+        self.gather_rows(span, Gather::Edit(waiting), cx);
     }
 
     fn gather_rows(
@@ -250,7 +253,7 @@ impl GridState {
         let asked = paged.rows.gather(span);
         if let Some((id, older)) = older {
             paged.rows.forget(id);
-            older.fail("a newer copy or export took its place".to_owned(), cx);
+            older.fail("a newer copy, export or edit took its place".to_owned(), cx);
         }
         match asked {
             Ok(id) => {
@@ -288,6 +291,7 @@ impl GridState {
                 let export = self.exported_rows(&rows, &columns, options, more);
                 done(Ok(export), cx);
             }
+            Gather::Edit(waiting) => self.run_held(rows, waiting, cx),
         }
     }
 
@@ -353,6 +357,10 @@ impl Gather {
         match self {
             Self::Copy { done, .. } => done(Err(format!("could not copy: {why}")), cx),
             Self::Export { done, .. } => done(Err(format!("could not export: {why}")), cx),
+            Self::Edit(waiting) => {
+                let what = waiting.what;
+                cx.emit(GridEvent::Refused(format!("could not {what}: {why}")));
+            }
         }
     }
 }
