@@ -111,23 +111,4 @@ pub struct ViewQuery {
 
 ## B21. Semantics shared by every executor
 
-The memory executor and every data source must agree. A source that cannot honor a rule says so in its capabilities, and the engine does that stage itself.
-
-| Topic | Rule |
-|---|---|
-| Nulls in sorting | Always last, ascending and descending. Pushed down explicitly, never left to a source's default. |
-| Not-a-number | After every number, before nulls. Filters use the same order: not-a-number equals itself, lies above every number and is not null. |
-| Ties | Broken by row ID, so every sort is total and repeatable. |
-| Text comparison | By the view's locale collation. A source that sorts text must use the same named collation, or the engine sorts that column. |
-| Text search and "contains" | Case-insensitive and accent-insensitive by default; exact is an option per filter. On a choice column, search, "contains" and "starts with" test the option labels. Order tests on text ("less than" and the rest) follow the sort order, and are answered from the dictionary's ranks, never by comparing each row's text. |
-| Empty text and null | Different values. "Is empty" matches both; "is null" matches only null. |
-| Numbers | Integers and decimals are exact; floats compare by total order. An integer (or a date, date-time, duration, choice or reference) compares with a float, and with any other of these, exactly, neither rounded to the other's type: 2^53 + 1 is greater than the float 2^53. References are unsigned. Sorting, filters (one value or one of several) and every other comparison agree. Sum of decimals is exact. |
-| Imported numbers | Import infers the narrowest type (integer, float, yes-or-no, date, date-time, else text). An integer too long for 64 bits is never made a float: its column is a decimal when every field is a number in plain notation that a decimal holds (at most 28 digits after the point, and its digits with the point taken out an integer from -2^127 to 2^127 - 1, the range of a signed 128-bit integer), else text. A float field writes a digit, so `nan`, `inf` and `Infinity` are text. A float column whose fields write decimal places in plain notation (`1250.50`, not `1.25e3`) gets a fixed-places format, ungrouped, with as many places as the field that writes the most (at most 15, so no digit a float does not hold is shown), so `1250.50` beside `89.9` shows `1250.50` and `89.90`. The format changes only what is shown: values stay floats, so order, filters, aggregates and plain export are those of the numbers, never of the text shown. A declared column with a format of its own keeps it. |
-| Dates and times | A date has no zone. A date-time is stored in UTC and shown, filtered and grouped in the view's time zone. Relative filters ("this week") use the view's zone and week start. The plain form reads back for every date and date-time: a year from 0 to 9999 has four digits; one outside has a sign and at least four digits (`-0221-09-04`, `+10000-01-01T00:00:00Z`). |
-| Imported shape | Import makes a column for every field of the widest line; one past the header, or under an empty header, is titled by its position (`Column 3`), and when another column already has that title, ignoring case and accents, it takes the first free one of `Column 3 2`, `Column 3 3` and so on. Text wider than the column limit is refused, not cut. A blank line is a row with an empty cell in text one column wide, and is skipped in wider text. |
-| Percent | A percentage too large for the arithmetic shows its exact digits with the point moved two places and the percent sign; it never falls back to the plain number. |
-| Aggregates | Skip nulls. Count has three forms: rows, values (non-null), distinct. Average of no values is null. Sum and average are of numbers only (integers, floats, decimals and durations); of text, choices, dates, date-times, booleans and every other type they are null. The status bar's sum and average of the selected cells take the same numbers. |
-| Choices | Sort by the option order defined on the column, not by label. |
-| Group order | By the grouping column's own sort rule; the null group is last. |
-
-A reference test suite states these as cases. Both executors, and every source adapter, must pass it.
+In [`semantics.md`](semantics.md).

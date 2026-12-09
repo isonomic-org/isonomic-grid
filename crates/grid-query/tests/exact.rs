@@ -291,3 +291,32 @@ fn references_compare_with_floats_and_integers_exactly_and_unsigned() {
     let ints = [Value::Int(i64::MIN), Value::Int(-1), Value::Int(i64::MAX)];
     assert_compare_agrees_with_filters(&table(ColumnType::Int, &ints), &refs);
 }
+
+#[test]
+fn decimals_of_the_largest_scale_compare_and_add_without_failing() {
+    let tiny = dec(1, 255);
+    assert_eq!(compare(&tiny, &dec(i128::MAX, 0)), Ordering::Less);
+    assert_eq!(compare(&dec(i128::MAX, 0), &tiny), Ordering::Greater);
+    assert_eq!(compare(&dec(i128::MIN, 0), &dec(-1, 255)), Ordering::Less);
+    assert_eq!(compare(&dec(i128::MIN, 255), &dec(i128::MAX, 255)), Ordering::Less);
+    assert_eq!(compare(&tiny, &dec(10, 255)), Ordering::Less);
+    assert_eq!(compare(&tiny, &Value::Int(0)), Ordering::Greater);
+    assert_eq!(compare(&dec(-1, 255), &Value::Int(i64::MIN)), Ordering::Greater);
+    assert_eq!(compare(&tiny, &Value::Float(0.0)), Ordering::Greater);
+
+    let values = [dec(i128::MAX, 0), tiny.clone(), dec(-1, 255), dec(0, 255), Value::Null];
+    let column = table(ColumnType::Decimal, &values);
+    assert_eq!(
+        sorted(&column, Direction::Ascending),
+        [dec(-1, 255), dec(0, 255), tiny.clone(), dec(i128::MAX, 0), Value::Null]
+    );
+    // Same scale: exact. Brought to scale 255 the largest does not fit,
+    // so the sum falls back to a float.
+    let same = table(ColumnType::Decimal, &[tiny.clone(), tiny.clone(), dec(-5, 255)]);
+    assert_eq!(total(&same, AggregateFn::Sum), dec(-3, 255));
+    assert!(matches!(total(&column, AggregateFn::Sum), Value::Float(sum) if sum > 1e38));
+    assert!(matches!(total(&column, AggregateFn::Average), Value::Float(_)));
+    for function in [AggregateFn::Min, AggregateFn::Max, AggregateFn::CountDistinct] {
+        assert!(!total(&column, function).is_null(), "{function:?}");
+    }
+}

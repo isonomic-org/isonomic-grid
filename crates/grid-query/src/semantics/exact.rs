@@ -112,11 +112,18 @@ pub fn cases() -> Vec<Case> {
             rows(vec![0]),
         ),
         case(
-            "durations sum and average",
+            "durations sum and average to durations",
             Topic::Aggregates,
             column(ColumnType::Duration, &[Duration(1), Null, Duration(2)]),
             sums(),
-            Expect::Totals(vec![Float(3.0), Float(1.5)]),
+            Expect::Totals(vec![Duration(3), Duration(2)]),
+        ),
+        case(
+            "a duration average rounds to the microsecond, half away from zero",
+            Topic::Aggregates,
+            column(ColumnType::Duration, &[Duration(-1), Null, Duration(-2)]),
+            sums(),
+            Expect::Totals(vec![Duration(-3), Duration(-2)]),
         ),
         case("choices have no sum or average", Topic::Aggregates, picks(), sums(), neither()),
         case(

@@ -348,6 +348,7 @@ fn a_summary_sums_the_numbers_the_aggregates_sum() {
     assert_eq!((s.cells, s.values, s.numbers), (3, 2, 2));
     assert_eq!(s.sum, aggregate(&t, 0, AggregateFn::Sum, &[0, 1, 2]));
     assert_eq!(s.average, aggregate(&t, 0, AggregateFn::Average, &[0, 1, 2]));
+    assert_eq!((s.sum, s.average), (Value::Duration(3), Value::Duration(2)));
     assert_eq!((s.min, s.max), (Value::Duration(1), Value::Duration(2)));
     // Dates, booleans and choices are values but not numbers, as
     // their columns have no sum.
@@ -357,4 +358,35 @@ fn a_summary_sums_the_numbers_the_aggregates_sum() {
     for column in 1..=3 {
         assert_eq!(aggregate(&t, column, AggregateFn::Sum, &[0, 1, 2]), Value::Null);
     }
+}
+
+#[test]
+fn durations_and_plain_numbers_are_not_added_together() {
+    let specs = vec![
+        ColumnSpec::new("d", "D", ColumnType::Duration),
+        ColumnSpec::new("e", "E", ColumnType::Duration),
+        ColumnSpec::new("n", "N", ColumnType::Int),
+    ];
+    let mut t = Table::new(specs);
+    for (d, n) in [(1_000_000, 1), (2_000_000, 2)] {
+        t.push(&[Value::Duration(d), Value::Duration(d * 3), Value::Int(n)]).unwrap();
+    }
+    let rows = shown(&t, &ViewQuery::default());
+    let columns = [col("d"), col("e"), col("n")];
+    // Two duration columns total as durations.
+    let s = summarize(&t, &rows, &columns, &[(0..=1, 0..=1)]).unwrap();
+    assert_eq!(s.numbers, 4);
+    assert_eq!((s.sum, s.average), (Value::Duration(12_000_000), Value::Duration(3_000_000)));
+    assert_eq!((s.min, s.max), (Value::Duration(1_000_000), Value::Duration(6_000_000)));
+    // With integers there is no total, mean, least or greatest; the
+    // counts stay.
+    let s = summarize(&t, &rows, &columns, &[(0..=1, 0..=2)]).unwrap();
+    assert_eq!((s.cells, s.values, s.numbers), (6, 6, 6));
+    assert_eq!(
+        [s.sum, s.average, s.min, s.max],
+        [Value::Null, Value::Null, Value::Null, Value::Null]
+    );
+    // The integers alone are summed as before.
+    let s = summarize(&t, &rows, &columns, &[(0..=1, 2..=2)]).unwrap();
+    assert_eq!((s.sum, s.min), (Value::Int(3), Value::Int(1)));
 }
