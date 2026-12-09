@@ -74,6 +74,8 @@ pub(super) struct Tree {
     pub wanted: Vec<(usize, usize)>,
     /// How many of the blocks wanted are of the rows shown.
     pub shown: usize,
+    /// Group rows came since levels were last pruned.
+    regrouped: bool,
 }
 
 /// A group row's path: its level's path and its key.
@@ -97,6 +99,7 @@ impl Tree {
             fetches: HashMap::new(),
             wanted: Vec::new(),
             shown: 0,
+            regrouped: false,
         };
         tree.reindex();
         tree
@@ -233,7 +236,8 @@ impl Tree {
         let segs = self.by_level.get(level)?;
         let after = segs.partition_point(|seg| self.segs[*seg].start <= index);
         let seg = &self.segs[*segs.get(after.checked_sub(1)?)?];
-        (index < seg.start.saturating_add(seg.len)).then(|| seg.first + (index - seg.start))
+        (index < seg.start.saturating_add(seg.len))
+            .then(|| seg.first.saturating_add(index - seg.start))
     }
 
     fn entry(&self, line: usize) -> Option<(&Level, usize, &Entry)> {
@@ -276,7 +280,7 @@ impl Tree {
             let level = &self.levels[seg.level];
             let rows = level.rows.range(seg.start..seg.start.saturating_add(seg.len));
             let data = rows.filter(|(_, entry)| matches!(entry, Entry::Data(_)));
-            positions.extend(data.map(|(index, _)| seg.first + (index - seg.start)));
+            positions.extend(data.map(|(index, _)| seg.first.saturating_add(index - seg.start)));
         }
         positions
     }
@@ -297,7 +301,8 @@ impl Tree {
             wanted.push((0, 0));
         }
         for lines in [shown.clone(), margin.clone()] {
-            let from = self.segs.partition_point(|seg| seg.first + seg.len <= lines.start);
+            let from =
+                self.segs.partition_point(|seg| seg.first.saturating_add(seg.len) <= lines.start);
             for seg in self.segs[from..].iter().take_while(|seg| seg.first < lines.end) {
                 let from = lines.start.max(seg.first);
                 let to = lines.end.min(seg.first.saturating_add(seg.len));
@@ -327,9 +332,14 @@ impl Tree {
     /// to fetch.
     pub fn expand(&mut self, expansion: &Expansion) {
         let open = |path: &[Value]| (1..=path.len()).all(|end| expansion.is_open(&path[..end]));
+        let before = self.levels.len();
         self.levels.retain(|level| level.path.is_empty() || open(&level.path));
-        self.reindex();
-        self.prune();
+        if self.levels.len() != before {
+            self.reindex();
+        }
+        if std::mem::take(&mut self.regrouped) {
+            self.prune();
+        }
         // Levels moved: what was wanted is worked out again.
         self.wanted.clear();
         let (mut add, mut counts) = (Vec::new(), Vec::new());
@@ -353,8 +363,11 @@ impl Tree {
         for (child, count) in counts {
             self.levels[child].count = count;
         }
-        self.levels.extend(add);
-        self.reindex();
+        for level in add {
+            let at = self.levels.len();
+            self.index.entry(path_hash(&level.path)).or_default().push(at);
+            self.levels.push(level);
+        }
         self.rebuild();
     }
 
@@ -408,6 +421,7 @@ impl Tree {
     /// Takes in a page of one level's block.
     pub fn put(&mut self, at: usize, fetch: &GroupFetch, rows: Vec<Entry>, count: Count) {
         let size = self.block;
+        self.regrouped |= self.levels[at].path.len() < self.depth;
         let level = &mut self.levels[at];
         let start = fetch.block.saturating_mul(size);
         let got = rows.len();

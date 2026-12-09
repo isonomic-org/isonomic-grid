@@ -107,4 +107,3 @@ impl Level {
         drop(self.rows.split_off(&end));
     }
 }
-

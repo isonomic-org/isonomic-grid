@@ -458,6 +458,12 @@ impl PagedRows {
             }
         }
         polled.answers.append(&mut self.asks.ready);
+        if let Some(tree) = self.groups.as_mut().filter(|_| polled.loaded) {
+            // Once for every page that came: laying the levels out
+            // takes a walk through all of them.
+            tree.evict(self.config.max_rows, self.config.max_bytes);
+            tree.expand(&self.query.expanded);
+        }
         if !polled.is_empty() {
             self.version += 1;
         }
