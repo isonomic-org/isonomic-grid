@@ -7,7 +7,9 @@
 use std::time::Instant;
 
 use grid_core::*;
-use grid_query::{MemorySource, execute, facet, find, pivot, summarize};
+use grid_query::{
+    Cancel, MemorySource, check, execute, execute_until, facet, find, pivot, summarize,
+};
 
 fn main() {
     let rows: usize = std::env::args().nth(1).and_then(|n| n.parse().ok()).unwrap_or(1_000_000);
@@ -112,6 +114,28 @@ fn main() {
         );
     }
 
+    // What a grid runs for a big table's query off the window's thread:
+    // the check made at once, the run that can be stopped, and a run
+    // stopped before it starts.
+    let by_name = ViewQuery { sort: vec![sort("name")], ..Default::default() };
+    let started = Instant::now();
+    check(&table, &by_name).expect("check");
+    println!("check a query without running it: {:?}", started.elapsed());
+    // The text's ranks are known by now, so both sorts here are later
+    // sorts of the same column.
+    let started = Instant::now();
+    let result = execute(&table, &by_name).expect("query");
+    println!("sort by text again: {:?} ({} rows shown)", started.elapsed(), result.rows.len());
+    let started = Instant::now();
+    let result =
+        execute_until(&table, &by_name, &Cancel::new()).expect("query").expect("not stopped");
+    println!("the same, stoppable: {:?} ({} rows shown)", started.elapsed(), result.rows.len());
+    let stopped = Cancel::new();
+    stopped.cancel();
+    let started = Instant::now();
+    let none = execute_until(&table, &by_name, &stopped).expect("query");
+    println!("sort by text, stopped: {:?} ({} results)", started.elapsed(), none.iter().count());
+
     // A pivot: city down the side, the thousands of the ID across the
     // top (ten columns), the sum of the amount.
     let mut decade = Table::new(vec![
@@ -187,12 +211,19 @@ fn main() {
     }
     let mut source = MemorySource::new(table);
     let ids = source.table().row_ids().to_vec();
+    // An edit while a query elsewhere holds the table copies it first.
+    let held = source.snapshot();
     let mut timed = |label: &str, edits: Vec<Edit>| {
         let started = Instant::now();
         let changes = source.apply(&edits).expect("row edits");
         println!("{label}: {:?} ({} changes)", started.elapsed(), changes.len());
         changes
     };
+    timed(
+        "edit a cell while a query holds the table",
+        vec![Edit::SetCell { row: ids[0], column: col("amount"), value: Value::Float(1.0) }],
+    );
+    drop(held);
     let one = timed("delete one row", vec![Edit::DeleteRow { row: ids[rows / 2] }]);
     timed("undo it, in place", Change::undo_all(&one));
     let many: Vec<Edit> =

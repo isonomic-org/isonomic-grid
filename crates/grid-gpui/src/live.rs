@@ -20,9 +20,11 @@ impl GridState {
     /// and the commit asks the user to choose.
     pub fn receive(&mut self, edits: &[Edit], now: u64, cx: &mut Context<Self>) {
         self.now = self.now.max(now);
+        let version = self.table().version();
         let changes = match self.apply_outside(edits) {
             Ok(changes) => changes,
             Err(error) => {
+                self.after_refused(version, cx);
                 cx.emit(GridEvent::Refused(format!("a change from elsewhere failed: {error}")));
                 return;
             }
@@ -31,8 +33,9 @@ impl GridState {
         // or pending one, and later answers leave it.
         self.marks.replaced(&changes);
         self.marks.flash(&changes, now);
-        let edited = self.editing.as_ref().map(|editing| editing.cell);
-        let edited = edited.and_then(|cell| Some((self.row_id(cell.row)?, cell.column)));
+        // The editor's own row ID: the rows are not worked out again yet.
+        let edited =
+            self.editing.as_ref().and_then(|editing| Some((editing.row?, editing.cell.column)));
         if let Some((row, column)) = edited
             && let Some(id) = self.spec(column).map(|spec| spec.id.clone())
             && changes.iter().any(|change| {

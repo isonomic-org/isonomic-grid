@@ -79,6 +79,7 @@
 
 mod aggregate;
 mod bitmap;
+mod cancel;
 mod exec;
 mod facet;
 mod filter;
@@ -95,7 +96,8 @@ mod tree;
 
 pub use aggregate::aggregate;
 pub use bitmap::Bitmap;
-pub use exec::{ViewResult, ViewRow, execute};
+pub use cancel::{Cancel, check};
+pub use exec::{ViewResult, ViewRow, execute, execute_until};
 pub use facet::{facet, facet_for, facet_over};
 pub use filter::{matching, search};
 pub use find::{Found, find, find_step, value_holds};

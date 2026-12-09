@@ -88,12 +88,14 @@ impl GridState {
             }
             return None;
         }
+        let version = self.table().version();
         let id = match self.log.apply(&mut self.source, &[edit]) {
             Ok(changes) => changes.iter().find_map(|change| match change {
                 grid_core::Change::Inserted { row } => Some(*row),
                 _ => None,
             }),
             Err(error) => {
+                self.after_refused(version, cx);
                 cx.emit(GridEvent::Refused(error.to_string()));
                 return None;
             }
@@ -115,8 +117,9 @@ impl GridState {
     }
 
     /// Makes a row's cell in the active column active, if the row is
-    /// shown.
+    /// shown. A big table's rows are worked out at once for it.
     fn go_to_row(&mut self, id: RowId, cx: &mut Context<Self>) {
+        self.rows_now(cx);
         let result = self.result();
         let found = result
             .rows
@@ -172,6 +175,11 @@ impl GridState {
         self.query.sort.is_empty() && self.query.group_by.is_empty() && self.query.tree.is_none()
     }
 
+    /// Why moving rows waits: a big table's rows are being worked out,
+    /// and the rows shown, which a move is placed among, may be in
+    /// another order than the query's.
+    const MOVE_WAITS: &'static str = "rows cannot be moved while they are being worked out";
+
     /// Whether the table takes no edits at all: its source takes none,
     /// or every one of its columns is read-only.
     pub fn is_read_only(&self) -> bool {
@@ -197,6 +205,9 @@ impl GridState {
     pub fn row_move_refusal(&self) -> Option<&'static str> {
         if !self.can_move_rows() {
             return Some("rows can be moved only while the view is not sorted, grouped or a tree");
+        }
+        if self.waiting_result().is_some() {
+            return Some(Self::MOVE_WAITS);
         }
         self.is_read_only().then_some(READ_ONLY)
     }

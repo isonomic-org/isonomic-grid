@@ -187,7 +187,9 @@ impl GridState {
             }
             return;
         }
+        let version = self.table().version();
         if let Err(error) = self.apply_outside(edits) {
+            self.after_refused(version, cx);
             cx.emit(GridEvent::Refused(format!("could not put the saved value back: {error}")));
         }
     }

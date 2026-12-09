@@ -2,7 +2,18 @@
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- Queries of big tables in the background: over a table of at least `grid_gpui::BACKGROUND_ROWS` (100,000) rows, each query and each pivot asked with `pivot_table_with` is worked out off the window's thread, the old rows shown until the new ones are in; newer queries and edits cancel the work under way. `GridState::set_background_rows(Option<usize>, cx)`, `background_rows()`, `is_computing()`; `GridEvent::Computing(Computing)` with `Computing::Started`, `Finished` and `Cancelled`; `StatusText::computing` ("Updating rows…").
+- `grid_query::Cancel`, `execute_until(table, query, &cancel)` (a run that stops between stages once the flag is set) and `check(table, query)` (refuses what `execute` would, without running it). `MemorySource::snapshot()`, `cached(query)` and `keep(version, query, result)`.
+
+### Fixed
+
+- A change from elsewhere that moves rows and sets the cell being edited says that a newer value arrived; it compared the cell of the row then at the editor's place.
+
+### Changed
+
+- Over a table of 100,000 rows or more, `pivot_table_with` calls `done` once the pivot is laid out in the background, not at once, and the rows a query change shows come in later; set `set_background_rows(None, cx)` for the earlier behavior. Each edit made while a query or a pivot runs in the background copies the table once, on the window's thread.
 
 ## 1.0.0-rc.12, 9 December 2026
 
