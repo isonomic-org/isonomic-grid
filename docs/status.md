@@ -5,6 +5,7 @@ Newest first.
 ## 2026-12-09: 1.0.0-rc.2
 
 - The workspace is at version `1.0.0-rc.2`, the second release candidate for 1.0.0; `CHANGELOG.md` says what changed since 1.0.0-rc.1. 1.0.0 follows once apps have integrated against it.
+- The version number goes from `1.0.0` at 1.0.0-rc.1 to the lower `1.0.0-rc.2`; apps pin by commit or tag, as `INTEGRATION.md` says.
 - No code changed, so no new numbers.
 
 ## 2026-12-09: the view holds a drag and an edit by row, and keeps the focus in view
