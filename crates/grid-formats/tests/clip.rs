@@ -7,7 +7,8 @@
 
 use std::sync::Arc;
 
-use grid_core::{ColumnSpec, ColumnType, Decimal, Edit, Format, RowId, Value};
+use grid_core::limits::MAX_EXPORT_ROWS;
+use grid_core::{ColumnSpec, ColumnType, Decimal, Edit, Format, Limits, RowId, Value};
 use grid_formats::{
     CLIP_KIND, Clip, ClipColumn, Pasted, clip_edits, clip_value, parse_value, write_delimited,
 };
@@ -242,4 +243,31 @@ fn one_value_fills_a_range() {
     assert_eq!(filled.columns.len(), 3);
     let empty = Pasted::Typed(Clip::default()).filled(2, 2);
     assert_eq!(empty.height(), 2);
+}
+
+const OUT_OF_BOUNDS: &str = "the payload's size is out of bounds";
+
+#[test]
+fn a_payload_past_the_caps_is_refused_while_it_is_read() {
+    // More rows than one copy takes, followed by text that is not a
+    // payload at all: reading stops at the cap, before the rest.
+    let rows = MAX_EXPORT_ROWS + 1;
+    let mut payload = String::with_capacity(rows * 3 + 32);
+    payload.push_str("{\"rows\":[");
+    for _ in 0..rows {
+        payload.push_str("[],");
+    }
+    payload.push_str("not json");
+    assert_eq!(Clip::decode(&payload, "").unwrap_err().to_string(), OUT_OF_BOUNDS);
+    // A row wider than the column limit, and too many columns.
+    let cells = |n: usize| "\"Null\",".repeat(n);
+    let wide = format!("{{\"rows\":[[{}\"Null\"", cells(Limits::default().columns));
+    assert_eq!(Clip::decode(&wide, "").unwrap_err().to_string(), OUT_OF_BOUNDS);
+    let column = r#"{"id":"c","title":"","ty":"Text"},"#;
+    let many = format!("{{\"columns\":[{}", column.repeat(Limits::default().columns + 1));
+    assert_eq!(Clip::decode(&many, "").unwrap_err().to_string(), OUT_OF_BOUNDS);
+    // At the caps the payload is read on, and refused for what it is.
+    let at = format!("{{\"rows\":[[{}\"Null\"]],", cells(Limits::default().columns - 1));
+    let error = Clip::decode(&at, "").unwrap_err().to_string();
+    assert!(error.starts_with("not a cell payload"), "{error}");
 }

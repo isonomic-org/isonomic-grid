@@ -326,3 +326,35 @@ fn the_row_status_says_what_narrows_the_rows() {
     let status = row_status(&t, &search, &execute(&t, &search).unwrap());
     assert_eq!((status.matched, status.filtered), (1, true));
 }
+
+#[test]
+fn a_summary_sums_the_numbers_the_aggregates_sum() {
+    let specs = vec![
+        ColumnSpec::new("d", "D", ColumnType::Duration),
+        ColumnSpec::new("day", "Day", ColumnType::Date),
+        ColumnSpec::new("yes", "Yes", ColumnType::Bool),
+        ColumnSpec::new("pick", "Pick", ColumnType::Choice).choices(&["a", "b"]),
+    ];
+    let mut t = Table::new(specs);
+    for (d, day) in [(1, 10), (2, 20)] {
+        let row = [Value::Duration(d), Value::Date(day), Value::Bool(true), Value::Choice(1)];
+        t.push(&row).unwrap();
+    }
+    t.push(&[Value::Null, Value::Null, Value::Null, Value::Null]).unwrap();
+    let rows = shown(&t, &ViewQuery::default());
+    let columns = [col("d"), col("day"), col("yes"), col("pick")];
+    // Durations are numbers, summed as the column's sum is.
+    let s = summarize(&t, &rows, &columns, &[(0..=2, 0..=0)]).unwrap();
+    assert_eq!((s.cells, s.values, s.numbers), (3, 2, 2));
+    assert_eq!(s.sum, aggregate(&t, 0, AggregateFn::Sum, &[0, 1, 2]));
+    assert_eq!(s.average, aggregate(&t, 0, AggregateFn::Average, &[0, 1, 2]));
+    assert_eq!((s.min, s.max), (Value::Duration(1), Value::Duration(2)));
+    // Dates, booleans and choices are values but not numbers, as
+    // their columns have no sum.
+    let s = summarize(&t, &rows, &columns, &[(0..=2, 1..=3)]).unwrap();
+    assert_eq!((s.cells, s.values, s.numbers), (9, 6, 0));
+    assert_eq!((s.sum, s.average, s.min), (Value::Null, Value::Null, Value::Null));
+    for column in 1..=3 {
+        assert_eq!(aggregate(&t, column, AggregateFn::Sum, &[0, 1, 2]), Value::Null);
+    }
+}

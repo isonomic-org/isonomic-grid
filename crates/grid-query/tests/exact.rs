@@ -242,3 +242,52 @@ fn a_set_of_choices_counts_toward_the_cell_size() {
     assert_eq!(table.set(id, 0, &too_many), Err(SourceError::Limit("cell size")));
     assert_eq!(table.len(), 1);
 }
+
+/// `compare` and the filters give one answer for every pair of cell
+/// and operand, in both directions of `compare`.
+fn assert_compare_agrees_with_filters(table: &Table, operands: &[Value]) {
+    for operand in operands {
+        for (test, wanted) in [
+            (Compare::Eq, Ordering::Equal),
+            (Compare::Lt, Ordering::Less),
+            (Compare::Gt, Ordering::Greater),
+        ] {
+            let by_compare: Vec<u32> = (0..table.len())
+                .filter(|&row| !table.get(row, 0).is_null())
+                .filter(|&row| compare(&table.get(row, 0), operand) == wanted)
+                .map(|row| row as u32)
+                .collect();
+            assert_eq!(kept(table, test, operand.clone()), by_compare, "{test:?} {operand:?}");
+        }
+        for row in 0..table.len() {
+            let cell = table.get(row, 0);
+            if !cell.is_null() {
+                assert_eq!(compare(&cell, operand), compare(operand, &cell).reverse());
+            }
+        }
+    }
+}
+
+#[test]
+fn references_compare_with_floats_and_integers_exactly_and_unsigned() {
+    let big = 1u64 << 53;
+    let refs = [Value::Ref(0), Value::Ref(big + 1), Value::Ref(u64::MAX), Value::Null];
+    let floats = [Value::Float(big as f64), Value::Float(-1.0), Value::Float(1.9e19)];
+    let operands: Vec<Value> = floats
+        .iter()
+        .cloned()
+        .chain([Value::Float(0.0), Value::Float(f64::NAN), Value::Int(-1), Value::Int(0)])
+        .chain([Value::Ref(big + 1), Value::Ref(u64::MAX)])
+        .collect();
+    assert_compare_agrees_with_filters(&table(ColumnType::Ref, &refs), &operands);
+    assert_eq!(compare(&Value::Ref(big + 1), &Value::Float(big as f64)), Ordering::Greater);
+    assert_eq!(compare(&Value::Ref(u64::MAX), &Value::Float(1.9e19)), Ordering::Less);
+    assert_eq!(compare(&Value::Ref(u64::MAX), &Value::Int(-1)), Ordering::Greater);
+    assert_eq!(compare(&Value::Ref(0), &Value::Float(0.0)), Ordering::Equal);
+    // A float column against references, and integers against them.
+    let cells = [Value::Float(big as f64), Value::Float(-0.5), Value::Float(f64::NAN)];
+    let refs = [Value::Ref(big), Value::Ref(big + 1), Value::Ref(u64::MAX), Value::Ref(0)];
+    assert_compare_agrees_with_filters(&table(ColumnType::Float, &cells), &refs);
+    let ints = [Value::Int(i64::MIN), Value::Int(-1), Value::Int(i64::MAX)];
+    assert_compare_agrees_with_filters(&table(ColumnType::Int, &ints), &refs);
+}

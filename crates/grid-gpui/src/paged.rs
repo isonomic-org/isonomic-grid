@@ -27,6 +27,8 @@ pub(crate) struct Paged {
     /// The last failure to load that was reported, so that a source
     /// that stays down is not reported again on every try.
     told: Option<String>,
+    /// Why the source's columns were refused, said on the first poll.
+    refused: Option<String>,
 }
 
 /// Sends edits to the paged source in the shape the edit log takes:
@@ -92,10 +94,19 @@ impl GridState {
         cx: &mut Context<Self>,
     ) -> Self {
         // The table stays empty: it carries the columns, so that
-        // everything that reads the schema reads the source's.
-        let mut state = Self::new(Table::new(source.schema().to_vec()), cx);
+        // everything that reads the schema reads the source's. A
+        // schema past the column limit is refused, not cut: no column
+        // is shown, and the first poll says why.
+        let (table, refused) = match Table::try_new(source.schema().to_vec()) {
+            Ok(table) => (table, None),
+            Err(error) => {
+                (Table::new(Vec::new()), Some(format!("could not show the columns: {error}")))
+            }
+        };
+        let mut state = Self::new(table, cx);
         let rows = PagedRows::new(source, config);
-        state.paged = Some(Box::new(Paged { rows, tickets: HashMap::new(), told: None }));
+        let paged = Paged { rows, tickets: HashMap::new(), told: None, refused };
+        state.paged = Some(Box::new(paged));
         state
     }
 
@@ -134,13 +145,18 @@ impl GridState {
     /// which flash from `now`, the host's clock in milliseconds. The
     /// host calls this when its source has something. A refused batch
     /// of edits puts the cells back, clears undo and says why with a
-    /// [`GridEvent::Refused`]; so does a failure to load rows, once.
+    /// [`GridEvent::Refused`]; so does a failure to load rows, once,
+    /// and, on the first call, a source with more columns than the
+    /// column limit, whose columns are not shown.
     ///
     /// Says whether the source still owes an answer, so the host
     /// knows to call again.
     pub fn poll_source(&mut self, now: u64, cx: &mut Context<Self>) -> bool {
         self.now = self.now.max(now);
         let Some(paged) = &mut self.paged else { return false };
+        if let Some(why) = paged.refused.take() {
+            cx.emit(GridEvent::Refused(why));
+        }
         let polled = paged.rows.poll(now);
         let waiting = paged.rows.is_loading() || paged.rows.unsettled() > 0;
         if polled.is_empty() {

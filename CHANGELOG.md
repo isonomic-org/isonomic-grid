@@ -20,6 +20,13 @@
 
 ### Changed
 
+- `grid_core::compare` orders a reference against a float, an integer or any other whole number exactly, reading the reference as unsigned, as the filters do; it used to call them equal. `Value::as_whole` gives a reference's number.
+- The selection summary counts durations among the numbers, as the column sums and averages do.
+- A column title import makes from a position (`Column 3`) never repeats another column's title: it takes the first free `Column 3 2`, `Column 3 3` and so on.
+- A typed clipboard payload with more columns or rows than its caps is refused as soon as reading reaches past them, not after the whole payload is read.
+- `ImportError::NoField` says its position counts from 0.
+- A grid over a paged source whose schema is past the column limit shows no column and reports the refusal on the first `poll_source`, instead of cutting the columns.
+
 - Import makes a column for every field of the widest line, titling one past the header by its position; a blank line in text one column wide is a row with an empty cell, so a one-column file ending in a blank line gains an empty last row. Text wider than the column limit is refused instead of cut (`SourceError::Limit("columns")`, or `ImportError::TooManyColumns` from `import_delimited_with` with no columns given).
 - Type inference makes a column with an integer too long for 64 bits a decimal (or text), not a float, and keeps `nan`, `inf` and `Infinity` as text.
 - The plain form of a date or date-time whose year is outside 0 to 9999 has a sign and at least four digits, and reads back.
