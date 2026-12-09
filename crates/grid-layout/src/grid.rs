@@ -170,11 +170,17 @@ impl Track<'_> {
     /// The scroll offset that brings a scrolling item fully into view
     /// with the least movement.
     fn reveal(&self, index: usize) -> f64 {
+        self.reveal_within(index, f32::INFINITY)
+    }
+
+    /// The same for the first `most` of an item, as a row's cells above
+    /// a band that makes the row taller.
+    fn reveal_within(&self, index: usize, most: f32) -> f64 {
         if index < self.leading() || index >= self.tail() {
             return self.scroll();
         }
         let start = self.axis.offset(index) - self.lead_size();
-        let end = start + f64::from(self.axis.size(index));
+        let end = start + f64::from(self.axis.size(index).min(most));
         let room = (self.tail_start() - self.lead_size()).max(0.0);
         let scroll = self.scroll();
         let next = if start < scroll {
@@ -261,5 +267,17 @@ impl GridLayout {
     /// then vertical.
     pub fn reveal(&self, view: &Viewport, row: usize, column: usize) -> (f64, f64) {
         (self.column_track(view).reveal(column), self.row_track(view).reveal(row))
+    }
+
+    /// The same for a cell no taller than `height`, at the top of its
+    /// row: a row with a band under it shows its cells, not the band.
+    pub fn reveal_cell(
+        &self,
+        view: &Viewport,
+        (row, column): (usize, usize),
+        height: f32,
+    ) -> (f64, f64) {
+        let rows = self.row_track(view).reveal_within(row, height);
+        (self.column_track(view).reveal(column), rows)
     }
 }

@@ -62,6 +62,8 @@ pub struct GridView {
     pub(crate) menu_handle: ui::component::menu::ContextMenuHandle,
     /// Closes that menu when the grid takes focus back.
     pub(crate) menu_focus: Option<Subscription>,
+    /// Draws the rows' detail bands.
+    pub(crate) detail: Option<crate::detail::DetailFn>,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
@@ -99,6 +101,7 @@ impl GridView {
             accessible_name: "Table".into(),
             menu_handle: ui::component::menu::ContextMenuHandle::new(),
             menu_focus: None,
+            detail: None,
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
@@ -230,7 +233,7 @@ impl GridView {
         Some(point(
             x + px(layout.columns.size(column) / 2.0),
             // The middle of the titles' row, under any column groups.
-            frame.origin.y + px(layout.header - layout.rows.size(0).min(layout.header) / 2.0),
+            frame.origin.y + px(layout.header - frame.row_height.min(layout.header) / 2.0),
         ))
     }
 
@@ -240,7 +243,12 @@ impl GridView {
         row: usize,
         column: usize,
     ) -> Option<Bounds<Pixels>> {
-        let rect = frame.layout.as_ref()?.cell_rect(frame.viewport.as_ref()?, row, column)?;
+        let layout = frame.layout.as_ref()?;
+        let mut rect = layout.cell_rect(frame.viewport.as_ref()?, row, column)?;
+        // A row taller by its detail band keeps its cells' height.
+        if frame.row_height > 0.0 {
+            rect.height = rect.height.min(frame.row_height);
+        }
         Some(Bounds::new(
             frame.origin + point(px(rect.x), px(rect.y)),
             size(px(rect.width), px(rect.height)),
@@ -298,7 +306,10 @@ impl GridView {
         let reveal = {
             let frame = self.frame.borrow();
             match (&frame.layout, &frame.viewport) {
-                (Some(layout), Some(viewport)) => Some(layout.reveal(viewport, to.row, to.column)),
+                (Some(layout), Some(viewport)) => {
+                    let cell = frame.row_height.max(1.0);
+                    Some(layout.reveal_cell(viewport, (to.row, to.column), cell))
+                }
                 _ => None,
             }
         };
@@ -405,8 +416,10 @@ impl Render for GridView {
                 this.fit_column(column, window, cx)
             }))
             .on_scroll(cx.listener(Self::scroll));
+        let bands = self.detail_bands(f32::from(header), window, cx);
         let grid = grid
             .child(element)
+            .children(bands)
             .child(
                 div()
                     .absolute()

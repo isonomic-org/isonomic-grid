@@ -44,6 +44,8 @@ pub struct Frame {
     pub spans: Vec<(usize, String, Bounds<Pixels>)>,
     /// Where the active cell's outline was drawn.
     pub outline: Option<Bounds<Pixels>>,
+    /// A row's height without a detail band, in pixels.
+    pub row_height: f32,
 }
 
 pub type SharedFrame = Rc<RefCell<Frame>>;

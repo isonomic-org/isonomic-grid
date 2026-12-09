@@ -182,7 +182,7 @@ impl GridView {
                 0.0
             }
         };
-        let row = layout.rows.size(0).max(1.0);
+        let row = frame.row_height.max(1.0);
         let most = row * MOST_ROWS_A_FRAME;
         let down = if step { past(y, top, view.height) } else { 0.0 };
         let rows = if down == 0.0 { 0.0 } else { down.signum() * row + down };

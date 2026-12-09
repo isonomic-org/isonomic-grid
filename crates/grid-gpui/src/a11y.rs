@@ -91,6 +91,8 @@ impl GridState {
             .visible_rows(viewport)
             .iter()
             .flat_map(|band| slots(band, &layout.rows))
+            // A row taller by its detail band: its cells keep their height.
+            .map(|(row, y, h, pinned)| (row, y, h.min(self.details.row_height.max(1.0)), pinned))
             .collect();
         let columns: Vec<_> = (layout.visible_columns(viewport).iter())
             .flat_map(|band| slots(band, &layout.columns))
