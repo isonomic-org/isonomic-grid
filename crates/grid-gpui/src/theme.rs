@@ -85,7 +85,8 @@ impl GridView {
     /// row's (a title's wash its own background); `stripe` and
     /// `group_background` stay `None` when not set. Given back to
     /// [`set_theme`](Self::set_theme), it holds every color fixed, so
-    /// they no longer follow the library's theme.
+    /// they no longer follow the library's theme, and titles then take
+    /// the group row's `hover` and `pressed`.
     pub fn drawn_theme(&self, cx: &App) -> GridTheme {
         let colors = self.colors(cx);
         GridTheme {

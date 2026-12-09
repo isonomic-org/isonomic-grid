@@ -54,7 +54,7 @@ pub(crate) fn paint(
         window.paint_quad(fill(bounds, colors.background));
         // The header strip, all of it: past the last column, and where
         // a column has no group at a level.
-        if let Some(layout) = &frame.layout {
+        if let Some(layout) = frame.layout.as_ref().filter(|_| colors.header != colors.background) {
             let strip = Bounds::new(bounds.origin, size(bounds.size.width, px(layout.header)));
             window.paint_quad(fill(strip, colors.header));
         }
