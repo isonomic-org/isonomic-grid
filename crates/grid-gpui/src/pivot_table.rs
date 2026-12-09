@@ -55,7 +55,8 @@ impl PivotTable {
             .rows
             .iter()
             .all(|row| row.cells.len() == width && row.path.len() <= spec.rows.len())
-            && (result.totals.is_empty() || result.totals.len() == width);
+            && (result.totals.is_empty() || result.totals.len() == width)
+            && result.header_levels() <= spec.columns.len();
         if !fits {
             return Err(SourceError::Failed("a pivot of another shape than asked".to_owned()));
         }
@@ -179,6 +180,8 @@ impl PivotTable {
                     let from = field.and_then(|id| self.source.iter().find(|s| s.id == *id));
                     key_text(&column.path[length - 1], from)
                 }
+                // A subtotal or the grand total, under its span.
+                (false, _) if !spec.columns.is_empty() => "Total".to_owned(),
                 (false, _) => made.title.clone(),
             };
         }

@@ -187,3 +187,19 @@ fn a_pivot_of_another_shape_than_asked_is_refused_not_indexed() {
         assert!(matches!(laid, Err(SourceError::Failed(_))));
     }
 }
+
+#[test]
+fn a_pivot_whose_header_is_deeper_than_its_fields_is_refused() {
+    let source = sales();
+    let query = by_region_and_year(vec![sum()]);
+    let good = PivotTable::new(&source, &query).unwrap().result;
+    let deep = grid_core::PivotResult::new(
+        good.columns.clone(),
+        good.rows.clone(),
+        good.totals.clone(),
+        good.matched,
+        usize::MAX,
+    );
+    let laid = PivotTable::from_result(source.specs(), &query, deep);
+    assert!(matches!(laid, Err(SourceError::Failed(_))));
+}

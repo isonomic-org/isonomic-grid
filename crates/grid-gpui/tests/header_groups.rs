@@ -107,3 +107,22 @@ fn a_pivot_shows_its_outer_keys_above_its_titles(cx: &mut TestAppContext) {
     });
     assert_eq!(cells, ["1", "2", "4", "7"]);
 }
+
+#[ui::test]
+fn a_press_on_a_title_under_groups_still_sorts(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 20);
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| {
+            state.set_column_groups(
+                vec![vec![group("Who", &["name"])], vec![group("All", &["name"])]],
+                cx,
+            )
+        })
+    });
+    settle(cx);
+    let point = view.read_with(cx, |view, _| view.header_point(2)).unwrap();
+    let title = view.read_with(cx, |view, _| view.cell_bounds(0, 2)).unwrap().origin.y;
+    assert!(point.y < title, "the point is in the titles' row, above the cells");
+    let span_bottom = spans(&view, cx).len();
+    assert_eq!(span_bottom, 2);
+}

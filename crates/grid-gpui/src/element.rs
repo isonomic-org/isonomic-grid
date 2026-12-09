@@ -159,7 +159,7 @@ impl Element for GridElement {
                 (lead, tail.max(lead))
             };
             let (left, right) = ends(&column_bands, &layout.columns, 0.0, viewport.width);
-            let (top, bottom) = ends(&row_bands, &layout.rows, row_height, viewport.height);
+            let (top, bottom) = ends(&row_bands, &layout.rows, layout.header, viewport.height);
             let clip = |column_pinned: bool, row_pinned: bool| {
                 let (x, width) =
                     if column_pinned { (0.0, viewport.width) } else { (left, right - left) };
@@ -283,10 +283,10 @@ impl Element for GridElement {
             let hairline = f32::from(HAIRLINE);
             let (lead_end, tail_start) = (top, bottom);
             let across = right_edge.min(viewport.width);
-            rules.push(at(0.0, row_height - hairline, across, hairline));
+            rules.push(at(0.0, layout.header - hairline, across, hairline));
             // A line along each pinned band's inner edge, where the rest
             // scrolls under it.
-            let down = viewport.height.min(row_height + layout.rows.total() as f32);
+            let down = viewport.height.min(layout.header + layout.rows.total() as f32);
             if !column_bands[0].indices.is_empty() {
                 rules.push(at(left - hairline, 0.0, hairline, down));
             }
