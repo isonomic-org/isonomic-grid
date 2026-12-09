@@ -201,7 +201,14 @@ impl GridView {
                         }
                         cx.notify();
                     });
-                this.key_menu = Some((menu, closed));
+                // Focus taken elsewhere, by a click or by the host's own
+                // code, closes it too.
+                let handle = menu.focus_handle(cx);
+                let left = cx.on_focus_out(&handle, window, |this, _, _, cx| {
+                    this.key_menu = None;
+                    cx.notify();
+                });
+                this.key_menu = Some((menu, [closed, left]));
                 cx.notify();
             });
         });
@@ -222,6 +229,11 @@ impl GridView {
         let spacing = cx.theme().semantic_tokens().spacing;
         let placement = place(cell, window.viewport_size(), spacing.xs, spacing.sm);
         Some(placement.hang(menu.clone()))
+    }
+
+    /// Whether the menu opened from the keyboard is open.
+    pub fn is_key_menu_open(&self) -> bool {
+        self.key_menu.is_some()
     }
 
     /// Answers the keys that open the menu.

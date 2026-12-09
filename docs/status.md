@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: the keyboard menu closes when focus moves
+
+- **The view** (`grid-gpui`, `menu.rs`). The menu that Shift+F10 opens closes when focus leaves it, whoever moves it; before, a host that moved focus in code left it open and drawn, without the keyboard, until the next click outside. `GridView::is_key_menu_open` says whether it is open.
+- **Tests.** `crates/grid-gpui/tests/accessibility.rs`: the key menu closes when the host moves focus (fails on the code before).
+- **Requests.** `docs/requests.md` G10: the accessibility node types under the library's own names. There is no such re-export yet, so the grid still reaches them through the framework's re-export of the crate underneath.
+- **Docs.** `docs/PROGRESS.md` (M6) and `qa/ci/README.md` no longer speak of listed machines for the workflow.
+
 ## 2026-12-09: the grid QA on GitHub's Linux and Windows machines
 
 - **The workflow** (`.github/workflows/grid-qa.yml`). A thin caller of the organisation's shared UI QA workflow, pinned to a full commit: the plan's tests, the workspace's tests and every end-to-end scenario (`qa/ci/run.sh runs/grid/hosted`) on GitHub's Linux and Windows machines, nightly and by hand; macOS off. No keys and no extra steps: the extra-steps action is gone. Each system's `runs/grid/hosted` is its artifact.

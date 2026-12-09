@@ -59,7 +59,7 @@ pub struct GridView {
     /// What assistive technology calls the grid.
     accessible_name: ui::SharedString,
     /// The menu opened from the keyboard, and what closes it.
-    pub(crate) key_menu: Option<(Entity<ui::component::menu::PopupMenu>, Subscription)>,
+    pub(crate) key_menu: Option<(Entity<ui::component::menu::PopupMenu>, [Subscription; 2])>,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,

@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- The menu opened from the keyboard closes when focus moves elsewhere, by a click or by the host's own code; before, it stayed open and drawn without the keyboard. `GridView::is_key_menu_open`.
 
 ## 1.0.0-rc.3, 9 December 2026
 

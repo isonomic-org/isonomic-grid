@@ -8,7 +8,7 @@ is its artifact. Run `qa/ci/run.sh` yourself for some scenarios only.
 
 | File | What it does |
 | --- | --- |
-| `plan.sh` | The workflow's plan: the scenarios and the machines. |
+| `plan.sh` | A plan for running on machines of one's own: the scenarios and the machines. |
 | `plan.py` | Reads the list of machines and the scenario names; plain names only. |
 | `test_plan.py` | Tests of the plan, `plan.sh` and `look.sh`; the workflow runs them first. |
 | `run.sh` | One machine's run: `cargo test`, the end-to-end run, the looks. Writes `status.md`. |
