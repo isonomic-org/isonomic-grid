@@ -7,6 +7,10 @@ Newest first.
 - **The view** (`state.rs`, `a11y.rs`). A column the view's filter tests, from its menu or the filter builder, shows a dot after its title (and after its sort arrow): "Amount ↑ •". `GridState::is_filtered(column)` says so, and assistive technology hears "Filtered" as the title's value. The dot is text in the title, so it follows the header's font and tokens (chosen over an icon, which the drawn header has no place for yet).
 - **Tests.** `crates/grid-gpui/tests/filter_mark.rs`: a column filter and a builder filter mark the columns they test, with the sort arrow before the mark; assistive technology hears which titles are filtered; clearing them takes the marks away.
 
+## 2026-12-09: trees, header groups and pivots in the integration guide
+
+- **Docs.** `docs/integration-pivot.md` is new: rows as a tree, groups of columns in the header, and a pivot in a grid (laying it out over a table or a paged source, row groups, order, drill-through, keys of a row, saving and restoring it by `pivot_query()` and `view_state()`, and what a paged source that pivots answers). `INTEGRATION.md` links it, and its "Not in v1" no longer lists group paths, aggregates and paging by key for a paged source or grouped headers, which are built.
+
 ## 2026-12-09: a pivot's active cell kept by its group's keys
 
 - **The contract** (`grid-core`). `GridViewState::active_pivot_row: Option<PivotRowRef>` (`PivotRowRef::Group(keys)` or `PivotRowRef::Totals`): on a grid on a pivot, the active cell's row by what it is. A view saved without it reads as before (serde default). Breaking: a `GridViewState` written field by field names it or ends in `..Default::default()`.
