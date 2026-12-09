@@ -1,8 +1,6 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::ops::Range;
-
 use grid_core::Direction;
 use grid_interact::{LineEdit, Move};
 use grid_layout::Hit;
@@ -14,7 +12,7 @@ use ui::prelude::FluentBuilder as _;
 use ui::{
     App, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, Pixels, Point, Render, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Window, div, point, px, size,
+    Styled as _, Subscription, Window, div, px,
 };
 
 use crate::actions::*;
@@ -74,6 +72,28 @@ pub struct GridView {
 impl GridView {
     /// A view that draws a grid's state and takes its input. Call
     /// [`crate::init`] once first, so its keys are bound.
+    ///
+    /// ```
+    /// use grid_core::{ColumnSpec, ColumnType, Table, Value};
+    /// use grid_gpui::{GridState, GridView};
+    /// use ui::{AppContext as _, TestAppContext};
+    ///
+    /// let mut cx = TestAppContext::single();
+    /// cx.update(|cx| {
+    ///     ui::init(cx);
+    ///     grid_gpui::init(cx);
+    /// });
+    /// let mut table = Table::new(vec![ColumnSpec::new("name", "Name", ColumnType::Text)]);
+    /// table.push(&[Value::text("Ada")]).unwrap();
+    /// // A headless window here; an app opens its own.
+    /// let (grid, cx) = cx.add_window_view(|_, cx| {
+    ///     let state = cx.new(|cx| GridState::new(table, cx));
+    ///     GridView::new(state, cx)
+    /// });
+    /// cx.run_until_parked();
+    /// cx.update(|window, cx| window.draw(cx).clear(cx));
+    /// assert!(grid.read_with(cx, |grid, _| grid.cell_bounds(0, 0)).is_some());
+    /// ```
     pub fn new(state: Entity<GridState>, cx: &mut Context<Self>) -> Self {
         let observe = cx.observe(&state, |_, _, cx| cx.notify());
         // A drag that points at a row follows it when the rows change.
@@ -122,30 +142,6 @@ impl GridView {
         self.frame.borrow().bounds
     }
 
-    /// How many cells the last frame painted, header included.
-    pub fn painted_cells(&self) -> usize {
-        self.frame.borrow().painted
-    }
-
-    /// The text a data cell was last painted with, while its line is
-    /// still kept: what is on the screen, which is the cell's text only
-    /// if nothing stale was drawn.
-    pub fn drawn_text(&self, row: usize, column: usize, cx: &mut Context<Self>) -> Option<String> {
-        let key = self
-            .state
-            .update(cx, |state, _| Some((state.row_id(row)?, *state.columns.get(column)?)))?;
-        self.frame.borrow().lines.drawn(key).map(str::to_owned)
-    }
-
-    /// Whether the last frame drew a data cell as a yes-or-no box, and
-    /// if so whether it was checked. `None` for a cell not drawn, or
-    /// not drawn as a box.
-    pub fn drawn_check(&self, row: usize, column: usize) -> Option<bool> {
-        let frame = self.frame.borrow();
-        let at = grid_interact::Cell { row, column };
-        frame.checks.iter().find(|(cell, _)| *cell == at).map(|(_, checked)| *checked)
-    }
-
     /// Whether the active cell was drawn whole among the cells, in the
     /// last frame.
     fn active_shown(&self, cx: &mut Context<Self>) -> bool {
@@ -156,23 +152,6 @@ impl GridView {
             return false;
         };
         cell.top() >= area.top() && cell.bottom() <= area.bottom()
-    }
-
-    /// How many cell texts were served from the shaped-line cache, and
-    /// how many had to be shaped, since the last call.
-    pub fn take_line_counts(&self) -> (usize, usize) {
-        self.frame.borrow_mut().lines.take_counts()
-    }
-
-    /// The most cell texts any one frame shaped since the last call.
-    pub fn take_line_peak(&self) -> usize {
-        self.frame.borrow_mut().lines.take_peak()
-    }
-
-    /// How many cells the last frame left empty for a later frame to
-    /// shape and draw.
-    pub fn deferred_lines(&self) -> usize {
-        self.frame.borrow().lines.deferred()
     }
 
     /// Names the grid for assistive technology, as a screen reader says
@@ -199,65 +178,6 @@ impl GridView {
         self.frame.borrow().nodes.clone()
     }
 
-    /// Where the last frame drew the active cell's outline, which shows
-    /// where the keyboard is: the cell, or a group row's whole row.
-    /// `None` while a cell is being edited or the active cell is out of
-    /// view.
-    pub fn focus_outline(&self) -> Option<Bounds<Pixels>> {
-        self.frame.borrow().outline
-    }
-
-    /// The spans of column groups the last frame drew above the
-    /// titles: level, title and where.
-    pub fn drawn_column_groups(&self) -> Vec<(usize, String, Bounds<Pixels>)> {
-        self.frame.borrow().spans.clone()
-    }
-
-    /// The rows in the scrolling band of the last frame.
-    pub fn visible_rows(&self) -> Range<usize> {
-        let frame = self.frame.borrow();
-        match (&frame.layout, &frame.viewport) {
-            (Some(layout), Some(viewport)) => layout.visible_rows(viewport)[1].indices.clone(),
-            _ => 0..0,
-        }
-    }
-
-    /// Where a cell was laid out in the last frame, in the window.
-    pub fn cell_bounds(&self, row: usize, column: usize) -> Option<Bounds<Pixels>> {
-        self.cell_bounds_in(&self.frame.borrow(), row, column)
-    }
-
-    /// A point inside a column's header cell.
-    pub fn header_point(&self, column: usize) -> Option<Point<Pixels>> {
-        let frame = self.frame.borrow();
-        let layout = frame.layout.as_ref()?;
-        let first = self.cell_bounds_in(&frame, 0, column).map(|bounds| bounds.origin.x);
-        let x = first.unwrap_or(frame.origin.x);
-        Some(point(
-            x + px(layout.columns.size(column) / 2.0),
-            // The middle of the titles' row, under any column groups.
-            frame.origin.y + px(layout.header - frame.row_height.min(layout.header) / 2.0),
-        ))
-    }
-
-    fn cell_bounds_in(
-        &self,
-        frame: &crate::element::Frame,
-        row: usize,
-        column: usize,
-    ) -> Option<Bounds<Pixels>> {
-        let layout = frame.layout.as_ref()?;
-        let mut rect = layout.cell_rect(frame.viewport.as_ref()?, row, column)?;
-        // A row taller by its detail band keeps its cells' height.
-        if frame.row_height > 0.0 {
-            rect.height = rect.height.min(frame.row_height);
-        }
-        Some(Bounds::new(
-            frame.origin + point(px(rect.x), px(rect.y)),
-            size(px(rect.width), px(rect.height)),
-        ))
-    }
-
     pub(crate) fn hit(&self, at: Point<Pixels>) -> Hit {
         let frame = self.frame.borrow();
         match (&frame.layout, &frame.viewport) {
@@ -267,14 +187,6 @@ impl GridView {
             }
             _ => Hit::Outside,
         }
-    }
-
-    /// A point on a column's right edge in the header.
-    pub fn header_edge(&self, column: usize) -> Option<Point<Pixels>> {
-        let frame = self.frame.borrow();
-        let width = frame.layout.as_ref()?.columns.size(column);
-        drop(frame);
-        Some(self.header_point(column)? + point(px(width / 2.0), px(0.)))
     }
 
     /// Moves the selection and scrolls it into view.

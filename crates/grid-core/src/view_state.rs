@@ -35,6 +35,19 @@ pub struct CellRef {
 /// its default by an older one. A view is restored against the table
 /// as it is then: columns it names that the table no longer has are
 /// left out, and the restore says so.
+///
+/// ```
+/// use grid_core::{GridViewState, ViewQuery};
+///
+/// // Nothing saved is the default view.
+/// assert_eq!(serde_json::from_str::<GridViewState>("{}").unwrap(), GridViewState::default());
+///
+/// // A field this version does not know is skipped.
+/// let saved = r#"{ "pinned_left": 1, "a_later_field": [1, 2] }"#;
+/// let view: GridViewState = serde_json::from_str(saved).unwrap();
+/// assert_eq!(view.pinned_left, 1);
+/// assert_eq!(view.query, ViewQuery::default());
+/// ```
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct GridViewState {

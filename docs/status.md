@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-09: the public API before 1.0
+
+- **Docs.** Every library crate warns on a public item without docs, the component library's re-export included; the documentation builds with warnings denied (a link from `grid_query::aggregate` to a private helper is gone). Each crate's front page example still runs against the current API.
+- **Examples.** Runnable examples on `Table`, `ViewQuery`, `PagedSource` (a source that hands requests to a worker of the host's), `GridViewState` (an empty or newer saved view reads), `MemorySource` (edits all or nothing), `DelayedSource`, `GridState::new`, `GridState::paged`, `GridView::new` and `GridTheme`. The view's run in a headless window, so `cargo test --workspace` runs them; only the front page's, which opens a real window, is compiled and not run.
+- **Visibility.** The public items of every crate, their fields and re-exports were gone through against the examples, tests, the demo, the host check and the integration guides. Nothing a host uses changed. `GridView::painted_cells`, `take_line_counts`, `take_line_peak` and `deferred_lines` (renderer counts for timing) and `grid_layout::SumsBox` are `#[doc(hidden)]`: they still work and are left out of the stability promise. What the last frame drew (`drawn_text`, `cell_bounds`, `header_point` and the rest) moved from `view.rs` to `drawn.rs`, and `GridEvent` from `state.rs` to `event.rs`, to keep the files under the size limit; their paths from the crate root are the same.
+- **Stability.** `README.md` says what 1.0 promises: semantic versioning; non-exhaustive enums and structs, constructors and literals ending in `..Default::default()` so types can grow; saved views that read across versions; the shared semantics; and what is not covered (hidden items, the wording of messages, pixel output, performance). The oldest toolchain is Rust 1.98.
+- **Changelog.** 1.0.0-rc.5 to 1.0.0-rc.8 moved to `docs/changelog-1.0.0-rc.8.md`.
+
 ## 2026-12-09: 1.0.0-rc.13
 
 - The workspace is at version `1.0.0-rc.13`; `CHANGELOG.md` says what changed since 1.0.0-rc.12.

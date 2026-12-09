@@ -5,4 +5,6 @@
 //! workspace reaches it through here, so its version is pinned in
 //! one place.
 
+#![warn(missing_docs)]
+
 pub use isonomic_ui::*;

@@ -34,6 +34,23 @@ struct Inner<S> {
 ///
 /// Clones share one source, so a test keeps one and gives the grid
 /// the other.
+///
+/// ```
+/// use grid_core::*;
+/// use grid_query::{DelayedSource, MemorySource};
+///
+/// let mut table = Table::new(vec![ColumnSpec::new("n", "N", ColumnType::Int)]);
+/// table.push(&[Value::Int(1)])?;
+/// let mut source = DelayedSource::new(MemorySource::new(table), 100);
+///
+/// let fetch = FetchRequest::new(ViewQuery::default(), Vec::new(), PageRequest::Range(0..10));
+/// source.start(RequestId(1), SourceRequest::Fetch(Box::new(fetch)));
+/// source.advance(99);
+/// assert!(source.poll().is_empty());
+/// source.advance(1);
+/// assert_eq!(source.poll().len(), 1);
+/// # Ok::<(), SourceError>(())
+/// ```
 pub struct DelayedSource<S> {
     inner: Rc<RefCell<Inner<S>>>,
     schema: Vec<ColumnSpec>,

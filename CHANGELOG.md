@@ -2,7 +2,15 @@
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- Examples that run as tests on `Table`, `ViewQuery`, `PagedSource`, `GridViewState`, `MemorySource`, `DelayedSource`, `GridState::new`, `GridState::paged`, `GridView::new` and `GridTheme`; the view's run in a headless window.
+- A Stability section in `README.md`: what 1.0 promises and what it does not.
+
+### Changed
+
+- `GridView::painted_cells`, `take_line_counts`, `take_line_peak` and `deferred_lines`, which count what the renderer shaped and painted for timing it, are hidden from the documentation and not covered by the stability promise. They still work.
+- `grid_layout::SumsBox`, the opaque prefix sums inside `Axis::Variable`, is hidden from the documentation.
 
 ## 1.0.0-rc.13, 9 December 2026
 
@@ -96,87 +104,9 @@ The ninth release candidate for 1.0.0. Tree data works over a paged source that 
 - Over a paged source, a restored view's active cell is found among the rows loaded.
 - `GridViewState` has new fields, `density`, `selection`, `pinned_top`, `pinned_bottom` and `scroll_anchor`: a `GridViewState` written field by field names them or ends in `..Default::default()`. Restoring a view now sets the pinned rows and the density (a view saved before has none and is normal).
 
-## 1.0.0-rc.8, 9 December 2026
-
-The eighth release candidate for 1.0.0. The headless pivot orders its rows by a figure as the grid does, a pivot's saved view keeps its active cell on the same group, a filtered column's title carries a mark, and hosts are told how to build one copy of the component library. Pin it by commit or tag.
-
-### Added
-
-- `docs/integration-pivot.md`: trees, header groups and pivots in an app, saved and restored; `INTEGRATION.md` gives the stanzas a host needs to build one copy of the component library, checked by a small host in CI (`qa/host/check.sh`).
-- A filtered column's title carries a dot after it (and after its sort arrow), from a column's menu or the filter builder; `GridState::is_filtered(column)`; assistive technology hears "Filtered" as the title's description (`AccessibleNode::filtered`).
-- The headless pivot orders its rows by a figure: `PivotSpec::row_order` with `PivotOrder { column, direction }`, the groups under each parent by their figure in that column, nulls last, ties in key order. A grid on an ordered pivot shows sorted by that column; `GridState::pivot_query()` carries the grid's order.
-- A grid on a pivot keeps its active cell on the same group over the pivot laid out again: `GridViewState::active_pivot_row` with `PivotRowRef` (`Group(keys)`, `Totals`).
-
-### Changed
-
-- `GridViewState` has a new field, `active_pivot_row`: a `GridViewState` written field by field names it or ends in `..Default::default()`.
-- `PivotSpec` has a new field, `row_order`: a `PivotSpec` written field by field names it or ends in `..Default::default()`.
-- `AccessibleNode` has a new field, `filtered` (the struct is non-exhaustive).
-- `GridState::pivot_order()` gives the figure the grid sorts by first, and `None` when it sorts first by a column of keys; before, it gave the first figure anywhere in the sort.
-- `GridState::header_text` ends with " •" for a filtered column.
-- The headless pivot refuses an order by the smallest or largest of a text, bytes, document or custom-value column (`Unsupported("ordering a pivot by a text figure")`; `PivotSpec::can_order_by` says which can). A source answering `DataSource::pivot` lays its rows out in the spec's `row_order`.
-
-## 1.0.0-rc.7, 9 December 2026
-
-The seventh release candidate for 1.0.0. It completes the pivot in the grid: a figure opened drills through to its rows, a press on a figure's title orders the row groups by it with the totals kept last, and a saved view restores over the pivot laid out again. Each grid's menu trigger has its own ID. Pin it by commit or tag.
-
-### Added
-
-- A pivot's rows ordered by a figure in a grid: a press on a figure's title orders the row groups under each parent, the row of totals staying last (`PIVOT_TOTALS`, a second hidden column from `PivotTable::grouped`); `GridState::pivot_order()`.
-- A pivot's saved view restores over the pivot laid out again: on a grid on a pivot, `view_state()` saves open groups by keys and `set_view_state` reads them so, with columns, widths and the order by a figure; `GridState::pivot_query()` gives the query to lay the pivot out again with.
-- Drill-through from a pivot's figure in a grid: Enter, F2 or a double click emits `GridEvent::DrillThrough` with a `DrillThrough` (the row group's keys, the `PivotColumn`, and the flat query whose rows make the figure); `GridState::drill_through(row, column)`.
-
-### Changed
-
-- A saved view of a grid on a pivot holds its open groups by keys; one saved before, holding them by row ID, restores with its groups open.
-- `GridEvent` is `PartialEq` but no longer `Eq`.
-- `PivotTable::grouped` gives `PIVOT_TOTALS` after `PIVOT_PARENT`, which is no longer last.
-- On a grid on a pivot, a sort (from a title, the menu, `set_query` or a saved view) starts with an ascending key on `PIVOT_TOTALS`, which `GridState::query().sort` and saved views show.
-- The element the grid's menu hangs from takes the view's own ID, as the component library asks of every menu trigger.
-
-## 1.0.0-rc.6, 9 December 2026
-
-The sixth release candidate for 1.0.0. It brings a pivot's outer keys in a header of several levels and its row groups opening and closing in the grid, and the component library at ef4cf32, whose accessibility types the grid now takes by the library's own names and whose context menu code can close. Pin it by commit or tag.
-
-### Added
-
-- Levels of column groups above the titles: `GridState::set_column_groups` with `ColumnGroup` (a title over columns by ID), one row of the header per level, a span per stretch of neighbouring columns; `column_groups` and `GridView::drawn_column_groups`. A pivot's outer keys shown that way: `PivotTable::grouped` and `GridState::from_pivot`.
-- A pivot's row groups open and close in the grid: `GridState::from_pivot` shows them as a tree under the row of the next field out, by a column of parents `PivotTable::grouped` adds (`PIVOT_PARENT`, never shown), opened and closed as a tree's rows are (`toggle_group`, `set_row_open`, a press on the arrow, Alt+Right and Alt+Left), with the arrow in the column of the row's own key and the open state told to assistive technology there. The grid starts with the groups the pivot's query closes closed; `GridState::pivot_path(row)` and `GridState::pivot_expanded()` give a row's keys and the grid's expansion by keys, to lay the pivot out again as shown. `PivotTable::query` and `PivotTable::path`.
-
-### Changed
-
-- `PivotTable::new` lays out every row group, whatever the query's expansion, so each can be opened in a grid (only those the expansion shows when every group would pass `MAX_PIVOT_CELLS`); `GridState::pivot_table_with` asks a paged source the same way, with `grid_gpui::every_row(query)`, and asks again with the query's expansion when the source refuses every group at that limit. `PivotTable::table` therefore holds the rows under closed groups too.
-- `PivotTable::grouped` gives a last column, `PIVOT_PARENT`, holding each row's parent.
-- The component library is at ef4cf32. Accessibility code takes its types from `isonomic_ui::a11y`, by name. Its repository has a new address, which `crates/ui/Cargo.toml` names: a host that also depends on the library pins it by that address, or it gets a second copy whose types do not match the grid's.
-- `PivotTable::from_result` refuses a source's pivot whose header has more levels than the pivot has fields across the top.
-
-### Fixed
-
-- The cell and column menu closes when the host moves focus to the grid in code, through the component library's `ContextMenuHandle::close`; before, it stayed drawn without the keyboard.
-
-## 1.0.0-rc.5, 9 December 2026
-
-The fifth release candidate for 1.0.0. It brings tree data, the pivot (headless, shown in a grid as a read-only table, and asked of a paged source), the component library at b63c64c with rows that hold their cells for assistive technology and its menu opened from the keyboard, and the keyboard menu closing when focus moves. Pin it by commit or tag.
-
-### Added
-
-- A pivot over a paged source: `Capabilities::pivot`, `SourceRequest::Pivot`, `SourceReply::Pivot`, `DataSource::pivot` (answered by `MemorySource`), `PagedRows::ask_pivot` with `Answer::Pivot`, and `GridState::pivot_table_with`, which lays a pivot out over a table at once or over a paged source when it answers. `PivotResult`, `PivotRow` and `HeaderSpan` live in `grid_core` (still named by `grid_query`), with `PivotResult::new`.
-- Assistive technology is given a row per row in view holding its cells, the titles first, and the active cell as the grid's active descendant, through the component library's synthetic node trees. Shift+F10 and the Menu key open the same menu as a secondary click, through its context menu handle. The component library is at b63c64c.
-- Tree data: `ViewQuery::tree` (`TreeSpec { parent }`) shows the rows under the rows a column of references names, siblings in the query's sort, a kept row bringing its ancestors; loops and missing parents end at a root. `ViewResult::tree` and `grid_query::TreeNode` say which rows have rows under them and whether they are open (by `[Value::Ref(id)]` in the expansion). In the view, `GridState::set_tree`, `tree_node` and `set_row_open`: the first cell is indented with an arrow that a press, or Alt+Right and Alt+Left, opens and closes (`ExpandRow`, `CollapseRow`). Rows are not moved in a tree view, as in a sorted or grouped one.
-- Pivot, headless: `ViewQuery::pivot` (`PivotSpec`, `PivotField`, `PivotTotals`), `grid_query::pivot` giving a `PivotResult` (`PivotColumn` with a stable `id`, `PivotRow`, totals, header spans), `ViewQuery::drill_through` for the flat query behind a cell, and the limits `MAX_PIVOT_FIELDS`, `MAX_PIVOT_COLUMNS` and `MAX_PIVOT_CELLS`.
-- `grid_gpui::PivotTable`: a pivot laid out as a read-only table to show in a grid, with its columns titled by their keys and figures, figures in the format and choices of the column they read, a row of totals, and `drill_through(row, column)`.
-
-### Changed
-
-- `Capabilities` has a new field, `pivot`: a `Capabilities` written field by field names it or ends in `..Default::default()`.
-- `ViewQuery` has a new field, `pivot`; `execute` refuses a query with one.
-- `ViewQuery` and `ViewResult` have a new field, `tree`; a literal of either names it or, for `ViewQuery`, ends in `..Default::default()`. A paged source is not asked for a tree: it is refused with "the source does not support tree data".
-
-### Fixed
-
-- The menu opened from the keyboard closes when focus moves elsewhere, as by the host's own code; before, only a click outside closed it, and focus moved in code left it open and drawn without the keyboard. A window going to the back leaves it open. `GridView::is_key_menu_open`.
-
 ## Earlier releases
+
+1.0.0-rc.5 to 1.0.0-rc.8: [`docs/changelog-1.0.0-rc.8.md`](docs/changelog-1.0.0-rc.8.md).
 
 1.0.0-rc.3 and 1.0.0-rc.4: [`docs/changelog-1.0.0-rc.4.md`](docs/changelog-1.0.0-rc.4.md).
 
