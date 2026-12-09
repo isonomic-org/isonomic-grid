@@ -78,10 +78,14 @@ impl GridView {
         frame.washes.iter().find(|(at, _)| *at == cell).map(|(_, wash)| *wash)
     }
 
-    /// Every color the grid draws with now: each the host set, and the
+    /// The colors the grid draws with now: each the host set, and the
     /// library theme's for the rest, so a host can match what it draws
-    /// beside the grid. `stripe` and `group_background` stay `None`
-    /// when not set.
+    /// beside the grid. `header_background` and `group_background` are
+    /// as drawn, over the background; `hover` and `pressed` are a group
+    /// row's (a title's wash its own background); `stripe` and
+    /// `group_background` stay `None` when not set. Given back to
+    /// [`set_theme`](Self::set_theme), it holds every color fixed, so
+    /// they no longer follow the library's theme.
     pub fn drawn_theme(&self, cx: &App) -> GridTheme {
         let colors = self.colors(cx);
         GridTheme {
@@ -113,8 +117,11 @@ impl GridView {
         let theme = cx.theme();
         let set = &self.theme;
         let background = set.background.unwrap_or(theme.background);
-        let header = set.header_background.unwrap_or(background);
-        let group = set.group_background;
+        // Titles and group rows are drawn on their colors over the
+        // grid's background, once: a color that lets the background
+        // through is resolved over it here, so nothing shows twice.
+        let header = set.header_background.map_or(background, |set| background.blend(set));
+        let group = set.group_background.map(|set| background.blend(set));
         // Titles and group rows take the library's washes over their
         // own backgrounds, unless the host sets them.
         let fills = |under: Hsla| {

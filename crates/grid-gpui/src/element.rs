@@ -290,7 +290,10 @@ impl Element for GridElement {
             let hairline = f32::from(HAIRLINE);
             let (lead_end, tail_start) = (top, bottom);
             let across = right_edge.min(viewport.width);
-            rules.push(at(0.0, layout.header - hairline, across, hairline));
+            // Under a header of its own color, the line runs as far.
+            let header_rule =
+                if self.colors.header == self.colors.background { across } else { viewport.width };
+            rules.push(at(0.0, layout.header - hairline, header_rule, hairline));
             // A line along each pinned band's inner edge, where the rest
             // scrolls under it.
             let down = viewport.height.min(layout.header + layout.rows.total() as f32);

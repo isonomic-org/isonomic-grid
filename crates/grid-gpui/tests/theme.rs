@@ -52,8 +52,10 @@ fn group_rows_take_their_own_color_and_no_stripe(cx: &mut ui::TestAppContext) {
         view.state().update(cx, |state, cx| state.group_by(vec![ColumnId::new("team")], cx))
     });
     settle(cx);
-    // The first row is a group row, the second a row of it.
-    assert_eq!(wash(&view, cx, 0), Some(group));
+    // The first row is a group row, on its color over the background;
+    // the second a row of it.
+    let background = view.read_with(cx, |view, cx| view.drawn_theme(cx).background.unwrap());
+    assert_eq!(wash(&view, cx, 0), Some(background.blend(group)));
     assert_eq!(wash(&view, cx, 1), Some(stripe));
     assert_eq!(wash(&view, cx, 2), None);
 }
@@ -68,6 +70,9 @@ fn colors_left_out_are_the_librarys_and_those_set_are_the_hosts(cx: &mut ui::Tes
     assert_eq!(drawn.foreground, Some(library.foreground));
     assert_eq!(drawn.lines, Some(library.border));
     assert_eq!(drawn.active, Some(library.caret));
+    // Washes over the background unless set.
+    let fills = cx.update(|_, cx| ui::component::press_fills(library.background, cx));
+    assert_eq!((drawn.hover, drawn.pressed), (Some(fills.0), Some(fills.1)));
     // Titles sit on the grid's background unless set.
     assert_eq!(drawn.header_background, drawn.background);
     assert_eq!((drawn.stripe, drawn.group_background), (None, None));
@@ -86,4 +91,9 @@ fn colors_left_out_are_the_librarys_and_those_set_are_the_hosts(cx: &mut ui::Tes
         (Some(band), Some(line), Some(hover))
     );
     assert_eq!(drawn.background, Some(library.background));
+    // A color that lets the background through is drawn over it once.
+    let clear = hsla(0.3, 0.3, 0.9, 0.5);
+    set(&view, cx, GridTheme { header_background: Some(clear), ..Default::default() });
+    let drawn = view.read_with(cx, |view, cx| view.drawn_theme(cx));
+    assert_eq!(drawn.header_background, Some(library.background.blend(clear)));
 }
