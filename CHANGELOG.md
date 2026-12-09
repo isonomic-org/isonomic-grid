@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.0-rc.5, 9 December 2026
+
+The fifth release candidate for 1.0.0. It brings tree data, the pivot (headless, shown in a grid as a read-only table, and asked of a paged source), the component library at b63c64c with rows that hold their cells for assistive technology and its menu opened from the keyboard, and the keyboard menu closing when focus moves. Pin it by commit or tag.
+
 ### Added
 
 - A pivot over a paged source: `Capabilities::pivot`, `SourceRequest::Pivot`, `SourceReply::Pivot`, `DataSource::pivot` (answered by `MemorySource`), `PagedRows::ask_pivot` with `Answer::Pivot`, and `GridState::pivot_table_with`, which lays a pivot out over a table at once or over a paged source when it answers. `PivotResult`, `PivotRow` and `HeaderSpan` live in `grid_core` (still named by `grid_query`), with `PivotResult::new`.
