@@ -150,6 +150,42 @@ impl GridState {
         Some(DrillThrough { rows, column: made, query })
     }
 
+    /// A view row of the pivot by its keys: `None` past the end or on a
+    /// grid not on a pivot.
+    pub(crate) fn pivot_row_ref(&mut self, row: usize) -> Option<grid_core::PivotRowRef> {
+        self.pivot.as_ref()?;
+        let id = self.row_id(row)?;
+        let at = self.table().row_of(id)?;
+        match self.pivot.as_ref()?.paths.get(at)? {
+            Some(path) => Some(grid_core::PivotRowRef::Group(path.clone())),
+            None => Some(grid_core::PivotRowRef::Totals),
+        }
+    }
+
+    /// Where a cell of a pivot's row, held by its keys, is shown now.
+    pub(crate) fn find_pivot_cell(
+        &mut self,
+        row: &grid_core::PivotRowRef,
+        column: &ColumnId,
+    ) -> Option<Cell> {
+        let pivot = self.pivot.as_ref()?;
+        let at = pivot.paths.iter().position(|path| match (row, path) {
+            (grid_core::PivotRowRef::Group(keys), Some(path)) => Value::same_path(keys, path),
+            (grid_core::PivotRowRef::Totals, None) => true,
+            _ => false,
+        })?;
+        let id = self.table().row_id(at)?;
+        let shown = self.columns.iter().position(|index| {
+            self.table().specs().get(*index).is_some_and(|spec| spec.id == *column)
+        })?;
+        let rows = self.result();
+        let view_row = rows
+            .rows
+            .iter()
+            .position(|row| matches!(row, ViewRow::Data { id: at, .. } if *at == id))?;
+        Some(Cell { row: view_row, column: shown })
+    }
+
     /// The pivot's query, with the grid's expansion by keys and its
     /// order by a figure (`row_order`), to lay the pivot out again as it
     /// is shown: `None` for a grid not on a pivot.

@@ -153,3 +153,43 @@ fn a_flattened_and_grouped_pivot_grid_keeps_its_own_expansion(cx: &mut TestAppCo
     let query = with(&view, cx, |state, _| state.pivot_query()).unwrap();
     assert_eq!(query.expanded, Expansion::All);
 }
+
+#[ui::test]
+fn the_active_cell_stays_on_its_group_over_the_pivot_laid_out_again(cx: &mut TestAppContext) {
+    let pivot = PivotTable::new(&sales(false), &by_place()).unwrap();
+    let (view, cx) = show(pivot, cx);
+    let find = |view: &Entity<GridView>, cx: &mut VisualTestContext, path: Vec<Value>| {
+        with(view, cx, |state, _| {
+            let rows = state.result().rows.len();
+            (0..rows).find(|row| state.pivot_path(*row).as_ref() == Some(&path))
+        })
+    };
+    let x = vec![Value::text("a"), Value::text("x")];
+    let at = find(&view, cx, x.clone()).unwrap();
+    with(&view, cx, |state, cx| {
+        state.click(grid_interact::Cell { row: at, column: 3 }, false, false, cx)
+    });
+    let saved = with(&view, cx, |state, _| state.view_state());
+    assert_eq!(saved.active_pivot_row, Some(PivotRowRef::Group(x.clone())));
+    let query = with(&view, cx, |state, _| state.pivot_query()).unwrap();
+
+    // Laid out again over data with a region first: every row's ID moves.
+    let again = PivotTable::new(&sales(true), &query).unwrap();
+    let (restored, cx) = show(again, cx);
+    let skipped = with(&restored, cx, |state, cx| state.set_view_state(&saved, cx));
+    assert!(skipped.is_empty(), "{skipped:?}");
+    let active = with(&restored, cx, |state, _| state.selection().active);
+    assert_eq!(with(&restored, cx, |state, _| state.pivot_path(active.row)), Some(x));
+    assert_eq!(active.column, 3);
+
+    // The row of totals is found as such; a group gone is said.
+    let mut totals = saved.clone();
+    totals.active_pivot_row = Some(PivotRowRef::Totals);
+    drop(with(&restored, cx, |state, cx| state.set_view_state(&totals, cx)));
+    let active = with(&restored, cx, |state, _| state.selection().active);
+    assert_eq!(text(&restored, cx, active.row, 0), "   Total");
+    let mut gone = saved;
+    gone.active_pivot_row = Some(PivotRowRef::Group(vec![Value::text("q")]));
+    let skipped = with(&restored, cx, |state, cx| state.set_view_state(&gone, cx));
+    assert_eq!(skipped, [Skipped::Active]);
+}

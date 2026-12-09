@@ -6,8 +6,11 @@
 
 - The headless pivot orders its rows by a figure: `PivotSpec::row_order` with `PivotOrder { column, direction }`, the groups under each parent by their figure in that column, nulls last, ties in key order. A grid on an ordered pivot shows sorted by that column; `GridState::pivot_query()` carries the grid's order.
 
+- A grid on a pivot keeps its active cell on the same group over the pivot laid out again: `GridViewState::active_pivot_row` with `PivotRowRef` (`Group(keys)`, `Totals`).
+
 ### Changed
 
+- `GridViewState` has a new field, `active_pivot_row`: a `GridViewState` written field by field names it or ends in `..Default::default()`.
 - `PivotSpec` has a new field, `row_order`: a `PivotSpec` written field by field names it or ends in `..Default::default()`.
 
 ## 1.0.0-rc.7, 9 December 2026

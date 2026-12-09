@@ -55,6 +55,19 @@ pub struct GridViewState {
     pub filter_tree: Option<FilterTree>,
     /// The active cell, if it is kept.
     pub active: Option<CellRef>,
+    /// On a grid on a pivot, the active cell's row by its keys, by which
+    /// it is found again over the pivot laid out again, whatever the
+    /// rows' IDs are then. `active` still names its column.
+    pub active_pivot_row: Option<PivotRowRef>,
+}
+
+/// A row of a pivot shown in a grid, by what it is rather than its ID.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum PivotRowRef {
+    /// A row group, by its keys from the outermost field down.
+    Group(Vec<crate::Value>),
+    /// The row of totals.
+    Totals,
 }
 
 /// Something a saved view named that the table could not take, left

@@ -20,8 +20,8 @@ impl GridState {
     /// and the filter tree make together. On a grid on a pivot, the
     /// open row groups are saved by their keys, as
     /// [`pivot_expanded`](Self::pivot_expanded) gives them, so the view
-    /// restores over the pivot laid out again. The active cell is held
-    /// by row ID: over a pivot laid out again it may name another row.
+    /// restores over the pivot laid out again, and the active cell's row
+    /// by its keys too (`active_pivot_row`).
     pub fn view_state(&mut self) -> GridViewState {
         let specs = self.table().specs();
         let columns = self
@@ -52,6 +52,7 @@ impl GridState {
             column_filters: self.column_filters.clone(),
             filter_tree: self.builder.clone(),
             active,
+            active_pivot_row: self.pivot_row_ref(self.selection.active.row),
         }
     }
 
@@ -66,8 +67,8 @@ impl GridState {
     /// column of parents, which is never shown. The open editor
     /// closes, the selection goes to the saved active cell or the
     /// first cell, and the undo history is kept. On a grid on a pivot,
-    /// the saved expansion is read by keys and a sort keeps the row of
-    /// totals last. Never refuses.
+    /// the saved expansion and active row are read by keys and a sort
+    /// keeps the row of totals last. Never refuses.
     pub fn set_view_state(
         &mut self,
         saved: &GridViewState,
@@ -211,7 +212,14 @@ impl GridState {
         self.query = query;
         self.selection = Selection::at(Cell::default());
         if let Some(active) = &saved.active {
-            match self.find_cell(active) {
+            // On a pivot, the row by its keys when the view says them.
+            let by_keys = match &saved.active_pivot_row {
+                Some(row) if self.pivot.is_some() => {
+                    Some(self.find_pivot_cell(row, &active.column))
+                }
+                _ => None,
+            };
+            match by_keys.unwrap_or_else(|| self.find_cell(active)) {
                 Some(cell) => self.selection = Selection::at(cell),
                 None => skipped.push(Skipped::Active),
             }
