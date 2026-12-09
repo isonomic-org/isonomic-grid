@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.0-rc.9, 9 December 2026
+
+The ninth release candidate for 1.0.0. Tree data works over a paged source that lays the tree out, a saved view keeps the selection, the pinned rows, the scroll and the rows' density, and rows come in three densities. Pin it by commit or tag.
+
 ### Added
 
 - Row density: `GridState::set_density(Density, cx)` with `grid_core::Density` (`Compact`, `Normal`, `Comfortable`), kept by `GridViewState::density`; text and boxes sit in the middle of the row.
@@ -11,7 +17,9 @@
 ### Changed
 
 - `Page` has a new field, `tree`, and `Capabilities` one, `tree`; `PagedRow` one, `tree`: literals name them or end in `..Default::default()` where they can.
-- `GridViewState` has a new field, `density`. `GridViewState` has new fields, `selection`, `pinned_top`, `pinned_bottom` and `scroll_anchor`: a `GridViewState` written field by field names them or ends in `..Default::default()`. Restoring a view now sets the pinned rows (a view saved before has none).
+- A cell's text, a placeholder bar and a yes-or-no box sit in the middle of the row rather than at a fixed padding from its top (the same at the normal density).
+- In a paged tree any answered cell edit fetches the shown rows again, as under a filter or sort.
+- `GridViewState` has new fields, `density`, `selection`, `pinned_top`, `pinned_bottom` and `scroll_anchor`: a `GridViewState` written field by field names them or ends in `..Default::default()`. Restoring a view now sets the pinned rows (a view saved before has none).
 
 ## 1.0.0-rc.8, 9 December 2026
 
