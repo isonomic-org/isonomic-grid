@@ -4,8 +4,8 @@ Newest first.
 
 ## 2026-12-09: each grid's menu trigger has its own ID
 
-- **The view** (`view.rs`). The element the cell and column menu hangs from takes the view's own ID, so two grids in one window keep their menus apart; the menu's state is held by that ID.
-- **Tests.** `crates/grid-gpui/tests/accessibility.rs`: two grids side by side each open their own menu, and the first closes when the second takes focus and opens its menu.
+- **The view** (`view.rs`). The element the cell and column menu hangs from takes the view's own ID, as the component library asks of every menu trigger: the menu's state is held by that ID, so it stays apart from another grid's even where the grids are not drawn each through its own view.
+- **Tests.** `crates/grid-gpui/tests/accessibility.rs`: two grids side by side each open their own menu, and the first closes when the second takes focus and opens its menu; this already held, as each grid is drawn through its own view, and the test guards it.
 
 ## 2026-12-09: 1.0.0-rc.6
 
