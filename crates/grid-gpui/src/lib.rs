@@ -128,7 +128,7 @@ pub use grid_interact::Ticket;
 pub use header_groups::ColumnGroup;
 pub use paged_asks::Lookup;
 pub use pivot_rows::DrillThrough;
-pub use pivot_table::{PIVOT_PARENT, PivotTable, every_row};
+pub use pivot_table::{PIVOT_PARENT, PIVOT_TOTALS, PivotTable, every_row};
 pub use rows::MOST_ROWS;
 pub use saving::Outgoing;
 pub use state::{GridEvent, GridState};

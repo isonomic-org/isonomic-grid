@@ -4,6 +4,7 @@
 
 ### Added
 
+- A pivot's rows ordered by a figure in a grid: a press on a figure's title orders the row groups under each parent, the row of totals staying last (`PIVOT_TOTALS`, a second hidden column from `PivotTable::grouped`); `GridState::pivot_order()`.
 - Drill-through from a pivot's figure in a grid: Enter, F2 or a double click emits `GridEvent::DrillThrough` with a `DrillThrough` (the row group's keys, the `PivotColumn`, and the flat query whose rows make the figure); `GridState::drill_through(row, column)`.
 
 ### Changed

@@ -19,6 +19,11 @@ use crate::header_groups::ColumnGroup;
 /// row's parent row: the row of the next field out that it is under.
 pub const PIVOT_PARENT: &str = "pivot-parent";
 
+/// The ID of the column [`PivotTable::grouped`] adds after
+/// [`PIVOT_PARENT`], true on the row of totals alone, which a grid on
+/// the pivot sorts by first so that row stays last.
+pub const PIVOT_TOTALS: &str = "pivot-totals";
+
 /// A pivot as a table, with what each of its rows and columns is.
 #[derive(Debug)]
 pub struct PivotTable {
@@ -190,7 +195,8 @@ impl PivotTable {
     /// alone (or their figure, with several), and the levels of column
     /// groups that hold the outer keys, to draw above them. A last
     /// column, [`PIVOT_PARENT`], holds each row's parent, for a grid to
-    /// show the rows as a tree whose groups open and close.
+    /// show the rows as a tree whose groups open and close, and
+    /// [`PIVOT_TOTALS`] after it marks the row of totals.
     pub fn grouped(&self) -> (Table, Vec<Vec<ColumnGroup>>) {
         let Some(spec) = self.spec() else { return (self.table.clone(), Vec::new()) };
         let values = spec.values.len();
@@ -236,12 +242,14 @@ impl PivotTable {
             };
         }
         specs.push(ColumnSpec::new(PIVOT_PARENT, "Parent", ColumnType::Ref).read_only(true));
+        specs.push(ColumnSpec::new(PIVOT_TOTALS, "Totals", ColumnType::Bool).read_only(true));
         let mut table = Table::new(specs);
         let mut ids = Vec::with_capacity(self.table.len());
         for (row, parent) in self.parents().into_iter().enumerate() {
             let mut values = self.table.row(row);
             let parent = parent.and_then(|up| ids.get(up).copied().flatten());
             values.push(parent.map_or(Value::Null, |id: grid_core::RowId| Value::Ref(id.0)));
+            values.push(Value::Bool(self.rows.get(row).is_some_and(Option::is_none)));
             ids.push(table.push(&values).ok());
         }
         (table, groups)

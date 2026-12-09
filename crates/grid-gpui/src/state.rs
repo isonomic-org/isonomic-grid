@@ -296,6 +296,8 @@ impl GridState {
             }
             Some(Direction::Descending) => Vec::new(),
         };
+        let sort = std::mem::take(&mut self.query.sort);
+        self.query.sort = self.totals_last(sort);
         self.changed(cx);
     }
 

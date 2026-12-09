@@ -47,7 +47,7 @@ impl GridState {
     pub fn sort(&mut self, column: usize, to: Option<Direction>, cx: &mut Context<Self>) {
         let Some(id) = self.spec(column).map(|spec| spec.id.clone()) else { return };
         let sort = to.map(|direction| SortKey { column: id, direction }).into_iter().collect();
-        self.query.sort = sort;
+        self.query.sort = self.totals_last(sort);
         self.changed(cx);
     }
 
@@ -78,11 +78,9 @@ impl GridState {
     /// the pivot never shows.
     pub(crate) fn is_pivot_parent(&self, index: usize) -> bool {
         self.pivot.is_some()
-            && self
-                .table()
-                .specs()
-                .get(index)
-                .is_some_and(|spec| spec.id.as_str() == crate::PIVOT_PARENT)
+            && self.table().specs().get(index).is_some_and(|spec| {
+                [crate::PIVOT_PARENT, crate::PIVOT_TOTALS].contains(&spec.id.as_str())
+            })
     }
 
     /// Shows a hidden column at a place among the shown ones, at its
