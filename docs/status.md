@@ -4,9 +4,9 @@ Newest first.
 
 ## 2026-12-09: a big table's rows keep up with edits
 
-- **The view** (`background.rs`). An edit that starts a run of the query again counts as a restart; past two (`MOST_RESTARTS`), further edits let the run under way end over the table it began with. Its rows are then shown in step with the table as it is (each row where it is now, rows deleted left out, edited cells showing their values; rows added wait for the next run), `Computing::Finished` is emitted, and the run starts again for the table as edited. Before, edits faster than a run kept it from ever finishing.
+- **The view** (`background.rs`). An edit that starts a run of the query again counts as a restart; past two (`MOST_RESTARTS`), further edits let the run under way end over the table it began with. Its rows are then shown in step with the table as it is (each row where it is now, rows deleted left out, edited cells showing their values; rows added wait for the next run), the grid handles them as any new rows (the selection held by row ID, pins kept within the rows, `Changed`), the run starts again for the table as edited, and `Computing::Finished` is emitted. Before, edits faster than a run kept it from ever finishing.
 - **Refusals.** `row_move_refusal` gives a lasting reason before a passing one: the table is read-only, then the view is sorted, grouped or a tree, and only then its rows are being worked out. A row drag on a read-only big table during a background filter said the rows were being worked out, as if it would work later.
-- **Tests.** `tests/background_edits.rs`: a read-only table says so while its rows are worked out and after; six edits not waited for cancel the run twice, not five; once parked, the rows equal those worked out at once, and two runs finished.
+- **Tests.** `tests/background_edits.rs`: at each finish, rows run behind included, the row selected is the one chosen, wherever it moved; a read-only table says so while its rows are worked out and after; six edits not waited for cancel the run twice, not five; once parked, the rows equal those worked out at once, and two runs finished.
 - **Code and specification.** `docs/spec/background.md` (Said) says what is built.
 
 ## 2026-12-09: the component library at 94ece24

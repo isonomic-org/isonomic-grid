@@ -75,3 +75,51 @@ fn a_read_only_table_says_so_first_while_its_rows_are_worked_out(cx: &mut TestAp
         Some("the table is read-only")
     );
 }
+
+#[ui::test]
+fn the_row_selected_stays_selected_when_rows_run_behind_are_shown(cx: &mut TestAppContext) {
+    use grid_gpui::GridEvent;
+    use std::{cell::RefCell, rc::Rc};
+    use ui::AppContext as _;
+    let behind = grid(cx, Some(1));
+    set(cx, &behind, &sorted());
+    cx.run_until_parked();
+    behind.update(cx, |state, cx| {
+        state.click(grid_interact::Cell { row: 100, column: 0 }, false, false, cx)
+    });
+    let chosen = behind.update(cx, |state, _| state.row_id(100)).unwrap();
+    // What is selected each time a run finishes.
+    let at_change: Rc<RefCell<Vec<Option<RowId>>>> = Rc::default();
+    let finished = Rc::new(RefCell::new(0));
+    let (into, count) = (at_change.clone(), finished.clone());
+    cx.update(|cx| {
+        cx.subscribe(&behind, move |state, event: &GridEvent, cx| match event {
+            GridEvent::Computing(Computing::Finished) => {
+                let id = state.update(cx, |state, _| state.row_id(state.selection().active.row));
+                into.borrow_mut().push(id);
+                *count.borrow_mut() += 1;
+            }
+            _ => {}
+        })
+        .detach();
+    });
+    // The six rows first in the order go last: every row after them
+    // moves up by six.
+    let ids: Vec<RowId> =
+        (0..6).map(|row| behind.update(cx, |state, _| state.row_id(row)).unwrap()).collect();
+    for (at, id) in ids.iter().enumerate() {
+        let edits = [Edit::SetCell {
+            row: *id,
+            column: col("n"),
+            value: Value::Int(1_000_000 + at as i64),
+        }];
+        behind.update(cx, |state, cx| state.receive(&edits, 0, cx));
+    }
+    cx.run_until_parked();
+    assert_eq!(*finished.borrow(), 2);
+    // At each finish, the rows run behind included, the row chosen was
+    // the one selected, wherever it was.
+    let seen = at_change.borrow().clone();
+    assert!(seen.len() >= 2, "{seen:?}");
+    assert!(seen.iter().all(|id| *id == Some(chosen)), "{seen:?} {chosen:?}");
+}

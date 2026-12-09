@@ -378,9 +378,11 @@ impl GridState {
             self.shown = Rc::new(result);
             self.background.shown_query = running.query.clone();
             self.rebase_shown();
-            cx.emit(GridEvent::Computing(Computing::Finished));
-            self.start_background(cx);
-            return cx.notify();
+            // As any new rows: the selection kept by row ID, pins kept
+            // within the rows, `Changed`, and the work started again;
+            // then this run is said to have finished.
+            self.changed(cx);
+            return cx.emit(GridEvent::Computing(Computing::Finished));
         }
         let wanted = running.query.same_as(&self.query)
             && self.source.keep(running.version, &running.query, Rc::new(result));
