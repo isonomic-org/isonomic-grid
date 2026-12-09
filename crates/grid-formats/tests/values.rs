@@ -76,13 +76,15 @@ fn decimals_keep_their_scale_and_sign() {
 
 #[test]
 fn decimals_refuse_overflow_and_junk() {
+    // Twenty-nine places read (any scale up to 255 does); 256 do not.
+    assert_eq!(parse(ColumnType::Decimal, "0.00000000000000000000000000001"), Ok(decimal(1, 29)));
+    assert!(parse(ColumnType::Decimal, &format!("0.{}", "0".repeat(256))).is_err());
     refused(
         ColumnType::Decimal,
         &[
             "170141183460469231731687303715884105728",
             "-170141183460469231731687303715884105729",
             "17014118346046923173168730371588410572.8",
-            "0.00000000000000000000000000001",
             ".",
             "-",
             "+",

@@ -208,3 +208,39 @@ fn a_typed_paste_is_checked_and_all_or_nothing(cx: &mut TestAppContext) {
     with(&view, cx, |state, cx| state.paste_clip(one, cx));
     assert_eq!(row(&view, cx, 1)[1], Value::Duration(SPAN));
 }
+
+#[ui::test]
+fn a_copied_column_with_empty_cells_pastes_onto_the_same_rows(cx: &mut TestAppContext) {
+    let notes = [Value::text("a"), Value::Null, Value::text("b"), Value::Null, Value::text("c")];
+    let mut table = Table::new(vec![
+        ColumnSpec::new("from", "From", ColumnType::Text),
+        ColumnSpec::new("to", "To", ColumnType::Text),
+    ]);
+    for note in &notes {
+        table.push(&[note.clone(), Value::text("old")]).unwrap();
+    }
+    let (view, cx) = open_table(cx, table);
+    select(&view, cx, Cell { row: 0, column: 0 }, Cell { row: 4, column: 0 });
+    let copied = with(&view, cx, |state, cx| state.copy_cells(cx));
+    assert_eq!(copied.export.text, "a\n\"\"\nb\n\"\"\nc\n");
+    assert_eq!(copied.export.rows, 5);
+
+    // As text alone, as another program would hand it back.
+    with(&view, cx, |state, cx| {
+        state.click(Cell { row: 0, column: 1 }, false, false, cx);
+        state.paste_text(&copied.export.text, cx);
+    });
+    let pasted: Vec<Value> = (0..5).map(|at| row(&view, cx, at)[1].clone()).collect();
+    assert_eq!(pasted, notes, "every value on its own row, the empty ones too");
+    assert_eq!(with(&view, cx, |state, _| state.table().len()), 5, "no row added");
+
+    // With the typed payload beside the text, the same.
+    with(&view, cx, |state, cx| {
+        state.undo(cx);
+        state.click(Cell { row: 0, column: 1 }, false, false, cx);
+    });
+    let payload = copied.payload().expect("a payload");
+    with(&view, cx, |state, cx| state.paste(&copied.export.text, Some(&payload), cx));
+    let pasted: Vec<Value> = (0..5).map(|at| row(&view, cx, at)[1].clone()).collect();
+    assert_eq!(pasted, notes);
+}

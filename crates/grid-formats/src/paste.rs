@@ -7,7 +7,8 @@
 use grid_core::limits::MAX_PASTE_BYTES;
 use grid_core::{ColumnSpec, Edit, RowId, Value};
 
-use crate::{Clip, ClipError, ParseError, clip_value, parse_value, read_delimited};
+use crate::delimited::read_pasted;
+use crate::{Clip, ClipError, ParseError, clip_value, parse_value};
 
 /// Lays pasted lines over target rows and columns. Fields land from
 /// the top-left cell; lines past the last target row become new rows;
@@ -82,9 +83,10 @@ pub enum Pasted {
 
 impl Pasted {
     /// Reads a clipboard: the typed payload when there is one that
-    /// belongs to the text, otherwise the tab-separated text. A blank
-    /// last line is dropped. Text larger than a paste may be is
-    /// refused; a payload that cannot be read is passed over.
+    /// belongs to the text, otherwise the tab-separated text, read as
+    /// [`read_delimited`](crate::read_delimited) reads it after dropping
+    /// a blank last line. Text larger than a paste may be is refused; a
+    /// payload that cannot be read is passed over.
     pub fn read(text: &str, payload: Option<&str>) -> Result<Self, ClipError> {
         if text.len() > MAX_PASTE_BYTES {
             return Err(ClipError("the pasted text is too large".to_owned()));
@@ -92,11 +94,7 @@ impl Pasted {
         if let Some(clip) = payload.and_then(|payload| Clip::decode(payload, text).ok()) {
             return Ok(Self::Typed(clip));
         }
-        let mut fields = read_delimited(text, '\t');
-        if fields.last().is_some_and(|line| line.iter().all(String::is_empty)) {
-            fields.pop();
-        }
-        Ok(Self::Text(fields))
+        Ok(Self::Text(read_pasted(text, '\t')))
     }
 
     /// Whether the paste came with types.

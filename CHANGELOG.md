@@ -7,6 +7,11 @@
 - The sum and average of a duration column are durations, shown in the column's own form, instead of floats of microseconds; the average is rounded to the microsecond. The selection summary totals durations the same way.
 - A selection that mixes durations with other numbers shows its count only in the status bar: a length of time and a plain number are neither added nor compared.
 
+### Fixed
+
+- A row whose only field is empty is written as `""`, so a one-column copy, export or paste with an empty cell keeps every row in its place (#37). `read_delimited` reads a blank line in one-column text as an empty field, as import does, and a paste keeps a last row that is empty; a blank last line is still dropped. Other programs receive a copied empty cell as `""`.
+- A decimal with more than 28 places reads back from its plain text, so it survives copy, paste, the typed clipboard payload and import; any scale up to 255 whose digits fit the 128-bit mantissa is read (#59).
+
 ## 1.0.0-rc.2, 9 December 2026
 
 The second release candidate for 1.0.0, for apps to integrate against. This section also holds what 1.0.0-rc.1 (8 December) brought, as that tag had no section of its own; the version number goes from `1.0.0` at 1.0.0-rc.1 to `1.0.0-rc.2`, so pin this release by commit or tag, not by a `1` requirement.

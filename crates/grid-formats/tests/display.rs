@@ -195,3 +195,18 @@ fn export_skips_what_the_table_lacks_and_stops_at_the_limit() {
     assert_eq!((past.rows, past.truncated), (MAX_EXPORT_ROWS, true));
     assert_eq!(past.text.len(), 2 * MAX_EXPORT_ROWS);
 }
+
+#[test]
+fn a_decimal_of_any_scale_shows_without_failing() {
+    let spec = ColumnSpec::new("v", "V", ColumnType::Decimal);
+    for value in [dec(1, 255), dec(i128::MIN, 255), dec(i128::MAX, 38), dec(-1, 29)] {
+        // Plain shows the text form, which reads back.
+        let text = display_value(&value, &spec);
+        assert_eq!(parse_value(&text, &spec), Ok(value.clone()), "{text}");
+        for format in [number(28, true), money(2), Format::Percent { decimals: 3 }] {
+            assert!(!shown(&value, format).is_empty());
+        }
+    }
+    assert_eq!(shown(&dec(1, 29), number(28, false)), format!("0.{}", "0".repeat(28)));
+    assert_eq!(shown(&dec(5, 29), number(28, false)), format!("0.{}1", "0".repeat(27)));
+}

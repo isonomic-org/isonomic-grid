@@ -96,13 +96,18 @@ fn offset_minutes(text: &str) -> Option<i64> {
     (minutes < 60 && total <= 18 * 60).then_some(total)
 }
 
+/// Reads a decimal in plain notation. Any scale a [`Decimal`] holds is
+/// read (up to 255 places), as long as the digits with the point taken
+/// out fit its 128-bit mantissa, so every decimal reads back from the
+/// text [`format_value`] writes for it.
 fn parse_decimal(text: &str) -> Option<Decimal> {
     let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
-    if fraction.len() > 28 || !fraction.bytes().all(|b| b.is_ascii_digit()) {
+    let scale = u8::try_from(fraction.len()).ok()?;
+    if !fraction.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     let digits = format!("{whole}{fraction}");
-    Some(Decimal { mantissa: digits.parse().ok()?, scale: fraction.len() as u8 })
+    Some(Decimal { mantissa: digits.parse().ok()?, scale })
 }
 
 fn parse_bytes(text: &str) -> Option<Arc<[u8]>> {
