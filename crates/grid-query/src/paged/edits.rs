@@ -86,7 +86,8 @@ impl PagedRows {
     /// loaded may be set too when `known` gives what it holds, by row
     /// ID and the column's place in the schema, as rows fetched apart
     /// from the cache do: it is in the changes given back with that
-    /// old value, and nothing on screen changes for it.
+    /// old value, and when its row loads before the source answers, or
+    /// after a refusal is held, it shows the edit as a loaded cell does.
     pub fn send_known(
         &mut self,
         edits: &[Edit],
@@ -110,7 +111,6 @@ impl PagedRows {
             }
         };
         let mut cells = Vec::new();
-        let mut unloaded = Vec::new();
         for edit in edits {
             match edit {
                 Edit::SetCell { row, column, value } => {
@@ -121,13 +121,13 @@ impl PagedRows {
                     if !schema[index].ty.accepts(value) {
                         return Err(SourceError::WrongType(column.clone()));
                     }
-                    if self.loaded_cell(*row, index).is_none() {
-                        let old = known(*row, index).ok_or(SourceError::UnknownRow(*row))?;
-                        let (row, column, new) = (*row, column.clone(), value.clone());
-                        unloaded.push(Change::Cell { row, column, old, new });
-                        continue;
-                    }
-                    cells.push((*row, index, column.clone(), value.clone()));
+                    // A row not loaded may be set when what its cell
+                    // holds is known; it shows the edit once it loads.
+                    let known = match self.loaded_cell(*row, index) {
+                        Some(_) => None,
+                        None => Some(known(*row, index).ok_or(SourceError::UnknownRow(*row))?),
+                    };
+                    cells.push((*row, index, column.clone(), value.clone(), known));
                 }
                 Edit::InsertRow { values, .. } | Edit::RestoreRow { values, .. } => typed(values)?,
                 Edit::DeleteRow { .. } | Edit::MoveRow { .. } => {}
@@ -136,8 +136,8 @@ impl PagedRows {
         }
         let request = self.id();
         let mut patches = Vec::with_capacity(cells.len());
-        for (row, column, id, new) in cells {
-            if let Some(shown) = self.set_cell(row, column, new.clone()) {
+        for (row, column, id, new, known) in cells {
+            if let Some(shown) = self.set_cell(row, column, new.clone()).or(known) {
                 // Typed again over a refused value: what the source
                 // holds is what there was before.
                 let held = self.held.cells.remove(&(row, column));
@@ -146,8 +146,7 @@ impl PagedRows {
                 patches.push(Patch { row, column, id, old, new });
             }
         }
-        let mut shown = changes(&patches);
-        shown.extend(unloaded);
+        let shown = changes(&patches);
         let id = request;
         let structural = edits.iter().any(Edit::is_structural);
         self.sent.insert(id, Sent { cells: patches, structural });
