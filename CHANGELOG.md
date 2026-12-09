@@ -4,6 +4,9 @@
 
 ### Added
 
+- The grid is a node of the accessibility tree, a grid with its row and column counts, and gives the column titles (with their sort) and the cells in view (row and column index, title as name, shown text as value, selected, read-only) as nodes under it, and group rows as row headers that say whether they are open, while assistive technology is connected. The active cell is the grid's active descendant and the focused frame's value. `GridView::set_accessible_name`, `describe_for_assistive_technology`, `accessible_nodes` and `focus_outline`; `AccessibleNode` and `AccessibleRole`.
+- Shift+F10 and the Menu key open the cell and column menu under the active cell (`OpenMenu`).
+- The find and search fields, the filter menu's value field and the builder's value fields have accessible names.
 - `PagedRows::know_rows`: the rows run at least this far, as a find's match past those known says.
 - A group row shows the query's aggregates in the cells of the columns they read, named and in the column's format ("Sum 1,250 · Max 90"), over a table or a paged source; its first cell runs up to the first of them.
 - Cell edits in a grouped view over a paged source: shown at once, sent, kept over the blocks that arrive while they wait, held when refused, and followed by a fetch of every level once taken, as a cell can move its row to another group. A copy of loaded rows in a grouped paged view, group rows included, is made at once without a fetch.
@@ -40,6 +43,7 @@
 
 ### Fixed
 
+- An active group row is drawn with the focus outline across its first cell; before, the keyboard's place did not show on a group row.
 - In a grouped paged view, the rows of a group gone from its level are let go at once, whatever the level's size, instead of staying held until the group is closed.
 - Over a paged source, rows a find's match said are there stay laid out when a page asked before the match arrives with a lower count or comes back short.
 - Over a paged source, a copy or export that fetches rows copies the columns shown when it was asked, and a find's match lands on its own column, when columns are moved or hidden before the source answers. A match past the rows known under a count not known is gone to and loaded instead of refused. A find the source cannot answer says why in the find bar. An edit refused while its undo waits leaves no step of undo or redo that changes nothing.

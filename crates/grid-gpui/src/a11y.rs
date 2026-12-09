@@ -1,0 +1,239 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What the grid gives assistive technology. The grid is one painted
+//! element, so its column titles and the cells in view are given as
+//! nodes of their own under it: each with its role, its place in the
+//! view, the column's title, the text it shows, and whether it is
+//! selected, active, read-only, sorted or open.
+
+use grid_core::Direction;
+use grid_interact::Cell;
+use grid_layout::{GridLayout, Viewport};
+use grid_query::ViewRow;
+use ui::{A11ySubtreeBuilder, Bounds, Pixels, Point, Role, accesskit, point, px, size};
+
+use crate::painted::slots;
+use crate::state::GridState;
+
+/// What a node of the grid is to assistive technology.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum AccessibleRole {
+    /// A column's title.
+    ColumnHeader,
+    /// A data cell.
+    Cell,
+    /// A group's row: its key, its count and whether it is open.
+    GroupRow,
+}
+
+/// One node the grid gives assistive technology for what is in view.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct AccessibleNode {
+    /// What the node is.
+    pub role: AccessibleRole,
+    /// The view row; `None` for a column's title.
+    pub row: Option<usize>,
+    /// The shown column.
+    pub column: usize,
+    /// Its name: the column's title, or a group row's text.
+    pub label: String,
+    /// The text the cell shows; empty for a title or a group row.
+    pub value: String,
+    /// Within the selection.
+    pub selected: bool,
+    /// The active cell.
+    pub active: bool,
+    /// Whether a group row is open; `None` for other nodes.
+    pub expanded: Option<bool>,
+    /// How a column's title is sorted, if it is.
+    pub sorted: Option<Direction>,
+    /// The cell cannot be edited.
+    pub read_only: bool,
+    /// Where it is drawn in the window.
+    pub bounds: Bounds<Pixels>,
+}
+
+impl GridState {
+    /// Whether the group at a view row is open; `None` for a row that
+    /// is not a loaded group row.
+    pub(crate) fn group_open(&mut self, row: usize) -> Option<bool> {
+        if let Some(paged) = &self.paged {
+            return paged.rows.group(row).map(|group| group.open);
+        }
+        match self.result().rows.get(row) {
+            Some(ViewRow::Group { open, .. }) => Some(*open),
+            _ => None,
+        }
+    }
+
+    /// The nodes for the titles and the cells in view, titles first,
+    /// then the rows in view in order, each row's cells left to right.
+    pub(crate) fn accessible_nodes(
+        &mut self,
+        layout: &GridLayout,
+        viewport: &Viewport,
+        origin: Point<Pixels>,
+    ) -> Vec<AccessibleNode> {
+        let at = |x: f32, y: f32, w: f32, h: f32| {
+            Bounds::new(origin + point(px(x), px(y)), size(px(w), px(h)))
+        };
+        let rows: Vec<_> = layout
+            .visible_rows(viewport)
+            .iter()
+            .flat_map(|band| slots(band, &layout.rows))
+            .collect();
+        let columns: Vec<_> = (layout.visible_columns(viewport).iter())
+            .flat_map(|band| slots(band, &layout.columns))
+            .collect();
+        let right = columns.iter().map(|(_, x, width, _)| x + width).fold(0.0, f32::max);
+        let read_only = self.is_read_only();
+        let mut nodes = Vec::with_capacity((rows.len() + 1) * columns.len());
+        let titles: Vec<String> = (columns.iter())
+            .map(|(column, ..)| {
+                self.spec(*column).map(|spec| spec.title.clone()).unwrap_or_default()
+            })
+            .collect();
+        for ((column, x, width, _), title) in columns.iter().zip(&titles) {
+            let id = self.spec(*column).map(|spec| spec.id.clone());
+            let sorted = (self.query.sort.iter())
+                .find(|key| Some(&key.column) == id.as_ref())
+                .map(|key| key.direction);
+            nodes.push(AccessibleNode {
+                role: AccessibleRole::ColumnHeader,
+                row: None,
+                column: *column,
+                label: title.clone(),
+                value: String::new(),
+                selected: false,
+                active: false,
+                expanded: None,
+                sorted,
+                read_only,
+                bounds: at(*x, 0.0, *width, layout.header),
+            });
+        }
+        let selection = self.selection.clone();
+        for (row, y, height, _) in &rows {
+            if let Some(open) = self.group_open(*row) {
+                let x = columns.first().map_or(0.0, |slot| slot.1);
+                nodes.push(AccessibleNode {
+                    role: AccessibleRole::GroupRow,
+                    row: Some(*row),
+                    column: 0,
+                    label: self.cell_text(*row, 0),
+                    value: String::new(),
+                    selected: false,
+                    active: selection.active.row == *row,
+                    expanded: Some(open),
+                    sorted: None,
+                    read_only: true,
+                    bounds: at(x, *y, right - x, *height),
+                });
+                continue;
+            }
+            for ((column, x, width, _), title) in columns.iter().zip(&titles) {
+                let cell = Cell { row: *row, column: *column };
+                nodes.push(AccessibleNode {
+                    role: AccessibleRole::Cell,
+                    row: Some(*row),
+                    column: *column,
+                    label: title.clone(),
+                    value: self.cell_text(*row, *column),
+                    selected: selection.contains(cell),
+                    active: selection.active == cell,
+                    expanded: None,
+                    sorted: None,
+                    read_only: read_only || !self.is_cell_editable(*row, *column),
+                    bounds: at(*x, *y, *width, *height),
+                });
+            }
+        }
+        nodes
+    }
+}
+
+/// Gives the nodes to the tree being built, under the grid's own
+/// node, with their bounds in the window's device pixels. The grid's
+/// node says how many rows and columns there are and which cell is
+/// active.
+pub(crate) fn give(
+    nodes: &[AccessibleNode],
+    counts: (usize, usize),
+    scale: f32,
+    builder: &mut A11ySubtreeBuilder,
+) {
+    let mut active = None;
+    for node in nodes {
+        let key = (node.row, node.column, node.role as u8);
+        let id = builder.synthetic_node_id(key);
+        let role = match node.role {
+            AccessibleRole::ColumnHeader => Role::ColumnHeader,
+            AccessibleRole::Cell => Role::GridCell,
+            AccessibleRole::GroupRow => Role::RowHeader,
+        };
+        let mut given = accesskit::Node::new(role);
+        given.set_label(node.label.clone());
+        if !node.value.is_empty() {
+            given.set_value(node.value.clone());
+        }
+        let b = node.bounds;
+        let scaled = |at: Pixels| f64::from(f32::from(at) * scale);
+        given.set_bounds(accesskit::Rect {
+            x0: scaled(b.origin.x),
+            y0: scaled(b.origin.y),
+            x1: scaled(b.origin.x + b.size.width),
+            y1: scaled(b.origin.y + b.size.height),
+        });
+        // The titles are the first row; data rows follow.
+        given.set_row_index(node.row.map_or(0, |row| row.saturating_add(1)));
+        given.set_column_index(node.column);
+        if node.role == AccessibleRole::Cell {
+            given.set_selected(node.selected);
+        }
+        if let Some(open) = node.expanded {
+            given.set_expanded(open);
+        }
+        match node.sorted {
+            Some(Direction::Ascending) => {
+                given.set_sort_direction(accesskit::SortDirection::Ascending)
+            }
+            Some(Direction::Descending) => {
+                given.set_sort_direction(accesskit::SortDirection::Descending);
+            }
+            None => {}
+        }
+        if node.read_only {
+            given.set_read_only();
+        }
+        if node.active {
+            active = Some(id);
+        }
+        builder.push_child(id, given);
+    }
+    let grid = builder.parent_node();
+    grid.set_row_count(counts.0.saturating_add(1));
+    grid.set_column_count(counts.1);
+    grid.set_multiselectable();
+    if let Some(id) = active {
+        grid.set_active_descendant(id);
+    }
+}
+
+/// How the focused grid names its active cell, for assistive
+/// technology that reads the focused node's value: the column's
+/// title, the text, and the row.
+pub(crate) fn active_text(state: &mut GridState) -> String {
+    let active = state.selection.active;
+    if state.row_count() == 0 {
+        return "No rows".to_owned();
+    }
+    if state.group_open(active.row).is_some() {
+        return state.cell_text(active.row, 0);
+    }
+    let title = state.spec(active.column).map(|spec| spec.title.clone()).unwrap_or_default();
+    let text = state.cell_text(active.row, active.column);
+    format!("{title}: {text}, row {}", active.row.saturating_add(1))
+}

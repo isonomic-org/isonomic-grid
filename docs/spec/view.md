@@ -65,15 +65,9 @@ A new query is checked against the data before the view takes it. `GridState::se
 
 ## B15. Accessibility and languages
 
-Accessibility in this framework is attached to elements, and a drawn surface has none. So the grid adds a **semantic shadow** built from the UI library's unstyled table parts, which paint nothing:
+As built, the drawn element is itself a node of the accessibility tree, a grid with the row and column counts, and gives the column titles and the cells in view as synthetic nodes under it, built only while assistive technology is connected (or a host asks, `describe_for_assistive_technology`): titles as column headers with their sort, cells as grid cells with their row and column index, the column's title as name, the shown text as value, and selected and read-only states; a group row as a row header with its text and whether it is open. The grid names the active cell as its active descendant, and its focused frame, named by `set_accessible_name` ("Table" by default), says the active cell (title, text and row) as its value, so moving reads it out. Synthetic nodes are leaves, so cells are not grouped in rows (requests G6 and G7).
 
-- a table with the total row and column counts;
-- one row element per visible row, with its one-based index and a name made of its cell labels (from each column type's formatter), plus selected and expanded states;
-- for the **active row only**, one element per visible cell with its column index and label, and one per visible header cell.
-
-That is about one hundred elements for a full window, small enough to build every frame, so it does not depend on detecting assistive technology. Moving the active cell moves the cell elements. Sort, filter and edit results are announced.
-
-Keyboard operation is complete without a pointer. Right-to-left layout mirrors pinning and alignment. Number, date and currency formats follow the locale. Roles and keyboard start at M1; a full screen-reader pass is an M6 exit criterion.
+Keyboard operation is complete without a pointer: every entry of the cell and column menu, which Shift+F10 or the Menu key opens under the active cell, is also an action with its own keys where it has one. The active cell's outline shows where the keyboard is, a group row's across its first cell. Right-to-left layout mirrors pinning and alignment. Number, date and currency formats follow the locale. Roles and keyboard start at M1; a full screen-reader pass is an M6 exit criterion.
 
 ## B16. Performance budgets
 

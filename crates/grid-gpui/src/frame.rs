@@ -1,0 +1,47 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What the last frame laid out, shared between the element that
+//! draws the grid and the view that answers the pointer and keys.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use grid_interact::Cell;
+use grid_layout::{GridLayout, Viewport};
+use ui::{Bounds, Pixels, Point};
+
+use crate::lines::LineCache;
+
+/// What the last frame laid out, kept for hit testing and paging.
+#[derive(Default)]
+pub struct Frame {
+    pub layout: Option<GridLayout>,
+    pub viewport: Option<Viewport>,
+    pub origin: Point<Pixels>,
+    /// Where the grid was drawn in the window, header included.
+    pub bounds: Bounds<Pixels>,
+    /// Cells painted, header included.
+    pub painted: usize,
+    /// Rows in the scrolling band.
+    pub page: usize,
+    /// The yes-or-no cells drawn as boxes, by view position, and
+    /// whether each was checked.
+    pub checks: Vec<(Cell, bool)>,
+    /// Shaped cell text, kept between frames.
+    pub lines: LineCache,
+    /// The lines under rows, one per row.
+    pub(crate) rules: Vec<Bounds<Pixels>>,
+    /// What assistive technology is given of the titles and cells in
+    /// view, and the rows and columns there are, kept while one is
+    /// connected or a host asked for it.
+    pub nodes: Vec<crate::a11y::AccessibleNode>,
+    pub counts: (usize, usize),
+    /// Keep `nodes` with no assistive technology connected.
+    pub describe: bool,
+    pub scale: f32,
+    /// Where the active cell's outline was drawn.
+    pub outline: Option<Bounds<Pixels>>,
+}
+
+pub type SharedFrame = Rc<RefCell<Frame>>;

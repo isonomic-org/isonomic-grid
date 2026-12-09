@@ -132,7 +132,9 @@ impl GridView {
         // enough rows to keep them all.
         let mut shrinks: Option<(usize, bool)> = None;
         let field = |input, selector: &'static str| {
-            div().debug_selector(move || selector.into()).child(Input::new(input).small())
+            div()
+                .debug_selector(move || selector.into())
+                .child(Input::new(input).small().aria_label("Filter value"))
         };
         match menu.kind {
             ConditionKind::InSet if menu.waiting || menu.unlisted.is_some() => {

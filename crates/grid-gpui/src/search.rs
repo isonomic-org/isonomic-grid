@@ -121,7 +121,11 @@ impl GridView {
                 .on_action(
                     cx.listener(|this, _: &Cancel, window, cx| this.close_search(window, cx)),
                 )
-                .child(div().w_48().child(Input::new(&input).appearance(false)))
+                .child(
+                    div()
+                        .w_48()
+                        .child(Input::new(&input).appearance(false).aria_label("Search rows")),
+                )
                 .child(div().text_sm().text_color(theme.muted_foreground).child(count)),
         )
     }
