@@ -48,12 +48,12 @@ fn a_filtered_columns_title_has_a_mark(cx: &mut TestAppContext) {
     view.update(cx, |view, cx| view.describe_for_assistive_technology(true, cx));
     settle(cx);
     let nodes = view.read_with(cx, |view, _| view.accessible_nodes());
-    let heard: Vec<(String, String)> = (nodes.iter())
+    let heard: Vec<(String, bool)> = (nodes.iter())
         .filter(|node| node.role == AccessibleRole::ColumnHeader)
-        .map(|node| (node.label.clone(), node.value.clone()))
+        .map(|node| (node.label.clone(), node.filtered))
         .collect();
-    let expect = |label: &str, value: &str| (label.to_owned(), value.to_owned());
-    assert_eq!(heard, [expect("Name", ""), expect("Team", "Filtered"), expect("N", "Filtered")]);
+    let expect = |label: &str, filtered: bool| (label.to_owned(), filtered);
+    assert_eq!(heard, [expect("Name", false), expect("Team", true), expect("N", true)]);
     // Cleared, the marks go.
     with(&view, cx, |state, cx| state.set_filter_tree(None, cx));
     with(&view, cx, |state, cx| state.set_column_filter(&ColumnId::new("n"), None, cx));

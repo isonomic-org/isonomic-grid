@@ -54,6 +54,9 @@ pub struct AccessibleNode {
     pub expanded: Option<bool>,
     /// How a column's title is sorted, if it is.
     pub sorted: Option<Direction>,
+    /// A column's title whose column the view's filter tests; told as
+    /// the title's description, "Filtered".
+    pub filtered: bool,
     /// The cell cannot be edited.
     pub read_only: bool,
     /// Where it is drawn in the window.
@@ -112,12 +115,12 @@ impl GridState {
                 row: None,
                 column: *column,
                 label: title.clone(),
-                // A filtered column says so.
-                value: if self.is_filtered(*column) { "Filtered".into() } else { String::new() },
+                value: String::new(),
                 selected: false,
                 active: false,
                 expanded: None,
                 sorted,
+                filtered: self.is_filtered(*column),
                 read_only,
                 bounds: at(*x, layout.header - title_height, *width, title_height),
             });
@@ -136,6 +139,7 @@ impl GridState {
                     active: selection.active.row == *row,
                     expanded: Some(open),
                     sorted: None,
+                    filtered: false,
                     read_only: true,
                     bounds: at(x, *y, right - x, *height),
                 });
@@ -157,6 +161,7 @@ impl GridState {
                         false => None,
                     },
                     sorted: None,
+                    filtered: false,
                     read_only: read_only || !self.is_cell_editable(*row, *column),
                     bounds: at(*x, *y, *width, *height),
                 });
@@ -252,6 +257,9 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
             given.set_sort_direction(SortDirection::Descending);
         }
         None => {}
+    }
+    if node.filtered {
+        given.set_description("Filtered");
     }
     if node.read_only {
         given.set_read_only();

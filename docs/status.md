@@ -4,7 +4,7 @@ Newest first.
 
 ## 2026-12-09: a mark on a filtered column's title
 
-- **The view** (`state.rs`, `a11y.rs`). A column the view's filter tests, from its menu or the filter builder, shows a dot after its title (and after its sort arrow): "Amount ↑ •". `GridState::is_filtered(column)` says so, and assistive technology hears "Filtered" as the title's value. The dot is text in the title, so it follows the header's font and tokens (chosen over an icon, which the drawn header has no place for yet).
+- **The view** (`state.rs`, `a11y.rs`). A column the view's filter tests, from its menu or the filter builder, shows a dot after its title (and after its sort arrow): "Amount ↑ •". `GridState::is_filtered(column)` says so, and assistive technology hears "Filtered" as the title's description (`AccessibleNode::filtered`). The dot is text in the title, so it follows the header's font and tokens (chosen over an icon, which the drawn header has no place for yet).
 - **Tests.** `crates/grid-gpui/tests/filter_mark.rs`: a column filter and a builder filter mark the columns they test, with the sort arrow before the mark; assistive technology hears which titles are filtered; clearing them takes the marks away.
 
 ## 2026-12-09: trees, header groups and pivots in the integration guide
