@@ -169,3 +169,30 @@ fn ten_million_rows_scroll_exactly() {
         "the view holds its row when one above grows"
     );
 }
+
+#[test]
+fn a_cell_is_revealed_by_its_own_height_in_a_taller_row() {
+    // Rows 20 tall; row 5 is 1,000 tall (a band under its cell).
+    let mut rows = Axis::uniform(50, 20.0);
+    rows.set_size(5, 1_000.0);
+    let layout = GridLayout {
+        rows,
+        columns: Axis::uniform(3, 100.0),
+        row_pins: Pins::default(),
+        column_pins: Pins::default(),
+        header: 20.0,
+    };
+    let view = Viewport { width: 300.0, height: 220.0, scroll_x: 0.0, scroll_y: 0.0 };
+    // The whole row would scroll its top out of sight; its cell does not.
+    let (_, whole) = layout.reveal(&view, 5, 0);
+    let (_, cell) = layout.reveal_cell(&view, (5, 0), 20.0);
+    assert!(whole > 100.0, "{whole}");
+    assert_eq!(cell, 0.0);
+    // Below the view, the cell's bottom comes to the view's bottom.
+    let (_, below) = layout.reveal_cell(&view, (12, 0), 20.0);
+    let start = 1_000.0 + 20.0 * 11.0;
+    assert!((below - (start + 20.0 - 200.0)).abs() < 0.01, "{below}");
+    // A pinned row is not scrolled to.
+    let pinned = GridLayout { row_pins: Pins { leading: 6, trailing: 0 }, ..layout.clone() };
+    assert_eq!(pinned.reveal_cell(&view, (5, 0), 20.0).1, 0.0);
+}

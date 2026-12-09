@@ -102,6 +102,8 @@ impl GridState {
         self.details.row_height = row_height;
         let mut axis = Axis::uniform(self.row_count(), row_height);
         let Some(rems) = self.details.rems.filter(|_| !self.details.open.is_empty()) else {
+            // Nothing open: no result is held for it.
+            self.details.places = None;
             return axis;
         };
         // Rows deleted for good have no band to keep.
@@ -119,7 +121,11 @@ impl GridState {
                 self.details.version += 1;
             }
         }
-        for at in self.open_positions() {
+        // A pinned row shows no band, so it is not made taller.
+        let count = axis.count();
+        let lead = self.row_pins.leading.min(count);
+        let tail = count - self.row_pins.trailing.min(count - lead);
+        for at in self.open_positions().into_iter().filter(|at| (lead..tail).contains(at)) {
             axis.set_size(at, row_height + rems * rem);
         }
         axis
@@ -130,6 +136,7 @@ impl GridState {
     fn open_positions(&mut self) -> Vec<usize> {
         let open: Vec<RowId> = self.details.open.iter().copied().collect();
         if self.is_paged() {
+            self.details.places = None;
             return open.into_iter().filter_map(|id| self.row_position(id)).collect();
         }
         let rows = self.result();

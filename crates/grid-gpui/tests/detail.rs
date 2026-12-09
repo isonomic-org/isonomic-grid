@@ -138,6 +138,10 @@ fn a_pinned_rows_band_is_not_drawn_over_the_pins(cx: &mut TestAppContext) {
     });
     let name: &'static str = Box::leak(format!("detail-{}", id.0).into_boxed_str());
     assert!(cx.debug_bounds(name).is_none());
+    // Nor is the pinned row taller by it.
+    assert!((top(&view, cx, 2) - top(&view, cx, 1) - height(&view, cx, 1)).abs() < 0.5);
+    let pinned = with(&view, cx, |state, _| state.row_id(0)).unwrap();
+    assert_eq!(pinned, id);
 }
 
 #[ui::test]

@@ -233,7 +233,7 @@ impl GridView {
         Some(point(
             x + px(layout.columns.size(column) / 2.0),
             // The middle of the titles' row, under any column groups.
-            frame.origin.y + px(layout.header - layout.rows.size(0).min(layout.header) / 2.0),
+            frame.origin.y + px(layout.header - frame.row_height.min(layout.header) / 2.0),
         ))
     }
 
