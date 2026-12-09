@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.0-rc.14, 9 December 2026
+
+The fourteenth release candidate for 1.0.0. It readies the public API for 1.0: five enums that may gain variants are non-exhaustive, a Stability section says what 1.0 promises, the main entry points carry examples that run, and a performance baseline measures scroll, sort and edit. A big table's rows keep up with fast edits. Pin it by commit or tag.
+
 ### Breaking
 
 - `DatePreset`, `Move`, `Hit`, `ViewRow` and `Mark` are `#[non_exhaustive]`. Before, a `match` on one of them could list its variants and nothing else. Now it must end with a wildcard arm (`_ => ...`), since a later version may add variants. Building a value, naming a variant and matching with a wildcard are unchanged, so only an exhaustive `match` in a host breaks.
