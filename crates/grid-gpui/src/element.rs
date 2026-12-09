@@ -7,13 +7,10 @@
 use grid_interact::{Cell, Mark};
 use grid_layout::{Axis, Band, GridLayout, Viewport};
 use ui::{
-    App, Bounds, ContentMask, CursorStyle, DispatchPhase, Element, ElementId, Entity,
-    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId,
-    MouseMoveEvent, MouseUpEvent, Pixels, Style, Window, fill, point, px, quad, relative, size,
+    App, Bounds, CursorStyle, Element, ElementId, Entity, GlobalElementId, Hitbox, HitboxBehavior,
+    InspectorElementId, IntoElement, LayoutId, Pixels, Style, Window, point, px, relative, size,
 };
 
-use crate::lines::Face;
-use crate::paint::{Brush, paint_band};
 use crate::state::GridState;
 
 /// The line between rows.
@@ -22,7 +19,7 @@ pub(crate) const HAIRLINE: Pixels = px(1.);
 pub(crate) const CARET: Pixels = px(2.);
 /// The most lines of text never seen before that one frame shapes.
 /// The rest are left for the frames that follow.
-const NEW_LINES_PER_FRAME: usize = 256;
+pub(crate) const NEW_LINES_PER_FRAME: usize = 256;
 /// Cell padding, as a share of the root font size.
 pub(crate) const PADDING_REMS: f32 = 0.375;
 
@@ -375,60 +372,6 @@ impl Element for GridElement {
         window: &mut Window,
         cx: &mut App,
     ) {
-        window.set_cursor_style(self.cursor, hitbox);
-        let colors = self.colors;
-        let style = window.text_style();
-        let font_size = style.font_size.to_pixels(window.rem_size());
-        let line_height = window.line_height();
-        let padding = window.rem_size() * PADDING_REMS;
-        let brush = Brush { colors, font: style.font(), font_size, line_height, padding };
-        // A drag of a column edge follows the pointer wherever it goes,
-        // so the view hears every move and release in the window.
-        let view = self.view.clone();
-        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-            if phase == DispatchPhase::Bubble {
-                view.update(cx, |view, cx| view.mouse_move(event, window, cx));
-            }
-        });
-        let view = self.view.clone();
-        window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-            if phase == DispatchPhase::Bubble {
-                view.update(cx, |view, cx| view.mouse_up(cx));
-            }
-        });
-        let mut frame = self.frame.borrow_mut();
-        let frame = &mut *frame;
-        frame.lines.set_face(Face {
-            font: style.font(),
-            size: font_size,
-            text: colors.foreground,
-            header: colors.muted,
-        });
-        frame.lines.begin_frame(NEW_LINES_PER_FRAME, cells.len());
-        window.with_content_mask(Some(ContentMask { bounds }), |window| {
-            window.paint_quad(fill(bounds, colors.background));
-            for band in cells.chunk_by(|one, next| one.band == next.band) {
-                paint_band(band, &mut frame.lines, &brush, bounds, window);
-            }
-            frame.lines.end_frame();
-            if frame.lines.deferred() > 0 {
-                // Some text is still to be shaped: draw again.
-                window.request_animation_frame();
-            }
-            for rule in &frame.rules {
-                window.paint_quad(fill(*rule, colors.border));
-            }
-            // The active cell's outline goes over the rules around it.
-            let focused = self.focus.is_focused(window);
-            for cell in cells.iter().filter(|cell| cell.active && cell.editing.is_none()) {
-                let color = if focused { colors.caret } else { colors.muted };
-                let clear = ui::transparent_black();
-                let outline = quad(cell.bounds, px(0.), clear, CARET, color, Default::default());
-                let mask = Some(ContentMask { bounds: cell.within.intersect(&bounds) });
-                window.with_content_mask(mask, |window| window.paint_quad(outline));
-            }
-            let handler = ui::ElementInputHandler::new(bounds, self.view.clone());
-            window.handle_input(&self.focus, handler, cx);
-        });
+        crate::element_paint::paint(self, bounds, cells, hitbox, window, cx);
     }
 }

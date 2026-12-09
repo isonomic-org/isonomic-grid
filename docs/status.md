@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: smaller files
+
+- `element.rs` paints through `element_paint.rs`, so the grid element has room to grow under the size limit. Nothing it draws changed.
+- `docs/spec/view.md` is split by topic: B9 (interaction) and B11 (view state) are in `docs/spec/interaction.md`; the text is unchanged. The paged part of `INTEGRATION.md` is in `docs/integration-paged.md`, with a pointer where it was.
+- **Code and specification.** No behavior changed; `docs/spec.md` lists the new part.
+
 ## 2026-12-09: 1.0.0-rc.11
 
 - The workspace is at version `1.0.0-rc.11`; `CHANGELOG.md` says what changed since 1.0.0-rc.10.
