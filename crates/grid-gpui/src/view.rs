@@ -246,8 +246,8 @@ impl GridView {
         let layout = frame.layout.as_ref()?;
         let mut rect = layout.cell_rect(frame.viewport.as_ref()?, row, column)?;
         // A row taller by its detail band keeps its cells' height.
-        if let grid_layout::Axis::Uniform { size, .. } = &layout.rows {
-            rect.height = rect.height.min(*size);
+        if frame.row_height > 0.0 {
+            rect.height = rect.height.min(frame.row_height);
         }
         Some(Bounds::new(
             frame.origin + point(px(rect.x), px(rect.y)),
@@ -306,7 +306,10 @@ impl GridView {
         let reveal = {
             let frame = self.frame.borrow();
             match (&frame.layout, &frame.viewport) {
-                (Some(layout), Some(viewport)) => Some(layout.reveal(viewport, to.row, to.column)),
+                (Some(layout), Some(viewport)) => {
+                    let cell = frame.row_height.max(1.0);
+                    Some(layout.reveal_cell(viewport, (to.row, to.column), cell))
+                }
                 _ => None,
             }
         };

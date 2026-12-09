@@ -137,7 +137,7 @@ impl Element for GridElement {
             };
             if self.reveal {
                 let active = state.selection().active;
-                let (x, y) = layout.reveal(&viewport, active.row, active.column);
+                let (x, y) = layout.reveal_cell(&viewport, (active.row, active.column), row_height);
                 state.scroll = (x.max(0.0), y.max(0.0));
                 (viewport.scroll_x, viewport.scroll_y) = state.scroll;
             }
@@ -361,6 +361,7 @@ impl Element for GridElement {
         frame.scale = window.scale_factor();
         frame.layout = Some(layout);
         frame.viewport = Some(viewport);
+        frame.row_height = row_height;
         (cells, window.insert_hitbox(bounds, HitboxBehavior::Normal))
     }
 

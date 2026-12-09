@@ -105,3 +105,70 @@ fn a_detail_height_that_is_no_height_is_none_and_a_huge_one_is_cut(cx: &mut Test
     with(&view, cx, |state, cx| state.set_detail_rems(None, cx));
     assert!(!with(&view, cx, |state, cx| state.toggle_detail(0, cx)));
 }
+
+#[ui::test]
+fn a_small_table_with_bands_open_keeps_its_cells_height(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 5);
+    view.update(cx, |view, _| view.set_detail(|_, _, _| ui::div().into_any_element()));
+    let row_height = height(&view, cx, 0);
+    with(&view, cx, |state, cx| state.set_detail_rems(Some(3.0), cx));
+    for row in [0, 2] {
+        let id = with(&view, cx, |state, _| state.row_id(row)).unwrap();
+        with(&view, cx, |state, cx| state.set_detail_open(id, true, cx));
+    }
+    for row in 0..5 {
+        assert_eq!(height(&view, cx, row), row_height, "row {row}");
+    }
+    // A deleted row's band goes with it.
+    let id = with(&view, cx, |state, _| state.row_id(2)).unwrap();
+    with(&view, cx, |state, cx| {
+        state.click(grid_interact::Cell { row: 2, column: 0 }, false, false, cx);
+        state.delete_rows(cx);
+    });
+    assert!(!with(&view, cx, |state, _| state.is_detail_open(id)));
+}
+
+#[ui::test]
+fn a_pinned_rows_band_is_not_drawn_over_the_pins(cx: &mut TestAppContext) {
+    let (view, cx) = with_details(cx);
+    let id = with(&view, cx, |state, _| state.row_id(0)).unwrap();
+    with(&view, cx, |state, cx| {
+        state.set_detail_open(id, true, cx);
+        state.pin_rows(1, 0, cx);
+    });
+    let name: &'static str = Box::leak(format!("detail-{}", id.0).into_boxed_str());
+    assert!(cx.debug_bounds(name).is_none());
+}
+
+#[ui::test]
+fn a_band_moves_with_its_row_in_the_frame_that_scrolls(cx: &mut TestAppContext) {
+    let (view, cx) = with_details(cx);
+    let id = with(&view, cx, |state, _| state.row_id(7)).unwrap();
+    with(&view, cx, |state, cx| state.set_detail_open(id, true, cx));
+    let name: &'static str = Box::leak(format!("detail-{}", id.0).into_boxed_str());
+    let before = f32::from(cx.debug_bounds(name).unwrap().origin.y);
+    // One frame only.
+    view.update(cx, |view, cx| view.state().update(cx, |state, cx| state.scroll_to(0.0, 40.0, cx)));
+    settle(cx);
+    let after = f32::from(cx.debug_bounds(name).unwrap().origin.y);
+    assert!((before - after - 40.0).abs() < 1.0, "{before} {after}");
+    let row_height = height(&view, cx, 7);
+    assert!((after - (top(&view, cx, 7) + row_height)).abs() < 1.0);
+}
+
+#[ui::test]
+fn a_row_with_a_tall_band_is_revealed_by_its_cells(cx: &mut TestAppContext) {
+    let (view, cx) = with_details(cx);
+    with(&view, cx, |state, cx| state.set_detail_rems(Some(100.0), cx));
+    let id = with(&view, cx, |state, _| state.row_id(3)).unwrap();
+    with(&view, cx, |state, cx| state.set_detail_open(id, true, cx));
+    // Down from row 2 onto row 3: its cells show, whatever the band.
+    with(&view, cx, |state, cx| {
+        state.click(grid_interact::Cell { row: 2, column: 0 }, false, false, cx)
+    });
+    keys(cx, "down");
+    settle(cx);
+    let cell = view.read_with(cx, |view, _| view.cell_bounds(3, 0)).unwrap();
+    let grid = view.read_with(cx, |view, _| view.bounds());
+    assert!(cell.top() >= grid.top() && cell.bottom() <= grid.bottom(), "{cell:?} in {grid:?}");
+}
