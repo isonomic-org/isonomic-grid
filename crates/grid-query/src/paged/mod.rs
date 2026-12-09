@@ -428,6 +428,8 @@ impl PagedRows {
         self.drop_fetches();
         self.drop_gathers();
         if let Some(tree) = &mut self.groups {
+            // Every level comes again: no cell is left in doubt.
+            self.unsure = false;
             return tree.reload();
         }
         let wanted = self.wanted.clone();
