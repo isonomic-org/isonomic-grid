@@ -11,13 +11,19 @@ fn owned(rows: &[&[&str]]) -> Vec<Vec<String>> {
 
 #[test]
 fn reader_handles_quotes_and_line_breaks_at_the_edges() {
-    // Every kind of line break ends a row, and blank lines are skipped.
+    // Every kind of line break ends a row. In text wider than one
+    // column blank lines are skipped; in one column each is an empty field.
+    assert_eq!(
+        read_delimited("a,1\rb,2\r\nc,3\n\n\r\r\nd,4\r", ','),
+        owned(&[&["a", "1"], &["b", "2"], &["c", "3"], &["d", "4"]])
+    );
     assert_eq!(
         read_delimited("a\rb\r\nc\n\n\r\r\nd\r", ','),
-        owned(&[&["a"], &["b"], &["c"], &["d"]])
+        owned(&[&["a"], &["b"], &["c"], &[""], &[""], &[""], &["d"]])
     );
-    // A quoted empty field is a row of its own; a bare blank line is not.
-    assert_eq!(read_delimited("\"\"\n\n\"\"", ','), owned(&[&[""], &[""]]));
+    // A quoted empty field is a row of its own in text of any width.
+    assert_eq!(read_delimited("\"\"\n\n\"\"", ','), owned(&[&[""], &[""], &[""]]));
+    assert_eq!(read_delimited("\"\"\n\na,b", ','), owned(&[&[""], &["a", "b"]]));
     // A lone delimiter is two empty fields; trailing delimiters keep their field.
     assert_eq!(read_delimited(",", ','), owned(&[&["", ""]]));
     assert_eq!(read_delimited("a,,\n,", ','), owned(&[&["a", "", ""], &["", ""]]));

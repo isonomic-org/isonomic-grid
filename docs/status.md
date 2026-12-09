@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-09: a row with one empty field survives copy, export and paste (#37)
+
+- **Writer** (`grid-formats`). `write_delimited` wrote a row whose only field is empty as a bare line break, which `read_delimited` skipped, so a one-column copy or export with an empty cell lost that row and a paste put the values after it one row up. Such a row is now written `""`. `export_delimited`, the text of a copy (and so the text the typed clipboard payload is tied to) go through it.
+- **Blank lines.** `read_delimited` and import now share one rule: a blank line (nothing on it) is a row with one empty field in text one column wide and is skipped in wider text. Before, the reader skipped it in any text while import kept it in one-column text. A column with empty cells copied by another program as blank lines now pastes onto the same rows too.
+- **Paste.** `Pasted::read` dropped a last line of empty fields, so a copy whose last row was empty pasted one row short; it now drops only a blank last line (a line break too many) and keeps `""` or a line of delimiters.
+- **Tests.** `crates/grid-formats/tests/empty_fields.rs` (the issue's test, the written form, export and import, a copied column pasted row for row, the blank-line rule across reader, paste and import); `a_copied_column_with_empty_cells_pastes_onto_the_same_rows` in `crates/grid-gpui/tests/clipboard.rs` copies a column with empty cells and pastes it as text and with the payload. `reader_handles_quotes_and_line_breaks_at_the_edges` now checks blank lines in one-column and wider text.
+- **Code and specification.** `docs/spec/data.md` gains a "Delimited text" row and its "Imported shape" row points to it; the code was changed to meet the specification's "paste of copied data is the identity", and the reader's blank-line rule, which the specification did not state, now matches import's.
+- Pipeline: no query stage changed, so no new numbers.
+
 ## 2026-12-09: 1.0.0-rc.2
 
 - The workspace is at version `1.0.0-rc.2`, the second release candidate for 1.0.0; `CHANGELOG.md` says what changed since 1.0.0-rc.1. 1.0.0 follows once apps have integrated against it.
