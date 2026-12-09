@@ -30,7 +30,7 @@ struct Block {
 }
 
 /// Roughly what a value takes in memory.
-fn value_bytes(value: &Value) -> usize {
+pub(super) fn value_bytes(value: &Value) -> usize {
     let heap = match value {
         Value::Text(text) | Value::Json(text) | Value::Custom(text) => text.len(),
         Value::Bytes(bytes) => bytes.len(),

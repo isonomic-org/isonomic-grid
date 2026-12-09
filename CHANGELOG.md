@@ -4,6 +4,7 @@
 
 ### Added
 
+- `grid_core::path_hash`: a hash of a group path that agrees with `Value::same_path`.
 - Paging by key over a paged source. A source whose new `Capabilities::seek` is on is asked for the block next to loaded rows `After` the last of them or `Before` the first after it, including an open group's data rows; jumps, and blocks with no loaded neighbour, still ask by position, and a block of the margin waits for a neighbour being fetched so it can be asked by key. While an edit that may move rows waits, blocks are asked by position. A row asked next to that the source no longer knows (`UnknownRow`), or rows before one that fall short of the block, are asked again by position, unreported. `DelayedSource::prefer_seek`.
 - Grouping and aggregates over a paged source. With `group_by`, the top level is fetched as group rows (key, count, aggregates) and each open group's rows by its path of keys, windowed like flat rows; the groups open are the query's expansion, held by keys. `PagedRows::group` (and `PagedGroup`), `is_grouped` and `totals`.
 - `ViewQuery::same_as`: whether two queries ask the same, with a not-a-number equal to itself. A paged window and its find answers use it, so a query with a not-a-number group open is not taken for a new one.
@@ -33,6 +34,7 @@
 
 ### Fixed
 
+- In a grouped paged view, data rows not wanted are let go past the byte budget as well as the row budget; the levels of a group that vanished from the source go with it; a group of groups opens in one step instead of shifting its rows as each level under it arrives; and laying out many open groups no longer takes time in the square of their number.
 - On a paged grid, find found nothing and the filter menu's checklist was empty; both now work over every row of the query, loaded or not. A paste over placeholder rows no longer lands its lines on the loaded rows after them.
 - A row whose only field is empty is written as `""`, so a one-column copy, export or paste with an empty cell keeps every row in its place (#37). `read_delimited` reads a blank line in one-column text as an empty field, as import does, and a paste keeps a last row that is empty; a blank last line is still dropped. Other programs receive a copied empty cell as `""`.
 - A decimal with more than 28 places reads back from its plain text, so it survives copy, paste, the typed clipboard payload and import; any scale up to 255 whose digits fit the 128-bit mantissa is read (#59).

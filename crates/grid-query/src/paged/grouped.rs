@@ -51,6 +51,9 @@ impl PagedRows {
             let high = end.saturating_add(self.config.overscan_rows).min(lines);
             (start..end, low..high)
         };
+        // How far down the view reaches, whatever is laid out yet: a
+        // group of groups opening waits for the levels under it as far.
+        tree.horizon = self.shown.end.saturating_add(self.config.overscan_rows);
         tree.want(shown, margin);
         let wanted: Vec<(Vec<Value>, usize)> = tree
             .wanted
@@ -177,8 +180,6 @@ impl PagedRows {
             tree.totals = page.totals;
         }
         tree.put(level, &fetch, rows, page.count);
-        tree.evict(self.config.max_rows);
-        tree.expand(&self.query.expanded);
         polled.loaded = true;
         true
     }

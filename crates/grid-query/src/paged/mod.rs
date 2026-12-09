@@ -13,6 +13,7 @@ mod edits;
 mod flat;
 mod grouped;
 mod groups;
+mod level;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
@@ -457,6 +458,13 @@ impl PagedRows {
             }
         }
         polled.answers.append(&mut self.asks.ready);
+        let relaid = polled.loaded || !polled.errors.is_empty();
+        if let Some(tree) = self.groups.as_mut().filter(|_| relaid) {
+            // Once for every page that came: laying the levels out
+            // takes a walk through all of them.
+            tree.evict(self.config.max_rows, self.config.max_bytes);
+            tree.expand(&self.query.expanded);
+        }
         if !polled.is_empty() {
             self.version += 1;
         }
