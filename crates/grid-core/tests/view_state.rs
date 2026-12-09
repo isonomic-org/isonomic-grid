@@ -5,9 +5,9 @@
 //! fields missing, and ignores fields it does not know.
 
 use grid_core::{
-    CellRef, ColumnFilter, ColumnId, ColumnLayout, Compare, Condition, Direction, Expansion,
-    Filter, FilterTree, GridViewState, PivotRowRef, RangeRef, RowId, Skipped, SortKey, Value,
-    ViewQuery,
+    CellRef, ColumnFilter, ColumnId, ColumnLayout, Compare, Condition, Density, Direction,
+    Expansion, Filter, FilterTree, GridViewState, PivotRowRef, RangeRef, RowId, Skipped, SortKey,
+    Value, ViewQuery,
 };
 
 fn full() -> GridViewState {
@@ -40,6 +40,7 @@ fn full() -> GridViewState {
         pinned_top: 1,
         pinned_bottom: 2,
         scroll_anchor: Some(CellRef { row: RowId(3), column: ColumnId::new("name") }),
+        density: Density::Compact,
     }
 }
 
@@ -58,6 +59,9 @@ fn missing_fields_take_their_defaults_and_unknown_ones_are_ignored() {
     assert_eq!(state.pinned_left, 2);
     assert_eq!(state.query.search, "x");
     assert!(state.columns.is_empty() && state.active.is_none());
+    assert_eq!(state.density, Density::Compact);
+    let newer: GridViewState = serde_json::from_str(r#"{"density": "roomy"}"#).unwrap();
+    assert_eq!(newer.density, Density::Normal);
 }
 
 #[test]

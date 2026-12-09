@@ -112,6 +112,8 @@ pub struct GridState {
     pub(crate) seen_first: Option<(usize, usize)>,
     /// A row and column to scroll to in the next frame.
     pub(crate) anchor: Option<(RowId, ColumnId)>,
+    /// How much room the rows give their text.
+    pub(crate) density: grid_core::Density,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -146,6 +148,7 @@ impl GridState {
             pivot: None,
             seen_first: None,
             anchor: None,
+            density: grid_core::Density::Normal,
             shown: Rc::new(ViewResult {
                 rows: Vec::new(),
                 matched: 0,

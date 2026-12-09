@@ -69,6 +69,25 @@ pub struct GridViewState {
     /// The first row and column in the part of the view that scrolls,
     /// to scroll back to.
     pub scroll_anchor: Option<CellRef>,
+    /// How much room the rows give their text.
+    pub density: Density,
+}
+
+/// How much room a grid's rows give their text, above and below it.
+/// Read capitalised or in lower case; a density this version does not
+/// know reads as normal, so a view from a newer one still restores.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Density {
+    /// Rows as tight as reads well, for many at once.
+    #[serde(alias = "compact")]
+    Compact,
+    /// Rows with room to spare.
+    #[serde(alias = "comfortable")]
+    Comfortable,
+    /// The rows' usual room.
+    #[default]
+    #[serde(alias = "normal", other)]
+    Normal,
 }
 
 /// A selected range by its two corners: where it started and the end

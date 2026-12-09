@@ -66,6 +66,7 @@ impl GridState {
             pinned_top: self.row_pins.leading,
             pinned_bottom: self.row_pins.trailing,
             scroll_anchor: self.scroll_anchor().filter(|_| !on_pivot),
+            density: self.density,
         }
     }
 
@@ -230,6 +231,7 @@ impl GridState {
         self.columns = columns;
         self.widths = widths;
         self.column_pins = Pins { leading, trailing };
+        self.density = saved.density;
         self.column_filters = filters;
         self.builder = tree;
         self.query = query;

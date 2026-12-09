@@ -79,6 +79,7 @@ Everything goes through `GridState`, inside `state.update(cx, |state, cx| …)`.
 | Filter one column | `set_column_filter(&id, Some(Condition::…), cx)`; `try_column_filter` says why it refuses |
 | Filter with nested groups | `set_filter_tree(Some(FilterTree::…), cx)` |
 | Search | `set_search("text", cx)` |
+| Density | `set_density(Density::Compact, cx)` (or `Normal`, `Comfortable`) |
 | Group | `group_by(vec![id], cx)`, `toggle_group(row, cx)` |
 | Set the whole view | `set_view_state(&saved, cx)`, or `set_query(ViewQuery { … }, cx)` for the query alone |
 | Select | `click(Cell { row, column }, extend, add, cx)`, `select_all(cx)`, `selected_rows()` |
@@ -149,4 +150,4 @@ For servers, agents and tests, the headless crates answer the same `ViewQuery`: 
 
 ## Not in v1
 
-For a paged source: edits over rows not loaded and the items listed under "Rows that live elsewhere". A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. Density and theming are not built. `docs/status.md` has where things stand.
+For a paged source: edits over rows not loaded and the items listed under "Rows that live elsewhere". A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. Theming of the grid apart from the component library's is not built. `docs/status.md` has where things stand.

@@ -18,6 +18,12 @@ use crate::checkbox::check_box;
 use crate::element::{CARET, Colors, HAIRLINE, Painted};
 use crate::lines::{Line, LineCache};
 
+/// How far a cell's line of text sits below its top: in the middle,
+/// whatever the rows' density.
+fn top(cell: Bounds<Pixels>, brush: &Brush) -> Pixels {
+    ((cell.size.height - brush.line_height) / 2.).max(px(0.))
+}
+
 /// What every cell of a frame is painted with.
 pub(crate) struct Brush {
     pub colors: Colors,
@@ -64,7 +70,7 @@ pub(crate) fn paint_band(
                 let inner = cell.bounds.size.width - brush.padding * 2.0;
                 let bar = Bounds::new(
                     cell.bounds.origin
-                        + point(brush.padding, brush.padding + brush.line_height * 0.25),
+                        + point(brush.padding, top(cell.bounds, brush) + brush.line_height * 0.25),
                     size((inner * 0.6).max(px(0.)), brush.line_height * 0.5),
                 );
                 window.paint_quad(fill(bar, brush.colors.pending));
@@ -81,7 +87,7 @@ pub(crate) fn paint_band(
     window.paint_layer(bounds, |window| {
         for cell in cells {
             let Some(line) = line_of(cell, lines, brush, window) else { continue };
-            let mut origin = cell.bounds.origin + point(brush.padding, brush.padding);
+            let mut origin = cell.bounds.origin + point(brush.padding, top(cell.bounds, brush));
             let inner = cell.bounds.size.width - brush.padding * 2.0;
             if let Some(edit) = &cell.editing {
                 // Text longer than the cell slides left so the caret
@@ -109,7 +115,7 @@ pub(crate) fn paint_band(
     });
     for cell in cells {
         let Some(edit) = &cell.editing else { continue };
-        let origin = cell.bounds.origin + point(brush.padding, brush.padding);
+        let origin = cell.bounds.origin + point(brush.padding, top(cell.bounds, brush));
         let (origin, line) = edited.take().map_or((origin, None), |(at, line)| (at, Some(line)));
         let x = |index: usize| line.as_ref().map_or(px(0.), |line| line.x_for_index(index));
         let caret = Bounds::new(
