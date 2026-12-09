@@ -59,6 +59,26 @@ pub struct GridViewState {
     /// it is found again over the pivot laid out again, whatever the
     /// rows' IDs are then. `active` still names its column.
     pub active_pivot_row: Option<PivotRowRef>,
+    /// The selected ranges, oldest first, each by its two corners.
+    /// Empty selects the active cell alone.
+    pub selection: Vec<RangeRef>,
+    /// How many rows are pinned at the top.
+    pub pinned_top: usize,
+    /// How many rows are pinned at the bottom.
+    pub pinned_bottom: usize,
+    /// The first row and column in the part of the view that scrolls,
+    /// to scroll back to.
+    pub scroll_anchor: Option<CellRef>,
+}
+
+/// A selected range by its two corners: where it started and the end
+/// that moves as it is extended.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RangeRef {
+    /// Where the range started.
+    pub anchor: CellRef,
+    /// The end that moves.
+    pub head: CellRef,
 }
 
 /// A row of a pivot shown in a grid, by what it is rather than its ID.
@@ -87,6 +107,9 @@ pub enum Skipped {
     Query(String),
     /// The active cell's row or column is not there.
     Active,
+    /// A selected range's corner, or the cell scrolled to, is not
+    /// there; that range or that scrolling is left out.
+    Selection,
 }
 
 impl std::fmt::Display for Skipped {
@@ -97,6 +120,7 @@ impl std::fmt::Display for Skipped {
             Self::FilterTree(why) => write!(f, "filter: {why}"),
             Self::Query(why) => write!(f, "view: {why}"),
             Self::Active => f.write_str("the active cell is not there"),
+            Self::Selection => f.write_str("part of the selection is not there"),
         }
     }
 }

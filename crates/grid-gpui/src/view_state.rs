@@ -5,8 +5,10 @@
 
 use std::collections::HashSet;
 
-use grid_core::{CellRef, ColumnId, ColumnLayout, FilterTree, GridViewState, Skipped, ViewQuery};
-use grid_interact::{Cell, Selection};
+use grid_core::{
+    CellRef, ColumnId, ColumnLayout, FilterTree, GridViewState, RangeRef, Skipped, ViewQuery,
+};
+use grid_interact::{Cell, CellRange, Selection};
 use grid_layout::Pins;
 use grid_query::ViewRow;
 use ui::Context;
@@ -32,12 +34,20 @@ impl GridState {
                 Some(ColumnLayout { column: specs.get(*index)?.id.clone(), width: *width })
             })
             .collect();
-        let active = self.selection.active;
-        let column = self.spec(active.column).map(|spec| spec.id.clone());
-        let active = match (self.row_id(active.row), column) {
-            (Some(row), Some(column)) => Some(CellRef { row, column }),
-            _ => None,
-        };
+        let active = self.cell_ref(self.selection.active);
+        // A range with a corner on a row with no ID is not saved, nor
+        // any on a pivot, whose rows' IDs change when it is laid out
+        // again; nor where a pivot is scrolled.
+        let on_pivot = self.pivot.is_some();
+        let ranges = if on_pivot { Vec::new() } else { self.selection.ranges.clone() };
+        let selection = (ranges.iter())
+            .filter_map(|range| {
+                Some(RangeRef {
+                    anchor: self.cell_ref(range.anchor)?,
+                    head: self.cell_ref(range.head)?,
+                })
+            })
+            .collect();
         // On a pivot, open groups are saved by their keys, which a
         // pivot laid out again finds; its rows' IDs may differ.
         let mut query = self.query.clone();
@@ -53,7 +63,18 @@ impl GridState {
             filter_tree: self.builder.clone(),
             active,
             active_pivot_row: self.pivot_row_ref(self.selection.active.row),
+            selection,
+            pinned_top: self.row_pins.leading,
+            pinned_bottom: self.row_pins.trailing,
+            scroll_anchor: self.scroll_anchor().filter(|_| !on_pivot),
         }
+    }
+
+    /// A shown cell by its row's and column's IDs: `None` on a row with
+    /// no ID, such as a group's, or past the end.
+    fn cell_ref(&mut self, cell: Cell) -> Option<CellRef> {
+        let column = self.spec(cell.column)?.id.clone();
+        Some(CellRef { row: self.row_id(cell.row)?, column })
     }
 
     /// Shows a saved view over the table as it is now, and says what
@@ -223,6 +244,33 @@ impl GridState {
                 Some(cell) => self.selection = Selection::at(cell),
                 None => skipped.push(Skipped::Active),
             }
+        }
+        // The ranges selected, each found by its corners; the active
+        // cell alone when none is.
+        let mut lost = false;
+        let mut ranges = Vec::with_capacity(saved.selection.len());
+        for range in &saved.selection {
+            match (self.find_cell(&range.anchor), self.find_cell(&range.head)) {
+                (Some(anchor), Some(head)) => ranges.push(CellRange { anchor, head }),
+                _ => lost = true,
+            }
+        }
+        if !ranges.is_empty() {
+            self.selection.ranges = ranges;
+        }
+        let rows = self.row_count();
+        let top = saved.pinned_top.min(rows);
+        self.row_pins = Pins { leading: top, trailing: saved.pinned_bottom.min(rows - top) };
+        let anchor = saved.scroll_anchor.as_ref();
+        match anchor.map(|cell| (cell, self.find_cell(cell))) {
+            Some((cell, Some(_))) => {
+                self.scroll_to_anchor(Some((cell.row, cell.column.clone())));
+            }
+            Some((_, None)) => lost = true,
+            None => {}
+        }
+        if lost {
+            skipped.push(Skipped::Selection);
         }
         self.hold_selection();
         cx.emit(GridEvent::ColumnsChanged);

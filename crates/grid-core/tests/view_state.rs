@@ -6,7 +6,8 @@
 
 use grid_core::{
     CellRef, ColumnFilter, ColumnId, ColumnLayout, Compare, Condition, Direction, Expansion,
-    Filter, FilterTree, GridViewState, PivotRowRef, RowId, Skipped, SortKey, Value, ViewQuery,
+    Filter, FilterTree, GridViewState, PivotRowRef, RangeRef, RowId, Skipped, SortKey, Value,
+    ViewQuery,
 };
 
 fn full() -> GridViewState {
@@ -32,6 +33,13 @@ fn full() -> GridViewState {
         })),
         active: Some(CellRef { row: RowId(7), column: ColumnId::new("n") }),
         active_pivot_row: Some(PivotRowRef::Group(vec![Value::text("north"), Value::Null])),
+        selection: vec![RangeRef {
+            anchor: CellRef { row: RowId(7), column: ColumnId::new("n") },
+            head: CellRef { row: RowId(9), column: ColumnId::new("name") },
+        }],
+        pinned_top: 1,
+        pinned_bottom: 2,
+        scroll_anchor: Some(CellRef { row: RowId(3), column: ColumnId::new("name") }),
     }
 }
 

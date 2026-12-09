@@ -70,6 +70,7 @@ extern crate ui as gpui;
 
 mod a11y;
 mod actions;
+mod anchor;
 mod builder;
 mod builder_focus;
 mod builder_view;
