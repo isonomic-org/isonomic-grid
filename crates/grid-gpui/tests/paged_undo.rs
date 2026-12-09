@@ -295,3 +295,48 @@ fn a_step_waiting_to_come_back_forgets_a_refused_value(cx: &mut TestAppContext) 
     pump(&source, &view, cx);
     assert_eq!(stored(&source, 0, 2), Value::Int(300));
 }
+
+#[ui::test]
+fn undo_and_redo_go_one_at_a_time(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx, 300);
+    let refused = refusals(&view, cx);
+    for text in ["5", "7"] {
+        with(&view, cx, |state, cx| state.set_cell_text(0, 2, text, cx)).unwrap();
+        pump(&source, &view, cx);
+    }
+    // A second undo waits for the first; the first refused, the
+    // stack still matches the cell.
+    with(&view, cx, |state, cx| state.undo(cx));
+    let sent = batches(&source);
+    with(&view, cx, |state, cx| state.undo(cx));
+    assert_eq!(batches(&source), sent);
+    assert_eq!(
+        refused.borrow().last().map(String::as_str),
+        Some("could not undo: the source has not answered the last undo or redo yet")
+    );
+    source.fail_edits(Some("no"));
+    pump(&source, &view, cx);
+    source.fail_edits(None);
+    with(&view, cx, |state, cx| state.dismiss_failures(cx));
+    assert_eq!(stored(&source, 0, 2), Value::Int(7));
+    // Both undone, one answer at a time; then a second redo waits too.
+    for _ in 0..2 {
+        with(&view, cx, |state, cx| state.undo(cx));
+        pump(&source, &view, cx);
+    }
+    assert_eq!(stored(&source, 0, 2), Value::Int(300));
+    with(&view, cx, |state, cx| state.redo(cx));
+    let sent = batches(&source);
+    with(&view, cx, |state, cx| state.redo(cx));
+    assert_eq!(batches(&source), sent);
+    source.fail_edits(Some("no"));
+    pump(&source, &view, cx);
+    source.fail_edits(None);
+    with(&view, cx, |state, cx| state.dismiss_failures(cx));
+    // Nothing newer is written over: redo goes 5 then 7.
+    for want in [5, 7] {
+        with(&view, cx, |state, cx| state.redo(cx));
+        pump(&source, &view, cx);
+        assert_eq!(stored(&source, 0, 2), Value::Int(want));
+    }
+}

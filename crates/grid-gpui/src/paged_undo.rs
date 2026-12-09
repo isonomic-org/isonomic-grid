@@ -84,14 +84,16 @@ impl PagedLog {
     }
 
     /// Takes the newest step to undo or redo, with where it was. A
-    /// step whose rows the source has not confirmed stays, and so does
-    /// the result of an undo or redo the source has not answered.
+    /// step whose rows the source has not confirmed stays. Undo and
+    /// redo go one at a time: while the source has not answered one,
+    /// the next waits, so a refused one comes back to a stack that
+    /// still matches the cells.
     fn take(&mut self, undo: bool) -> Result<Option<(Step, usize)>, &'static str> {
+        if !self.backs.is_empty() {
+            return Err(STEPPING);
+        }
         let stack = if undo { &mut self.done } else { &mut self.undone };
         match stack.last() {
-            Some(step) if step.waiting && self.backs.contains_key(&step.id) => {
-                return Err(STEPPING);
-            }
             Some(step) if step.waiting && step.rows => return Err(WAITING),
             _ => {}
         }

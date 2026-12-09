@@ -6,7 +6,7 @@
 
 - `PagedRows::is_fresh`: whether a loaded row is current, not waiting to be fetched again after a reload.
 - `Editing::is_shown`: whether the edited row is loaded, so the editor is drawn in its cell.
-- Undo and redo of row inserts, deletes and moves over a paged source. The step is what the source answered; undo sends the inverse through the same source, so a deleted row comes back under its ID where it was. While the source has not answered a row change, or an undo or redo, stepping it back is refused with the reason; a refused undo keeps its step, and so does a refused redo unless a new edit came after it.
+- Undo and redo of row inserts, deletes and moves over a paged source. The step is what the source answered; undo sends the inverse through the same source, so a deleted row comes back under its ID where it was. While the source has not answered a row change, undoing it is refused with the reason, and undo and redo go one at a time; a refused undo keeps its step, and so does a refused redo unless a new edit came after it.
 - `PagedRows::hold_refused`, `is_held` and `release`: refused cells that keep the values refused until put back, typed again or given a value by the source.
 - Facets and find over rows not loaded: `SourceRequest::Facet` and `Find`, `SourceReply::Facet` and `Found`, `FacetRequest`, `FindRequest`, `FindStep`, `FindReply`, and `Capabilities::facet` and `find` (off by default). `DataSource::facet` and `find` default to `Unsupported`; `Immediate`, `DelayedSource` and `MemorySource` answer them.
 - `grid_query::facet_for`, `find_step` and `value_holds`; `semantics::lookup_cases` and `check_lookups`, the shared cases for both.
