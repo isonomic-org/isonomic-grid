@@ -52,7 +52,8 @@ impl GridState {
     /// the table cannot run falls back to its filter alone, and to no
     /// filter if that does not run either. Every part dropped is in
     /// what it returns. With no
-    /// known column left every column is shown. The open editor
+    /// known column left every column is shown, but for a pivot's
+    /// column of parents, which is never shown. The open editor
     /// closes, the selection goes to the saved active cell or the
     /// first cell, and the undo history is kept. Never refuses.
     pub fn set_view_state(
