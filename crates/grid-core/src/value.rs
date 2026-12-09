@@ -118,12 +118,13 @@ impl Value {
         }
     }
 
-    /// The exact whole number a numeric value holds: integers, dates,
-    /// date-times, durations, choices and booleans. Floats and
-    /// decimals have none.
+    /// The exact whole number a value holds: integers, dates,
+    /// date-times, durations, choices, booleans and references (read
+    /// as unsigned). Floats and decimals have none.
     pub fn as_whole(&self) -> Option<i128> {
         match self {
             Self::Int(v) | Self::DateTime(v) | Self::Duration(v) => Some(i128::from(*v)),
+            Self::Ref(v) => Some(i128::from(*v)),
             Self::Date(v) => Some(i128::from(*v)),
             Self::Choice(v) => Some(i128::from(*v)),
             Self::Bool(v) => Some(i128::from(*v)),
@@ -153,8 +154,9 @@ impl Value {
 /// Orders two values the way every executor must: by class first
 /// (values, not-a-number, null), numbers by magnitude across numeric
 /// types, text by folded form then by bytes. Integers, decimals,
-/// dates, date-times, durations and references compare exactly;
-/// references are unsigned.
+/// dates, date-times, durations, choices and references compare
+/// exactly, with one another and with floats, as the filters compare
+/// them; references are unsigned.
 pub fn compare(a: &Value, b: &Value) -> Ordering {
     let classes = a.class().cmp(&b.class());
     if classes != Ordering::Equal || a.class() != 0 {
@@ -174,6 +176,9 @@ pub fn compare(a: &Value, b: &Value) -> Ordering {
         }
         (Value::Int(x), Value::Decimal(y)) => {
             Decimal { mantissa: i128::from(*x), scale: 0 }.compare(*y)
+        }
+        (x, y) if x.as_whole().is_some() && y.as_whole().is_some() => {
+            x.as_whole().cmp(&y.as_whole())
         }
         (Value::Float(x), other) | (other, Value::Float(x))
             if !matches!(other, Value::Float(_)) && other.as_whole().is_some() =>
