@@ -1,0 +1,10 @@
+# A dependency of the host that still names the component library's earlier
+# address, at another revision.
+[package]
+name = "older"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui", rev = "762f29a7170a9bf53d41c94521711ecf0c9e7eca" }
