@@ -9,6 +9,7 @@ This is the specification the code is built against. When code and specification
 | [Paged rows](spec/paged.md) | B5 as built: the window over a paged source |
 | [Pivot](spec/pivot.md) | B10 as built: the pivot's spec, result and drill-through |
 | [Semantics shared by every executor](spec/semantics.md) | B21. Semantics shared by every executor |
-| [Layout, rendering and interaction](spec/view.md) | B7. Layout, B8. Rendering, B9. Interaction, B10. Grouping, aggregation, tree data, pivot, B11. View state, B15. Accessibility and languages, B16. Performance budgets |
+| [Layout and rendering](spec/view.md) | B7. Layout, B8. Rendering, B10. Grouping, aggregation, tree data, pivot, B15. Accessibility and languages, B16. Performance budgets |
+| [Interaction and view state](spec/interaction.md) | B9. Interaction, B11. View state |
 | [Formats, computed columns, agents, testing and integration](spec/integration.md) | B12. Formats, B13. Computed columns, B14. Agents, B17. Testing, B18. Integration, B19. Limits |
 | [Milestones and risks](spec/plan.md) | B22. Milestones, B23. Risks |

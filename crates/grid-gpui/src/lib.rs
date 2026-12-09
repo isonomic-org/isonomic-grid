@@ -83,6 +83,7 @@ mod edit;
 mod editors;
 mod editors_view;
 mod element;
+mod element_paint;
 mod fill_handle;
 mod filter_menu;
 mod filter_menu_view;
