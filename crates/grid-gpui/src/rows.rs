@@ -211,16 +211,18 @@ impl GridState {
         read_only
     }
 
-    /// Why the rows cannot be moved now, if they cannot: the view is
-    /// sorted, grouped or a tree, or the table is read-only.
+    /// Why the rows cannot be moved now, if they cannot: the table is
+    /// read-only, the view is sorted, grouped or a tree, or its rows are
+    /// being worked out. The lasting reasons come first, so a reason that
+    /// passes is given only when nothing else stands in the way.
     pub fn row_move_refusal(&self) -> Option<&'static str> {
+        if self.is_read_only() {
+            return Some(READ_ONLY);
+        }
         if !self.can_move_rows() {
             return Some("rows can be moved only while the view is not sorted, grouped or a tree");
         }
-        if self.waiting_result().is_some() {
-            return Some(Self::MOVE_WAITS);
-        }
-        self.is_read_only().then_some(READ_ONLY)
+        self.waiting_result().is_some().then_some(Self::MOVE_WAITS)
     }
 
     /// Whether moving the selected rows to just above the view row

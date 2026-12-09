@@ -6,11 +6,15 @@
 
 - Examples that run as tests on `Table`, `ViewQuery`, `PagedSource`, `GridViewState`, `MemorySource`, `DelayedSource`, `GridState::new`, `GridState::paged`, `GridView::new` and `GridTheme`; the view's run in a headless window.
 - A Stability section in `README.md`: what 1.0 promises and what it does not.
-- A saved view as 1.0 writes it, kept in the tests, so a later version that reads it differently fails them.
+- A saved view as this version writes it, kept in the tests, so a later version that reads it differently fails them.
 
 ### Fixed
 
+- Over a big table, edits faster than a run of the query start it again twice at most; then it ends over the table it began with, its rows are shown in step with the table, and it runs again, so the rows are never held back for good.
+- `row_move_refusal` gives the lasting reason first: a read-only table says so before "rows cannot be moved while they are being worked out", and so does a sorted, grouped or tree view.
 - `GridView::header_point` gives the middle of the column's title with no rows too, and `None` for a column not in view; it used the first row's cell, and the grid's left edge without one.
+- Over a paged source, a cell of a row not loaded when its edit was sent shows the edit once its row loads, pending until the source answers, and a refused one stays marked failed with the value refused until dismissed, as a loaded cell does. Before, it showed what the source held, and a refusal left no failed mark.
+- A gather whose pages come back out of order keeps the request of the page that found the end with that end.
 
 ### Changed
 

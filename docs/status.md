@@ -2,13 +2,20 @@
 
 Newest first.
 
+## 2026-12-09: a big table's rows keep up with edits
+
+- **The view** (`background.rs`). An edit that starts a run of the query again counts as a restart; past two (`MOST_RESTARTS`), further edits let the run under way end over the table it began with. Its rows are then shown in step with the table as it is (each row where it is now, rows deleted left out, edited cells showing their values; rows added wait for the next run), the grid handles them as any new rows (the selection held by row ID, pins kept within the rows, `Changed`), the run starts again for the table as edited, and `Computing::Finished` is emitted. Before, edits faster than a run kept it from ever finishing.
+- **Refusals.** `row_move_refusal` gives a lasting reason before a passing one: the table is read-only, then the view is sorted, grouped or a tree, and only then its rows are being worked out. A row drag on a read-only big table during a background filter said the rows were being worked out, as if it would work later.
+- **Tests.** `tests/background_edits.rs`: at each finish, rows run behind included, the row selected is the one chosen, wherever it moved; a read-only table says so while its rows are worked out and after; six edits not waited for cancel the run twice, not five; once parked, the rows equal those worked out at once, and two runs finished.
+- **Code and specification.** `docs/spec/background.md` (Said) says what is built.
+
 ## 2026-12-09: the public API before 1.0
 
 - **Docs.** Every library crate warns on a public item without docs (the component library's crate, which only re-exports, has the lint too); the documentation builds with warnings denied (a link from `grid_query::aggregate` to a private helper is gone). Each crate's front page example still runs against the current API.
 - **Examples.** Runnable examples on `Table`, `ViewQuery`, `PagedSource` (a source that hands requests to a worker of the host's), `GridViewState` (an empty or newer saved view reads), `MemorySource` (edits all or nothing), `DelayedSource`, `GridState::new`, `GridState::paged`, `GridView::new` and `GridTheme`. The view's run in a headless window, so `cargo test --workspace` runs them; only the front page's, which opens a real window, is compiled and not run.
 - **Visibility.** The public items of every crate, their fields and re-exports were gone through against the examples, tests, the demo, the host check and the integration guides. Nothing a host uses changed. `GridView::painted_cells`, `take_line_counts`, `take_line_peak` and `deferred_lines` (renderer counts for timing), `GridState::marks_mut` (marks changed through it fall out of step with `send_changes`) and `grid_layout::SumsBox` are `#[doc(hidden)]`: they still work and are left out of the stability promise. What the last frame drew (`drawn_text`, `cell_bounds`, `header_point` and the rest) moved from `view.rs` to `drawn.rs`, and `GridEvent` from `state.rs` to `event.rs`, to keep the files under the size limit; their paths from the crate root are the same.
 - **Stability.** `README.md` says what 1.0 promises: semantic versioning; non-exhaustive enums and structs, constructors and literals ending in `..Default::default()` so types can grow; saved views that read across versions; the shared semantics; and what is not covered (hidden items, the wording of messages, pixel output, performance). The oldest toolchain is Rust 1.98.
-- **Tests.** `crates/grid-core/tests/view_state.rs`: a saved view as 1.0 writes it (`tests/data/view_state_1_0.json`) reads as the same view.
+- **Tests.** `crates/grid-core/tests/view_state.rs`: a saved view as this version writes it (`tests/data/view_state_1_0.json`) reads as the same view.
 - **Changelog.** 1.0.0-rc.5 to 1.0.0-rc.8 moved to `docs/changelog-1.0.0-rc.8.md`.
 
 ## 2026-12-09: a title's point with no rows; detail bands on a pivot
