@@ -18,6 +18,13 @@ serde_json.workspace = true
 
 [dev-dependencies]
 grid-query.workspace = true
+grid-layout.workspace = true
+
+# The performance baseline. Its tests check the work's counters, which
+# do not depend on the machine; only the example itself reads a clock.
+[[example]]
+name = "perf"
+test = true
 
 
 [lints]
