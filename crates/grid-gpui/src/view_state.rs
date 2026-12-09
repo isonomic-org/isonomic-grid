@@ -213,10 +213,10 @@ impl GridState {
             }
         };
         query.filter = filter;
-        if let Err(error) = self.source.view(&query) {
+        if let Err(error) = self.try_query(&query) {
             skipped.push(Skipped::Query(error.to_string()));
             query = ViewQuery { filter: query.filter, ..ViewQuery::default() };
-            if let Err(error) = self.source.view(&query) {
+            if let Err(error) = self.try_query(&query) {
                 // Not even the filter runs: every part of it goes.
                 let why = error.to_string();
                 query = ViewQuery::default();
@@ -235,6 +235,8 @@ impl GridState {
         self.column_filters = filters;
         self.builder = tree;
         self.query = query;
+        // The selection and scroll are found in the rows as they are.
+        self.rows_now(cx);
         self.selection = Selection::at(Cell::default());
         if let Some(active) = &saved.active {
             // On a pivot, the row by its keys when the view says them.

@@ -36,6 +36,9 @@ pub struct StatusText {
     /// durations; when they are selected with other numbers, only the
     /// count shows.
     pub figures: Vec<(&'static str, String)>,
+    /// "Updating rows…" while a big table's query or pivot is worked
+    /// out in the background, the rows shown being the ones before it.
+    pub computing: Option<String>,
 }
 
 /// What the status bar was last worked out from, so that a frame that
@@ -45,6 +48,7 @@ pub(crate) struct StatusMemo {
     version: u64,
     selection: Selection,
     columns: Vec<usize>,
+    computing: bool,
     text: StatusText,
 }
 
@@ -135,7 +139,8 @@ impl GridState {
                 figures.push((name, figure(value, column)));
             }
         }
-        StatusText { rows, filter, figures }
+        let computing = self.is_computing().then(|| "Updating rows…".to_owned());
+        StatusText { rows, filter, figures, computing }
     }
 }
 
@@ -152,6 +157,7 @@ impl GridView {
                     && memo.version == version
                     && memo.selection == state.selection
                     && memo.columns == state.columns
+                    && memo.computing == state.is_computing()
             });
             if let (true, Some(memo)) = (same, memo) {
                 return (memo.text.clone(), memo);
@@ -162,6 +168,7 @@ impl GridView {
                 version,
                 selection: state.selection.clone(),
                 columns: state.columns.clone(),
+                computing: state.is_computing(),
                 text: text.clone(),
             };
             (text, memo)
@@ -176,6 +183,9 @@ impl GridView {
         let failure = self.state.read(cx).active_failure();
         let theme = cx.theme();
         let mut left = div().flex().items_center().gap_3().child(text.rows);
+        if let Some(computing) = text.computing {
+            left = left.child(div().text_color(theme.info).child(computing));
+        }
         if let Some(why) = failure {
             left = left.child(div().text_color(theme.danger).child(format!("Not saved: {why}")));
         }

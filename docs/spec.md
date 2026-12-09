@@ -8,6 +8,7 @@ This is the specification the code is built against. When code and specification
 | [Data model, sources and the view query](spec/data.md) | B4. Data model, B5. Data sources, B6. The view query, B20. Edits against a source, and schema operations |
 | [Paged rows](spec/paged.md) | B5 as built: the window over a paged source |
 | [Pivot](spec/pivot.md) | B10 as built: the pivot's spec, result and drill-through |
+| [Background work](spec/background.md) | B16 as built: a big table's queries worked out off the window's thread |
 | [Semantics shared by every executor](spec/semantics.md) | B21. Semantics shared by every executor |
 | [Layout and rendering](spec/view.md) | B7. Layout, B8. Rendering, B10. Grouping, aggregation, tree data, pivot, B15. Accessibility and languages, B16. Performance budgets |
 | [Interaction and view state](spec/interaction.md) | B9. Interaction, B11. View state |

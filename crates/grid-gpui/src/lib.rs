@@ -71,6 +71,7 @@ extern crate ui as gpui;
 mod a11y;
 mod actions;
 mod anchor;
+mod background;
 mod builder;
 mod builder_focus;
 mod builder_view;
@@ -125,6 +126,7 @@ mod view_state;
 
 pub use a11y::{AccessibleNode, AccessibleRole};
 pub use actions::*;
+pub use background::{BACKGROUND_ROWS, Computing};
 pub use builder::BUILDER_DEPTH;
 pub use clipboard::Copied;
 pub use edit::Editing;

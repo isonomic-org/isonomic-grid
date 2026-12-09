@@ -186,7 +186,7 @@ impl GridState {
         };
         let mut query = self.query.clone();
         query.filter = filter;
-        if let Err(error) = self.source.view(&query) {
+        if let Err(error) = self.try_query(&query) {
             return refuse(error.to_string(), cx);
         }
         self.column_filters = filters;

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use grid_core::{
     Capabilities, Change, ColumnSpec, Count, DataSource, Edit, Expansion, Facet, FacetRequest,
@@ -13,7 +14,9 @@ use crate::{ViewResult, ViewRow, execute, facet_for, find_step};
 
 /// A data source over an in-memory table. It does everything itself.
 pub struct MemorySource {
-    table: Table,
+    /// Shared with queries worked out elsewhere; an edit while one
+    /// runs goes to a copy, so the query sees the table as it was.
+    table: Arc<Table>,
     cache: Option<(u64, ViewQuery, Rc<ViewResult>)>,
     pending: Vec<Change>,
 }
@@ -21,7 +24,7 @@ pub struct MemorySource {
 impl MemorySource {
     /// A source over a table.
     pub fn new(table: Table) -> Self {
-        Self { table, cache: None, pending: Vec::new() }
+        Self { table: Arc::new(table), cache: None, pending: Vec::new() }
     }
 
     /// The table, as edits have left it.
@@ -43,6 +46,33 @@ impl MemorySource {
         Ok(result)
     }
 
+    /// The table as it is now, shared, for a query to run over
+    /// elsewhere. Edits made here after it is taken go to a copy, so
+    /// it stays as it was.
+    pub fn snapshot(&self) -> Arc<Table> {
+        self.table.clone()
+    }
+
+    /// The result [`view`](Self::view) would give at once from its
+    /// cache, if it holds one for this query and the table as it is.
+    pub fn cached(&self, query: &ViewQuery) -> Option<Rc<ViewResult>> {
+        let (version, cached, result) = self.cache.as_ref()?;
+        (*version == self.table.version() && cached.same_as(query)).then(|| result.clone())
+    }
+
+    /// Keeps a result worked out elsewhere over the table at
+    /// `version` (a [`snapshot`](Self::snapshot)'s
+    /// [`Table::version`]), so [`view`](Self::view) gives it for that
+    /// query. When the table has changed since, the result is stale:
+    /// it is not kept and `false` comes back.
+    pub fn keep(&mut self, version: u64, query: &ViewQuery, result: Rc<ViewResult>) -> bool {
+        if version != self.table.version() {
+            return false;
+        }
+        self.cache = Some((version, query.clone(), result));
+        true
+    }
+
     /// Applies edits in order. Runs of row edits go to the table as
     /// one batch. On an error, the changes made before it.
     fn run(&mut self, edits: &[Edit]) -> Result<Vec<Change>, (SourceError, Vec<Change>)> {
@@ -56,7 +86,7 @@ impl MemorySource {
                     self.table
                         .column_index(column)
                         .ok_or(SourceError::UnknownColumn)
-                        .and_then(|index| self.table.set(*row, index, value))
+                        .and_then(|index| Arc::make_mut(&mut self.table).set(*row, index, value))
                         .map(|old| {
                             vec![Change::Cell {
                                 row: *row,
@@ -68,7 +98,9 @@ impl MemorySource {
                 }
                 Edit::InsertRow { values, before: None } => {
                     at += 1;
-                    self.table.push(values).map(|row| vec![Change::Inserted { row }])
+                    Arc::make_mut(&mut self.table)
+                        .push(values)
+                        .map(|row| vec![Change::Inserted { row }])
                 }
                 _ => {
                     let end = edits[at..]
@@ -80,7 +112,7 @@ impl MemorySource {
                         .map_or(edits.len(), |run| at + run);
                     let run = &edits[at..end];
                     at = end;
-                    self.table.restructure(run)
+                    Arc::make_mut(&mut self.table).restructure(run)
                 }
             };
             match done {
