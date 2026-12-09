@@ -51,7 +51,7 @@ impl GridState {
         }
         match self.result().rows.get(row)? {
             ViewRow::Data { depth, .. } => Some(*depth),
-            ViewRow::Group { .. } => None,
+            _ => None,
         }
     }
 

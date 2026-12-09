@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: five enums may gain variants
+
+- **The API.** `DatePreset` (`grid-core`), `Move` and `Mark` (`grid-interact`), `Hit` (`grid-layout`) and `ViewRow` (`grid-query`) are `#[non_exhaustive]`, so a variant added after 1.0 is not a breaking change. A host's `match` on one of them ends with a wildcard arm.
+- **The view.** A variant it does not know degrades: a date span is labelled "Date range", a press on an unknown part of the view does nothing and opens the menu for no column, a cell with an unknown mark draws none, and a row of a kind it does not know is left out where only data or group rows count (export, a row's tree depth, a group's figures).
+- **Tests.** Matches over rows in the tests of other crates end with a wildcard; where a test lists every row, a row of another kind shows as itself and fails the comparison.
+- **Code and specification.** No behavior changed.
+
 ## 2026-12-09: the public API before 1.0
 
 - **Docs.** Every library crate warns on a public item without docs (the component library's crate, which only re-exports, has the lint too); the documentation builds with warnings denied (a link from `grid_query::aggregate` to a private helper is gone). Each crate's front page example still runs against the current API.

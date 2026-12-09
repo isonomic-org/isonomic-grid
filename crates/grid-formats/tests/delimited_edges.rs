@@ -290,7 +290,7 @@ fn imported_amounts_show_the_places_they_were_written_with() {
         .iter()
         .filter_map(|row| match row {
             ViewRow::Data { row, .. } => Some(*row as usize),
-            ViewRow::Group { .. } => None,
+            _ => None,
         })
         .collect();
     assert_eq!(order, [3, 0, 4, 1, 2, 5]);

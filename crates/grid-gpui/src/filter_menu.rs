@@ -83,6 +83,7 @@ pub(crate) fn preset_label(preset: DatePreset) -> String {
         DatePreset::NextYear => "Next year".into(),
         DatePreset::LastDays(days) => format!("Last {days} days"),
         DatePreset::NextDays(days) => format!("Next {days} days"),
+        _ => "Date range".into(),
     }
 }
 

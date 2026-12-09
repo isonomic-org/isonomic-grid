@@ -15,6 +15,7 @@ use crate::{ColumnId, ColumnSpec, ColumnType, Compare, Filter, SourceError, Valu
 
 /// A span of days relative to the view's today.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum DatePreset {
     /// Today.
     Today,
