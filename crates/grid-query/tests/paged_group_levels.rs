@@ -194,7 +194,7 @@ fn a_group_of_groups_shows_though_a_level_under_it_fails() {
 }
 
 #[test]
-fn a_group_that_moved_to_a_block_not_fetched_again_keeps_its_rows() {
+fn a_group_that_moved_to_a_block_not_fetched_again_comes_back_with_its_rows() {
     let config = PagedConfig { block_rows: 2, overscan_rows: 0, ..PagedConfig::default() };
     let (source, mut paged) = window(nested(3, 1, 1, 1), config);
     paged.set_query(grouped(&["a"], Expansion::All)).unwrap();
@@ -209,10 +209,10 @@ fn a_group_that_moved_to_a_block_not_fetched_again_keeps_its_rows() {
     paged.show(0..2, source.now());
     paged.poll(source.now());
     settle(&source, &mut paged);
-    // Three group rows held and the rows of a0, a1 and a2: a1's level
-    // stays, though its group row is in a block not fetched again yet;
-    // a05's row, off screen, is still to come.
-    assert_eq!(paged.cached_rows(), 3 + 3);
+    // Three group rows held and the rows of a0 and a2: a1's group row is
+    // in a block not fetched again yet, so its level, out of reach, lets
+    // its row go; a05's row, off screen, is still to come.
+    assert_eq!(paged.cached_rows(), 3 + 2);
     load_all(&source, &mut paged);
     assert_eq!(paged.row_count(), 8);
 }
@@ -228,4 +228,29 @@ fn a_group_of_groups_that_fills_the_view_opens_in_one_step() {
         counts_while_opening(&source, &mut paged, grouped(&["a", "b", "c"], Expansion::All));
     // a0, its 20 groups, each with 2 groups of 1 row.
     assert_eq!(counts, [1, 1 + 20 * (1 + 2 * 2)], "the rows shifted more than once");
+}
+
+#[test]
+fn the_rows_of_a_group_gone_from_a_level_larger_than_the_window_go() {
+    let config = PagedConfig { block_rows: 2, overscan_rows: 0, ..PagedConfig::default() };
+    let (source, mut paged) = window(nested(6, 1, 1, 2), config);
+    paged.set_query(grouped(&["a"], Expansion::All)).unwrap();
+    load_all(&source, &mut paged);
+    assert_eq!(paged.cached_rows(), 6 + 12);
+    // Both rows of a1 go at the source while only the first lines are
+    // shown: the level of groups is not all fetched again.
+    source.with(|memory| {
+        let ids: Vec<RowId> = (2..4).map(|at| memory.table().row_id(at).unwrap()).collect();
+        let edits: Vec<Edit> = ids.into_iter().map(|row| Edit::DeleteRow { row }).collect();
+        memory.apply(&edits).unwrap();
+    });
+    paged.show(0..2, source.now());
+    paged.poll(source.now());
+    settle(&source, &mut paged);
+    // a1's two rows are let go, and so are those of a5, whose group row
+    // the shorter level of groups no longer holds; before, both stayed
+    // held until the groups were closed.
+    assert!(paged.cached_rows() <= 6 + 12 - 5, "{} rows held", paged.cached_rows());
+    load_all(&source, &mut paged);
+    assert_eq!(paged.row_count(), 5 + 10);
 }

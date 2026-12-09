@@ -159,6 +159,18 @@ impl Tree {
         for level in out.laid {
             self.levels[level].laid = true;
         }
+        // A level the layout no longer reaches, as that of a group gone
+        // from its level's rows, lets its rows go: it is fetched again
+        // if its group comes back into view.
+        let mut reached = vec![false; self.levels.len()];
+        for level in out.reached {
+            reached[level] = true;
+        }
+        for (level, reached) in self.levels.iter_mut().zip(reached) {
+            if !reached {
+                level.release();
+            }
+        }
         self.by_level = vec![Vec::new(); self.levels.len()];
         for (at, seg) in self.segs.iter().enumerate() {
             self.by_level[seg.level].push(at);
@@ -176,6 +188,7 @@ impl Tree {
     fn walk(&self, level: usize, line: &mut usize, out: &mut Walk) {
         let at = &self.levels[level];
         let len = at.len(self.block);
+        out.reached.push(level);
         if !at.answered && len == 0 {
             out.pending.push((level, *line));
             return;
@@ -188,6 +201,8 @@ impl Tree {
             self.unanswered(level, *line, &mut waiting);
             if !waiting.is_empty() {
                 out.pending.extend(waiting.into_iter().map(|child| (child, *line)));
+                // Held back, its levels and the rows they hold stay.
+                self.reach(level, &mut out.reached);
                 return;
             }
         }
@@ -233,6 +248,18 @@ impl Tree {
                 self.unanswered(child, line, out);
             } else if !child_at.failed.contains_key(&0) {
                 out.push(child);
+            }
+        }
+    }
+
+    /// Every level under a level, through its loaded group rows.
+    fn reach(&self, level: usize, out: &mut Vec<usize>) {
+        let at = &self.levels[level];
+        for entry in at.rows.values() {
+            let Entry::Group { key, .. } = entry else { continue };
+            if let Some(child) = self.find(&child_path(at, key)) {
+                out.push(child);
+                self.reach(child, out);
             }
         }
     }
@@ -493,4 +520,6 @@ struct Walk {
     segs: Vec<Seg>,
     pending: Vec<(usize, usize)>,
     laid: Vec<usize>,
+    /// Every level the walk came to, laid out, held back or waiting.
+    reached: Vec<usize>,
 }
