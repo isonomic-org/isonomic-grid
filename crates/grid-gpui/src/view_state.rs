@@ -213,10 +213,10 @@ impl GridState {
             }
         };
         query.filter = filter;
-        if let Err(error) = self.source.view(&query) {
+        if let Err(error) = self.try_query(&query) {
             skipped.push(Skipped::Query(error.to_string()));
             query = ViewQuery { filter: query.filter, ..ViewQuery::default() };
-            if let Err(error) = self.source.view(&query) {
+            if let Err(error) = self.try_query(&query) {
                 // Not even the filter runs: every part of it goes.
                 let why = error.to_string();
                 query = ViewQuery::default();

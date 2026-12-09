@@ -34,9 +34,10 @@ impl GridState {
         }
         let result = self.result();
         match result.rows.get(row) {
-            Some(ViewRow::Data { row, .. }) => {
+            Some(ViewRow::Data { row, id, .. }) => {
                 let Some(schema) = self.columns.get(column).copied() else { return String::new() };
-                let value = self.table().get(*row as usize, schema);
+                let Some(at) = self.position_of(*row, *id) else { return String::new() };
+                let value = self.table().get(at, schema);
                 self.spec(column).map(|spec| write(&value, spec)).unwrap_or_default()
             }
             Some(ViewRow::Group { path, count, open, depth, .. }) if column == 0 => {
