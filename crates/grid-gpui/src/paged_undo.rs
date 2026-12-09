@@ -206,9 +206,9 @@ impl PagedLog {
         let idle = |step: &Step| {
             step.id > id
                 && !step.rows
-                && step.changes.iter().all(|change| {
-                    matches!(change, Change::Cell { old, new, .. } if old.same_key(new))
-                })
+                && step.changes.iter().all(
+                    |change| matches!(change, Change::Cell { old, new, .. } if old.same_key(new)),
+                )
         };
         self.done.retain(|step| !idle(step));
         self.undone.retain(|step| !idle(step));

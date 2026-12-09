@@ -146,6 +146,7 @@ impl GridView {
         find.refused = found.refused;
         if let Some(cell) = found.reveal {
             self.reveal(cell, cx);
+            self.reveal_active = true;
         }
     }
 
