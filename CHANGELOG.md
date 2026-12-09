@@ -40,6 +40,7 @@
 
 ### Fixed
 
+- In a grouped paged view, the rows of a group gone from its level are let go at once, whatever the level's size, instead of staying held until the group is closed.
 - Over a paged source, rows a find's match said are there stay laid out when a page asked before the match arrives with a lower count or comes back short.
 - Over a paged source, a copy or export that fetches rows copies the columns shown when it was asked, and a find's match lands on its own column, when columns are moved or hidden before the source answers. A match past the rows known under a count not known is gone to and loaded instead of refused. A find the source cannot answer says why in the find bar. An edit refused while its undo waits leaves no step of undo or redo that changes nothing.
 - In a grouped paged view, a block that came back with fewer rows than its level's count says it holds is asked again for the rest; before, a row past the count first given never loaded.

@@ -188,6 +188,13 @@ impl Level {
         (placed, got == 0 && have < self.expected(block, size))
     }
 
+    /// Lets go of every row, keeping what is known of the level.
+    pub fn release(&mut self) {
+        self.rows.clear();
+        self.fresh.clear();
+        self.partial.clear();
+    }
+
     pub fn cut(&mut self, end: usize) {
         drop(self.rows.split_off(&end));
     }
