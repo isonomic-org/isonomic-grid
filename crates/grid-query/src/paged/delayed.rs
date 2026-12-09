@@ -163,6 +163,10 @@ impl<S: DataSource> Inner<S> {
                 Some(reason) => Err(SourceError::Failed(reason.clone())),
                 None => self.source.find(&request),
             }),
+            SourceRequest::Pivot(query) => SourceReply::Pivot(match &self.fetch_error {
+                Some(reason) => Err(SourceError::Failed(reason.clone())),
+                None => self.source.pivot(&query),
+            }),
             // A request of a kind added later: refused, not answered
             // as something else.
             _ => SourceReply::Page(Err(SourceError::Unsupported("this request"))),

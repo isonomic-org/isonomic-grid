@@ -4,6 +4,8 @@
 //! A pivot: the rows kept, summarised by the keys of some columns down
 //! the side and of others across the top, one figure per cell.
 
+use std::ops::Range;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{Aggregate, ColumnId, Compare, Direction, Filter, Value, ViewQuery};
@@ -121,5 +123,82 @@ impl ViewQuery {
             _ => Some(Filter::All(parts)),
         };
         Some(ViewQuery { filter, pivot: None, expanded: Default::default(), ..self.clone() })
+    }
+}
+
+/// One row of a pivot: a group of the keys down the side.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PivotRow {
+    /// Nesting level; the outermost field is 0.
+    pub depth: usize,
+    /// The keys from the outermost field down to this row's.
+    pub path: Vec<Value>,
+    /// How many rows kept it holds.
+    pub count: usize,
+    /// Whether the rows of the next field follow; false at the last.
+    pub open: bool,
+    /// One figure per column, in the order of the columns.
+    pub cells: Vec<Value>,
+}
+
+/// A run of columns that share a key at one level of the header.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HeaderSpan {
+    /// The key; `None` over a total's columns.
+    pub key: Option<Value>,
+    /// The columns, by place.
+    pub columns: Range<usize>,
+}
+
+/// A pivot, laid out.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PivotResult {
+    /// The columns made, in order.
+    pub columns: Vec<PivotColumn>,
+    /// The rows, flattened by the query's expansion.
+    pub rows: Vec<PivotRow>,
+    /// The figures over every row kept, per column; empty when the
+    /// spec shows no grand row.
+    pub totals: Vec<Value>,
+    /// How many rows the filter and search kept.
+    pub matched: usize,
+    fields: usize,
+}
+
+impl PivotResult {
+    /// A pivot laid out: its columns, rows, totals, the rows kept, and
+    /// how many fields head its columns.
+    pub fn new(
+        columns: Vec<PivotColumn>,
+        rows: Vec<PivotRow>,
+        totals: Vec<Value>,
+        matched: usize,
+        fields: usize,
+    ) -> Self {
+        Self { columns, rows, totals, matched, fields }
+    }
+
+    /// How many levels the header has: one per field across the top.
+    pub fn header_levels(&self) -> usize {
+        self.fields
+    }
+
+    /// The runs of columns that share a key at a level of the header.
+    pub fn header(&self, level: usize) -> Vec<HeaderSpan> {
+        let mut spans: Vec<HeaderSpan> = Vec::new();
+        for (at, column) in self.columns.iter().enumerate() {
+            let key = (column.path.len() > level).then(|| column.path[level].clone());
+            let prefix = &column.path[..column.path.len().min(level + 1)];
+            let joins = spans.last().is_some_and(|last| {
+                let before = &self.columns[last.columns.start].path;
+                let theirs = &before[..before.len().min(level + 1)];
+                Value::same_path(theirs, prefix) && last.key.is_some() == key.is_some()
+            });
+            match spans.last_mut() {
+                Some(last) if joins => last.columns.end = at + 1,
+                _ => spans.push(HeaderSpan { key, columns: at..at + 1 }),
+            }
+        }
+        spans
     }
 }

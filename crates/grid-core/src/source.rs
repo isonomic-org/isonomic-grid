@@ -32,6 +32,9 @@ pub struct Capabilities {
     /// Answers [`DataSource::find`]: the next cell holding a text over
     /// the whole result.
     pub find: bool,
+    /// Answers [`DataSource::pivot`]: a query's pivot over the whole
+    /// result.
+    pub pivot: bool,
     /// Prefers rows by key: a block next to rows already loaded is
     /// asked for with [`PageRequest::After`] or [`PageRequest::Before`]
     /// that row, as an index answers at any depth. Jumps, and blocks
@@ -343,5 +346,10 @@ pub trait DataSource {
     /// loaded.
     fn find(&mut self, _request: &FindRequest) -> Result<FindReply, SourceError> {
         Err(SourceError::Unsupported("find"))
+    }
+    /// A query's pivot over the whole result, laid out. A source that
+    /// does not pivot says so, and a view shows no pivot.
+    fn pivot(&mut self, _query: &ViewQuery) -> Result<crate::PivotResult, SourceError> {
+        Err(SourceError::Unsupported("pivot"))
     }
 }

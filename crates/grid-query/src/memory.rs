@@ -110,6 +110,7 @@ impl DataSource for MemorySource {
             find: true,
             // Positions are as cheap as keys here.
             seek: false,
+            pivot: true,
         }
     }
 
@@ -213,6 +214,10 @@ impl DataSource for MemorySource {
     fn find(&mut self, request: &FindRequest) -> Result<FindReply, SourceError> {
         let result = self.view(&request.query)?;
         find_step(&self.table, &result.rows, request)
+    }
+
+    fn pivot(&mut self, query: &ViewQuery) -> Result<grid_core::PivotResult, SourceError> {
+        crate::pivot(&self.table, query)
     }
 
     fn changes(&mut self) -> Vec<Change> {

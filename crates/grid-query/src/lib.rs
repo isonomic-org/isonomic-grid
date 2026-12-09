@@ -104,10 +104,11 @@ pub use facet::{facet, facet_for, facet_over};
 pub use filter::{matching, search};
 pub use find::{Found, find, find_step, value_holds};
 pub use grid_core::{Facet, FindMatch};
+pub use grid_core::{HeaderSpan, PivotResult, PivotRow};
 pub use memory::MemorySource;
 pub use paged::{
     Answer, DelayedSource, PagedConfig, PagedGroup, PagedRow, PagedRows, Polled, Settled,
 };
-pub use pivot::{HeaderSpan, PivotResult, PivotRow, pivot};
+pub use pivot::pivot;
 pub use summary::{Block, RowStatus, Summary, row_status, summarize};
 pub use tree::TreeNode;

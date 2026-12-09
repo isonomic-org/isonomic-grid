@@ -31,10 +31,18 @@ impl PivotTable {
     /// [`grid_query::pivot`] refuses.
     pub fn new(source: &Table, query: &ViewQuery) -> Result<Self, SourceError> {
         let result = pivot(source, query)?;
+        Self::from_result(source.specs(), query, result)
+    }
+
+    /// Lays out a pivot a source gave, over the source's columns.
+    pub fn from_result(
+        schema: &[ColumnSpec],
+        query: &ViewQuery,
+        result: PivotResult,
+    ) -> Result<Self, SourceError> {
         let spec = query.pivot.as_ref().ok_or(SourceError::Refused("the query has no pivot"))?;
-        let field_spec = |id: &grid_core::ColumnId| {
-            source.column_index(id).and_then(|at| source.specs().get(at)).cloned()
-        };
+        let field_spec =
+            |id: &grid_core::ColumnId| schema.iter().find(|spec| spec.id == *id).cloned();
         let mut specs = Vec::new();
         for (at, field) in spec.rows.iter().enumerate() {
             let from = field_spec(&field.column).ok_or(SourceError::UnknownColumn)?;

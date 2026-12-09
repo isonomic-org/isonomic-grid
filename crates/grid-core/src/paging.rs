@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 
 use crate::{
     Capabilities, Change, ColumnSpec, DataSource, Edit, Facet, FacetRequest, FetchRequest,
-    FindReply, FindRequest, Page, SourceError,
+    FindReply, FindRequest, Page, PivotResult, SourceError, ViewQuery,
 };
 
 /// Names one request to a [`PagedSource`], so its answer is known
@@ -31,6 +31,9 @@ pub enum SourceRequest {
     /// The next cell holding a text. Asked only of a source whose
     /// capabilities say `find`.
     Find(Box<FindRequest>),
+    /// A query's pivot, whole. Asked only of a source whose
+    /// capabilities say `pivot`.
+    Pivot(Box<ViewQuery>),
 }
 
 /// A [`PagedSource`]'s answer to a [`SourceRequest`].
@@ -45,6 +48,8 @@ pub enum SourceReply {
     Facet(Result<Facet, SourceError>),
     /// The cell found, or why none was looked for.
     Found(Result<FindReply, SourceError>),
+    /// A query's pivot, laid out, or why there is none.
+    Pivot(Result<PivotResult, SourceError>),
 }
 
 /// Where a grid's rows come from when fetching them takes time: a
@@ -129,6 +134,7 @@ impl<S: DataSource> PagedSource for Immediate<S> {
             }
             SourceRequest::Facet(request) => SourceReply::Facet(self.source.facet(&request)),
             SourceRequest::Find(request) => SourceReply::Found(self.source.find(&request)),
+            SourceRequest::Pivot(query) => SourceReply::Pivot(self.source.pivot(&query)),
         };
         self.answers.push_back((id, reply));
     }

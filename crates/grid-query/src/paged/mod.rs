@@ -211,6 +211,10 @@ impl PagedRows {
         if query.tree.is_some() {
             return refuse("tree data");
         }
+        // A pivot is asked whole (`ask_pivot`), not as rows.
+        if query.pivot.is_some() {
+            return refuse("a pivot as rows");
+        }
         if query.filter.is_some() && !can.filter {
             return refuse("filters");
         }

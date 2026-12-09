@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: a pivot over a paged source
+
+- **The contract** (`grid-core`). `Capabilities::pivot`; `SourceRequest::Pivot(query)` and `SourceReply::Pivot(Result<PivotResult, SourceError>)`; `DataSource::pivot`, `Unsupported` by default, answered by `MemorySource` and passed on by `Immediate` and `DelayedSource`. The pivot's result types move to `grid-core`, so a source can answer with them; `grid-query` still names them.
+- **The window** (`grid-query`, `paged/asks.rs`). `ask_pivot(query)` sends the request and the answer comes in `Polled::answers` as `Answer::Pivot`; refused at once without the capability, for a query with no pivot, or for a stage of its query the source does not run. A reply of another kind fails it, as for the other asks. `set_query` refuses a pivot: it is asked whole, never fetched as rows; `MAX_PIVOT_CELLS` bounds it.
+- **The view** (`grid-gpui`, `pivot_ask.rs`). `GridState::pivot_table_with(query, cx, done)`: a `PivotTable` at once over a table, over a paged source when it answers (`PivotTable::from_result` lays out a source's answer over its columns). A newer pivot takes the place of one waiting, which gets an error.
+- **Tests.** `crates/grid-query/tests/paged_pivot.rs` (3): the source answers the pivot the table gives; refused without the capability, as rows, and with no pivot; the pivot's own refusal comes back as its answer. `crates/grid-gpui/tests/pivot_table.rs`: a paged source is asked for the pivot and gives the same table.
+
 ## 2026-12-09: a pivot shown in a grid
 
 - **The view** (`grid-gpui`, `pivot_table.rs`). `PivotTable::new(table, query)` lays a pivot out as a read-only table for a `GridState`: the keys down the side in their own columns, one column per column made, titled by its keys ("(empty)", "Total") and, with several figures, by the figure ("Sum of Amount"); counts are whole numbers, other figures keep the format (and choices) of the column they read; a last row of totals. `drill_through(row, column)` gives the flat query behind a cell, none on a column of keys.
