@@ -78,3 +78,18 @@ fn a_saved_view_keeps_the_density(cx: &mut TestAppContext) {
     with(&view, cx, |state, cx| drop(state.set_view_state(&saved, cx)));
     assert_eq!(with(&view, cx, |state, _| state.density()), Density::Comfortable);
 }
+
+#[ui::test]
+fn the_first_row_shown_stays_first_when_the_density_changes(cx: &mut TestAppContext) {
+    let mut long = Table::new(vec![ColumnSpec::new("name", "Name", ColumnType::Text)]);
+    for at in 0..500 {
+        long.push(&[Value::text(&format!("row {at}"))]).unwrap();
+    }
+    let (view, cx) = open_table(cx, long);
+    with(&view, cx, |state, cx| state.scroll_to(0.0, 3_000.0, cx));
+    let before = with(&view, cx, |state, _| state.view_state().scroll_anchor).expect("scrolled");
+    with(&view, cx, |state, cx| state.set_density(Density::Compact, cx));
+    settle(cx);
+    let after = with(&view, cx, |state, _| state.view_state().scroll_anchor);
+    assert_eq!(after, Some(before));
+}
