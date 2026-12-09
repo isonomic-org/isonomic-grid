@@ -184,6 +184,8 @@ pub struct ViewQuery {
     pub expanded: Expansion,
     /// Shows the rows as a tree by a column holding each row's parent.
     pub tree: Option<TreeSpec>,
+    /// Summarises the rows kept as a pivot (`grid_query::pivot`).
+    pub pivot: Option<crate::PivotSpec>,
 }
 
 /// Rows shown as a tree: each row under the row its parent column

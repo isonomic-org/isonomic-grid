@@ -90,6 +90,7 @@ mod find;
 mod keys;
 mod memory;
 mod paged;
+mod pivot;
 mod radix;
 pub mod semantics;
 mod summary;
@@ -107,5 +108,6 @@ pub use memory::MemorySource;
 pub use paged::{
     Answer, DelayedSource, PagedConfig, PagedGroup, PagedRow, PagedRows, Polled, Settled,
 };
+pub use pivot::{HeaderSpan, PivotResult, PivotRow, pivot};
 pub use summary::{Block, RowStatus, Summary, row_status, summarize};
 pub use tree::TreeNode;
