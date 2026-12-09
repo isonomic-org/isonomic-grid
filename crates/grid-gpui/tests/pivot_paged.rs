@@ -141,9 +141,8 @@ fn a_newer_pivot_takes_the_place_of_one_asked_again(cx: &mut TestAppContext) {
     let retry = source
         .started()
         .into_iter()
-        .filter(|(_, request)| matches!(request, SourceRequest::Pivot(_)))
-        .map(|(id, _)| id)
-        .last()
+        .rev()
+        .find_map(|(id, request)| matches!(request, SourceRequest::Pivot(_)).then_some(id))
         .unwrap();
     let newer = ask(&view, cx, by_city(Expansion::None));
     let older = older.borrow();
