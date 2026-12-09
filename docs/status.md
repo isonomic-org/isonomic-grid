@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-09: find, copy and undo over a paged source, when things change while the source answers
+
+- **Columns by ID** (`grid-gpui`, `paged_asks.rs`, `paged_find.rs`). A copy or export that fetches rows keeps the columns shown when it was asked, by their place in the schema, so a column moved or hidden before the rows arrive is still the one copied. A find's match lands on its column by ID wherever it now is, and keeps the active column when its column is no longer shown. Before, both went by the view positions at the time of the answer.
+- **Past the rows known** (`grid-query`, `PagedRows::know_rows`). A find's match past the rows laid out under a count not known says there are rows up to it: they are laid out, the active cell goes there and the row is fetched. Over an exact count, or in a grouped view, such a match is still refused with the reason. The view brings the match into view with the layout of the next frame (`GridView`), since the last frame's stopped short of it.
+- **Refused finds.** A find the source cannot answer, or one refused before it is asked, says why in the find bar ("Could not find: …"), and a step says so with `GridEvent::Refused`; before, the bar showed "No matches".
+- **Undo** (`paged_undo.rs`). When an edit is refused while its undo waits, the step being taken back does not come back, and steps made after it that now go from a value to itself are dropped. Before, an edit and its undo both refused left a step that changed nothing, and an undo of a refused edit left a redo that did nothing.
+- **Tests.** `crates/grid-gpui/tests/paged_find_copy.rs` (6, headless windows): a find answered after its column moved lands on that column; a copy answered after its column was hidden holds that column; a find match past the rows known is gone to and loaded; a find the source cannot answer says why in the bar; an edit and its undo both refused leave no step; an undo of a refused edit leaves nothing to redo. Each fails on the code before.
+- **Code and specification.** `docs/spec/paged.md` and `INTEGRATION.md` did not say how a column change during a copy or find, or a match past the rows known, is treated; they do now.
+- Pipeline: the executor is unchanged.
+
 ## 2026-12-09: figures in group rows; cell edits in a grouped paged view
 
 - **The view** (`grid-gpui`, `groups.rs`, `element.rs`). A group row's cell in a column the query aggregates shows each aggregate over the column, named, in the column's format ("Sum 1,250 · Max 90"), right-aligned in a numeric column; the first cell, with the key and count, runs up to the first such cell instead of across the whole row. Over a table and a paged source alike (`cell_text`). A copy of loaded rows in a grouped paged view, group rows included, is made at once (`all_loaded` counts loaded group rows); before, it asked for a gather, which was refused.
