@@ -112,7 +112,8 @@ impl GridState {
                 row: None,
                 column: *column,
                 label: title.clone(),
-                value: String::new(),
+                // A filtered column says so.
+                value: if self.is_filtered(*column) { "Filtered".into() } else { String::new() },
                 selected: false,
                 active: false,
                 expanded: None,

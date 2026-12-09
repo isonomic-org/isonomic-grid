@@ -203,14 +203,30 @@ impl GridState {
         self.table().specs().get(*self.columns.get(column)?)
     }
 
-    /// A column's title, with an arrow when the view sorts by it.
+    /// A column's title, with an arrow when the view sorts by it and a
+    /// dot when the view's filter tests it.
     pub fn header_text(&self, column: usize) -> String {
         let Some(spec) = self.spec(column) else { return String::new() };
-        match self.query.sort.iter().find(|key| key.column == spec.id).map(|key| key.direction) {
+        let mut text = match self.sorted(column) {
             Some(Direction::Ascending) => format!("{} ↑", spec.title),
             Some(Direction::Descending) => format!("{} ↓", spec.title),
             None => spec.title.clone(),
+        };
+        if self.is_filtered(column) {
+            text.push_str(" •");
         }
+        text
+    }
+
+    /// Whether the view's filter, from a column's menu or the filter
+    /// builder, tests a shown column.
+    pub fn is_filtered(&self, column: usize) -> bool {
+        let (Some(spec), Some(filter)) = (self.spec(column), self.query.filter.as_ref()) else {
+            return false;
+        };
+        let mut tested = Vec::new();
+        filter.columns(&mut tested);
+        tested.contains(&spec.id)
     }
 
     /// Whether a column's cells read better right-aligned.
