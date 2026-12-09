@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: 1.0.0-rc.6
+
+- The workspace is at version `1.0.0-rc.6`; `CHANGELOG.md` says what changed since 1.0.0-rc.5.
+
 ## 2026-12-09: the menu closes when the host moves focus
 
 - **The component library** moves to ef4cf32, which lets code close a context menu and closes one when focus moves outside it and its trigger (G11).
