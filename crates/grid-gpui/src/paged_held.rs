@@ -24,8 +24,12 @@ pub(crate) struct Waiting {
     pub(crate) what: &'static str,
     /// The selection the edit was asked over.
     pub(crate) selection: Selection,
-    /// The first view row fetched.
+    /// The columns shown when it was asked, by their place in the
+    /// schema: the selection names columns by where they are shown.
+    pub(crate) columns: Vec<usize>,
+    /// The view rows fetched.
     pub(crate) start: usize,
+    pub(crate) end: usize,
     pub(crate) then: Then,
 }
 
@@ -94,8 +98,9 @@ impl GridState {
             self.refuse(why, cx);
             return true;
         }
-        let selection = self.selection.clone();
-        let waiting = Waiting { what, selection, start, then: Box::new(then) };
+        let (selection, columns) = (self.selection.clone(), self.columns.clone());
+        let then = Box::new(then);
+        let waiting = Waiting { what, selection, columns, start, end: end + 1, then };
         self.gather_for_edit(start..end + 1, waiting, cx);
         true
     }
@@ -107,10 +112,32 @@ impl GridState {
         waiting: Waiting,
         cx: &mut Context<Self>,
     ) {
+        // The selection names columns by where they are shown: one
+        // moved or hidden meanwhile would take the edit elsewhere.
+        if self.columns != waiting.columns {
+            let what = waiting.what;
+            let why = format!("could not {what}: the columns changed before the rows were in");
+            return self.refuse(why, cx);
+        }
+        // Rows past the end, which a count not known yet laid out,
+        // are not edited: the edit stops at the last row there is.
+        let mut selection = waiting.selection;
+        if rows.len() < waiting.end - waiting.start {
+            let last = (waiting.start + rows.len()).saturating_sub(1);
+            for range in &mut selection.ranges {
+                range.anchor.row = range.anchor.row.min(last);
+                range.head.row = range.head.row.min(last);
+            }
+            selection.active.row = selection.active.row.min(last);
+        }
         let Some(paged) = self.paged.as_deref_mut() else { return };
         let by_id = rows.iter().enumerate().map(|(at, row)| (row.id, at)).collect();
         paged.asks.held = Held { start: waiting.start, rows, by_id, running: true };
-        self.selection = waiting.selection;
+        // The edit runs over the selection it was asked for, which is
+        // the selection again, as if it had run at once.
+        self.selection = selection;
+        self.hold_selection();
+        cx.emit(crate::state::GridEvent::SelectionChanged);
         (waiting.then)(self, cx);
         if let Some(paged) = self.paged.as_deref_mut() {
             paged.asks.held = Held::default();

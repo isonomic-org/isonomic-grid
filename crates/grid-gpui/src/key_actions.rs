@@ -12,8 +12,6 @@ use crate::clipboard::Copied;
 use crate::state::{GridEvent, GridState};
 use crate::view::GridView;
 
-/// The clipboard item for a copy: the text, with the typed payload
-/// beside it when there is one.
 /// Copies the selection to the clipboard and clears it.
 fn cut(state: &mut GridState, cx: &mut Context<GridState>) {
     let copied = state.copy_cells(cx);
@@ -21,6 +19,8 @@ fn cut(state: &mut GridState, cx: &mut Context<GridState>) {
     state.clear_selection(cx);
 }
 
+/// The clipboard item for a copy: the text, with the typed payload
+/// beside it when there is one.
 fn clipboard_item(copied: Copied) -> ClipboardItem {
     match copied.payload() {
         Some(payload) => ClipboardItem::new_string_with_metadata(copied.export.text, payload),

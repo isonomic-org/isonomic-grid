@@ -201,3 +201,55 @@ fn more_rows_than_a_fetch_takes_are_refused_and_a_new_query_drops_the_edit(
     assert!(last.starts_with("could not clear: "), "{last}");
     assert!(batches(&source).is_empty());
 }
+
+#[ui::test]
+fn a_column_moved_before_the_rows_are_in_drops_the_edit(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx);
+    let seen = refusals(&view, cx);
+    click(&view, cx, 0, 1, Modifiers::default());
+    keys(cx, "ctrl-space delete");
+    with(&view, cx, |state, cx| state.move_column(1, 0, cx));
+    pump(&source, &view, cx);
+    let why = "could not clear: the columns changed before the rows were in";
+    assert_eq!(seen.borrow().last().map(String::as_str), Some(why));
+    assert!(batches(&source).is_empty());
+    assert_eq!(held(&source, ROWS - 1, 0), Value::text("row 000999"));
+}
+
+#[ui::test]
+fn under_a_count_not_known_the_edit_stops_at_the_last_row(cx: &mut TestAppContext) {
+    let source = DelayedSource::new(MemorySource::new(table(150)), LATENCY);
+    source.hide_count(true);
+    cx.update(|cx| {
+        ui::init(cx);
+        grid_gpui::init(cx);
+    });
+    let boxed: Box<dyn PagedSource> = Box::new(source.clone());
+    let config = PagedConfig { block_rows: 100, overscan_rows: 0, ..PagedConfig::default() };
+    let (view, cx) = cx.add_window_view(move |window, cx| {
+        let state = cx.new(|cx| GridState::paged_with(boxed, config, cx));
+        let view = GridView::new(state, cx);
+        window.focus(&view.focus_handle(cx), cx);
+        view
+    });
+    settle(cx);
+    pump(&source, &view, cx);
+    let seen = refusals(&view, cx);
+    click(&view, cx, 0, 0, Modifiers::default());
+    keys(cx, "secondary-a delete");
+    pump(&source, &view, cx);
+    assert_eq!(batches(&source).len(), 1, "{:?}", seen.borrow());
+    assert_eq!(held(&source, 149, 0), Value::Null);
+}
+
+#[ui::test]
+fn after_the_edit_the_selection_is_the_one_it_was_asked_for(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx);
+    click(&view, cx, 0, 1, Modifiers::default());
+    keys(cx, "ctrl-space");
+    let asked = with(&view, cx, |state, _| state.selection().clone());
+    keys(cx, "delete");
+    click(&view, cx, 2, 0, Modifiers::default());
+    pump(&source, &view, cx);
+    assert_eq!(with(&view, cx, |state, _| state.selection().clone()), asked);
+}
