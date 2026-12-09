@@ -111,7 +111,7 @@ impl Element for GridElement {
         let mut boxes = Vec::new();
         let mut frame = self.frame.borrow_mut();
         let lines = &mut frame.lines;
-        let (cells, layout, viewport, page) = self.state.update(cx, |state, _| {
+        let (cells, layout, viewport, page, spans) = self.state.update(cx, |state, _| {
             // A scrollbar that was dragged since the last frame says
             // where to be; the layout below clamps what it asked for.
             if let Some(x) = moved.0 {
@@ -125,7 +125,8 @@ impl Element for GridElement {
                 columns: Axis::variable(state.widths().iter().map(|rems| rems * rem).collect()),
                 row_pins: state.row_pins,
                 column_pins: state.column_pins,
-                header: row_height,
+                // A row of titles under a row per level of column groups.
+                header: row_height * (1 + state.header_levels()) as f32,
             };
             let mut viewport = Viewport {
                 width: f32::from(bounds.size.width),
@@ -158,7 +159,7 @@ impl Element for GridElement {
                 (lead, tail.max(lead))
             };
             let (left, right) = ends(&column_bands, &layout.columns, 0.0, viewport.width);
-            let (top, bottom) = ends(&row_bands, &layout.rows, row_height, viewport.height);
+            let (top, bottom) = ends(&row_bands, &layout.rows, layout.header, viewport.height);
             let clip = |column_pinned: bool, row_pinned: bool| {
                 let (x, width) =
                     if column_pinned { (0.0, viewport.width) } else { (left, right - left) };
@@ -282,10 +283,10 @@ impl Element for GridElement {
             let hairline = f32::from(HAIRLINE);
             let (lead_end, tail_start) = (top, bottom);
             let across = right_edge.min(viewport.width);
-            rules.push(at(0.0, row_height - hairline, across, hairline));
+            rules.push(at(0.0, layout.header - hairline, across, hairline));
             // A line along each pinned band's inner edge, where the rest
             // scrolls under it.
-            let down = viewport.height.min(row_height + layout.rows.total() as f32);
+            let down = viewport.height.min(layout.header + layout.rows.total() as f32);
             if !column_bands[0].indices.is_empty() {
                 rules.push(at(left - hairline, 0.0, hairline, down));
             }
@@ -303,31 +304,35 @@ impl Element for GridElement {
             }
             // Titles: those of scrolling columns first, then pinned ones
             // over them.
+            let titles = layout.header - row_height;
+            let mut spans = Vec::new();
             for pinned in [false, true] {
                 for (column, x, width, _) in columns.iter().filter(|slot| slot.3 == pinned) {
-                    cells.push(Painted {
-                        bounds: at(*x, 0.0, *width, row_height),
-                        text: state.header_text(*column),
-                        line: None,
-                        key: None,
-                        right: state.is_numeric(*column),
-                        band: 3 + u8::from(pinned),
-                        header: true,
-                        opaque: true,
-                        within: clip(pinned, true),
-                        selected: false,
-                        tint: match self.tint.header {
-                            Some(held) if held == *column => 1 + u8::from(self.tint.pressed),
-                            _ => 0,
-                        },
-                        active: false,
-                        mark: 0,
-                        check: None,
-                        editing: None,
-                    });
+                    let tint = match self.tint.header {
+                        Some(held) if held == *column => 1 + u8::from(self.tint.pressed),
+                        _ => 0,
+                    };
+                    let (text, right) = (state.header_text(*column), state.is_numeric(*column));
+                    let bounds = at(*x, titles, *width, row_height);
+                    cells.push(Painted::header(
+                        bounds,
+                        text,
+                        right,
+                        pinned,
+                        clip(pinned, true),
+                        tint,
+                    ));
+                }
+                // The groups of columns above the titles, one run per
+                // stretch of columns a group holds in view.
+                for (level, run) in crate::header_groups::runs(state, &columns, pinned) {
+                    let bounds = at(run.x, level as f32 * row_height, run.width, row_height);
+                    spans.push((level, run.title.clone(), bounds));
+                    let within = clip(pinned, true);
+                    cells.push(Painted::header(bounds, run.title, false, pinned, within, 0));
                 }
             }
-            (cells, layout, viewport, page)
+            (cells, layout, viewport, page, spans)
         });
         let body = Bounds::new(
             bounds.origin + point(px(0.), px(layout.header)),
@@ -335,6 +340,7 @@ impl Element for GridElement {
         );
         self.scroll.record(body, &layout, &viewport);
         frame.painted = cells.len();
+        frame.spans = spans;
         frame.outline =
             cells.iter().find(|cell| cell.active && cell.editing.is_none()).map(|cell| cell.bounds);
         frame.checks = boxes;

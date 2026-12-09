@@ -7,10 +7,13 @@
 //! last row of totals.
 
 use grid_core::{
-    AggregateFn, ColumnSpec, ColumnType, Format, PivotSpec, SourceError, Table, Value, ViewQuery,
+    AggregateFn, ColumnId, ColumnSpec, ColumnType, Format, PivotSpec, SourceError, Table, Value,
+    ViewQuery,
 };
 use grid_formats::display_value;
 use grid_query::{PivotResult, pivot};
+
+use crate::header_groups::ColumnGroup;
 
 /// A pivot as a table, with what each of its rows and columns is.
 #[derive(Debug)]
@@ -24,6 +27,8 @@ pub struct PivotTable {
     rows: Vec<Option<usize>>,
     /// How many leading columns hold keys down the side.
     keys: usize,
+    /// The source's columns, for the keys' formats.
+    source: Vec<ColumnSpec>,
 }
 
 impl PivotTable {
@@ -50,7 +55,8 @@ impl PivotTable {
             .rows
             .iter()
             .all(|row| row.cells.len() == width && row.path.len() <= spec.rows.len())
-            && (result.totals.is_empty() || result.totals.len() == width);
+            && (result.totals.is_empty() || result.totals.len() == width)
+            && result.header_levels() <= spec.columns.len();
         if !fits {
             return Err(SourceError::Failed("a pivot of another shape than asked".to_owned()));
         }
@@ -113,7 +119,7 @@ impl PivotTable {
             push(&mut table, values)?;
             rows.push(None);
         }
-        Ok(Self { table, result, query: query.clone(), rows, keys })
+        Ok(Self { table, result, query: query.clone(), rows, keys, source: schema.to_vec() })
     }
 
     /// The flat query whose rows make the cell at a table row and
@@ -130,6 +136,60 @@ impl PivotTable {
     /// The pivot's spec.
     pub fn spec(&self) -> Option<&PivotSpec> {
         self.query.pivot.as_ref()
+    }
+
+    /// The same table with its columns titled by their innermost key
+    /// alone (or their figure, with several), and the levels of column
+    /// groups that hold the outer keys, to draw above them.
+    pub fn grouped(&self) -> (Table, Vec<Vec<ColumnGroup>>) {
+        let Some(spec) = self.spec() else { return (self.table.clone(), Vec::new()) };
+        let values = spec.values.len();
+        let levels = self.result.header_levels() + usize::from(values > 1);
+        // Every level but the last goes above the titles; with several
+        // figures, the last too, and the titles name the figures.
+        let above = levels.saturating_sub(1);
+        let ids: Vec<ColumnId> =
+            self.table.specs().iter().skip(self.keys).map(|spec| spec.id.clone()).collect();
+        let mut groups = Vec::with_capacity(above);
+        for level in 0..above {
+            let spans = self.result.header(level);
+            let level_groups = spans.into_iter().map(|span| {
+                let title = match &span.key {
+                    Some(key) => {
+                        let field = spec.columns.get(level).map(|field| &field.column);
+                        let column = field.and_then(|id| self.source.iter().find(|s| s.id == *id));
+                        key_text(key, column)
+                    }
+                    None => "Total".to_owned(),
+                };
+                let columns = ids.get(span.columns.clone()).map_or_else(Vec::new, <[_]>::to_vec);
+                ColumnGroup { title, columns }
+            });
+            groups.push(level_groups.collect());
+        }
+        let mut specs = self.table.specs().to_vec();
+        for (at, column) in self.result.columns.iter().enumerate() {
+            let Some(made) = specs.get_mut(self.keys + at) else { continue };
+            made.title = match (values > 1, column.path.len()) {
+                (true, _) => spec.values.get(column.value).map_or_else(String::new, |value| {
+                    let from = self.source.iter().find(|s| s.id == value.column);
+                    format!("{} of {}", figure_name(value.function), from.map_or("", |s| &s.title))
+                }),
+                (false, length) if length == spec.columns.len() && length > 0 => {
+                    let field = spec.columns.get(length - 1).map(|field| &field.column);
+                    let from = field.and_then(|id| self.source.iter().find(|s| s.id == *id));
+                    key_text(&column.path[length - 1], from)
+                }
+                // A subtotal or the grand total, under its span.
+                (false, _) if !spec.columns.is_empty() => "Total".to_owned(),
+                (false, _) => made.title.clone(),
+            };
+        }
+        let mut table = Table::new(specs);
+        for row in 0..self.table.len() {
+            drop(table.push(&self.table.row(row)));
+        }
+        (table, groups)
     }
 }
 

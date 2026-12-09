@@ -91,6 +91,8 @@ impl GridState {
             .collect();
         let right = columns.iter().map(|(_, x, width, _)| x + width).fold(0.0, f32::max);
         let read_only = self.is_read_only();
+        // The titles' row, under any rows of column groups.
+        let title_height = layout.header / (1 + self.header_levels()) as f32;
         let mut nodes = Vec::with_capacity((rows.len() + 1) * columns.len());
         let titles: Vec<String> = (columns.iter())
             .map(|(column, ..)| {
@@ -113,7 +115,7 @@ impl GridState {
                 expanded: None,
                 sorted,
                 read_only,
-                bounds: at(*x, 0.0, *width, layout.header),
+                bounds: at(*x, layout.header - title_height, *width, title_height),
             });
         }
         let selection = self.selection.clone();

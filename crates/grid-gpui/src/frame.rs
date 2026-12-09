@@ -40,6 +40,8 @@ pub struct Frame {
     /// Keep `nodes` with no assistive technology connected.
     pub describe: bool,
     pub scale: f32,
+    /// The spans of column groups drawn: level, title and bounds.
+    pub spans: Vec<(usize, String, Bounds<Pixels>)>,
     /// Where the active cell's outline was drawn.
     pub outline: Option<Bounds<Pixels>>,
 }

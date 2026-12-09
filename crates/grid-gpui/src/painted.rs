@@ -70,6 +70,36 @@ pub struct Painted {
     pub(crate) editing: Option<EditPaint>,
 }
 
+impl Painted {
+    /// A cell of the header: a column's title or a group of columns.
+    pub(crate) fn header(
+        bounds: Bounds<Pixels>,
+        text: String,
+        right: bool,
+        pinned: bool,
+        within: Bounds<Pixels>,
+        tint: u8,
+    ) -> Self {
+        Self {
+            bounds,
+            text,
+            line: None,
+            key: None,
+            right,
+            band: 3 + u8::from(pinned),
+            header: true,
+            opaque: true,
+            within,
+            selected: false,
+            tint,
+            active: false,
+            mark: 0,
+            check: None,
+            editing: None,
+        }
+    }
+}
+
 pub(crate) struct EditPaint {
     pub(crate) caret: usize,
     pub(crate) marked: Option<std::ops::Range<usize>>,
