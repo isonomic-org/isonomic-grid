@@ -10,11 +10,12 @@ The eleventh release candidate for 1.0.0. It brings master and detail: a band un
 
 ### Added
 
-- Master and detail: `GridState::set_detail_rems`, `set_detail_open`, `is_detail_open`, `toggle_detail`, and `GridView::set_detail(|id, window, cx| element)` for the host's element under an open row, held by row ID; Alt+Right and Alt+Left open and close it. `GridLayout::reveal_cell(view, (row, column), height)` reveals a cell no taller than a height.
+- Master and detail: `GridState::set_detail_rems`, `detail_rems`, `set_detail_open`, `is_detail_open`, `toggle_detail`, and `GridView::set_detail(|id, window, cx| element)` for the host's element under an open row, held by row ID; Alt+Right and Alt+Left open and close it. `GridLayout::reveal_cell(view, (row, column), height)` reveals a cell no taller than a height.
 
 ### Changed
 
 - A row with its detail band open is taller by the band; `GridView::cell_bounds` gives its cells' own height, and moving onto it shows its cells.
+- `GridState::set_row_open(row, open, cx)` on a data row opens or closes its detail band when rows have bands (it did nothing there before). Pinned rows show no band and are not made taller.
 
 ## 1.0.0-rc.10, 9 December 2026
 
