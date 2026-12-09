@@ -4,7 +4,7 @@
 
 ### Added
 
-- Tree data: `ViewQuery::tree` (`TreeSpec { parent }`) shows the rows under the rows a column of references names, siblings in the query's sort, a kept row bringing its ancestors; loops and missing parents end at a root. `ViewResult::tree` and `grid_query::TreeNode` say which rows have rows under them and whether they are open (by `[Value::Ref(id)]` in the expansion). In the view, `GridState::set_tree`, `tree_node` and `set_row_open`: the first cell is indented with an arrow that a press, or Alt+Right and Alt+Left, opens and closes (`ExpandRow`, `CollapseRow`).
+- Tree data: `ViewQuery::tree` (`TreeSpec { parent }`) shows the rows under the rows a column of references names, siblings in the query's sort, a kept row bringing its ancestors; loops and missing parents end at a root. `ViewResult::tree` and `grid_query::TreeNode` say which rows have rows under them and whether they are open (by `[Value::Ref(id)]` in the expansion). In the view, `GridState::set_tree`, `tree_node` and `set_row_open`: the first cell is indented with an arrow that a press, or Alt+Right and Alt+Left, opens and closes (`ExpandRow`, `CollapseRow`). Rows are not moved in a tree view, as in a sorted or grouped one.
 
 ### Changed
 

@@ -169,7 +169,7 @@ impl GridState {
     /// Whether rows can be moved: only in the table's own order, so
     /// not while the view is sorted or grouped.
     pub fn can_move_rows(&self) -> bool {
-        self.query.sort.is_empty() && self.query.group_by.is_empty()
+        self.query.sort.is_empty() && self.query.group_by.is_empty() && self.query.tree.is_none()
     }
 
     /// Whether the table takes no edits at all: its source takes none,
@@ -193,10 +193,10 @@ impl GridState {
     }
 
     /// Why the rows cannot be moved now, if they cannot: the view is
-    /// sorted or grouped, or the table is read-only.
+    /// sorted, grouped or a tree, or the table is read-only.
     pub fn row_move_refusal(&self) -> Option<&'static str> {
         if !self.can_move_rows() {
-            return Some("rows can be moved only while the view is not sorted or grouped");
+            return Some("rows can be moved only while the view is not sorted, grouped or a tree");
         }
         self.is_read_only().then_some(READ_ONLY)
     }

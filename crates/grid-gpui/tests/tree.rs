@@ -102,3 +102,15 @@ fn a_column_that_holds_no_references_is_refused(cx: &mut TestAppContext) {
     assert!(with(&view, cx, |state, _| state.query().tree.is_none()));
     assert_eq!(firsts(&view, cx), ["a", "b", "c", "d"]);
 }
+
+#[ui::test]
+fn rows_are_not_moved_in_a_tree(cx: &mut TestAppContext) {
+    let (view, cx) = as_tree(cx);
+    let refusal = with(&view, cx, |state, _| state.row_move_refusal());
+    assert_eq!(
+        refusal,
+        Some("rows can be moved only while the view is not sorted, grouped or a tree")
+    );
+    keys(cx, "down secondary-alt-down");
+    assert_eq!(firsts(&view, cx), ["▾ a", "  ▾ b", "       c", "   d"]);
+}
