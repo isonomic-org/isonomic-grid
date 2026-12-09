@@ -43,8 +43,14 @@ pub(crate) fn paint_band(
     window: &mut Window,
 ) {
     for cell in cells {
+        let colors = &brush.colors;
         if cell.opaque {
-            window.paint_quad(fill(cell.bounds, brush.colors.background));
+            let under = if cell.header { colors.header } else { colors.background };
+            window.paint_quad(fill(cell.bounds, under));
+        }
+        // A group row's own color, or a stripe, under any other state.
+        if let Some(wash) = cell.wash {
+            window.paint_quad(fill(cell.bounds, wash));
         }
         if cell.selected {
             window.paint_quad(fill(cell.bounds, brush.colors.selection));

@@ -123,6 +123,16 @@ state.update(cx, |state, cx| state.set_detail_rems(Some(12.0), cx));
 
 Rows then show an arrow at the start of their first cell (not where it is a yes-or-no box); a press on it, Alt+Enter, or Alt+Right / Alt+Left on a row with no tree of its own opens the band under the row, with the host's element for that row's ID in it. `set_detail_open(id, open, cx)`, `is_detail_open(id)` and `toggle_detail(row, cx)` do the same from code. The band is held by row ID, so it stays with its row through sorting and filtering; pinned rows show none. The grid names the band's region for assistive technology; the element inside it describes itself.
 
+## Colors of its own
+
+```rust
+view.update(cx, |view, cx| {
+    view.set_theme(GridTheme { stripe: Some(stripe), header_background: Some(band), ..Default::default() }, cx)
+});
+```
+
+`GridTheme` gives one grid colors over the component library's theme: the cells' background and text, the titles' text and background, lines, selection, the active cell, the refused-edit rule, hover and press, changed and pending cells, group rows, and stripes behind every second row. A color left `None` is the library theme's and follows it when it changes; `GridTheme::default()` goes back to the library's alone. Menus, bars, pickers and the status bar keep the library's theme. `GridView::drawn_wash(row, column)` says what a test's last frame drew behind a cell for its row.
+
 ## Rows that live elsewhere
 
 Rows in a database or behind a service, fetched as they are shown, with edits, undo, checklists, find, copy and export through the source: [`docs/integration-paged.md`](docs/integration-paged.md).
@@ -140,4 +150,4 @@ For servers, agents and tests, the headless crates answer the same `ViewQuery`: 
 
 ## Not in v1
 
-For a paged source: edits over rows not loaded and the items listed under "Not for paged sources yet" in [`docs/integration-paged.md`](docs/integration-paged.md). A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. Theming of the grid apart from the component library's is not built. `docs/status.md` has where things stand.
+For a paged source: edits over rows not loaded and the items listed under "Not for paged sources yet" in [`docs/integration-paged.md`](docs/integration-paged.md). A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. `docs/status.md` has where things stand.

@@ -107,6 +107,7 @@ impl Element for GridElement {
         let moved = self.scroll.take_moved();
         let mut rules = Vec::new();
         let mut boxes = Vec::new();
+        let mut washes = Vec::new();
         let mut frame = self.frame.borrow_mut();
         let lines = &mut frame.lines;
         let (cells, layout, viewport, page, spans) = self.state.update(cx, |state, _| {
@@ -245,7 +246,15 @@ impl Element for GridElement {
                             (_, None, _) if !*group && state.is_paged() => 4,
                             _ => 0,
                         };
+                        let wash = match *group {
+                            true => self.colors.group,
+                            false => self.colors.stripe.filter(|_| row % 2 == 1),
+                        };
+                        if let Some(wash) = wash {
+                            washes.push((cell, wash));
+                        }
                         cells.push(Painted {
+                            wash,
                             mark,
                             check,
                             editing: editing.map(|editing| EditPaint {
@@ -343,6 +352,7 @@ impl Element for GridElement {
         frame.outline =
             cells.iter().find(|cell| cell.active && cell.editing.is_none()).map(|cell| cell.bounds);
         frame.checks = boxes;
+        frame.washes = washes;
         frame.rules = rules;
         frame.page = page;
         frame.origin = bounds.origin;

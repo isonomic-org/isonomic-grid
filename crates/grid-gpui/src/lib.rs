@@ -118,6 +118,7 @@ mod scroll;
 mod search;
 mod state;
 mod status_bar;
+mod theme;
 mod tree_view;
 mod view;
 mod view_state;
@@ -138,6 +139,7 @@ pub use rows::MOST_ROWS;
 pub use saving::Outgoing;
 pub use state::{GridEvent, GridState};
 pub use status_bar::StatusText;
+pub use theme::GridTheme;
 pub use view::GridView;
 
 /// Registers the grid's key bindings. Call once at start-up.

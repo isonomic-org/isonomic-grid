@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: colors of the grid's own
+
+- **The view** (`theme.rs`). `GridView::set_theme(GridTheme { .. }, cx)` gives one grid colors over the component library's theme: `background`, `foreground`, `header_foreground`, `header_background`, `lines`, `selection`, `active` (the outline, caret, fill handle, row handle held and drop line), `error`, `hover`, `pressed`, `changed`, `pending`, `group_background` and `stripe` (behind every second row of the view, from the second). Each left `None` is the library theme's, as before, and follows it; `GridTheme::default()` is the library's alone. A group row takes its own color and no stripe; selection, hover, flashes and marks paint over both. `GridView::drawn_wash(row, column)` says what the last frame drew behind a cell for its row.
+- **Product choice.** Stripes go by view row, so they stay put while scrolling and shift by one with a row added or deleted above, as conventional; the library parts the grid opens (menus, bars, pickers, status bar) keep the library's theme. Rules that style rows and cells by predicate are not built.
+- **Tests.** `crates/grid-gpui/tests/theme.rs` (2): stripes on every second row and every column, and none again with the default; a group row's color and the stripe of the row under it.
+- **Code and specification.** `docs/spec/view.md` B8 (Styling) says what is built; `INTEGRATION.md` (Colors of its own) has the host's step.
+
 ## 2026-12-09: 1.0.0-rc.12
 
 - The workspace is at version `1.0.0-rc.12`; `CHANGELOG.md` says what changed since 1.0.0-rc.11.

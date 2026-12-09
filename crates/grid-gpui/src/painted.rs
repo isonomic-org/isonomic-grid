@@ -25,6 +25,11 @@ pub struct Colors {
     pub flash: Hsla,
     /// Behind a cell whose edit the source has not answered.
     pub pending: Hsla,
+    /// Behind the column titles.
+    pub header: Hsla,
+    /// Behind a group row, and every second row, when set.
+    pub group: Option<Hsla>,
+    pub stripe: Option<Hsla>,
 }
 
 /// What the pointer rests on or holds, which those cells answer with
@@ -68,6 +73,8 @@ pub struct Painted {
     /// Being edited: where the caret is, what is being composed, and
     /// whether the last commit was refused.
     pub(crate) editing: Option<EditPaint>,
+    /// Behind the cell for its row: a group row's color or a stripe.
+    pub(crate) wash: Option<Hsla>,
 }
 
 impl Painted {
@@ -96,6 +103,7 @@ impl Painted {
             mark: 0,
             check: None,
             editing: None,
+            wash: None,
         }
     }
 }

@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- `GridTheme` and `GridView::set_theme`, `theme`: a grid's own colors over the component library's theme (background, text, titles' text and background, lines, selection, active cell, refused-edit rule, hover, press, changed and pending cells, group rows) and striped rows; each color left out is the library's. `GridView::drawn_wash(row, column)` gives the row color the last frame drew behind a cell.
 
 ## 1.0.0-rc.12, 9 December 2026
 
