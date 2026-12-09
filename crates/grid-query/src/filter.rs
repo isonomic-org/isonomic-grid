@@ -219,9 +219,13 @@ fn one_of(table: &Table, index: usize, values: &[Value]) -> Bitmap {
         Column::Float(data, valid) => {
             let mut wanted = HashSet::new();
             for value in values {
+                // A whole number no float holds exactly is tested one by
+                // one, exactly, as `Eq` tests it; it must not round into
+                // the set.
+                let inexact = value.as_whole().is_some_and(|whole| whole as f64 as i128 != whole);
                 match value.as_f64() {
-                    Some(number) => _ = wanted.insert(float_key(number)),
-                    None => rest.push(value),
+                    Some(number) if !inexact => _ = wanted.insert(float_key(number)),
+                    _ => rest.push(value),
                 }
             }
             Bitmap::from_fn(len, |row| valid[row] && wanted.contains(&float_key(data[row])))

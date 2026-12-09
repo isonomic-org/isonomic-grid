@@ -136,6 +136,13 @@ fn integers_and_floats_order_exactly_both_ways() {
     assert_eq!(count(&floats, Compare::Eq, Value::Int(big)), 0);
     assert_eq!(count(&floats, Compare::Gt, Value::Int(i64::MAX)), 1);
     assert_eq!(count(&floats, Compare::Le, Value::Int(2)), 0);
+    // A checklist agrees with `Eq`: 2^53 + 1 is not the float 2^53.
+    let one_of = |values: Vec<Value>| {
+        matching(&floats, &Filter::OneOf { column: col("n"), values }).unwrap().count()
+    };
+    assert_eq!(one_of(vec![Value::Int(big)]), 0);
+    assert_eq!(one_of(vec![Value::Int(big - 1)]), 1);
+    assert_eq!(one_of(vec![Value::Int(big), Value::Float(2.5)]), 1);
     // And the shared order agrees.
     assert_eq!(compare(&Value::Int(big), &Value::Float((1u64 << 53) as f64)), Ordering::Greater);
     assert_eq!(compare(&Value::Float(2.5), &Value::Int(2)), Ordering::Greater);
