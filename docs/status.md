@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: each grid's menu trigger has its own ID
+
+- **The view** (`view.rs`). The element the cell and column menu hangs from takes the view's own ID, so two grids in one window keep their menus apart; the menu's state is held by that ID.
+- **Tests.** `crates/grid-gpui/tests/accessibility.rs`: two grids side by side each open their own menu, and the first closes when the second takes focus and opens its menu.
+
 ## 2026-12-09: 1.0.0-rc.6
 
 - The workspace is at version `1.0.0-rc.6`; `CHANGELOG.md` says what changed since 1.0.0-rc.5.

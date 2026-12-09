@@ -196,3 +196,48 @@ fn the_key_menu_stays_while_the_window_is_away(cx: &mut TestAppContext) {
     let active = view.read_with(cx, |view, cx| view.state().read(cx).selection().active);
     assert_eq!(active, Cell { row: 1, column: 0 });
 }
+
+/// Two grids side by side in one window.
+struct Pair {
+    left: ui::Entity<GridView>,
+    right: ui::Entity<GridView>,
+}
+
+impl ui::Render for Pair {
+    fn render(&mut self, _: &mut ui::Window, _: &mut ui::Context<Self>) -> impl ui::IntoElement {
+        use ui::{ParentElement as _, Styled as _};
+        ui::div().flex().size_full().child(self.left.clone()).child(self.right.clone())
+    }
+}
+
+#[ui::test]
+fn each_grid_in_a_window_has_its_own_menu(cx: &mut TestAppContext) {
+    use ui::AppContext as _;
+    cx.update(|cx| {
+        ui::init(cx);
+        grid_gpui::init(cx);
+    });
+    let (pair, cx) = cx.add_window_view(|window, cx| {
+        let grid = |cx: &mut ui::Context<Pair>| {
+            let state = cx.new(|cx| grid_gpui::GridState::new(table(20), cx));
+            cx.new(|cx| GridView::new(state, cx))
+        };
+        let (left, right) = (grid(cx), grid(cx));
+        window.focus(&left.focus_handle(cx), cx);
+        Pair { left, right }
+    });
+    cx.update(|window, _| window.activate_window());
+    settle(cx);
+    let (left, right) = pair.read_with(cx, |pair, _| (pair.left.clone(), pair.right.clone()));
+    let open = |view: &ui::Entity<GridView>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, _| view.is_key_menu_open())
+    };
+    keys(cx, "shift-f10");
+    assert!(open(&left, cx) && !open(&right, cx));
+    // The other grid takes focus in code and opens its own menu; the
+    // first one's closes.
+    cx.update(|window, cx| window.focus(&right.read(cx).focus_handle(cx), cx));
+    settle(cx);
+    keys(cx, "shift-f10");
+    assert!(!open(&left, cx) && open(&right, cx));
+}
