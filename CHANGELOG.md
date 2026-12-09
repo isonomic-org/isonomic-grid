@@ -30,6 +30,7 @@
 
 ### Fixed
 
+- The column filter menu and the filter builder stay inside the window. Opened from a column near the right edge, the menu is shifted left; in a short window each is at most as tall as the room it has and scrolls, the checklist and the builder's conditions first, so every value and condition can be reached. The menu opens above its header when there is more room there, and the part holding the keyboard focus is scrolled into view.
 - `GridState::set_cell_text` no longer writes into a read-only column; it is refused with "the column is read-only".
 - The menu a secondary click opens stays inside the window: in a window shorter than the menu it is as tall as the window allows and scrolls, so every entry can be reached.
 - Row counts in the status bar are grouped by thousands: "14,225 of 100,000 rows".

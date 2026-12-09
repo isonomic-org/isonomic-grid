@@ -10,15 +10,28 @@ use ui::component::checkbox::Checkbox;
 use ui::component::input::Input;
 use ui::component::{ActiveTheme as _, Sizable as _, StyledExt as _};
 use ui::{
-    AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseDownEvent,
-    ParentElement as _, Pixels, StatefulInteractiveElement as _, Styled as _, div, px,
+    AnyElement, Bounds, ClickEvent, Context, Div, InteractiveElement as _, IntoElement,
+    MouseButton, MouseDownEvent, ParentElement as _, Pixels, StatefulInteractiveElement as _,
+    Styled as _, Window, div, point, px, size,
 };
 
 use crate::actions::{Cancel, FILTER_CONTEXT};
 use crate::filter_menu::{
     CHECKLIST_ROWS, Checklist, PRESETS, kind_label, preset_label, value_label,
 };
+use crate::placement::place;
 use crate::view::GridView;
+
+/// How many checklist rows the menu keeps in view however short the
+/// window: a checklist of more gives up height down to about this many
+/// rows before the whole menu scrolls.
+const FEW_ROWS: usize = 4;
+
+/// A part of the menu that is told when the focus is inside it, but
+/// that a press does not take the focus to.
+fn keep_focus(part: Div) -> Div {
+    part.on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+}
 
 /// A small button that is filled while it is the one chosen.
 fn choice(id: (&'static str, usize), label: String, chosen: bool) -> Button {
@@ -37,14 +50,59 @@ impl GridView {
         (centre - px(width / 2.0) - origin).max(px(0.))
     }
 
-    /// The open filter menu.
+    /// Where a column's header was drawn in the window.
+    fn header_bounds(&self, column: usize) -> Bounds<Pixels> {
+        let left = self.header_left(column);
+        let frame = self.frame.borrow();
+        let (width, height) = frame
+            .layout
+            .as_ref()
+            .map_or((0.0, 0.0), |layout| (layout.columns.size(column), layout.header));
+        Bounds::new(
+            point(frame.bounds.origin.x + left, frame.origin.y),
+            size(px(width), px(height)),
+        )
+    }
+
+    /// Makes a handle for each row the checklist will draw, and
+    /// scrolls the part and row that hold the keyboard focus into view
+    /// when the focus has moved to them.
+    fn reveal_filter_focus(&mut self, rows: usize, window: &Window, cx: &mut Context<Self>) {
+        let Some(menu) = &mut self.filter_menu else { return };
+        if menu.rows.len() < rows {
+            menu.rows.resize_with(rows, || cx.focus_handle());
+        }
+        let part = menu.parts.iter().position(|part| part.contains_focused(window, cx));
+        let row = menu.rows.iter().position(|row| row.contains_focused(window, cx));
+        if (part, row) != menu.revealed {
+            if let Some(part) = part {
+                menu.scroll.scroll_to_item(part);
+            }
+            if let Some(row) = row {
+                menu.list.scroll_to_item(row);
+            }
+            menu.revealed = (part, row);
+        }
+    }
+
+    /// The open filter menu, under its column's header, or above it when
+    /// there is more room there. It stays inside the window: it is
+    /// shifted left where it would pass the right edge, is at most as
+    /// tall as the room it has, and scrolls, the checklist first.
     pub(crate) fn filter_menu_panel(
         &mut self,
-        top: Pixels,
+        window: &Window,
         cx: &mut Context<Self>,
-    ) -> Option<impl IntoElement + use<>> {
+    ) -> Option<AnyElement> {
+        let column = self.filter_menu.as_ref()?.column;
+        let spacing = cx.theme().semantic_tokens().spacing;
+        // The same margin at each edge of the window as the menu library
+        // keeps around its menus.
+        let placement =
+            place(self.header_bounds(column), window.viewport_size(), spacing.xs, spacing.sm);
+        let listed = self.filter_menu.as_ref()?.listed();
+        self.reveal_filter_focus(listed.len().min(CHECKLIST_ROWS), window, cx);
         let menu = self.filter_menu.as_ref()?;
-        let left = self.header_left(menu.column);
         let theme = cx.theme();
         let kinds = menu.kinds.iter().enumerate().map(|(index, kind)| {
             let kind = *kind;
@@ -56,13 +114,15 @@ impl GridView {
             )
         });
         let mut body: Vec<AnyElement> = Vec::new();
+        // The part that gives up height first, and whether it holds few
+        // enough rows to keep them all.
+        let mut shrinks: Option<(usize, bool)> = None;
         let field = |input, selector: &'static str| {
             div().debug_selector(move || selector.into()).child(Input::new(input).small())
         };
         match menu.kind {
             ConditionKind::InSet => {
                 let all = menu.checklist.is_all();
-                let listed = menu.listed();
                 let more = listed.len() > CHECKLIST_ROWS
                     || menu.facet.as_ref().is_some_and(|facet| facet.truncated);
                 body.push(field(&menu.needle, "filter-needle").into_any_element());
@@ -83,12 +143,12 @@ impl GridView {
                         )
                         .into_any_element(),
                 );
-                let rows = listed.into_iter().take(CHECKLIST_ROWS).enumerate().map(
+                let rows = listed.iter().take(CHECKLIST_ROWS).enumerate().map(
                     |(index, (value, count))| {
-                        let checked = menu.checklist.checked(&value);
-                        let label = value_label(&value, &menu.spec);
+                        let checked = menu.checklist.checked(value);
+                        let label = value_label(value, &menu.spec);
                         let toggle = value.clone();
-                        div()
+                        keep_focus(div().track_focus(&menu.rows[index]))
                             .flex()
                             .justify_between()
                             .gap_2()
@@ -112,17 +172,22 @@ impl GridView {
                             )
                     },
                 );
-                body.push(
-                    div()
-                        .id("filter-values")
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .max_h_64()
-                        .overflow_y_scroll()
-                        .children(rows)
-                        .into_any_element(),
-                );
+                // In a short window the checklist gives up its height
+                // first, down to a few rows, before the whole menu scrolls.
+                let shown = div()
+                    .id("filter-values")
+                    .debug_selector(|| "filter-values".into())
+                    .track_scroll(&menu.list)
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .max_h_64()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .children(rows);
+                let few = listed.len() <= FEW_ROWS;
+                shrinks = Some((2 + body.len(), few));
+                body.push(shown.into_any_element());
                 if more {
                     body.push(
                         div()
@@ -183,36 +248,57 @@ impl GridView {
                     }),
                 ),
             ));
-        Some(
-            div()
-                .absolute()
-                .top(top)
-                .left(left)
-                .mt_1()
-                .w_72()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .p_2()
-                .rounded(theme.radius)
-                .border_1()
-                .border_color(theme.border)
-                .bg(theme.popover)
-                .text_color(theme.popover_foreground)
-                .text_sm()
-                .shadow_lg()
-                .occlude()
-                .key_context(FILTER_CONTEXT)
-                .on_action(
-                    cx.listener(|this, _: &Cancel, window, cx| this.close_filter_menu(window, cx)),
-                )
-                .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| {
-                    this.close_filter_menu(window, cx)
-                }))
-                .child(div().font_semibold().child(menu.spec.title.clone()))
-                .child(div().flex().flex_wrap().gap_1().children(kinds))
-                .children(body)
-                .child(footer),
-        )
+        let parts: Vec<AnyElement> =
+            [div().font_semibold().child(menu.spec.title.clone()).into_any_element()]
+                .into_iter()
+                .chain([div().flex().flex_wrap().gap_1().children(kinds).into_any_element()])
+                .chain(body)
+                .chain([footer.into_any_element()])
+                .collect();
+        let menu = self.filter_menu.as_mut()?;
+        if menu.parts.len() < parts.len() {
+            menu.parts.resize_with(parts.len(), || cx.focus_handle());
+        }
+        let menu = self.filter_menu.as_ref()?;
+        let parts = parts.into_iter().zip(&menu.parts).enumerate().map(|(index, (part, focus))| {
+            let wrapper = keep_focus(div().track_focus(focus)).flex().flex_col();
+            let wrapper = match shrinks {
+                Some((at, few)) if at == index => {
+                    let wrapper = wrapper.min_h_0();
+                    if few { wrapper.flex_shrink_0() } else { wrapper.min_h_24() }
+                }
+                _ => wrapper.flex_shrink_0(),
+            };
+            wrapper.child(part)
+        });
+        let panel = div()
+            .id("filter-menu")
+            .debug_selector(|| "filter-menu".into())
+            .track_scroll(&menu.scroll)
+            .overflow_y_scroll()
+            .w_72()
+            .max_w(placement.max_width)
+            .max_h(placement.max_height)
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_2()
+            .rounded(theme.radius)
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.popover)
+            .text_color(theme.popover_foreground)
+            .text_sm()
+            .shadow_lg()
+            .occlude()
+            .key_context(FILTER_CONTEXT)
+            .on_action(
+                cx.listener(|this, _: &Cancel, window, cx| this.close_filter_menu(window, cx)),
+            )
+            .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| {
+                this.close_filter_menu(window, cx)
+            }))
+            .children(parts);
+        Some(placement.hang(panel))
     }
 }

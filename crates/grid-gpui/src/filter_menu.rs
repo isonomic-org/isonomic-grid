@@ -14,7 +14,10 @@ use grid_core::{ColumnId, ColumnSpec, Condition, ConditionKind, DatePreset, Valu
 use grid_formats::{condition_operands, display_value, parse_condition};
 use grid_query::Facet;
 use ui::base::input::{InputEvent, InputState};
-use ui::{AppContext as _, Context, Entity, Focusable as _, InteractiveElement, Window};
+use ui::{
+    AppContext as _, Context, Entity, FocusHandle, Focusable as _, InteractiveElement,
+    ScrollHandle, Window,
+};
 
 use crate::actions::{BuildFilter, ClearColumnFilter, ClearFilters, FilterColumn};
 
@@ -172,6 +175,16 @@ pub(crate) struct FilterMenu {
     pub(crate) error: Option<String>,
     /// The fields' text when the error was given.
     pub(crate) refused: Option<String>,
+    /// The menu's scroll, when the window is too short for all of it.
+    pub(crate) scroll: ScrollHandle,
+    /// The checklist's scroll.
+    pub(crate) list: ScrollHandle,
+    /// One handle around each part of the menu and each checklist row,
+    /// to tell which holds the keyboard focus.
+    pub(crate) parts: Vec<FocusHandle>,
+    pub(crate) rows: Vec<FocusHandle>,
+    /// The part and row last scrolled to for the focus.
+    pub(crate) revealed: (Option<usize>, Option<usize>),
 }
 
 impl FilterMenu {
@@ -254,6 +267,11 @@ impl GridView {
             error: None,
             refused: None,
             spec,
+            scroll: ScrollHandle::new(),
+            list: ScrollHandle::new(),
+            parts: Vec::new(),
+            rows: Vec::new(),
+            revealed: (None, None),
         };
         let focus = match menu.kind {
             ConditionKind::InSet => menu.needle.clone(),
