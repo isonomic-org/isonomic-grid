@@ -80,7 +80,7 @@ fn it_runs_on_linux_and_windows_with_no_keys() {
 fn no_command_holds_an_expression() {
     // Values reach commands through the environment only, so a name
     // typed by hand cannot become part of a command.
-    for path in [".github/workflows/grid-qa.yml", ".github/actions/extra-steps/action.yml"] {
+    for path in [".github/workflows/grid-qa.yml"] {
         let text = read(path);
         let mut block: Option<usize> = None;
         for (number, line) in text.lines().enumerate() {
@@ -117,7 +117,9 @@ fn no_command_holds_an_expression() {
 #[test]
 fn the_scripts_it_runs_are_there() {
     let workflow = read(".github/workflows/grid-qa.yml");
-    assert!(workflow.contains("qa/ci/run.sh"), "qa/ci/run.sh is not run");
+    for script in ["qa/ci/run.sh", "qa/ci/test_plan.py"] {
+        assert!(workflow.contains(script), "{script} is not run");
+    }
     for script in ["qa/ci/plan.sh", "qa/ci/run.sh", "qa/ci/test_plan.py"] {
         assert!(root().join(script).is_file(), "{script} is missing");
     }

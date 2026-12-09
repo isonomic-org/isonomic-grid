@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: the grid QA on GitHub's Linux and Windows machines
+
+- **The workflow** (`.github/workflows/grid-qa.yml`). A thin caller of the organisation's shared UI QA workflow, pinned to a full commit: the plan's tests, the workspace's tests and every end-to-end scenario (`qa/ci/run.sh runs/grid/hosted`) on GitHub's Linux and Windows machines, nightly and by hand; macOS off. No keys and no extra steps: the extra-steps action is gone. Each system's `runs/grid/hosted` is its artifact.
+- **Runs.** On this branch both systems passed the workspace's tests and all 21 end-to-end scenarios (Linux with the real renderer and frames saved; Windows with checks only, as it has no offscreen renderer).
+- **Tests.** `xtask/src/qa_plan.rs` checks the new shape: started nightly and by hand only, the shared workflow at a full commit, Linux and Windows on and macOS off, no keys, no expression in the command, the scripts it runs present.
+
 ## 2026-12-09: enums open to new variants
 
 - **The contract.** `SourceError`, `Change`, `Edit`, `SourceRequest`, `SourceReply` and `Skipped` (`grid-core`), `ImportError` and `BadField` (`grid-formats`), `Answer` (`grid-query`), and `GridEvent` and `Lookup` (`grid-gpui`) are `#[non_exhaustive]`, before any host matches on them, so a new reason, change, request or event is not a breaking change. Data enums a host builds and reads in full (`Value`, `ColumnType`, `Count`, `PageRequest`, `PageRow`, `Filter` and the rest) stay exhaustive.

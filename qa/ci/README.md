@@ -1,14 +1,16 @@
 # Grid QA in CI
 
-`.github/workflows/grid-qa.yml` runs the workspace's tests and the grid's
-end-to-end run: nightly for every scenario, and by hand for the scenarios you
-name.
+`.github/workflows/grid-qa.yml` runs the plan's tests, the workspace's tests
+and every scenario of the grid's end-to-end run, nightly and by hand, through
+the organisation's shared UI QA workflow on GitHub's Linux and Windows
+machines (not macOS), with no keys. Each system's `runs/grid/hosted` folder
+is its artifact. Run `qa/ci/run.sh` yourself for some scenarios only.
 
 | File | What it does |
 | --- | --- |
 | `plan.sh` | The workflow's plan: the scenarios and the machines. |
 | `plan.py` | Reads the list of machines and the scenario names; plain names only. |
-| `test_plan.py` | Tests of the plan, `plan.sh` and `look.sh`; the Plan job runs them first. |
+| `test_plan.py` | Tests of the plan, `plan.sh` and `look.sh`; the workflow runs them first. |
 | `run.sh` | One machine's run: `cargo test`, the end-to-end run, the looks. Writes `status.md`. |
 | `look.sh` | Gives the frames marked for a look to a reviewer, when one is set up. |
 | `../../crates/grid-gpui/examples/e2e/` | The end-to-end run itself. |
@@ -89,14 +91,10 @@ into, not a failed run.
 
 ## What runs when
 
-| Event | Scenarios |
-| --- | --- |
-| Nightly, 03:00 UTC | every one |
-| By hand, `all` (the default) | every one |
-| By hand, names | those |
-
-The workflow does not start on pull requests. To test a branch before it
-merges, run the workflow by hand on that branch.
+The workflow runs every scenario, nightly at 03:00 UTC and by hand. It does
+not start on pull requests; to test a branch before it merges, run the
+workflow by hand on that branch. `ISONOMIC_QA_SCENARIOS="sort edit"` limits
+a run of `qa/ci/run.sh` on your own machine.
 
 ## Where it runs
 
@@ -107,23 +105,8 @@ The repository variable `ISONOMIC_QA_MACHINES` lists the machines, as JSON:
 ```
 
 `os` is `linux`, `macos` or `windows`; `labels` are the labels a job asks
-for. The Grid QA workflow itself now runs through the organisation's shared
-UI QA workflow on GitHub's Linux and Windows machines only (not macOS), with
-no extra steps and no keys; `qa/ci/plan.sh` and the machines list remain for
-running `qa/ci/run.sh` elsewhere.
+for. The workflow no longer reads it; `qa/ci/plan.sh` and the machines list
+remain for running `qa/ci/run.sh` on machines of one's own.
 
 The machines must be registered for this repository (or for a group of
 runners it may use).
-
-## Extra steps
-
-A job can run steps kept outside this repository
-(`.github/actions/extra-steps`): one before the run and one after it, given
-the run's output folder and name. A step before the run may set up the
-reviewer by writing `ISONOMIC_QA_REVIEWER` to `$GITHUB_ENV`. They run only
-when the repository variables `ISONOMIC_QA_EXTRA_REPO` and
-`ISONOMIC_QA_EXTRA_REF` and the secret `ISONOMIC_QA_EXTRA_KEY` are set, and
-they never fail a run. `ISONOMIC_QA_EXTRA_REF` names the commit (best, a
-full commit ID, which is checked) or tag they run at: they are fetched at
-that ref only, so a later push to that repository changes nothing here
-until the variable is changed.

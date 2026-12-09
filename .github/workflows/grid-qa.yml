@@ -25,7 +25,8 @@ jobs:
     uses: isonomic-org/isonomic-sdk/.github/workflows/ui-qa-shared.yml@203d2f669c2fbf3d75ff9232b204078189a1db4c
     with:
       command: >-
-        ISONOMIC_QA_PYTHON="$(command -v python3 || command -v python)"
+        export ISONOMIC_QA_PYTHON="$(command -v python3 || command -v python)";
+        "$ISONOMIC_QA_PYTHON" -I qa/ci/test_plan.py &&
         qa/ci/run.sh runs/grid/hosted
       artifacts: runs/grid/hosted
       linux: true
