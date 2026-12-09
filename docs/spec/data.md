@@ -88,6 +88,7 @@ pub struct ViewQuery {
     pub aggregates: Vec<Aggregate>,     // per column, several allowed
     pub pivot: Option<PivotSpec>,
     pub expanded: Expansion,            // which groups are open
+    pub tree: Option<TreeSpec>,         // rows under a parent column of references
 }
 ```
 

@@ -139,6 +139,18 @@ impl GridView {
                 None => state.clear_selection(cx),
             });
         }))
+        .on_action(cx.listener(|this, _: &crate::actions::ExpandRow, _, cx| {
+            this.state.update(cx, |state, cx| {
+                let row = state.selection().active.row;
+                state.set_row_open(row, true, cx);
+            })
+        }))
+        .on_action(cx.listener(|this, _: &crate::actions::CollapseRow, _, cx| {
+            this.state.update(cx, |state, cx| {
+                let row = state.selection().active.row;
+                state.set_row_open(row, false, cx);
+            })
+        }))
         .on_action(cx.listener(|this, _: &Cut, _, cx| {
             if this.state.read(cx).editing().is_some() {
                 return;

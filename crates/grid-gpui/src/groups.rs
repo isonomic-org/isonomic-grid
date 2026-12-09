@@ -142,11 +142,14 @@ impl GridState {
         Some(display_value(value, self.table().specs().get(column)?))
     }
 
-    /// Opens or closes the group at a view row.
+    /// Opens or closes the group at a view row, or in a tree the row
+    /// with rows under it, by its ID.
     /// Over a paged source the group is found by its path of keys:
     /// opening it fetches its rows, closing it drops them.
     pub fn toggle_group(&mut self, row: usize, cx: &mut Context<Self>) {
+        let tree = self.tree_path(row);
         let (path, open) = match &self.paged {
+            _ if tree.is_some() => tree.unwrap_or_default(),
             Some(paged) => {
                 let Some(group) = paged.rows.group(row) else { return };
                 (group.path, group.open)

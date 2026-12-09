@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-09: tree data
+
+- **The contract** (`grid-core`). `ViewQuery::tree: Option<TreeSpec>`, `TreeSpec { parent }`: the column of references (`Ref`) holding each row's parent. Saved views read without it (serde default).
+- **The executor** (`grid-query`, `tree.rs`, `exec.rs`). The rows the filter and search keep, with every ancestor of one, sorted by the query's keys (ties by row ID) and laid out depth first with a stack of its own: each row after its parent, its children in that order while it is open. A missing, self or looping parent makes a root (a loop is cut at the row that closes it). `matched` and the totals count the kept rows only. `ViewResult::tree` holds, row by row, the `TreeNode` (children, open) of a row with rows under it. Grouping a tree is refused (`Unsupported`), as is a parent column of another type (`WrongType`); a paged source is not asked for a tree.
+- **The view** (`grid-gpui`, `tree_view.rs`). `set_tree(parent)` (dropping a grouping), `tree_node(row)`, `set_row_open(row, open)`; the first cell shows the depth's indent and an arrow (▾ open, ▸ closed); a press on the arrow, or Alt+Right and Alt+Left, opens and closes the row by its ID (`toggle_group` covers tree rows). The text copied and edited is the cell's own.
+- **Tests.** `crates/grid-query/tests/tree.rs` (7): order under parents and by the query's sort; a closed row hiding what is under it; a kept row bringing its ancestors, only kept rows counted; loops and missing parents ending at a root; a 200,000-deep tree with no deep stack; refusals for grouping and for a parent column of another type or not there; a paged source refusing a tree. `crates/grid-gpui/tests/tree.rs` (4, headless windows): rows indented with arrows, plain text unchanged; keys closing and opening; a press on the arrow closes, one on the text selects; a column with no references refused.
+- **Code and specification.** `docs/spec/view.md` B10 said only that tree rows render as a hierarchy; it says what is built. `data.md` B6 lists the field.
+- Pipeline: a query without a tree runs as before (one more `Option` checked); a tree adds a walk over the rows kept.
+
 ## 2026-12-09: a read-only table takes no paste; 1.0.0-rc.4
 
 - **The view** (`grid-gpui`, `clipboard.rs`, `edit.rs`, `menu.rs`). A paste on a read-only table is refused with "the table is read-only" before anything is laid out; before, its lines past the last row became new rows, empty since every column was read-only, and were handed on by `take_changes` with no refusal. The check every edit goes through refuses a batch that adds, deletes or moves rows on a read-only table, whatever the action. The menu's Paste entry is disabled there. Cut still copies and passes over read-only cells, as before. Import builds a new table and does not reach a grid's rows, so it has no such path.

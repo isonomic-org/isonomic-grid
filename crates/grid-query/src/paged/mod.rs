@@ -207,6 +207,10 @@ impl PagedRows {
     pub fn check(&self, query: &ViewQuery) -> Result<(), SourceError> {
         let can = self.source.capabilities();
         let refuse = |what| Err(SourceError::Unsupported(what));
+        // A tree needs every row's parent: not asked of a source yet.
+        if query.tree.is_some() {
+            return refuse("tree data");
+        }
         if query.filter.is_some() && !can.filter {
             return refuse("filters");
         }

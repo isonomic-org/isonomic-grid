@@ -120,3 +120,10 @@ fn a_tree_is_refused_with_grouping_or_a_parent_column_of_another_type() {
     let missing = ViewQuery { tree: Some(TreeSpec { parent: col("x") }), ..ViewQuery::default() };
     assert_eq!(execute(&t, &missing), Err(SourceError::UnknownColumn));
 }
+
+#[test]
+fn a_paged_source_is_not_asked_for_a_tree() {
+    let source = Immediate::new(MemorySource::new(table(&["a"], &[None])));
+    let mut paged = PagedRows::new(Box::new(source), PagedConfig::default());
+    assert_eq!(paged.set_query(tree()), Err(SourceError::Unsupported("tree data")));
+}
