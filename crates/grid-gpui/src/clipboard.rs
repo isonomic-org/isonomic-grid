@@ -136,6 +136,9 @@ impl GridState {
         if range.cell_count() > MOST_CELLS {
             return self.refuse(format!("{} cells is too many to paste", range.cell_count()), cx);
         }
+        if self.refuse_unloaded(&[range.rows()], "paste over", cx) {
+            return;
+        }
         let (mut rows, columns) = self.targets(range);
         if columns.is_empty() {
             // Nowhere to put a field: rows of nothing help nobody.

@@ -9,7 +9,7 @@
 //! ID, so it survives sorting, grouping and edits.
 
 use grid_core::{
-    ColumnFilter, ColumnId, Condition, Filter, FilterContext, FilterTree, SourceError,
+    ColumnFilter, ColumnId, Condition, Filter, FilterContext, FilterTree, FindStep, SourceError,
 };
 use grid_interact::{Cell, Selection};
 use grid_query::{Block, Facet, RowStatus, Summary, facet_over, find, row_status, summarize};
@@ -213,7 +213,7 @@ impl GridState {
         facet_over(self.table(), &self.query, filter.as_ref(), id, needle).ok()
     }
 
-    fn shown_ids(&self) -> Vec<ColumnId> {
+    pub(crate) fn shown_ids(&self) -> Vec<ColumnId> {
         let specs = self.table().specs();
         self.columns.iter().filter_map(|index| specs.get(*index).map(|s| s.id.clone())).collect()
     }
@@ -245,6 +245,11 @@ impl GridState {
     /// How many cells of the shown rows and columns hold `text`, and
     /// whether there were more than one find collects.
     pub fn find_count(&mut self, text: &str) -> (usize, bool) {
+        if self.is_paged() {
+            // The count comes with the source's answer.
+            let counted = self.find_paged(text, FindStep::Here, false);
+            return counted.map_or((0, false), |(_, _, total)| (total, false));
+        }
         let result = self.result();
         match find(self.table(), &result.rows, &self.shown_ids(), text) {
             Ok(found) => (found.matches.len(), found.truncated),
@@ -258,6 +263,19 @@ impl GridState {
         step: Step,
         cx: &mut Context<Self>,
     ) -> Option<(Cell, usize, usize)> {
+        if self.is_paged() {
+            let step = match step {
+                Step::Next => FindStep::Next,
+                Step::Previous => FindStep::Previous,
+                Step::Here => FindStep::Here,
+            };
+            let hit = self.find_paged(text, step, true);
+            if hit.is_some() {
+                cx.emit(GridEvent::SelectionChanged);
+                cx.notify();
+            }
+            return hit;
+        }
         let result = self.result();
         let found = find(self.table(), &result.rows, &self.shown_ids(), text).ok()?;
         let at = (self.selection.active.row, self.selection.active.column);

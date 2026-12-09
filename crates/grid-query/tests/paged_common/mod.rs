@@ -64,7 +64,7 @@ pub fn fetched(source: &Source) -> Vec<std::ops::Range<usize>> {
                 PageRequest::Range(range) => Some(range),
                 _ => None,
             },
-            SourceRequest::Apply(_) => None,
+            _ => None,
         })
         .collect()
 }

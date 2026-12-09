@@ -104,6 +104,10 @@ impl GridView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let column = self.filter_menu.as_ref()?.column;
+        if self.filter_menu.as_ref().is_some_and(|menu| menu.waiting) {
+            // A paged source's answer may be in since the last frame.
+            self.refresh_values(cx);
+        }
         let tokens = cx.theme().semantic_tokens();
         let (spacing, floor) = (tokens.spacing, checklist_floor(&tokens));
         // The same margin at each edge of the window as the menu library
@@ -131,6 +135,21 @@ impl GridView {
             div().debug_selector(move || selector.into()).child(Input::new(input).small())
         };
         match menu.kind {
+            ConditionKind::InSet if menu.waiting || menu.unlisted.is_some() => {
+                let (note, selector) = match &menu.unlisted {
+                    Some(why) => (format!("No list of values: {why}."), "filter-values-unlisted"),
+                    None => ("Loading values…".to_owned(), "filter-values-loading"),
+                };
+                body.push(field(&menu.needle, "filter-needle").into_any_element());
+                body.push(
+                    div()
+                        .debug_selector(move || selector.into())
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(note)
+                        .into_any_element(),
+                );
+            }
             ConditionKind::InSet => {
                 let all = menu.checklist.is_all();
                 let more = listed.len() > CHECKLIST_ROWS

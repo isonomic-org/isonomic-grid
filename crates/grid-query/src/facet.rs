@@ -2,35 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use grid_core::limits::MAX_FACET_VALUES;
-use grid_core::{ColumnId, ColumnType, Direction, SourceError, Table, Value, fold};
+use grid_core::{
+    ColumnId, ColumnType, Direction, Facet, FacetRequest, SourceError, Table, Value, fold,
+};
 
 use crate::exec::kept;
 use crate::keys::keys;
-
-/// A column's distinct values with their counts, for a filter menu.
-/// Counted over the rows the query keeps when the column's own
-/// conditions are taken out (see [`facet`] and [`facet_over`]).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Facet {
-    /// Values in the column's ascending sort order, not-a-number
-    /// after the numbers, each with its row count. Nulls are counted
-    /// apart.
-    pub values: Vec<(Value, usize)>,
-    /// Rows whose cell is null.
-    pub nulls: usize,
-    /// Distinct non-null values among the rows, before the needle and
-    /// the limit.
-    pub distinct: usize,
-    /// Whether values were left out past `MAX_FACET_VALUES`.
-    pub truncated: bool,
-    /// Rows counted.
-    pub rows: usize,
-    /// The smallest and largest value, for numbers, dates, date-times
-    /// and durations; null for other types or when there are none.
-    pub min: Value,
-    /// See `min`.
-    pub max: Value,
-}
 
 fn ranged(ty: ColumnType) -> bool {
     ty.is_numeric() || matches!(ty, ColumnType::Date | ColumnType::DateTime)
@@ -61,6 +38,26 @@ pub fn facet_over(
     others: Option<&grid_core::Filter>,
     column: &ColumnId,
     needle: &str,
+) -> Result<Facet, SourceError> {
+    facet_within(table, query, others, column, needle, MAX_FACET_VALUES)
+}
+
+/// Answers a [`FacetRequest`]: the facet of its column over the rows
+/// its query's filter and search keep, with at most its limit of
+/// values.
+pub fn facet_for(table: &Table, request: &FacetRequest) -> Result<Facet, SourceError> {
+    let FacetRequest { query, column, needle, limit } = request;
+    let limit = (*limit).min(MAX_FACET_VALUES);
+    facet_within(table, query, query.filter.as_ref(), column, needle, limit)
+}
+
+fn facet_within(
+    table: &Table,
+    query: &grid_core::ViewQuery,
+    others: Option<&grid_core::Filter>,
+    column: &ColumnId,
+    needle: &str,
+    limit: usize,
 ) -> Result<Facet, SourceError> {
     let index = table.column_index(column).ok_or(SourceError::UnknownColumn)?;
     let (spec, data) = table.column(index).ok_or(SourceError::UnknownColumn)?;
@@ -110,7 +107,7 @@ pub fn facet_over(
         if !needle.is_empty() && label(&value).is_some_and(|label| !label.contains(&needle)) {
             continue;
         }
-        if facet.values.len() == MAX_FACET_VALUES {
+        if facet.values.len() >= limit {
             facet.truncated = true;
             continue;
         }
