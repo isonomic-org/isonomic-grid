@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: 1.0.0-rc.8
+
+- The workspace is at version `1.0.0-rc.8`; `CHANGELOG.md` says what changed since 1.0.0-rc.7.
+
 ## 2026-12-09: a mark on a filtered column's title
 
 - **The view** (`state.rs`, `a11y.rs`). A column the view's filter tests, from its menu or the filter builder, shows a dot after its title (and after its sort arrow): "Amount ↑ •". `GridState::is_filtered(column)` says so, and assistive technology hears "Filtered" as the title's description (`AccessibleNode::filtered`). The dot is text in the title, so it follows the header's font and tokens (chosen over an icon, which the drawn header has no place for yet).
