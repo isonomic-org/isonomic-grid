@@ -114,6 +114,7 @@ impl GridState {
             }
         }
         query.sort.retain(|key| known(&key.column));
+        query.sort = self.totals_last(query.sort);
         query.group_by.retain(|id| known(id));
         query.aggregates.retain(|aggregate| known(&aggregate.column));
         query.columns.retain(|id| known(id));

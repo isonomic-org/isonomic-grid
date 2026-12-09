@@ -163,7 +163,8 @@ impl GridState {
     }
 
     /// The figure the pivot's rows are ordered by, and which way: the
-    /// first figure the grid sorts by, `None` when it sorts by none.
+    /// first figure the grid sorts by; `None` when it sorts by none, or
+    /// only by columns of keys.
     pub fn pivot_order(&self) -> Option<(PivotColumn, grid_core::Direction)> {
         let pivot = self.pivot.as_ref()?;
         self.query.sort.iter().find_map(|key| {

@@ -114,3 +114,28 @@ fn a_sort_from_the_menu_keeps_the_totals_last_too(cx: &mut TestAppContext) {
     let header = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.header_text(3)));
     assert_eq!(header, "2025 ↓");
 }
+
+#[ui::test]
+fn a_sort_the_host_sets_or_a_view_restores_keeps_the_totals_last(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx);
+    let total = PivotColumn { path: Vec::new(), value: 0 }.id();
+    let down = vec![SortKey { column: total, direction: Direction::Descending }];
+    // The host's own query, sorted by the grand total, biggest first.
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| {
+            let query = ViewQuery { sort: down.clone(), ..state.query().clone() };
+            state.set_query(query, cx);
+        })
+    });
+    settle(cx);
+    assert_eq!(order(&view, cx), ["a", "x", "y", "b", "z", "Total"]);
+    // A saved view written with the figure's sort alone.
+    let mut saved = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.view_state()));
+    saved.query.sort = down;
+    view.update(cx, |view, cx| view.state().update(cx, |s, cx| drop(s.set_view_state(&saved, cx))));
+    settle(cx);
+    assert_eq!(order(&view, cx), ["a", "x", "y", "b", "z", "Total"]);
+    // Sorted by a key, the rows follow no figure.
+    press_title(&view, cx, 0);
+    assert_eq!(pivot_order(&view, cx), None);
+}
