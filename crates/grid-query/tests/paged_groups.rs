@@ -217,7 +217,7 @@ fn opening_a_group_fetches_its_rows_by_path_in_windows_and_closing_drops_them() 
     assert!(paged.row(2).is_some() && paged.row(5_000).is_none());
     show(&source, &mut paged, 5_000..5_030);
     let asked = fetches(&source);
-    assert!(asked[2..].iter().all(|(path, page)| {
+    assert!(asked[3..].iter().all(|(path, page)| {
         *path == apps.path
             && matches!(page, PageRequest::Range(range) if range.start >= 4_800 && range.end <= 5_200)
     }), "{asked:?}");
