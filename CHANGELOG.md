@@ -4,6 +4,7 @@
 
 ### Added
 
+- `GridView::drawn_check`: whether the last frame drew a cell as a yes-or-no box, and whether it was checked.
 - `Table::try_new` and `Table::try_with_limits`, which refuse a schema past the column limit with `SourceError::Limit("columns")`.
 
 - Dragging rows: a handle beside the active row moves the selected rows to a line drawn between rows, scrolling when held past an edge, as one step of undo; Escape lets go. `GridState::is_read_only`, `row_move_refusal` and `moves_nothing`.
@@ -20,6 +21,12 @@
 
 ### Changed
 
+- The fill handle is not drawn on a read-only table.
+- A held fill handle and the open editor are held by row ID: through a sort or filter they stay on their row; the handle points nowhere and the editor closes, changing nothing, when the row is gone or, for the editor, the column is hidden.
+- Opening the search or find bar keeps an active cell that was in view in view below the strip.
+- The filter builder scrolls the line holding the keyboard focus into view.
+- The filter menu's checklist keeps four rows measured from the theme's text and spacing.
+- Up or Down in the editor of an empty date gives today instead of tomorrow.
 - Import makes a column for every field of the widest line, titling one past the header by its position; a blank line in text one column wide is a row with an empty cell, so a one-column file ending in a blank line gains an empty last row. Text wider than the column limit is refused instead of cut (`SourceError::Limit("columns")`, or `ImportError::TooManyColumns` from `import_delimited_with` with no columns given).
 - Type inference makes a column with an integer too long for 64 bits a decimal (or text), not a float, and keeps `nan`, `inf` and `Infinity` as text.
 - The plain form of a date or date-time whose year is outside 0 to 9999 has a sign and at least four digits, and reads back.

@@ -260,11 +260,11 @@ fn opening_a_bar_keeps_the_active_cell_in_view(cx: &mut TestAppContext) {
         // The last row drawn whole.
         let (grid, rows) = view.read_with(cx, |view, _| (view.bounds(), view.visible_rows()));
         let last = rows
-            .filter(|row| {
+            .rev()
+            .find(|row| {
                 let cell = view.read_with(cx, |view, _| view.cell_bounds(*row, 0));
                 cell.is_some_and(|cell| cell.bottom() <= grid.bottom())
             })
-            .last()
             .unwrap();
         click(&view, cx, last, 0, Modifiers::default());
         keys(cx, open_bar);

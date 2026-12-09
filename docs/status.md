@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2026-12-09: the view holds a drag and an edit by row, and keeps the focus in view
+
+- **Fill handle on a read-only table.** It is no longer drawn on a table that takes no edits (`GridState::is_read_only`); before, it was drawn and refused when pressed. A table with only some read-only columns still adds, deletes and fills rows, from the keys and the handle (`a_table_with_some_read_only_columns_adds_deletes_and_fills_rows`); `a_read_only_table_has_no_fill_handle` replaces the test of the refused press.
+- **Held by row.** A held fill handle kept the cell it pointed at by position, so a sort or filter while it was held filled to whatever row came there; it now keeps the row's ID too, follows the row on `GridEvent::Changed`, and points nowhere once the row is gone. The open editor followed the active cell, which falls back to another row when its own is filtered out or deleted, so a commit could write to the wrong row; it now keeps its row and column IDs and closes, changing nothing, when the active cell is no longer on them, after a change to the rows or the columns (`crates/grid-gpui/tests/held_by_id.rs`).
+- **The bars' strip.** Opening the search or find bar takes a strip above the header; an active cell in the last row shown ended up under the cells' new bottom edge. When the strip appears, an active cell that was in view is scrolled into view in the same frame (`opening_a_bar_keeps_the_active_cell_in_view`). `the_strip_stays_while_either_bar_is_open` closes the search with the find bar open, then the find bar.
+- **Builder focus.** The filter builder scrolls its conditions so the line holding the keyboard focus (a condition, a group's heading or its buttons) shows, as the filter menu does (`the_builder_scrolls_the_keyboard_focus_into_view`).
+- **Checklist floor.** The filter menu's checklist keeps four rows in a short window, now measured from the theme's small text line height and extra small spacing, which also spaces the rows, instead of a fixed height; `the_keyboard_focus_is_scrolled_into_view` checks that four whole rows show, in a window short enough that the menu scrolls too.
+- **Empty dates.** Down in the editor of an empty date gave tomorrow. Up or Down from text that names no day now gives the host's day, the one the month marks; Page Up and Page Down still go a month from it (`the_first_step_from_an_empty_date_is_today`).
+- **Yes-or-no cells.** `GridView::drawn_check` says whether the last frame drew a cell as a box and whether it was checked; `yes_or_no_cells_are_drawn_as_boxes_checked_by_their_value` covers no, yes, empty, read-only, a flip, undo and a sort.
+- **Code and specification.** `docs/spec/view.md` B8 and B9 and `docs/keys.md` describe the new behavior; the specification said the read-only handle refuses when pressed, and is changed to say it is not drawn.
+- Pipeline: no query stage changed, so no new numbers.
+
 ## 2026-12-09: import, limit and date edges (QA-006, QA-010, QA-011, QA-019 to QA-021)
 
 Six low QA findings fixed.
