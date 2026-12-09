@@ -150,3 +150,25 @@ fn row_edits_and_gathers_are_refused_with_the_reason() {
     let edit = set(RowId(9_999), "n", Value::Int(1));
     assert!(matches!(paged.send(&[edit]), Err(SourceError::UnknownRow(_))));
 }
+
+#[test]
+fn a_grouped_view_that_failed_for_a_while_settles_once_its_rows_come() {
+    let (source, mut paged) = teams();
+    paged.reload();
+    source.fail_fetches(Some("down"));
+    paged.show(0..20, source.now());
+    for _ in 0..3 {
+        source.advance(LATENCY);
+        paged.poll(source.now());
+        paged.show(0..20, source.now());
+    }
+    source.fail_fetches(None);
+    // Past the delay before failed blocks are asked again.
+    source.advance(10_000);
+    paged.poll(source.now());
+    show(&source, &mut paged, 0..20);
+    for line in 0..paged.row_count() {
+        assert!(paged.group(line).is_some() || paged.row(line).is_some(), "line {line}");
+    }
+    assert!(!paged.is_loading());
+}
