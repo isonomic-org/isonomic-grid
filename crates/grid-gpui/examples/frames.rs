@@ -9,8 +9,8 @@
 //! and with `--features grid-gpui/fast` for the optional faster backend.
 //!
 //! Each mean is also given as a ratio to a reference measured in the
-//! same run, the one `grid-formats`' `perf` example uses: summing an
-//! integer column of 1,000,000 rows. `docs/perf-baseline.md` holds the
+//! same run, the one `grid-formats`' `perf` example uses: summing
+//! 1,000,000 integers in a plain vector. `docs/perf-baseline.md` holds the
 //! results of a run.
 
 extern crate ui as gpui;
@@ -58,23 +58,22 @@ fn table(rows: usize) -> Table {
 }
 
 /// The reference pass: the median time, over fifteen runs, of summing
-/// a seeded integer column of 1,000,000 rows, every row read as a value.
+/// 1,000,000 seeded integers held in a plain vector, one at a time,
+/// which runs none of the grid's code.
 fn reference() -> Duration {
-    let mut table = Table::new(vec![ColumnSpec::new("n", "N", ColumnType::Int)]);
     let mut seed = 0x2545_F491_4F6C_DD1Du64;
-    for _ in 0..1_000_000 {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        let _ = table.push(&[Value::Int((seed % 1_000_000) as i64)]);
-    }
+    let numbers: Vec<i64> = (0..1_000_000)
+        .map(|_| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % 1_000_000) as i64
+        })
+        .collect();
     let mut times: Vec<Duration> = (0..15)
         .map(|_| {
             let started = Instant::now();
-            let sum = (0..table.len()).fold(0i64, |sum, row| match table.get(black_box(row), 0) {
-                Value::Int(n) => sum.wrapping_add(n),
-                _ => sum,
-            });
+            let sum = numbers.iter().fold(0i64, |sum, n| sum.wrapping_add(*black_box(n)));
             black_box(sum);
             started.elapsed()
         })

@@ -7,9 +7,9 @@
 //! 1,000 cells with their undo, at 100,000 and 1,000,000 rows.
 //!
 //! Each figure is the median of several runs, and is also given as a
-//! ratio to a reference measured in the same run: summing an integer
-//! column of 1,000,000 rows. The ratios hold across machines better
-//! than the times do. `docs/perf-baseline.md` holds a run's results.
+//! ratio to a reference measured in the same run: summing 1,000,000
+//! integers held in a plain vector, which runs none of the grid's code.
+//! The ratios hold across machines better than the times do. `docs/perf-baseline.md` holds a run's results.
 //!
 //! `cargo xtask perf`, or
 //! `cargo run --release -p grid-formats --example perf -- [rows ...] [--runs N] [--frames N]`.
@@ -19,7 +19,7 @@ mod work;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use grid_core::{SourceError, Table};
+use grid_core::SourceError;
 use grid_query::{MemorySource, execute};
 use work::*;
 
@@ -32,24 +32,29 @@ struct Options {
 /// The fewest rows measured: under the filter about half are shown,
 /// enough for a paste and a fill to write cells, never add rows.
 const MIN_ROWS: usize = 10_000;
+/// The most: a table's default row limit.
+const MAX_ROWS: usize = 10_000_000;
+const MAX_RUNS: usize = 1_000;
+const MAX_FRAMES: usize = 100_000;
 
-const USAGE: &str = "usage: perf [rows ...] [--runs N] [--frames N]; rows at least 10000";
+const USAGE: &str = "usage: perf [rows ...] [--runs N] [--frames N]; \
+                     rows 10000 to 10000000, runs 1 to 1000, frames 1 to 100000";
 
 fn options() -> Result<Options, String> {
     let mut options = Options { sizes: Vec::new(), runs: 5, frames: 200 };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
-        let mut number = |at_least: usize| {
+        let mut number = |most: usize| {
             args.next()
                 .and_then(|n| n.parse::<usize>().ok())
-                .filter(|n| *n >= at_least)
-                .ok_or_else(|| format!("{arg} takes a number of at least {at_least}; {USAGE}"))
+                .filter(|n| (1..=most).contains(n))
+                .ok_or_else(|| format!("{arg} takes a number from 1 to {most}; {USAGE}"))
         };
         match arg.as_str() {
-            "--runs" => options.runs = number(1)?,
-            "--frames" => options.frames = number(1)?,
+            "--runs" => options.runs = number(MAX_RUNS)?,
+            "--frames" => options.frames = number(MAX_FRAMES)?,
             other => match other.parse::<usize>() {
-                Ok(rows) if rows >= MIN_ROWS => options.sizes.push(rows),
+                Ok(rows) if (MIN_ROWS..=MAX_ROWS).contains(&rows) => options.sizes.push(rows),
                 _ => return Err(format!("not a size: {other}; {USAGE}")),
             },
         }
@@ -94,8 +99,8 @@ impl Report {
     }
 }
 
-fn reference_times(table: &Table, runs: usize) -> Vec<Duration> {
-    (0..runs).map(|_| time(|| std::hint::black_box(reference(table))).0).collect()
+fn reference_times(numbers: &[i64], runs: usize) -> Vec<Duration> {
+    (0..runs).map(|_| time(|| std::hint::black_box(reference(numbers))).0).collect()
 }
 
 fn measure(report: &Report, rows: usize, options: &Options) -> Result<(), SourceError> {
@@ -110,6 +115,10 @@ fn measure(report: &Report, rows: usize, options: &Options) -> Result<(), Source
     let mut frames = Vec::with_capacity(runs);
     let mut every = Vec::with_capacity(runs * views.len());
     let mut cells = 0;
+    // One pass untimed first, as a warm-up.
+    for view in &views {
+        std::hint::black_box(frame(&table, &sorted.rows, &layout, view));
+    }
     for _ in 0..runs {
         let mut total = Duration::ZERO;
         for view in &views {
@@ -128,7 +137,10 @@ fn measure(report: &Report, rows: usize, options: &Options) -> Result<(), Source
         "under 6 ms a frame",
     );
     every.sort();
-    let worst = every.get(every.len() * 99 / 100).copied().unwrap_or_default();
+    // Nearest rank: the smallest time at least 99% of frames take no
+    // longer than.
+    let rank = (every.len() * 99).div_ceil(100).saturating_sub(1);
+    let worst = every.get(rank).copied().unwrap_or_default();
     report.line("scroll: 99th percentile frame", rows, &mut [worst], "under 6 ms a frame");
 
     let mut times: Vec<Duration> =
@@ -200,10 +212,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let Ok(reference) = reference_table(REFERENCE_ROWS) else {
-        eprintln!("could not build the reference table");
-        return ExitCode::FAILURE;
-    };
+    let reference = reference_numbers(REFERENCE_ROWS);
     let mut before = reference_times(&reference, 15);
     let cores = std::thread::available_parallelism().map_or(0, |n| n.get());
     println!("{} {}, {cores} cores, release build", std::env::consts::OS, std::env::consts::ARCH);
@@ -211,7 +220,7 @@ fn main() -> ExitCode {
     let report = Report { reference: median(&mut before) };
     println!("reference, before: {:.3} ms", ms(report.reference));
     println!();
-    println!("| Measure | Rows | Median ms | Ratio | Budget |");
+    println!("| Measure | Rows | ms | Ratio | Budget |");
     println!("|---|---|---|---|---|");
     let mut failed = false;
     for rows in &options.sizes {

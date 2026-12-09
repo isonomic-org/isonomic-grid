@@ -7,11 +7,12 @@
 //! machine.
 
 use std::hint::black_box;
+use std::rc::Rc;
 
 use grid_core::*;
 use grid_formats::{Pasted, display_value, format_value};
 use grid_layout::{Axis, GridLayout, Pins, Viewport};
-use grid_query::{MemorySource, ViewRow};
+use grid_query::{MemorySource, ViewResult, ViewRow};
 
 /// Columns of the timed table: an ID, an amount, a mostly distinct
 /// name, then a repeating run of the other kinds.
@@ -102,23 +103,18 @@ pub fn table(rows: usize) -> Result<Table, SourceError> {
     Ok(table)
 }
 
-/// The reference table: one seeded integer column.
-pub fn reference_table(rows: usize) -> Result<Table, SourceError> {
-    let mut table = Table::new(vec![ColumnSpec::new("n", "N", ColumnType::Int)]);
+/// The reference numbers: `rows` seeded integers in a plain vector,
+/// so the reference runs no code of the grid's and does not move when
+/// the grid's code does.
+pub fn reference_numbers(rows: usize) -> Vec<i64> {
     let mut seeded = Seeded::new(0x2545_F491_4F6C_DD1D);
-    for _ in 0..rows {
-        table.push(&[Value::Int((seeded.next() % 1_000_000) as i64)])?;
-    }
-    Ok(table)
+    (0..rows).map(|_| (seeded.next() % 1_000_000) as i64).collect()
 }
 
-/// The reference pass: the sum of the first column, every row read
-/// as a value, as a cell is read.
-pub fn reference(table: &Table) -> i64 {
-    (0..table.len()).fold(0i64, |sum, row| match table.get(black_box(row), 0) {
-        Value::Int(n) => sum.wrapping_add(n),
-        _ => sum,
-    })
+/// The reference pass: their sum, one number at a time (each read
+/// through `black_box`, so the loop is not vectorized away).
+pub fn reference(numbers: &[i64]) -> i64 {
+    numbers.iter().fold(0i64, |sum, n| sum.wrapping_add(*black_box(n)))
 }
 
 /// A grid's layout over `rows` view rows: uniform rows, columns of
@@ -224,16 +220,16 @@ pub fn shown_ids(rows: &[ViewRow]) -> Vec<RowId> {
 }
 
 /// One cell edit, then the view worked out again: the changes made
-/// and the rows the view shows.
+/// and the view.
 pub fn edit_cell(
     source: &mut MemorySource,
     query: &ViewQuery,
     id: RowId,
     n: i64,
-) -> Result<(Vec<Change>, usize), SourceError> {
+) -> Result<(Vec<Change>, Rc<ViewResult>), SourceError> {
     let edit = Edit::SetCell { row: id, column: ColumnId::new("id"), value: Value::Int(n) };
     let changes = source.apply(&[edit])?;
-    Ok((changes, source.view(query)?.rows.len()))
+    Ok((changes, source.view(query)?))
 }
 
 fn spec_error(_: impl std::fmt::Debug) -> SourceError {
@@ -264,7 +260,8 @@ pub fn copied(
 }
 
 /// A paste or fill over the view rows from `to`, the first column
-/// first, then the view worked out again: the changes made.
+/// first, then the view worked out again: the changes made, which the
+/// source's cache then holds the view of.
 pub fn paste(
     source: &mut MemorySource,
     query: &ViewQuery,
@@ -281,7 +278,8 @@ pub fn paste(
     Ok(changes)
 }
 
-/// Undoes a batch through the source, then works the view out again.
+/// Undoes a batch through the source, then works the view out again,
+/// which the source's cache then holds.
 pub fn undo(
     source: &mut MemorySource,
     query: &ViewQuery,
@@ -324,8 +322,16 @@ mod tests {
         let view =
             Viewport { width: VIEW_WIDTH, height: VIEW_HEIGHT, scroll_x: 0.0, scroll_y: 0.0 };
         let drawn = frame(&table, &result.rows, &layout, &view);
-        let columns: usize = layout.visible_columns(&view).iter().map(|b| b.indices.len()).sum();
-        assert_eq!(drawn.cells, 120 * columns);
+        // Widths run 80, 88, 96, 104, 112 (480 every five columns), so
+        // the first 20 columns fill the 1,920 across exactly.
+        assert_eq!(drawn.cells, 120 * 20);
+        assert_eq!(drawn.bytes, {
+            let specs = table.specs();
+            (0..120)
+                .flat_map(|row| (0..20).map(move |column| (row, column)))
+                .map(|(row, column)| display_value(&table.get(row, column), &specs[column]).len())
+                .sum::<usize>()
+        });
     }
 
     #[test]
@@ -336,14 +342,18 @@ mod tests {
         let before: Vec<Vec<Value>> = (0..3_000).map(|row| source.table().row(row)).collect();
         let pasted = copied(&source, &ids, 0, BATCH_CELLS / 10, 10);
         let changes = paste(&mut source, &query, &pasted, &ids, 500).expect("paste");
+        assert!(source.cached(&query).is_some(), "the view is worked out after the paste");
         assert_eq!(changes.len(), BATCH_CELLS);
         assert!(changes.iter().all(|change| matches!(change, Change::Cell { .. })));
         undo(&mut source, &query, &changes).expect("undo");
+        assert!(source.cached(&query).is_some(), "the view is worked out after the undo");
         let fill = copied(&source, &ids, 0, 1, 1).filled(BATCH_CELLS, 1);
         let changes = paste(&mut source, &query, &fill, &ids, 100).expect("fill");
+        assert!(source.cached(&query).is_some(), "the view is worked out after the fill");
         assert_eq!(changes.len(), BATCH_CELLS);
         assert!(changes.iter().all(|change| matches!(change, Change::Cell { .. })));
         undo(&mut source, &query, &changes).expect("undo");
+        assert!(source.cached(&query).is_some(), "the view is worked out after the undo");
         let after: Vec<Vec<Value>> = (0..3_000).map(|row| source.table().row(row)).collect();
         assert_eq!(before, after);
     }
@@ -359,10 +369,10 @@ mod tests {
         let id = *ids.last().expect("rows shown");
         let (changes, after) = edit_cell(&mut source, &query, id, -1).expect("edit");
         assert_eq!(changes.len(), 1);
-        assert_eq!(after, shown);
-        let rows = source.view(&query).expect("view").rows.clone();
-        assert_eq!(shown_ids(&rows)[0], id, "the edited row sorts first");
-        assert_eq!(shown_ids(&rows)[1], ids[0]);
+        assert_eq!(after.rows.len(), shown);
+        let rows = shown_ids(&after.rows);
+        assert_eq!(rows[0], id, "the edited row sorts first");
+        assert_eq!(rows[1], ids[0]);
     }
 
     #[test]
@@ -384,13 +394,8 @@ mod tests {
 
     #[test]
     fn the_reference_sums_every_row() {
-        let table = reference_table(1_000).expect("table");
-        let sum: i64 = (0..1_000)
-            .filter_map(|row| match table.get(row, 0) {
-                Value::Int(n) => Some(n),
-                _ => None,
-            })
-            .sum();
-        assert_eq!(reference(&table), sum);
+        let numbers = reference_numbers(1_000);
+        assert_eq!(numbers.len(), 1_000);
+        assert_eq!(reference(&numbers), numbers.iter().sum::<i64>());
     }
 }
