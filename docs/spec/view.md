@@ -51,6 +51,8 @@ Keyboard operation is complete without a pointer: every entry of the cell and co
 
 Budgets are for an Intel Mac, release build, one million rows unless stated. The "measured" column is the scratch benchmark on a 2-core 2.1 GHz Linux machine: single operations in isolation, not the full pipeline.
 
+Over a table of 100,000 rows or more, every query and pivot runs off the window's thread, the old rows shown until the new ones are in: [`background.md`](background.md).
+
 | Measure | Budget | Measured in isolation |
 |---|---|---|
 | Frame time while scrolling, about 2,500 visible cells | under 6 ms; 60 fps held | **Met on the Intel Mac for scrolling:** 5.4 to 5.8 ms at 2,496 cells on the default backend, 5.2 ms on the faster one, for the grid's share before the renderer and without the semantic shadow, which is not built. A scrollbar drag that shows a new screen every frame is 7.0 to 7.2 ms on the default backend. 3.7 to 3.9 ms on the Linux machine. See `docs/status.md` |

@@ -358,3 +358,22 @@ fn the_status_bar_says_while_rows_are_worked_out(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(state.update(cx, |state, _| state.status_text()).computing, None);
 }
+
+#[ui::test]
+fn a_row_added_meanwhile_is_made_active_once_it_shows(cx: &mut TestAppContext) {
+    let behind = grid(cx, Some(1));
+    let query = ViewQuery { sort: vec![sort("name", Direction::Ascending)], ..Default::default() };
+    set(cx, &behind, &query);
+    cx.run_until_parked();
+    behind.update(cx, |state, cx| {
+        state.click(grid_interact::Cell { row: 3, column: 1 }, false, false, cx)
+    });
+    // The new row's empty name sorts last, far from the active row; it
+    // is added while the rows are worked out again.
+    let added = behind.update(cx, |state, cx| state.insert_row(true, cx)).expect("added");
+    assert!(behind.read_with(cx, |state, _| state.is_computing()));
+    cx.run_until_parked();
+    let active = behind.read_with(cx, |state, _| state.selection().active);
+    assert_eq!(behind.update(cx, |state, _| state.row_id(active.row)), Some(added));
+    assert_eq!(active.column, 1);
+}
