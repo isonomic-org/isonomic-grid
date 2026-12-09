@@ -109,6 +109,10 @@ Changes made by someone else go in with `receive(&edits, now_ms, cx)`. They are 
 
 `view_state()` returns a `GridViewState`: the columns shown, in order, with their widths, the pinned columns, the `ViewQuery` (sort, search, grouping, aggregates, open groups), the column filters, the filter builder's tree and the active cell by row ID. It serializes, so an app keeps several per table as named views. `set_view_state(&saved, cx)` shows one over the table as it is then and returns what it left out (`Skipped`): columns the table no longer has, filters that no longer fit their column, an active cell whose row is gone. It never refuses. Relative date filters need the host's day, so call `set_filter_context` before restoring a view that has them. Save on `GridEvent::ColumnsChanged` (columns moved, hidden, shown, resized or pinned) and `GridEvent::Changed` (the query or the rows).
 
+## Trees, header groups and pivots
+
+Rows shown as a tree by a column of parents, groups of columns under shared titles, and pivots the user opens, orders and drills into, with how to save and restore them: [`docs/integration-pivot.md`](docs/integration-pivot.md).
+
 ## Rows that live elsewhere
 
 When the rows are in a database or behind a service, the app implements `grid_core::PagedSource` and the grid fetches what it shows:
@@ -145,4 +149,4 @@ For servers, agents and tests, the headless crates answer the same `ViewQuery`: 
 
 ## Not in v1
 
-For a paged source: group paths, aggregates and paging by key, edits over rows not loaded, and the items listed under "Rows that live elsewhere". A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. A saved view keeps the active cell but not the rest of the selection, the scroll position or the pinned rows. Grouped headers, density and theming are not built. `docs/status.md` has where things stand.
+For a paged source: edits over rows not loaded, trees, and the items listed under "Rows that live elsewhere". A host that keeps its rows in memory loads them into a `Table` and saves through `take_changes` or `send_changes`. A saved view keeps the active cell but not the rest of the selection, the scroll position or the pinned rows. Density and theming are not built. `docs/status.md` has where things stand.

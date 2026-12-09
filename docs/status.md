@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: trees, header groups and pivots in the integration guide
+
+- **Docs.** `docs/integration-pivot.md` is new: rows as a tree, groups of columns in the header, and a pivot in a grid (laying it out over a table or a paged source, row groups, order, drill-through, keys of a row, saving and restoring it by `pivot_query()` and `view_state()`, and what a paged source that pivots answers). `INTEGRATION.md` links it, and its "Not in v1" no longer lists group paths, aggregates and paging by key for a paged source or grouped headers, which are built.
+
 ## 2026-12-09: a pivot's active cell kept by its group's keys
 
 - **The contract** (`grid-core`). `GridViewState::active_pivot_row: Option<PivotRowRef>` (`PivotRowRef::Group(keys)` or `PivotRowRef::Totals`): on a grid on a pivot, the active cell's row by what it is. A view saved without it reads as before (serde default). Breaking: a `GridViewState` written field by field names it or ends in `..Default::default()`.
