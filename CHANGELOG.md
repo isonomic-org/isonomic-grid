@@ -4,6 +4,7 @@
 
 ### Added
 
+- Paging by key over a paged source. A source whose new `Capabilities::seek` is on is asked for the block next to loaded rows `After` the last of them or `Before` the first after it, including an open group's data rows; jumps, and blocks with no loaded neighbour, still ask by position, and a block of the margin waits for a neighbour being fetched so it can be asked by key. While an edit that may move rows waits, blocks are asked by position. A row asked next to that the source no longer knows (`UnknownRow`), or rows before one that fall short of the block, are asked again by position, unreported. `DelayedSource::prefer_seek`.
 - Grouping and aggregates over a paged source. With `group_by`, the top level is fetched as group rows (key, count, aggregates) and each open group's rows by its path of keys, windowed like flat rows; the groups open are the query's expansion, held by keys. `PagedRows::group` (and `PagedGroup`), `is_grouped` and `totals`.
 - `ViewQuery::same_as`: whether two queries ask the same, with a not-a-number equal to itself. A paged window and its find answers use it, so a query with a not-a-number group open is not taken for a new one.
 - `Page::totals`: the query's aggregates over the level's data rows, the view's totals at the top level. `MemorySource` fills it.
@@ -19,6 +20,7 @@
 
 ### Changed
 
+- `Capabilities` has a new field, `seek` (off by default; `MemorySource` leaves it off): a `Capabilities` written field by field names it or ends in `..Default::default()`.
 - `Page` has a new field, `totals`; a source that builds pages field by field sets it (empty when the query asks for no aggregates).
 - A paged source whose capabilities say `group` and `aggregate` is asked for grouped queries and aggregates instead of having them refused; one that does not is refused with "the source does not support grouping" or "aggregates". In a grouped paged view, edits and copies that fetch rows are refused with the reason.
 - Over a paged source, a refused batch of cell edits leaves its cells on the values refused, marked failed with the source's reason, until dismissed (`dismiss_failure`, `dismiss_failures`, or the menu's "Put back the saved value"), typed again or given a value by the source, as over a table saved with `send_changes`. Before, the old values came back at once. A host that wants that calls `dismiss_failures` on the `GridEvent::Refused`. `PagedRows` on its own still puts them back at once unless `hold_refused` is on.

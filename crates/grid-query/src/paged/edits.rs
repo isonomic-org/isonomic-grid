@@ -28,6 +28,14 @@ pub(super) struct Sent {
     structural: bool,
 }
 
+impl Sent {
+    /// Whether the batch may move rows: it adds, removes or moves
+    /// them, or sets cells while `reorders`.
+    pub(super) fn moves(&self, reorders: bool) -> bool {
+        self.structural || (reorders && !self.cells.is_empty())
+    }
+}
+
 /// A cell by row ID and its column's place in the schema.
 type Key = (RowId, usize);
 
@@ -131,7 +139,7 @@ impl PagedRows {
     }
 
     /// Whether a changed cell can move its row or drop it from view.
-    fn reorders(&self) -> bool {
+    pub(super) fn reorders(&self) -> bool {
         self.query.filter.is_some()
             || !self.query.search.trim().is_empty()
             || !self.query.sort.is_empty()

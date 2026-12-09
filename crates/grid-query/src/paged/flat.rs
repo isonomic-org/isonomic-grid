@@ -8,6 +8,8 @@ use grid_core::{
     Count, FetchRequest, Page, PageRequest, PageRow, RequestId, SourceError, SourceRequest, Value,
 };
 
+use std::ops::Range;
+
 use super::{Fetching, PagedRow, PagedRows, Polled};
 
 impl PagedRows {
@@ -51,6 +53,7 @@ impl PagedRows {
             self.fetches.remove(&id);
             self.source.cancel(id);
         }
+        let shown = shown_blocks(self.answered && rows > 0, &self.shown, rows, size);
         for block in order {
             self.cache.touch(block);
             let stale = self.cache.is_stale(block);
@@ -65,19 +68,79 @@ impl PagedRows {
             if self.fetches.len() >= self.config.max_fetches {
                 break;
             }
-            let start = block * size + have;
             let asked = expected - have;
+            let (page, before) = self.flat_page(block, have, asked);
+            let seek = !matches!(page, PageRequest::Range(_));
+            if !seek && !shown.contains(&block) && self.wait_for_neighbour(block) {
+                continue;
+            }
             let id = self.id();
-            self.fetches.insert(id, Fetching { block, offset: have, asked });
+            self.fetches.insert(id, Fetching { block, offset: have, asked, before, seek });
             self.source.start(
                 id,
                 SourceRequest::Fetch(Box::new(FetchRequest {
                     query: self.query.clone(),
                     group_path: Vec::new(),
-                    page: PageRequest::Range(start..start + asked),
+                    page,
                 })),
             );
         }
+    }
+
+    /// Whether a block of the margin waits for a block next to it
+    /// that is being fetched, so that it can be asked next to its rows
+    /// rather than by position. A neighbour not on its way, failed or
+    /// short, is not waited for.
+    fn wait_for_neighbour(&self, block: usize) -> bool {
+        if !self.seeks() || self.unkeyed.contains(&block) {
+            return false;
+        }
+        let next = [block.checked_sub(1), block.checked_add(1)];
+        let coming = |at: usize| self.fetches.values().any(|fetch| fetch.block == at);
+        next.into_iter().flatten().any(coming)
+    }
+
+    /// Whether blocks are asked next to loaded rows: the source
+    /// prefers keys, and no edit that may move rows waits for its
+    /// answer, since the rows loaded may no longer be where the
+    /// source has them.
+    fn seeks(&self) -> bool {
+        self.source.capabilities().seek
+            && !self.unsure
+            && !self.sent.values().any(|sent| sent.moves(self.reorders()))
+    }
+
+    /// How to ask for a block's rows from `have` on: next to a loaded
+    /// row when the source prefers keys and one is at hand, else by
+    /// position. Says whether the page is asked before a row.
+    fn flat_page(&self, block: usize, have: usize, asked: usize) -> (PageRequest, bool) {
+        let size = self.config.block_rows;
+        let start = block * size + have;
+        let range = (PageRequest::Range(start..start + asked), false);
+        if !self.seeks() || self.unkeyed.contains(&block) {
+            return range;
+        }
+        let fresh = |block: usize| !self.cache.is_stale(block);
+        let row = |position: usize| self.cache.row(position).map(|row| row.id);
+        // The block's own last row, or the last of a whole block
+        // just before it.
+        let before_full = block > 0 && fresh(block - 1) && self.cache.have(block - 1) == size;
+        if (have > 0 || before_full)
+            && let Some(row) = row(start - 1)
+        {
+            return (PageRequest::After { row, limit: asked }, false);
+        }
+        // The first row of the next block, for a whole block.
+        let next = block + 1;
+        if have == 0
+            && asked == size
+            && fresh(next)
+            && self.cache.have(next) > 0
+            && let Some(row) = row(next * size)
+        {
+            return (PageRequest::Before { row, limit: asked }, true);
+        }
+        range
     }
 
     fn fail(&mut self, block: usize, error: Option<SourceError>, polled: &mut Polled) {
@@ -92,6 +155,17 @@ impl PagedRows {
         polled: &mut Polled,
     ) {
         let page = match page {
+            // The row it was asked next to has gone: ask by position.
+            Err(SourceError::UnknownRow(_)) if fetch.seek => {
+                self.unkeyed.insert(fetch.block);
+                return;
+            }
+            Ok(page) if fetch.before && page.rows.len() != fetch.asked => {
+                // Rows before a known one fill the block to its end;
+                // fewer than asked leave where they start unknown.
+                self.unkeyed.insert(fetch.block);
+                return;
+            }
             Ok(page) => page,
             Err(error) => return self.fail(fetch.block, Some(error), polled),
         };
@@ -143,4 +217,14 @@ impl PagedRows {
         let keep = |block| wanted.iter().any(|blocks| blocks.contains(&block));
         self.cache.evict(self.config.max_rows, self.config.max_bytes, keep);
     }
+}
+
+/// The blocks of the rows shown.
+fn shown_blocks(any: bool, shown: &Range<usize>, rows: usize, size: usize) -> Range<usize> {
+    if !any {
+        return 0..1;
+    }
+    let start = shown.start.min(rows - 1);
+    let end = shown.end.clamp(start + 1, rows);
+    start / size..(end - 1) / size + 1
 }

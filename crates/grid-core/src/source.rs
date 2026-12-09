@@ -32,6 +32,11 @@ pub struct Capabilities {
     /// Answers [`DataSource::find`]: the next cell holding a text over
     /// the whole result.
     pub find: bool,
+    /// Prefers rows by key: a block next to rows already loaded is
+    /// asked for with [`PageRequest::After`] or [`PageRequest::Before`]
+    /// that row, as an index answers at any depth. Jumps, and blocks
+    /// with no loaded neighbour, still ask by position.
+    pub seek: bool,
 }
 
 /// Which rows of a level a fetch wants.

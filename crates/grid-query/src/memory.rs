@@ -108,6 +108,8 @@ impl DataSource for MemorySource {
             exact_count: true,
             facet: true,
             find: true,
+            // Positions are as cheap as keys here.
+            seek: false,
         }
     }
 

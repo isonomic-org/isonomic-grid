@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
-use grid_core::{Count, Expansion, RequestId, RowId, Value};
+use grid_core::{Count, Expansion, PageRequest, RequestId, RowId, Value};
 
 use super::PagedRow;
 use super::cache::row_bytes;
@@ -50,12 +50,33 @@ pub(super) struct Level {
     pub fresh: HashSet<usize>,
     /// Blocks whose fetch failed, and when to ask again.
     pub failed: HashMap<usize, u64>,
+    /// Blocks whose last fetch by key did not fit: asked by position.
+    pub unkeyed: HashSet<usize>,
 }
 
 impl Level {
     fn new(path: Vec<Value>, count: Option<Count>) -> Self {
         let (rows, fresh, failed) = (BTreeMap::new(), HashSet::new(), HashMap::new());
-        Self { path, count, end: None, answered: false, rows, fresh, failed }
+        let unkeyed = HashSet::new();
+        Self { path, count, end: None, answered: false, rows, fresh, failed, unkeyed }
+    }
+
+    /// The ID of a loaded data row, by its place in the level.
+    pub fn data_id(&self, index: usize) -> Option<RowId> {
+        match self.rows.get(&index)? {
+            Entry::Data(row) => Some(row.id),
+            Entry::Group { .. } => None,
+        }
+    }
+
+    /// How many of a block's rows are loaded and fetched since the
+    /// rows last may have changed.
+    pub fn fresh_rows(&self, block: usize, size: usize) -> usize {
+        if !self.fresh.contains(&block) {
+            return 0;
+        }
+        let first = block.saturating_mul(size);
+        self.rows.range(first..first.saturating_add(size)).count()
     }
 
     fn loaded_end(&self) -> usize {
@@ -118,6 +139,8 @@ pub(super) struct GroupFetch {
     pub path: Vec<Value>,
     pub block: usize,
     pub asked: usize,
+    /// How the rows are asked for: by position, or next to a row.
+    pub page: PageRequest,
 }
 
 /// Every level of a grouped query, laid out.
@@ -137,6 +160,8 @@ pub(super) struct Tree {
     pub fetches: HashMap<RequestId, GroupFetch>,
     /// The blocks last wanted, by level.
     pub wanted: Vec<(usize, usize)>,
+    /// How many of the blocks wanted are of the rows shown.
+    pub shown: usize,
 }
 
 impl Tree {
@@ -151,6 +176,7 @@ impl Tree {
             totals: Vec::new(),
             fetches: HashMap::new(),
             wanted: Vec::new(),
+            shown: 0,
         }
     }
 
@@ -327,6 +353,10 @@ impl Tree {
                     wanted.push((*level, 0));
                 }
             }
+            if lines == shown {
+                let mut seen = HashSet::new();
+                self.shown = wanted.iter().filter(|want| seen.insert(**want)).count();
+            }
         }
         let mut seen = HashSet::new();
         wanted.retain(|want| seen.insert(*want));
@@ -410,6 +440,7 @@ impl Tree {
         for level in &mut self.levels {
             level.fresh.clear();
             level.failed.clear();
+            level.unkeyed.clear();
             level.end = None;
         }
     }
