@@ -97,3 +97,33 @@ fn the_pivot_shows_in_a_grid_and_takes_no_edits(cx: &mut TestAppContext) {
     assert!(read_only);
     settle(cx);
 }
+
+#[test]
+fn a_largest_choice_shows_its_label_and_an_average_keeps_the_format() {
+    let mut source = Table::new(vec![
+        ColumnSpec::new("region", "Region", ColumnType::Text),
+        ColumnSpec::new("status", "Status", ColumnType::Choice).choices(&["Open", "Closed"]),
+        ColumnSpec::new("amount", "Amount", ColumnType::Int)
+            .format(Format::Currency { symbol: "$".into(), decimals: 2 }),
+    ]);
+    for (region, status, amount) in [("a", 0u32, 1i64), ("a", 1, 2), ("b", 0, 4)] {
+        source.push(&[Value::text(region), Value::Choice(status), Value::Int(amount)]).unwrap();
+    }
+    let values = vec![
+        Aggregate { column: col("status"), function: AggregateFn::Max },
+        Aggregate { column: col("amount"), function: AggregateFn::Average },
+    ];
+    let spec = PivotSpec {
+        rows: vec![PivotField::new("region")],
+        columns: Vec::new(),
+        values,
+        totals: PivotTotals::default(),
+    };
+    let laid =
+        PivotTable::new(&source, &ViewQuery { pivot: Some(spec), ..ViewQuery::default() }).unwrap();
+    let status = &laid.table.specs()[1];
+    assert_eq!(grid_formats::display_value(&laid.table.get(0, 1), status), "Closed");
+    let average = &laid.table.specs()[2];
+    assert_eq!(average.format, Format::Currency { symbol: "$".into(), decimals: 2 });
+    assert_eq!(laid.table.get(0, 2), Value::Float(1.5));
+}

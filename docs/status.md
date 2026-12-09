@@ -4,8 +4,8 @@ Newest first.
 
 ## 2026-12-09: a pivot shown in a grid
 
-- **The view** (`grid-gpui`, `pivot_table.rs`). `PivotTable::new(table, query)` lays a pivot out as a read-only table for a `GridState`: the keys down the side in their own columns, one column per column made, titled by its keys ("(empty)", "Total") and, with several figures, by the figure ("Sum of Amount"); counts are whole numbers, other figures take the type and format of the column they read; a last row of totals. `drill_through(row, column)` gives the flat query behind a cell, none on a column of keys.
-- **Tests.** `crates/grid-gpui/tests/pivot_table.rs` (4): columns of keys then one per column made, read-only, with the right figures and totals; several figures named, counts whole; a cell drilling through to its rows, the grand total to every row; the pivot shown in a grid, read-only.
+- **The view** (`grid-gpui`, `pivot_table.rs`). `PivotTable::new(table, query)` lays a pivot out as a read-only table for a `GridState`: the keys down the side in their own columns, one column per column made, titled by its keys ("(empty)", "Total") and, with several figures, by the figure ("Sum of Amount"); counts are whole numbers, other figures keep the format (and choices) of the column they read; a last row of totals. `drill_through(row, column)` gives the flat query behind a cell, none on a column of keys.
+- **Tests.** `crates/grid-gpui/tests/pivot_table.rs` (5): a largest choice shown by its label and an average keeping the amount's format; columns of keys then one per column made, read-only, with the right figures and totals; several figures named, counts whole; a cell drilling through to its rows, the grand total to every row; the pivot shown in a grid, read-only.
 - Not yet: a header of several levels with spans, and row groups that open and close in the grid; a pivot over a paged source.
 
 ## 2026-12-09: pivot, headless

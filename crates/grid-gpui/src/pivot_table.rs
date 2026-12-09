@@ -68,7 +68,11 @@ impl PivotTable {
             }
             let (ty, format) = figure_type(aggregate.function, &from, cells);
             let id = column.id();
-            let made = ColumnSpec::new(id.as_str(), &title.join(" · "), ty).format(format);
+            let mut made = ColumnSpec::new(id.as_str(), &title.join(" · "), ty).format(format);
+            if ty == from.ty {
+                // A smallest or largest choice shows its label.
+                made.choices = from.choices.clone();
+            }
             specs.push(made.read_only(true));
         }
         let mut table = Table::try_new(specs)?;
@@ -168,7 +172,15 @@ fn figure_type(function: AggregateFn, from: &ColumnSpec, cells: &[Value]) -> (Co
         .filter(|ty| first.is_none_or(|cell| ty.accepts(cell)))
         .find(holds)
         .unwrap_or(from.ty);
-    let format = if ty == from.ty { from.format.clone() } else { Format::Plain };
+    // A figure keeps the column's format while both are of its kind:
+    // an average of amounts shows as amounts do.
+    let numeric =
+        |ty: ColumnType| matches!(ty, ColumnType::Int | ColumnType::Float | ColumnType::Decimal);
+    let format = if ty == from.ty || (numeric(ty) && numeric(from.ty)) {
+        from.format.clone()
+    } else {
+        Format::Plain
+    };
     (ty, format)
 }
 
