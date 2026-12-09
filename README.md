@@ -41,9 +41,8 @@ let query = ViewQuery {
     ..Default::default()
 };
 let view = source.view(&query)?;          // rows to show, in order
-let page = source.fetch(&FetchRequest {   // or one window of one group
-    query, group_path: vec![Value::text("core")], page: PageRequest::Range(0..50),
-})?;
+// or one window of one group
+let page = source.fetch(&FetchRequest::new(query, vec![Value::text("core")], PageRequest::Range(0..50)))?;
 ```
 
 Putting the grid in an app, driving it and saving what the user changed is in [`INTEGRATION.md`](INTEGRATION.md).

@@ -16,7 +16,7 @@ Rows show under their parents, indented, with an arrow on a row that has rows un
 
 ```rust
 state.update(cx, |state, cx| {
-    state.set_column_groups(vec![vec![ColumnGroup { title: "Who".into(), columns: vec![ColumnId::new("name"), ColumnId::new("team")] }]], cx)
+    state.set_column_groups(vec![vec![ColumnGroup::new("Who", vec![ColumnId::new("name"), ColumnId::new("team")])]], cx)
 });
 ```
 

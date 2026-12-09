@@ -24,6 +24,13 @@ pub struct SortKey {
     pub direction: Direction,
 }
 
+impl SortKey {
+    /// Sorts by the column with this ID, `direction` first.
+    pub fn new(column: &str, direction: Direction) -> Self {
+        Self { column: ColumnId::new(column), direction }
+    }
+}
+
 /// How [`Filter::Is`] compares a cell with its value, in the order
 /// [`crate::compare`] gives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -122,6 +129,13 @@ pub struct Aggregate {
     pub column: ColumnId,
     /// What it works out.
     pub function: AggregateFn,
+}
+
+impl Aggregate {
+    /// The figure `function` over the column with this ID.
+    pub fn new(column: &str, function: AggregateFn) -> Self {
+        Self { column: ColumnId::new(column), function }
+    }
 }
 
 /// Which groups are open. Paths are group keys from the top level.

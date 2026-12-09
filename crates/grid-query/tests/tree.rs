@@ -54,7 +54,7 @@ fn rows_follow_their_parents_in_the_querys_order() {
     let result = execute(&t, &tree()).unwrap();
     assert_eq!(shown(&t, &result), ["a", "  b", "    d", "  c", "e"]);
     assert_eq!(result.tree.len(), 5);
-    assert_eq!(result.tree[0], Some(TreeNode { children: 2, open: true }));
+    assert_eq!(result.tree[0], Some(TreeNode::new(2, true)));
     assert_eq!(result.tree[2], None);
     // Siblings sorted down by n: c before b, e before a.
     let sort = vec![SortKey { column: col("n"), direction: Direction::Descending }];
@@ -69,7 +69,7 @@ fn a_closed_row_hides_what_is_under_it() {
     let query = ViewQuery { expanded: Expansion::AllExcept(vec![vec![Value::Ref(a.0)]]), ..tree() };
     let result = execute(&t, &query).unwrap();
     assert_eq!(shown(&t, &result), ["a"]);
-    assert_eq!(result.tree[0], Some(TreeNode { children: 1, open: false }));
+    assert_eq!(result.tree[0], Some(TreeNode::new(1, false)));
 }
 
 #[test]

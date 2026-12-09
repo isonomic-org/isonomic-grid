@@ -22,6 +22,7 @@ pub const MOST_LISTED: usize = 50;
 
 /// What the open editor shows beside its line of text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EditorKind {
     /// Only the line: text, numbers and every other type.
     Line,

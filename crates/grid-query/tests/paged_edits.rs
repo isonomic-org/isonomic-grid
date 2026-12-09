@@ -37,7 +37,9 @@ fn a_cell_edit_shows_at_once_and_the_source_takes_it_later() {
     assert_eq!((n(&paged, 3), stored(&source, 3)), (Some(77), Value::Int(3)));
     assert_eq!(paged.unsettled(), 1);
     let answers = settled(settle(&source, &mut paged));
-    assert_eq!(answers, vec![Settled { id, shown, outcome: Ok(vec![change]) }]);
+    assert_eq!(answers.len(), 1);
+    let Settled { id: answered, shown: back, outcome, .. } = &answers[0];
+    assert_eq!((*answered, back, outcome), (id, &shown, &Ok(vec![change])));
     assert_eq!(
         (n(&paged, 3), stored(&source, 3), paged.unsettled()),
         (Some(77), Value::Int(77), 0)

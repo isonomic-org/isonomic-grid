@@ -17,6 +17,7 @@ use crate::state::{GridEvent, GridState};
 /// What this view changed, handed to the host to save. The host
 /// answers with [`GridState::settle_changes`] and the ticket.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Outgoing {
     /// What the host answers with.
     pub ticket: Ticket,

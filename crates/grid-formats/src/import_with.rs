@@ -26,6 +26,7 @@ pub enum Field {
 
 /// One column to import.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct ImportColumn {
     /// The column made: its ID, type, format, choices, rules and
     /// whether it is editable. An empty title takes the header's text.

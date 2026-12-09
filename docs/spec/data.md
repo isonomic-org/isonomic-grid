@@ -37,7 +37,7 @@ pub struct FetchRequest {
     pub group_path: Vec<Value>,   // empty: top level; otherwise the keys of the group being opened
     pub page: PageRequest,        // Range(start..end) | After(RowKey, n) | Before(RowKey, n)
 }
-pub struct Page { pub rows: Rows, pub count: RowCount, pub totals: Vec<Value> }   // Exact(n) | AtLeast(n) | Unknown; the level's aggregates
+pub struct Page { pub rows: Rows, pub count: RowCount, pub totals: Vec<Value>, pub tree: Vec<TreePlace> }   // built with Page::new; the level's aggregates; a tree's places
 ```
 
 The code states this contract twice over the same request and answer types. `DataSource` is the synchronous form (the in-memory source): the same methods, returning their results directly. `PagedSource` is the form for rows that live elsewhere, and it has no futures, so the headless crates need no executor:

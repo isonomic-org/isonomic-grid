@@ -323,7 +323,7 @@ impl GridState {
                 })
                 .collect(),
         };
-        let export = Export { text, rows: rows.len(), truncated: cut };
+        let export = Export::new(text, rows.len(), cut);
         Copied { export, clip: Some(clip) }
     }
 
@@ -344,7 +344,7 @@ impl GridState {
             };
             columns.iter().map(text).collect::<Vec<String>>()
         }));
-        Export { text: write_delimited(lines, options.delimiter), rows: rows.len(), truncated: cut }
+        Export::new(write_delimited(lines, options.delimiter), rows.len(), cut)
     }
 }
 

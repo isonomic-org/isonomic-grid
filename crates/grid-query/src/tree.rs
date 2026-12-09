@@ -9,11 +9,19 @@ use crate::exec::ViewRow;
 
 /// A row of a tree that has rows under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TreeNode {
     /// How many rows are directly under it.
     pub children: usize,
     /// Whether they follow it.
     pub open: bool,
+}
+
+impl TreeNode {
+    /// A row with `children` rows directly under it, shown when `open`.
+    pub fn new(children: usize, open: bool) -> Self {
+        Self { children, open }
+    }
 }
 
 /// The rows in tree order, and for each the node it is when it has

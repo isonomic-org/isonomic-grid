@@ -65,7 +65,7 @@ impl GridState {
 
     fn copied(&mut self) -> Copied {
         let Some(range) = self.selection.ranges.last().copied() else {
-            let export = Export { text: String::new(), rows: 0, truncated: false };
+            let export = Export::new(String::new(), 0, false);
             return Copied { export, clip: None };
         };
         let ((top, bottom), (left, right)) = (range.rows(), range.columns());
@@ -90,7 +90,7 @@ impl GridState {
             }
         }
         let rows = lines.len();
-        let export = Export { text: write_delimited(lines, '\t'), rows, truncated: end < bottom };
+        let export = Export::new(write_delimited(lines, '\t'), rows, end < bottom);
         Copied { export, clip }
     }
 

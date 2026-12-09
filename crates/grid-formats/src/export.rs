@@ -27,6 +27,7 @@ impl ExportOptions {
 
 /// Exported text, and how much of the view it holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Export {
     /// The delimited text.
     pub text: String,
@@ -34,6 +35,14 @@ pub struct Export {
     pub rows: usize,
     /// Whether rows were left out at the export limit.
     pub truncated: bool,
+}
+
+impl Export {
+    /// Text of `rows` rows, `truncated` when rows were left out at the
+    /// limit.
+    pub fn new(text: String, rows: usize, truncated: bool) -> Self {
+        Self { text, rows, truncated }
+    }
 }
 
 /// Writes the given rows and columns of a table, in the order given,
