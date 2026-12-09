@@ -46,14 +46,21 @@ The code states this contract twice over the same request and answer types. `Dat
 pub trait PagedSource {
     fn schema(&self) -> &[ColumnSpec];
     fn capabilities(&self) -> Capabilities;
-    fn start(&mut self, id: RequestId, request: SourceRequest);  // Fetch(FetchRequest) | Apply(Vec<Edit>); returns at once
+    fn start(&mut self, id: RequestId, request: SourceRequest);  // Fetch | Apply(Vec<Edit>) | Facet | Find; returns at once
     fn cancel(&mut self, id: RequestId);                         // the answer is no longer wanted
-    fn poll(&mut self) -> Vec<(RequestId, SourceReply)>;         // Page(Result<Page>) | Applied(Result<Vec<Change>>)
+    fn poll(&mut self) -> Vec<(RequestId, SourceReply)>;         // Page | Applied | Facet(Result<Facet>) | Found(Result<FindReply>)
     fn changes(&mut self) -> Vec<Change>;                        // other parties' changes
 }
 ```
 
 The host does the work between `start` and `poll`, on whatever it runs, and tells the grid to poll when an answer is in. `Immediate` makes any `DataSource` a `PagedSource` that answers on the next poll.
+
+Two requests answer over the whole result, loaded or not, and are asked only of a source whose `Capabilities` say `facet` or `find` (both off by default; a source asked anyway answers `Unsupported`). `DataSource` has them as methods with that default, so `Immediate` passes them on; the in-memory source answers both.
+
+- **Facet** (`FacetRequest`: a query whose filter and search say which rows are counted, a column, a needle and a limit). The answer is a `Facet`: the column's distinct values in its ascending sort order, not-a-number after the numbers, each with its row count, nulls counted apart, at most the limit and at most `MAX_FACET_VALUES`, with a flag when values were left out. A needle keeps the text and choice values whose label holds it, ignoring case and accents. A filter menu sends the view's filter with its own column's condition taken out.
+- **Find** (`FindRequest`: the query, the columns looked in, the needle, a cell to move from and a step, next, previous or here). The answer is a `FindReply`: the cell, in reading order through the query's result and across the columns within a row, that holds the needle as search matches it (text and choice labels, ignoring case and accents), wrapping at either end; with its place among the matches and how many there are, when the source counts.
+
+The shared cases in `grid_query::semantics::lookup_cases` state both; `check_lookups` runs a source's answers through them.
 
 **Paged rows (as built, flat data).** `grid_query::PagedRows` is the window over a `PagedSource`, and `GridState::paged` puts a grid on it.
 
@@ -62,9 +69,11 @@ The host does the work between `start` and `poll`, on whatever it runs, and tell
 - **Counts.** `Exact(n)` lays out `n` rows. With `AtLeast(n)` or `Unknown` the grid lays out what it knows plus one block of placeholders, grows as pages arrive, and takes a page shorter than asked as the end. An empty page past an end already found leaves it where it is. Until the first page of a new query arrives the old count stands.
 - **Query.** Filter, search and sort are run by the source: the `ViewQuery` travels in every fetch, and a stage the source's capabilities do not name is refused. A new query drops the cache.
 - **Edits.** A batch is one `Apply` request, all or nothing. Cell edits show at once and are pending; the answer's values replace them; a refusal puts the old values back and reports the reason. Only loaded rows can be edited. A row is added next to a loaded row only: when the active row or, adding below, the row after it is a placeholder, the insert is refused. A source whose capabilities take no edits makes the table read-only: adding, deleting, moving and filling rows are refused before anything is sent. Row edits (insert, delete, move) show when the source confirms them, are not steps of undo and clear it. A cell another party changes while an edit to it waits keeps the edit on screen, goes to the other party's value if the edit is refused, and is fetched again once no edit waits. After an answer that may move rows (a row edit, or any edit under a filter, search or sort) and after other parties' row changes, the shown blocks are fetched again and stay on screen until their replacements arrive.
+- **Facets and find.** `ask_facet` and `ask_find` send the requests above; a source whose capabilities leave them out is refused at once, and nothing is sent. Their answers come in `Polled::answers` under the request's ID.
+- **Gathered rows.** `gather(span)` asks for every row of a span of the current query, in pages of a block, a few at a time, apart from the window's own fetches. The answer is all of the rows, in order, or an error: a page refused or a group row, more bytes than the cache's budget, a page that came back empty where rows were said to be, or a new query or `reload` meanwhile, which fails it at the next poll. A page shorter than asked is topped up; without an exact count a short page is the end. A span longer than `PagedConfig::max_gather_rows` (100,000 by default) is refused before anything is sent. A loaded row is given as it is shown, with the edits that wait on it.
 - **Schema.** A source with more columns than the column limit is refused, not cut: the grid shows none of its columns and reports the refusal once.
 - **Failures.** A failed fetch leaves placeholders, is reported once, and is tried again when the rows are still wanted after a delay on the host's clock.
-- **Not yet.** Group paths, aggregates and seek paging (`After`, `Before`) against a paged source; find, facets, export and select-all beyond the loaded rows.
+- **Not yet.** Group paths, aggregates and seek paging (`After`, `Before`) against a paged source; an edit over rows not loaded (a predicate-based edit a source would declare), which is refused.
 
 | Mode | Who runs the query | Use |
 |---|---|---|

@@ -91,7 +91,7 @@ fn find_step(
     from: Option<(usize, usize)>,
     step: FindStep,
 ) -> Ask {
-    let columns = columns.iter().map(|name| ColumnId::new(*name)).collect();
+    let columns = columns.iter().map(|name| ColumnId::new(name)).collect();
     Ask::Find(FindRequest { query, columns, needle: needle.to_owned(), from, step })
 }
 
