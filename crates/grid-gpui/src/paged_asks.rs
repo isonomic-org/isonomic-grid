@@ -145,6 +145,8 @@ impl GridState {
                 }
                 Answer::Found(found) => self.found_paged(id, found, cx),
                 Answer::Rows(rows) => self.gathered(id, rows, cx),
+                // An answer of a kind added later is for no ask here.
+                _ => {}
             }
         }
     }
