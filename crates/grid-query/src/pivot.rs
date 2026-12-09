@@ -109,7 +109,7 @@ impl Axis {
                 let group = *seen.entry((parent, key)).or_insert_with(|| {
                     // Both zeros are one key: the group shows zero.
                     let value = match table.get(*row as usize, *index) {
-                        Value::Float(zero) if zero == 0.0 => Value::Float(0.0),
+                        Value::Float(0.0) => Value::Float(0.0),
                         value => value,
                     };
                     these.push((value, key, parent, 0));
