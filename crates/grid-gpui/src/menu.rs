@@ -180,7 +180,11 @@ impl GridView {
         let active = self.state.read(cx).selection().active;
         let at = match self.cell_bounds(active.row, active.column) {
             Some(cell) => cell.bottom_left(),
-            None => self.bounds().origin,
+            None => {
+                let header =
+                    self.frame.borrow().layout.as_ref().map_or(0.0, |layout| layout.header);
+                self.bounds().origin + ui::point(px(0.), px(header))
+            }
         };
         self.menu_handle.open_at(at, window, cx);
     }

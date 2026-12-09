@@ -28,7 +28,7 @@ Landed in the component library (b63c64c) and adopted.
 
 ### G7. A synthetic node as the active descendant
 
-Landed in the component library (b63c64c) and adopted.
+Landed in the component library (b63c64c) and adopted. It takes effect once the drawn element itself holds focus; the grid's frame holds it today, and says the active cell as its value.
 
 **Need.** A way to name a synthetic child as the focused element's active descendant, as `aria_active_descendant` does for a real element, so a screen reader follows the active cell of a drawn grid.
 
