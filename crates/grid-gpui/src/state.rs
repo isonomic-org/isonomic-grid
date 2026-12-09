@@ -100,6 +100,8 @@ pub struct GridState {
     /// The rows as last drawn, for what is read without an update;
     /// unlike the source's cache, a trial query does not empty it.
     pub(crate) shown: Rc<ViewResult>,
+    /// Levels of column groups drawn above the titles.
+    pub(crate) column_groups: Vec<Vec<crate::ColumnGroup>>,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -130,6 +132,7 @@ impl GridState {
             outbox: Vec::new(),
             paged: None,
             sent: HashMap::new(),
+            column_groups: Vec::new(),
             shown: Rc::new(ViewResult {
                 rows: Vec::new(),
                 matched: 0,

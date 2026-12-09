@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- Levels of column groups above the titles: `GridState::set_column_groups` with `ColumnGroup` (a title over columns by ID), one row of the header per level, a span per stretch of neighbouring columns; `column_groups` and `GridView::drawn_column_groups`. A pivot's outer keys shown that way: `PivotTable::grouped` and `GridState::from_pivot`.
 
 ## 1.0.0-rc.5, 9 December 2026
 

@@ -198,6 +198,12 @@ impl GridView {
         self.frame.borrow().outline
     }
 
+    /// The spans of column groups the last frame drew above the
+    /// titles: level, title and where.
+    pub fn drawn_column_groups(&self) -> Vec<(usize, String, Bounds<Pixels>)> {
+        self.frame.borrow().spans.clone()
+    }
+
     /// The rows in the scrolling band of the last frame.
     pub fn visible_rows(&self) -> Range<usize> {
         let frame = self.frame.borrow();
