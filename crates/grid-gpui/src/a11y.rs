@@ -11,8 +11,11 @@ use grid_core::Direction;
 use grid_interact::Cell;
 use grid_layout::{GridLayout, Viewport};
 use grid_query::ViewRow;
-use ui::base::{A11ySubtreeExt as _, SyntheticNode, tree_child_id};
-use ui::{A11ySubtreeBuilder, Bounds, Pixels, Point, Role, accesskit, point, px, size};
+use ui::a11y::{
+    A11ySubtreeBuilder, A11ySubtreeExt as _, Node, Rect, Role, SortDirection, SyntheticNode,
+    tree_child_id,
+};
+use ui::{Bounds, Pixels, Point, point, px, size};
 
 use crate::painted::slots;
 use crate::state::GridState;
@@ -173,7 +176,7 @@ pub(crate) fn give(
     builder: &mut A11ySubtreeBuilder,
 ) {
     let scaled = |at: Pixels| f64::from(f32::from(at) * scale);
-    let rect = |b: Bounds<Pixels>| accesskit::Rect {
+    let rect = |b: Bounds<Pixels>| Rect {
         x0: scaled(b.origin.x),
         y0: scaled(b.origin.y),
         x1: scaled(b.origin.x + b.size.width),
@@ -188,7 +191,7 @@ pub(crate) fn give(
         let row = nodes[at].row;
         let end = at + nodes[at..].iter().take_while(|node| node.row == row).count();
         let index = row.map_or(0, |row| row.saturating_add(1));
-        let mut row_node = accesskit::Node::new(Role::Row);
+        let mut row_node = Node::new(Role::Row);
         row_node.set_row_index(index);
         let mut bounds: Option<Bounds<Pixels>> = None;
         let mut cells = Vec::with_capacity(end - at);
@@ -221,13 +224,13 @@ pub(crate) fn give(
 }
 
 /// One title or cell, as assistive technology is given it.
-fn cell_node(node: &AccessibleNode, row: usize, bounds: accesskit::Rect) -> accesskit::Node {
+fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
     let role = match node.role {
         AccessibleRole::ColumnHeader => Role::ColumnHeader,
         AccessibleRole::Cell => Role::GridCell,
         AccessibleRole::GroupRow => Role::RowHeader,
     };
-    let mut given = accesskit::Node::new(role);
+    let mut given = Node::new(role);
     given.set_label(node.label.clone());
     if !node.value.is_empty() {
         given.set_value(node.value.clone());
@@ -243,9 +246,9 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: accesskit::Rect) -> acce
         given.set_expanded(open);
     }
     match node.sorted {
-        Some(Direction::Ascending) => given.set_sort_direction(accesskit::SortDirection::Ascending),
+        Some(Direction::Ascending) => given.set_sort_direction(SortDirection::Ascending),
         Some(Direction::Descending) => {
-            given.set_sort_direction(accesskit::SortDirection::Descending);
+            given.set_sort_direction(SortDirection::Descending);
         }
         None => {}
     }

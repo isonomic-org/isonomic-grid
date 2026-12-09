@@ -34,7 +34,7 @@
 | `grid-interact` | Selection model, keyboard navigation, edit sessions, undo, clipboard encode and decode, fill. | core, layout |
 | `grid-formats` | CSV, TSV, JSON; XLSX behind a feature. | core |
 | `grid-gpui` | `GridState` entity, `Grid` element, painters, editor overlay, headers, menus, filter UI, tool panels, drag interactions. | all above, ui |
-| `ui` | Re-export of Isonomic UI. | isonomic-ui |
+| `ui` | Re-export of Isonomic UI. | isonomic-ui-kit |
 | `grid-playground` | Demo app with generated datasets up to 10 million rows. | grid-gpui |
 | `xtask` | deps check, screenshots, performance report. | |
 

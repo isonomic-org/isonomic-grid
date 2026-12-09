@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: accessibility types by the library's own names
+
+- **The component library** moves to 762f29a, which names the accessibility node types under `isonomic_ui::a11y` (G10). The grid's accessibility code (`a11y.rs`, `element.rs`, `view.rs`) takes the node, rectangle, sort direction, role, subtree builder and synthetic node from there, by name, and no longer names the crate underneath.
+- **Tests.** No behaviour changes; the accessibility tests pass as before.
+
 ## 2026-12-09: a pivot's row groups open and close in the grid
 
 - **The view** (`grid-gpui`, `pivot_rows.rs`). `GridState::from_pivot` shows a pivot's row groups as a tree: `PivotTable::grouped()` adds a last column, `PIVOT_PARENT`, holding each row's parent (the row of the next field out above it), which the grid does not show and makes the tree by. A row group opens and closes as a tree row does (`toggle_group`, `set_row_open`, a press on its arrow, Alt+Right and Alt+Left), by row ID, so the selection stays on its rows. The arrow is drawn in the column of the row's own key, with no indent, since each field has its column; the last field's rows keep no room for one. Assistive technology hears whether a row group is open on the cell of its key.

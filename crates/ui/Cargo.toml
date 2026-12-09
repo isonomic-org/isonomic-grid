@@ -17,7 +17,7 @@ test-support = ["isonomic-ui/test-support"]
 fast = ["isonomic-ui/gpui-fast"]
 
 [dependencies]
-isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui", rev = "b63c64ca59f5058a92e22502c9e21fbb5136be1d" }
+isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "762f29a7170a9bf53d41c94521711ecf0c9e7eca" }
 
 [lints]
 workspace = true

@@ -62,14 +62,14 @@ impl Element for GridElement {
         Some("cells".into())
     }
 
-    fn a11y_role(&self) -> Option<ui::Role> {
-        Some(ui::Role::Grid)
+    fn a11y_role(&self) -> Option<ui::a11y::Role> {
+        Some(ui::a11y::Role::Grid)
     }
 
     fn a11y_synthetic_children(
         &mut self,
         _: &mut Self::PrepaintState,
-        builder: &mut ui::A11ySubtreeBuilder,
+        builder: &mut ui::a11y::A11ySubtreeBuilder,
     ) {
         let frame = self.frame.borrow();
         crate::a11y::give(&frame.nodes, frame.counts, frame.scale, builder);
