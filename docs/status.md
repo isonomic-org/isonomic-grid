@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-10: 1.0.0-rc.15
+
+- The workspace is at version `1.0.0-rc.15`; `CHANGELOG.md` says what changed since 1.0.0-rc.14.
+
 ## 2026-12-10: column types, filters, compares and aggregates may gain variants
 
 - **The API.** `ColumnType`, `Filter`, `Compare` and `AggregateFn` (`grid-core`) are `#[non_exhaustive]`, so a column type, a named filter or an aggregate added after 1.0 is not a breaking change. A host's `match` on one of them ends with a wildcard arm. `ColumnSpec::type_name` (with a builder of the same name) names the registered type a custom column holds; it is `None` by default, left out of the JSON when `None`, and only kept for now.
