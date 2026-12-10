@@ -390,7 +390,7 @@ impl GridState {
                     continue;
                 };
                 let locked = self.locked.contains(&(id, spec.id.clone()));
-                if spec.editable && !locked && spec.ty.accepts(&value) {
+                if crate::editors::takes_edits(spec) && !locked && spec.ty.accepts(&value) {
                     edits.push(Edit::SetCell { row: id, column: spec.id.clone(), value });
                 }
             }

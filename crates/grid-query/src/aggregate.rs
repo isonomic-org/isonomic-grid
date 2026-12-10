@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use grid_core::{AggregateFn, Column, ColumnType, Decimal, Table, Value, compare};
+use grid_core::{AggregateFn, Column, ColumnType, Decimal, SourceError, Table, Value, compare};
 
 /// The exact sum of decimals, at the finest scale among them. `None`
 /// when it does not fit, and the caller falls back to a float; null
@@ -79,6 +79,31 @@ fn distinct(ty: ColumnType, column: &Column, rows: &[u32]) -> usize {
     }
 }
 
+/// Whether this version works out an aggregate function.
+pub(crate) fn known(function: AggregateFn) -> bool {
+    matches!(
+        function,
+        AggregateFn::Count
+            | AggregateFn::CountValues
+            | AggregateFn::CountDistinct
+            | AggregateFn::Sum
+            | AggregateFn::Average
+            | AggregateFn::Min
+            | AggregateFn::Max
+    )
+}
+
+/// Refuses any aggregate function this version does not know.
+pub(crate) fn refuse_unknown<'a>(
+    mut functions: impl Iterator<Item = &'a AggregateFn>,
+) -> Result<(), SourceError> {
+    if functions.all(|function| known(*function)) {
+        Ok(())
+    } else {
+        Err(SourceError::Unsupported("this aggregate"))
+    }
+}
+
 /// One aggregate over the given rows of one column. Nulls are
 /// skipped; so is not-a-number, except by the distinct count, where
 /// it is one value. A sum of decimals is exact while it fits. Sum and
@@ -89,6 +114,11 @@ fn distinct(ty: ColumnType, column: &Column, rows: &[u32]) -> usize {
 /// half away from zero. An aggregate over no values is null, except
 /// the counts.
 pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32]) -> Value {
+    // The runs refuse an unknown function first (`known`); here, with
+    // no error to give, it has no figure.
+    if !known(function) {
+        return Value::Null;
+    }
     if function == AggregateFn::Count {
         return Value::Int(rows.len() as i64);
     }
@@ -169,5 +199,20 @@ pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32
         (AggregateFn::Sum, _, Some(sum)) if spec.ty == ColumnType::Int => Value::Int(sum),
         (AggregateFn::Sum, ..) => Value::Float(float),
         _ => Value::Float(float / count as f64),
+    }
+}
+
+#[cfg(test)]
+mod known_tests {
+    use super::*;
+
+    #[test]
+    fn every_aggregate_of_this_version_is_known() {
+        use AggregateFn as A;
+        let all = [A::Count, A::CountValues, A::CountDistinct, A::Sum, A::Average, A::Min, A::Max];
+        for function in all {
+            assert!(known(function), "{function:?}");
+        }
+        assert!(refuse_unknown(all.iter()).is_ok());
     }
 }

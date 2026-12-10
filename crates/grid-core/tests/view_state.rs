@@ -98,3 +98,16 @@ fn a_view_saved_by_1_0_reads_the_same() {
     let saved = include_str!("data/view_state_1_0.json");
     assert_eq!(serde_json::from_str::<GridViewState>(saved).unwrap(), full());
 }
+
+#[test]
+fn a_column_reads_without_a_type_name_and_keeps_one() {
+    use grid_core::{ColumnSpec, ColumnType};
+    let plain = ColumnSpec::new("x", "X", ColumnType::Custom);
+    let text = serde_json::to_string(&plain).unwrap();
+    assert!(!text.contains("type_name"), "{text}");
+    assert_eq!(serde_json::from_str::<ColumnSpec>(&text).unwrap(), plain);
+    let named = plain.type_name("money");
+    let text = serde_json::to_string(&named).unwrap();
+    let read = serde_json::from_str::<ColumnSpec>(&text).unwrap();
+    assert_eq!(read.type_name.as_deref(), Some("money"));
+}

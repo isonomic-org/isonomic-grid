@@ -111,7 +111,7 @@ impl PivotTable {
                 title.push("Total".to_owned());
             }
             if spec.values.len() > 1 || title.is_empty() {
-                title.push(format!("{} of {}", figure_name(aggregate.function), from.title));
+                title.push(figure_title(aggregate.function, &from.title));
             }
             let (ty, format) = figure_type(aggregate.function, &from, cells);
             let id = column.id();
@@ -234,7 +234,7 @@ impl PivotTable {
             made.title = match (values > 1, column.path.len()) {
                 (true, _) => spec.values.get(column.value).map_or_else(String::new, |value| {
                     let from = self.source.iter().find(|s| s.id == value.column);
-                    format!("{} of {}", figure_name(value.function), from.map_or("", |s| &s.title))
+                    figure_title(value.function, from.map_or("", |s| &s.title))
                 }),
                 (false, length) if length == spec.columns.len() && length > 0 => {
                     let field = spec.columns.get(length - 1).map(|field| &field.column);
@@ -339,8 +339,14 @@ fn figure_type(function: AggregateFn, from: &ColumnSpec, cells: &[Value]) -> (Co
     (ty, format)
 }
 
-fn figure_name(function: AggregateFn) -> &'static str {
-    match function {
+/// A figure's title: its function, of the column it reads.
+fn figure_title(function: AggregateFn, column: &str) -> String {
+    figure_name(function).map_or_else(|| column.to_owned(), |name| format!("{name} of {column}"))
+}
+
+/// `None` for a function this version does not know: it shows no figure.
+fn figure_name(function: AggregateFn) -> Option<&'static str> {
+    Some(match function {
         AggregateFn::Count => "Count",
         AggregateFn::CountValues => "Values",
         AggregateFn::CountDistinct => "Distinct",
@@ -348,5 +354,6 @@ fn figure_name(function: AggregateFn) -> &'static str {
         AggregateFn::Average => "Average",
         AggregateFn::Min => "Min",
         AggregateFn::Max => "Max",
-    }
+        _ => return None,
+    })
 }

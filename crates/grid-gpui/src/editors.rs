@@ -44,6 +44,32 @@ impl EditorKind {
     }
 }
 
+/// Whether a column's cells take edits in this view: it is editable
+/// and of a type this version knows. A type it does not know shows as
+/// text and is read-only. A type added to `ColumnType` later stays
+/// read-only here until it is listed.
+pub(crate) fn takes_edits(spec: &ColumnSpec) -> bool {
+    use ColumnType as T;
+    spec.editable
+        && matches!(
+            spec.ty,
+            T::Bool
+                | T::Int
+                | T::Float
+                | T::Decimal
+                | T::Text
+                | T::Date
+                | T::DateTime
+                | T::Duration
+                | T::Choice
+                | T::Choices
+                | T::Ref
+                | T::Json
+                | T::Bytes
+                | T::Custom
+        )
+}
+
 impl GridState {
     fn editing_spec(&self) -> Option<(&Editing, &ColumnSpec)> {
         let editing = self.editing.as_ref()?;
@@ -201,6 +227,37 @@ impl GridState {
             editing.line = LineEdit::new(text);
             editing.error = None;
             editing.chosen = None;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EVERY_TYPE: [ColumnType; 14] = [
+        ColumnType::Bool,
+        ColumnType::Int,
+        ColumnType::Float,
+        ColumnType::Decimal,
+        ColumnType::Text,
+        ColumnType::Date,
+        ColumnType::DateTime,
+        ColumnType::Duration,
+        ColumnType::Choice,
+        ColumnType::Choices,
+        ColumnType::Ref,
+        ColumnType::Json,
+        ColumnType::Bytes,
+        ColumnType::Custom,
+    ];
+
+    #[test]
+    fn every_known_type_takes_edits_unless_read_only() {
+        for ty in EVERY_TYPE {
+            let spec = ColumnSpec::new("c", "C", ty);
+            assert!(takes_edits(&spec), "{ty:?} editable");
+            assert!(!takes_edits(&spec.read_only(true)), "{ty:?} read-only");
         }
     }
 }

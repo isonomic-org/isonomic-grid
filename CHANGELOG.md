@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-Nothing yet.
+### Breaking
+
+- `ColumnType`, `Filter`, `Compare` and `AggregateFn` are `#[non_exhaustive]`. Before, a `match` on one of them could list its variants and nothing else. Now it must end with a wildcard arm (`_ => ...`), since a later version may add column types and named filters and aggregates. Building a value, naming a variant and matching with a wildcard are unchanged, so only an exhaustive `match` in a host breaks. A host implementing `DataSource` refuses a filter, compare or aggregate it does not know with a `SourceError` (for example `SourceError::Unsupported("this filter")`) rather than ignoring it.
+
+### Added
+
+- `ColumnSpec::type_name` names the registered type a `ColumnType::Custom` column holds, set with the `type_name` builder. It is `None` from `ColumnSpec::new` and in a column saved without it; a later version looks it up in a registry, and until then it is only kept.
 
 ## 1.0.0-rc.14, 9 December 2026
 

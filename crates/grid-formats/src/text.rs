@@ -161,6 +161,8 @@ pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
             .map(Value::Choices),
         ColumnType::Ref => trimmed.parse().ok().map(Value::Ref),
         ColumnType::Bytes => parse_bytes(trimmed).map(Value::Bytes),
+        // A type this version does not know is read as text.
+        _ => Some(Value::text(text)),
     };
     value.ok_or_else(|| ParseError { expected: spec.ty, text: text.to_owned() })
 }

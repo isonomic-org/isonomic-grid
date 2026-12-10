@@ -34,6 +34,7 @@ impl SortKey {
 /// How [`Filter::Is`] compares a cell with its value, in the order
 /// [`crate::compare`] gives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum Compare {
     /// Equal.
     Eq,
@@ -57,6 +58,7 @@ pub enum Compare {
 /// `IsNull` is the only test a null passes. Comparisons follow the
 /// sort order: not-a-number equals itself and lies above every number.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum Filter {
     /// Rows every part keeps. No parts keeps every row.
     All(Vec<Filter>),
@@ -105,6 +107,7 @@ impl Filter {
 /// What an [`Aggregate`] works out over a group's cells. Nulls are
 /// skipped except by `Count`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum AggregateFn {
     /// Rows, nulls included.
     Count,
