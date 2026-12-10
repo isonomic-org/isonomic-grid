@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.0-rc.15, 10 December 2026
+
+The fifteenth release candidate for 1.0.0. Column types, filters, comparisons and aggregates may gain variants after 1.0, so later versions can add column types and named filters and aggregates without a break; `ColumnSpec::type_name` is reserved for a registered type. Pin it by commit or tag.
+
 ### Breaking
 
 - `ColumnType`, `Filter`, `Compare` and `AggregateFn` are `#[non_exhaustive]`. Before, a `match` on one of them could list its variants and nothing else. Now it must end with a wildcard arm (`_ => ...`), since a later version may add column types and named filters and aggregates. Building a value, naming a variant and matching with a wildcard are unchanged, so only an exhaustive `match` in a host breaks. A host implementing `DataSource` refuses a filter, compare or aggregate it does not know with a `SourceError` (for example `SourceError::Unsupported("this filter")`) rather than ignoring it.
