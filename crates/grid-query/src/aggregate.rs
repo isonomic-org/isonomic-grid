@@ -201,3 +201,18 @@ pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32
         _ => Value::Float(float / count as f64),
     }
 }
+
+#[cfg(test)]
+mod known_tests {
+    use super::*;
+
+    #[test]
+    fn every_aggregate_of_this_version_is_known() {
+        use AggregateFn as A;
+        let all = [A::Count, A::CountValues, A::CountDistinct, A::Sum, A::Average, A::Min, A::Max];
+        for function in all {
+            assert!(known(function), "{function:?}");
+        }
+        assert!(refuse_unknown(all.iter()).is_ok());
+    }
+}

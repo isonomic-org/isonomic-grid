@@ -339,3 +339,16 @@ pub fn search(table: &Table, text: &str, columns: &[usize]) -> Bitmap {
     }
     out
 }
+
+#[cfg(test)]
+mod known_tests {
+    use super::*;
+
+    #[test]
+    fn every_comparison_of_this_version_is_known() {
+        use Compare as C;
+        for test in [C::Eq, C::Ne, C::Lt, C::Le, C::Gt, C::Ge, C::Contains, C::StartsWith] {
+            assert!(known(test), "{test:?}");
+        }
+    }
+}
