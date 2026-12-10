@@ -44,6 +44,31 @@ impl EditorKind {
     }
 }
 
+/// Whether a column's cells take edits in this view: it is editable
+/// and of a type this version knows. A type it does not know shows as
+/// text and is read-only.
+pub(crate) fn takes_edits(spec: &ColumnSpec) -> bool {
+    use ColumnType as T;
+    spec.editable
+        && matches!(
+            spec.ty,
+            T::Bool
+                | T::Int
+                | T::Float
+                | T::Decimal
+                | T::Text
+                | T::Date
+                | T::DateTime
+                | T::Duration
+                | T::Choice
+                | T::Choices
+                | T::Ref
+                | T::Json
+                | T::Bytes
+                | T::Custom
+        )
+}
+
 impl GridState {
     fn editing_spec(&self) -> Option<(&Editing, &ColumnSpec)> {
         let editing = self.editing.as_ref()?;

@@ -120,9 +120,10 @@ impl GridState {
         }
         let mut figures = Vec::new();
         for (index, function) in reads {
+            let Some(name) = figure_name(function) else { continue };
             let text = self.aggregate_text(row, index)?;
             if !text.is_empty() {
-                figures.push(format!("{} {text}", figure_name(function)));
+                figures.push(format!("{name} {text}"));
             }
         }
         (!figures.is_empty()).then(|| figures.join(" · "))
@@ -193,8 +194,9 @@ impl GridState {
 }
 
 /// The name a group row gives a figure.
-fn figure_name(function: AggregateFn) -> &'static str {
-    match function {
+/// `None` for a function this version does not know: it shows no figure.
+fn figure_name(function: AggregateFn) -> Option<&'static str> {
+    Some(match function {
         AggregateFn::Count => "Count",
         AggregateFn::CountValues => "Values",
         AggregateFn::CountDistinct => "Distinct",
@@ -202,5 +204,6 @@ fn figure_name(function: AggregateFn) -> &'static str {
         AggregateFn::Average => "Average",
         AggregateFn::Min => "Min",
         AggregateFn::Max => "Max",
-    }
+        _ => return None,
+    })
 }

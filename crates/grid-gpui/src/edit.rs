@@ -102,7 +102,7 @@ impl GridState {
             if self.locked.contains(&(*row, column.clone())) {
                 return Err("the cell is read-only".to_owned());
             }
-            if specs.iter().any(|spec| spec.id == *column && !spec.editable) {
+            if specs.iter().any(|spec| spec.id == *column && !crate::editors::takes_edits(spec)) {
                 return Err("the column is read-only".to_owned());
             }
         }
@@ -131,7 +131,9 @@ impl GridState {
     pub fn is_cell_editable(&mut self, row: usize, column: usize) -> bool {
         let Some(id) = self.row_id(row) else { return false };
         match self.spec(column) {
-            Some(spec) => spec.editable && !self.locked.contains(&(id, spec.id.clone())),
+            Some(spec) => {
+                crate::editors::takes_edits(spec) && !self.locked.contains(&(id, spec.id.clone()))
+            }
             None => false,
         }
     }
@@ -304,7 +306,8 @@ impl GridState {
             let (rows, columns) = self.targets(range);
             for row in &rows {
                 let open = |spec: &&ColumnSpec| {
-                    spec.editable && !self.locked.contains(&(*row, spec.id.clone()))
+                    crate::editors::takes_edits(spec)
+                        && !self.locked.contains(&(*row, spec.id.clone()))
                 };
                 for spec in columns.iter().filter(open) {
                     let (row, column) = (*row, spec.id.clone());

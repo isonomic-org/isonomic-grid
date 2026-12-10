@@ -21,7 +21,8 @@ fn holds(ordering: Ordering, test: Compare) -> bool {
         Compare::Le => ordering != Ordering::Greater,
         Compare::Gt => ordering == Ordering::Greater,
         Compare::Ge => ordering != Ordering::Less,
-        Compare::Contains | Compare::StartsWith => false,
+        // Refused by `walk` before any cell is read.
+        _ => false,
     }
 }
 
@@ -273,6 +274,9 @@ fn walk(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
             out
         }
         Filter::Is { column, compare, value } => {
+            if !known(*compare) {
+                return Err(SourceError::Unsupported("this comparison"));
+            }
             leaf(table, column_of(table, column)?, *compare, value)
         }
         Filter::OneOf { column, values } => one_of(table, column_of(table, column)?, values),
@@ -281,7 +285,23 @@ fn walk(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
             let (_, data) = table.column(index).ok_or(SourceError::UnknownColumn)?;
             Bitmap::from_fn(len, |row| data.is_null(row))
         }
+        _ => return Err(SourceError::Unsupported("this filter")),
     })
+}
+
+/// Whether this version knows how to test a comparison.
+fn known(test: Compare) -> bool {
+    matches!(
+        test,
+        Compare::Eq
+            | Compare::Ne
+            | Compare::Lt
+            | Compare::Le
+            | Compare::Gt
+            | Compare::Ge
+            | Compare::Contains
+            | Compare::StartsWith
+    )
 }
 
 /// The rows whose text, in any of the given columns, contains the

@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-10: column types, filters, compares and aggregates may gain variants
+
+- **The API.** `ColumnType`, `Filter`, `Compare` and `AggregateFn` (`grid-core`) are `#[non_exhaustive]`, so a column type, a named filter or an aggregate added after 1.0 is not a breaking change. A host's `match` on one of them ends with a wildcard arm. `ColumnSpec::type_name` (with a builder of the same name) names the registered type a custom column holds; it is `None` by default, left out of the JSON when `None`, and only kept for now.
+- **The executor.** `grid-query` refuses a filter, compare or aggregate it does not know with `SourceError::Unsupported` before any row is read, in `execute`, `check`, `pivot` and so `MemorySource`; `aggregate` alone, with no error to give, gives null.
+- **The view.** A column type it does not know is read as text and its cells are read-only; a figure of an aggregate it does not know is left out of a group row, and a pivot's column for one is titled by its column alone.
+- **Formats.** A column type it does not know imports as text.
+- **Code and specification.** No behavior changed for the existing variants. `docs/integration-paged.md` lists the four enums among those a source answers with an error when it does not know a variant.
+
 ## 2026-12-09: 1.0.0-rc.14
 
 - The workspace is at version `1.0.0-rc.14`; `CHANGELOG.md` says what changed since 1.0.0-rc.13.

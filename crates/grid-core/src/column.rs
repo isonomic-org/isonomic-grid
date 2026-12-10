@@ -27,6 +27,7 @@ impl ColumnId {
 /// What a column holds. Each type takes the [`Value`] variant of the
 /// same name, and null.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum ColumnType {
     /// True or false.
     Bool,
@@ -137,6 +138,11 @@ pub struct ColumnSpec {
     /// sets a cell.
     #[serde(default)]
     pub rules: Vec<Rule>,
+    /// The registered type a [`ColumnType::Custom`] column holds. A
+    /// later version looks it up in a registry; until then it is only
+    /// kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub type_name: Option<String>,
 }
 
 impl ColumnSpec {
@@ -151,7 +157,14 @@ impl ColumnSpec {
             editable: true,
             format: Format::Plain,
             rules: Vec::new(),
+            type_name: None,
         }
+    }
+
+    /// Names the registered type a custom column holds.
+    pub fn type_name(mut self, name: &str) -> Self {
+        self.type_name = Some(name.to_owned());
+        self
     }
 
     /// Adds a rule on the column's values.

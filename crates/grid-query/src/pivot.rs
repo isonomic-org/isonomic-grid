@@ -135,6 +135,7 @@ fn fields(
     if all.windows(2).any(|pair| pair[0] == pair[1]) {
         return Err(SourceError::Refused("a column heads a pivot once"));
     }
+    crate::aggregate::refuse_unknown(spec.values.iter().map(|value| &value.function))?;
     for value in &spec.values {
         table.column_index(&value.column).ok_or(SourceError::UnknownColumn)?;
     }
