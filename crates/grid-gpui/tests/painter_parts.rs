@@ -83,17 +83,21 @@ fn inside(
 fn a_box_and_a_links_text_take_the_pointing_hand(cx: &mut TestAppContext) {
     let (view, cx) = open(cx);
     // The box sits at the cell's padding.
-    hover(cx, inside(&view, cx, 0, 1, 12.));
+    let at = inside(&view, cx, 0, 1, 12.);
+    hover(cx, at);
     assert_eq!(cursor(&view, cx), CursorStyle::PointingHand, "a box flips");
     let cell = view.read_with(cx, |view, _| view.cell_bounds(0, 1)).unwrap();
     hover(cx, point(cell.right() - px(2.), cell.center().y));
     assert_eq!(cursor(&view, cx), CursorStyle::Arrow, "beside the box the cell selects");
 
-    hover(cx, inside(&view, cx, 0, 2, 14.));
+    let at = inside(&view, cx, 0, 2, 14.);
+    hover(cx, at);
     assert_eq!(cursor(&view, cx), CursorStyle::PointingHand, "a link's text opens it");
-    hover(cx, inside(&view, cx, 1, 2, 14.));
+    let at = inside(&view, cx, 1, 2, 14.);
+    hover(cx, at);
     assert_eq!(cursor(&view, cx), CursorStyle::Arrow, "an empty link is no link");
-    hover(cx, inside(&view, cx, 0, 0, 14.));
+    let at = inside(&view, cx, 0, 0, 14.);
+    hover(cx, at);
     assert_eq!(cursor(&view, cx), CursorStyle::Arrow, "plain text selects");
 }
 
@@ -111,7 +115,7 @@ fn a_press_on_a_links_text_asks_the_host_to_open_it(cx: &mut TestAppContext) {
     hover(cx, at);
     cx.simulate_click(at, Modifiers::none());
     settle(cx);
-    let id = state.read_with(cx, |state, _| state.row_id(0)).unwrap();
+    let id = state.update(cx, |state, _| state.row_id(0)).unwrap();
     let opened: Vec<_> = (seen.borrow().iter())
         .filter_map(|event| match event {
             GridEvent::OpenLink { row, column, text } => Some((*row, column.clone(), text.clone())),
