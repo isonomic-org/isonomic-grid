@@ -148,3 +148,20 @@ fn a_column_spec_keeps_its_sizing() {
     assert_eq!(spec.sizing.clamp(1e30), Some(30.0));
     assert_eq!(spec.sizing.clamp(f32::NAN), None);
 }
+
+#[test]
+fn a_column_description_saves_and_reads_back() {
+    use grid_core::limits::cut_text;
+    use grid_core::{ColumnSpec, ColumnType};
+    let spec =
+        ColumnSpec::new("city", "City", ColumnType::Text).description("Where the office is.");
+    let json = serde_json::to_string(&spec).unwrap();
+    assert_eq!(serde_json::from_str::<ColumnSpec>(&json).unwrap(), spec);
+    let plain = serde_json::to_string(&ColumnSpec::new("a", "A", ColumnType::Text)).unwrap();
+    assert!(!plain.contains("description"), "{plain}");
+    // Text is cut by characters, with an ellipsis, reading no further.
+    assert_eq!(cut_text("héllo", 2), "hé…");
+    assert_eq!(cut_text("hi", 2), "hi");
+    let huge = "é".repeat(1 << 20);
+    assert_eq!(cut_text(&huge, 1_000).chars().count(), 1_001);
+}

@@ -109,6 +109,7 @@ impl GridView {
                     self.over_group = group;
                     cx.notify();
                 }
+                self.follow_tip(window, cx);
             }
             Some(Drag::Resize { column, from, width }) => {
                 let rem = f32::from(window.rem_size());
@@ -219,6 +220,7 @@ impl GridView {
         if self.drag.is_none() && self.over_check.take().is_some() {
             cx.notify();
         }
+        self.hide_tip(cx);
         if self.drag.is_none() && (self.over_edge || self.hovered != Hit::Outside) {
             self.over_edge = false;
             self.over_group = false;
@@ -337,6 +339,8 @@ impl GridView {
         cx: &mut Context<Self>,
     ) {
         window.focus(&self.focus, cx);
+        // A press, and any drag it starts, puts the tooltip away.
+        self.hide_tip(cx);
         if !self.state.update(cx, |state, cx| state.commit_edit(cx)) {
             return;
         }

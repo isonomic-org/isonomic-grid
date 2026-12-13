@@ -23,3 +23,17 @@ pub const MAX_FACET_VALUES: usize = 10_000;
 
 /// Cells one find collects.
 pub const MAX_FIND_MATCHES: usize = 100_000;
+
+/// The most characters of a column's description a tooltip or
+/// assistive technology is given; past it the text is cut with an
+/// ellipsis.
+pub const MAX_DESCRIPTION_CHARS: usize = 1_000;
+
+/// Text cut to at most `most` characters, with an ellipsis when cut.
+/// Reads no further than the cut, however long the text.
+pub fn cut_text(text: &str, most: usize) -> std::borrow::Cow<'_, str> {
+    match text.char_indices().nth(most) {
+        Some((at, _)) => format!("{}…", &text[..at]).into(),
+        None => text.into(),
+    }
+}
