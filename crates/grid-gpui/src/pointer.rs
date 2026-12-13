@@ -8,10 +8,10 @@ use grid_interact::Cell;
 use grid_layout::{Hit, Viewport};
 use ui::{
     App, Context, CursorStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point,
-    ScrollEvent, TextRun, Window, point, px,
+    ScrollEvent, Window, point, px,
 };
 
-use crate::element::{PADDING_REMS, Tint};
+use crate::element::Tint;
 use crate::view::GridView;
 
 /// How close to a column's right edge, in rems, a press in the header
@@ -24,8 +24,6 @@ const MOST_ROWS_A_FRAME: f32 = 8.;
 /// How far the pointer travels on a header, in rems, before a press
 /// becomes a drag that moves the column.
 const DRAG_SLACK_REMS: f32 = 0.5;
-/// Room left beside the widest text when a column is fitted, in rems.
-const FIT_SLACK_REMS: f32 = 0.25;
 
 /// What the pressed pointer is doing.
 pub(crate) enum Drag {
@@ -115,6 +113,7 @@ impl GridView {
                     cx.notify();
                 }
                 self.follow_tip(window, cx);
+                self.follow_part(event, window, cx);
             }
             Some(Drag::Resize { column, from, width }) => {
                 let rem = f32::from(window.rem_size());
@@ -228,6 +227,9 @@ impl GridView {
         {
             cx.notify();
         }
+        if self.over_part.take().is_some() {
+            cx.notify();
+        }
         self.hide_tip(cx);
         if self.drag.is_none() && (self.over_edge || self.hovered != Hit::Outside) {
             self.over_edge = false;
@@ -261,7 +263,7 @@ impl GridView {
         if self.over_check.flatten().is_some_and(|row| self.row_checkbox_disabled(row)) {
             return CursorStyle::OperationNotAllowed;
         }
-        if self.over_check.is_some() || self.over_number.is_some() {
+        if self.over_check.is_some() || self.over_number.is_some() || self.over_part.is_some() {
             return CursorStyle::PointingHand;
         }
         match self.hovered {
@@ -311,7 +313,7 @@ impl GridView {
             Hit::Cell { row, .. } if self.over_group => {
                 Tint { group: Some(row), ..Tint::default() }
             }
-            _ => Tint::default(),
+            _ => Tint { part: self.over_part, ..Tint::default() },
         }
     }
 
@@ -331,39 +333,6 @@ impl GridView {
         }
         self.drag = None;
         self.autoscroll = false;
-    }
-
-    /// Sizes a column to the widest text it shows now, its title
-    /// included.
-    pub(crate) fn fit_column(
-        &mut self,
-        column: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(face) = self.frame.borrow().lines.face().cloned() else { return };
-        let rows = self.visible_rows();
-        let texts: Vec<String> = self.state.update(cx, |state, _| {
-            let mut texts = vec![state.header_text(column)];
-            texts.extend(rows.map(|row| state.cell_text(row, column)));
-            texts
-        });
-        let widest =
-            texts.into_iter().filter(|text| !text.is_empty()).fold(px(0.), |widest, text| {
-                let run = TextRun {
-                    len: text.len(),
-                    font: face.font.clone(),
-                    color: face.text,
-                    background_color: None,
-                    underline: None,
-                    strikethrough: None,
-                };
-                let line = window.text_system().shape_line(text.into(), face.size, &[run], None);
-                widest.max(line.width)
-            });
-        let rem = window.rem_size();
-        let rems = f32::from(widest) / f32::from(rem) + PADDING_REMS * 2.0 + FIT_SLACK_REMS;
-        self.state.update(cx, |state, cx| state.set_width(column, rems, cx));
     }
 
     pub(crate) fn mouse_down(

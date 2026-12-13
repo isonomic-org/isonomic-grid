@@ -54,6 +54,20 @@ pub struct Tint {
     /// `Some(None)`, and whether it is held.
     pub number: Option<Option<usize>>,
     pub number_held: bool,
+    /// The yes-or-no box or link text under the pointer, by cell.
+    pub part: Option<grid_interact::Cell>,
+}
+
+impl Tint {
+    /// What a cell of the body is tinted: 1 for a group row under the
+    /// pointer, 3 for a cell whose box or link is.
+    pub(crate) fn cell(&self, group: bool, cell: grid_interact::Cell) -> u8 {
+        match () {
+            _ if group && self.group == Some(cell.row) => 1,
+            _ if !group && self.part == Some(cell) => 3,
+            _ => 0,
+        }
+    }
 }
 
 pub struct Painted {
@@ -76,7 +90,7 @@ pub struct Painted {
     /// cell scrolled partly under a pinned band is cut off by it.
     pub(crate) within: Bounds<Pixels>,
     pub(crate) selected: bool,
-    /// 1 under the pointer, 2 held by it.
+    /// 1 under the pointer, 2 held by it, 3 a box or link under it.
     pub(crate) tint: u8,
     /// The cell the keyboard acts on.
     pub(crate) active: bool,
