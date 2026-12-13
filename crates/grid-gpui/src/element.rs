@@ -312,7 +312,7 @@ impl Element for GridElement {
                             opaque: *row_pinned || *column_pinned,
                             within: clip(*column_pinned, *row_pinned),
                             selected: !*group && (*checked || selection.contains(cell)),
-                            tint: u8::from(*group && self.tint.group == Some(*row)),
+                            tint: self.tint.cell(*group, cell),
                             // A group row shows focus on its whole row.
                             active: match *group {
                                 true => position == 0 && selection.active.row == *row,

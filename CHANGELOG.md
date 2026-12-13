@@ -4,6 +4,7 @@
 
 ### Added
 
+- A yes-or-no cell's box and a link's text take the pointing hand and a hover wash; a press on a link sends `GridEvent::OpenLink`. Fitting a column measures what its painter draws (`Painter::measure`, `ART_FIT_REMS`).
 - Rows a host's rule keeps from being selected (`GridState::set_row_selectable`, `clear_row_selectable`, `is_row_selectable`) draw a disabled row box with the not-allowed cursor and never read as selected; a held row box draws pressed, and the one the keyboard ticked shows the focus ring.
 - Link cells: a text column of type name `LINK_TYPE` paints its cells as links; a command press or the `OpenLink` action (Command or Control with Alt and Enter) emits `GridEvent::OpenLink` for `http`, `https` and `mailto` links only (`grid_formats::link_target`); `AccessibleRole::Link`.
 - Date-times in the view's zone (`grid_formats::format_in`, `display_in`, `parse_in`, `GridState::time_zone_minutes`): shown and typed in the filter context's offset. Durations show on a clock (`duration_text`, `1:02:03.5`) and read that form.

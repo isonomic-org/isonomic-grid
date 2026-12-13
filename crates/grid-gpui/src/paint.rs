@@ -52,8 +52,16 @@ fn art_under_text(
             }
         }
         Some(Art::Link) => {
-            let y = origin.y + brush.line_height - HAIRLINE;
-            let rule = Bounds::new(point(origin.x, y), size(line.width, HAIRLINE));
+            // Under the pointer, a link takes the hover wash behind
+            // its text and a heavier underline.
+            let heavy = cell.tint == 3;
+            if heavy {
+                let behind = Bounds::new(origin, size(line.width, brush.line_height));
+                window.paint_quad(fill(behind, brush.colors.hover));
+            }
+            let thick = if heavy { HAIRLINE * 2. } else { HAIRLINE };
+            let y = origin.y + brush.line_height - thick;
+            let rule = Bounds::new(point(origin.x, y), size(line.width, thick));
             window.paint_quad(fill(rule, brush.colors.link));
         }
         _ => {}
@@ -135,7 +143,16 @@ pub(crate) fn paint_band(
         }
         if cell.check.is_some() {
             let square = check_box(cell.bounds, brush.padding, brush.line_height);
-            window.paint_quad(outline(square, brush.colors.muted, BorderStyle::Solid));
+            // Under the pointer, the box takes the hover wash and a
+            // stronger edge.
+            let edge = match cell.tint {
+                3 => {
+                    window.paint_quad(fill(square, hover));
+                    brush.colors.foreground
+                }
+                _ => brush.colors.muted,
+            };
+            window.paint_quad(outline(square, edge, BorderStyle::Solid));
         }
         if let Some(art) = &cell.art {
             let (sizes, inks) =
