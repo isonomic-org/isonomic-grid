@@ -69,6 +69,10 @@ pub struct GridView {
     /// The lines between cells, and the host's rule for borders.
     pub(crate) lines: crate::GridLines,
     pub(crate) borders: Option<crate::grid_lines::BorderFn>,
+    /// The tooltip over a title or cell, waiting or shown, and whether
+    /// cells whose text is cut have one.
+    pub(crate) tip: Option<crate::header_tip::Tip>,
+    pub(crate) cell_tips: bool,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
@@ -134,6 +138,8 @@ impl GridView {
             theme: Default::default(),
             lines: Default::default(),
             borders: None,
+            tip: None,
+            cell_tips: false,
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
@@ -329,6 +335,11 @@ impl Render for GridView {
             .on_action(cx.listener(|this, _: &KeepColumnsFitted, _, cx| {
                 this.state.update(cx, |state, cx| state.set_fit_width(!state.fits_width(), cx))
             }))
+            .on_action(
+                cx.listener(|this, _: &DescribeColumn, window, cx| {
+                    this.describe_column(window, cx)
+                }),
+            )
             .on_action(cx.listener(|this, _: &FitColumn, window, cx| {
                 let column = this.menu_target(cx);
                 this.fit_column(column, window, cx)
@@ -381,6 +392,7 @@ impl Render for GridView {
             .flex_1()
             .min_h_0()
             .child(grid)
+            .children(self.tip_panel(window, cx))
             .children(self.filter_menu_panel(window, cx))
             .children(self.builder_panel(window, cx))
             .children(self.editor_panel(cx))

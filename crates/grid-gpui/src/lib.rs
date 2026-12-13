@@ -98,6 +98,7 @@ mod grid_lines;
 mod groups;
 mod gutter;
 mod header_groups;
+mod header_tip;
 mod held;
 mod input;
 mod key_actions;

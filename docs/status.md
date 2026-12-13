@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-13: column descriptions and title tooltips
+
+- **Headless.** `ColumnSpec::description`, plain text, saved with the column when set and left out when not. `grid_core::limits::cut_text` cuts text by characters with an ellipsis, reading no further than the cut; descriptions are cut at `MAX_DESCRIPTION_CHARS` (1,000).
+- **The view** (`header_tip.rs`). Resting the pointer on a title for the component library's tooltip delay shows the library's tooltip with the full title and the description, placed below or above the title inside the window. With no description it shows only when the title is cut. Leaving first, a press or a drag shows nothing. `DescribeColumn` shows it at once for the active column. The title given to assistive technology carries the description. `GridView::set_cell_tooltips(true)` shows a cut cell's whole text the same way; `GridView::tooltip_text` reads what shows.
+- **Tests.** `crates/grid-gpui/tests/header_tips.rs` (9), on the test executor's clock: a cut title shows whole after the delay and not before; a title that fits with no description shows nothing; a description shows under the title, trimmed; leaving before the delay shows nothing; dragging a title shows nothing; the keyboard shows it at once and a press puts it away; a 1 MiB description is cut, in the tooltip and the shadow title; the shadow title has the description; cut cells show their text only when asked. `crates/grid-core/tests/view_state.rs`: a description saves and reads back, and cutting reads no further than it cuts.
+- **Not built or not tested.** Titles take no keyboard focus of their own, so the keyboard reaches a description through `DescribeColumn` on the active column. Not looked at by hand on Linux or the Intel Mac; no screenshots in light and dark.
+
 ## 2026-12-13: lines between rows and columns, and borders on cells
 
 - **The view.** `GridView::set_grid_lines(GridLines::new(horizontal, vertical))` turns the lines under rows (on by default) and at the right of each column (off by default) on and off; a scrolling column's line is kept out from under pinned columns, and there is one per column in view. The header's bottom line, the lines along pinned bands and a group row's line stay; a group row's line takes `GridTheme::group_lines`, the lines' color unless set. A line is a whole number of device pixels, the fewest that is at least one, so one device pixel at a scale of 1.5. `GridView::set_cell_borders(rule)` borders the sides of cells a rule over row ID and column ID names (`CellBorders`), clipped like the cell; `clear_cell_borders` takes them away. Stripes were already by view position; they count every row in view, group rows included.
@@ -68,32 +75,5 @@ Newest first.
 - **Tests.** The example's tests (6): a frame reads the same cells at 2,000 and 20,000 rows over the same offsets; the top of the view reads 120 rows of the 20 columns that fill it, and their text; a paste and a fill write 1,000 cells, no new rows, the view is worked out after each and after its undo, and undo puts every value back; an edit moves its row in the view it gives back; a new word after a first sort makes the next text sort rank the words again; the reference sums every number.
 - **Code and specification.** `docs/spec/view.md` (B16) named `cargo xtask report`, which did not exist; it now names `cargo xtask perf` and the baseline.
 
-## 2026-12-09: a big table's rows keep up with edits
-
-- **The view** (`background.rs`). An edit that starts a run of the query again counts as a restart; past two (`MOST_RESTARTS`), further edits let the run under way end over the table it began with. Its rows are then shown in step with the table as it is (each row where it is now, rows deleted left out, edited cells showing their values; rows added wait for the next run), the grid handles them as any new rows (the selection held by row ID, pins kept within the rows, `Changed`), the run starts again for the table as edited, and `Computing::Finished` is emitted. Before, edits faster than a run kept it from ever finishing.
-- **Refusals.** `row_move_refusal` gives a lasting reason before a passing one: the table is read-only, then the view is sorted, grouped or a tree, and only then its rows are being worked out. A row drag on a read-only big table during a background filter said the rows were being worked out, as if it would work later.
-- **Tests.** `tests/background_edits.rs`: at each finish, rows run behind included, the row selected is the one chosen, wherever it moved; a read-only table says so while its rows are worked out and after; six edits not waited for cancel the run twice, not five; once parked, the rows equal those worked out at once, and two runs finished.
-- **Code and specification.** `docs/spec/background.md` (Said) says what is built.
-
-## 2026-12-09: a title's point with no rows; detail bands on a pivot
-
-- **The view.** `GridView::header_point(column)` places the point from the columns in view, not the first row's cell, so it is on its column over an empty table too, and `None` for a column scrolled out of view.
-- **Tests.** `tests/columns.rs`: a title's point is on its column with rows or none, and a press there sorts it. `tests/detail_pivot.rs`: on a pivot of three row fields, a row whose tree arrow is in a later column keeps the detail arrow's whole press area, its first cell says nothing of the tree and its key column says it is open.
-
-## 2026-12-09: cells of rows loaded after their edit
-
-- **Headless** (`grid-query/src/paged/edits.rs`). `PagedRows::send_known` keeps a pending patch for a cell of a row not loaded, with the old value it was given, as for a loaded cell. A block that loads before the source answers shows the edit; a refusal is held as a loaded cell's is, so the block shows the value refused and the grid keeps the cell marked failed until it is dismissed, which puts back what the source holds. A gather pairs the end it finds with the request of the page that found it, so pages that come back out of order cannot take an older end for a newer one.
-- **Tests.** `crates/grid-gpui/tests/paged_unloaded_edits.rs` (13): a refused clear of a whole column, scrolled to the end, shows the last row's value refused, marked failed with the reason, and dismissing puts back the source's value (fails before this change). `grid-query/tests/paged_held.rs`: a row that loads before the source answers shows the edit, and the batch lists the cell with the old value given; two refused batches of 20,000 cells of rows not loaded settle quickly, each patch found by its cell, not by a search of every batch.
-- **Code and specification.** `docs/integration-paged.md` says what is built.
-
-## 2026-12-09: the component library at 94ece24
-
-- `crates/ui` and the one-copy host in `qa/host` pin the component library at 94ece24, five commits past ef4cf32: the former component names are gone (`Clipboard`, `Kbd`, `Sheet` and the window's sheet methods), with text roles added. The grid named none of the removed ones, so no code changed. `qa/host/check.sh` finds one copy of the library.
-- **Code and specification.** No behavior changed.
-
-## 2026-12-09: 1.0.0-rc.13
-
-- The workspace is at version `1.0.0-rc.13`; `CHANGELOG.md` says what changed since 1.0.0-rc.12.
-
-Earlier entries: [`status-2026-12-09-9.md`](status-2026-12-09-9.md), [`status-2026-12-09-8.md`](status-2026-12-09-8.md), [`status-2026-12-09-7.md`](status-2026-12-09-7.md), [`status-2026-12-09-6.md`](status-2026-12-09-6.md), [`status-2026-12-09-5.md`](status-2026-12-09-5.md), [`status-2026-12-09-4.md`](status-2026-12-09-4.md), [`status-2026-12-09-3.md`](status-2026-12-09-3.md), [`status-2026-12-09-2.md`](status-2026-12-09-2.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08-4.md`](status-2026-12-08-4.md), [`status-2026-12-08-3.md`](status-2026-12-08-3.md), [`status-2026-12-08-2.md`](status-2026-12-08-2.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-06.md`](status-2026-12-06.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-25.md`](status-2026-11-25.md).
+Earlier entries: [`status-2026-12-09-10.md`](status-2026-12-09-10.md), [`status-2026-12-09-9.md`](status-2026-12-09-9.md), [`status-2026-12-09-8.md`](status-2026-12-09-8.md), [`status-2026-12-09-7.md`](status-2026-12-09-7.md), [`status-2026-12-09-6.md`](status-2026-12-09-6.md), [`status-2026-12-09-5.md`](status-2026-12-09-5.md), [`status-2026-12-09-4.md`](status-2026-12-09-4.md), [`status-2026-12-09-3.md`](status-2026-12-09-3.md), [`status-2026-12-09-2.md`](status-2026-12-09-2.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08-4.md`](status-2026-12-08-4.md), [`status-2026-12-08-3.md`](status-2026-12-08-3.md), [`status-2026-12-08-2.md`](status-2026-12-08-2.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-06.md`](status-2026-12-06.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 

@@ -66,6 +66,7 @@ mod list {
             FitColumn,
             FitAllColumns,
             KeepColumnsFitted,
+            DescribeColumn,
             HideColumn,
             ShowAllColumns,
             Search,

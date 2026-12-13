@@ -8,6 +8,7 @@
 //! selected, active, read-only, sorted or open.
 
 use grid_core::Direction;
+use grid_core::limits::{MAX_DESCRIPTION_CHARS, cut_text};
 use grid_interact::Cell;
 use grid_layout::{GridLayout, Viewport};
 use grid_query::ViewRow;
@@ -66,6 +67,10 @@ pub struct AccessibleNode {
     /// A column's title whose column the view's filter tests; told as
     /// the title's description, "Filtered".
     pub filtered: bool,
+    /// A column title's description, from its column's declaration,
+    /// cut at a thousand characters; empty for other nodes. Told as the
+    /// title's description, after "Filtered" when it is.
+    pub description: String,
     /// The cell cannot be edited.
     pub read_only: bool,
     /// Where it is drawn in the window.
@@ -136,6 +141,9 @@ impl GridState {
                 details: None,
                 sorted,
                 filtered: self.is_filtered(*column),
+                description: (self.spec(*column).and_then(|spec| spec.description.as_deref()))
+                    .map(|text| cut_text(text.trim(), MAX_DESCRIPTION_CHARS).into_owned())
+                    .unwrap_or_default(),
                 read_only,
                 bounds: at(*x, layout.header - title_height, *width, title_height),
                 checked: None,
@@ -157,6 +165,7 @@ impl GridState {
                     details: None,
                     sorted: None,
                     filtered: false,
+                    description: String::new(),
                     read_only: true,
                     bounds: at(x, *y, right - x, *height),
                     checked: None,
@@ -186,6 +195,7 @@ impl GridState {
                     },
                     sorted: None,
                     filtered: false,
+                    description: String::new(),
                     read_only: read_only || !self.is_cell_editable(*row, *column),
                     bounds: at(*x, *y, *width, *height),
                     checked: None,
@@ -306,8 +316,11 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
         }
         None => {}
     }
-    if node.filtered {
-        given.set_description("Filtered");
+    match (node.filtered, node.description.as_str()) {
+        (true, "") => given.set_description("Filtered"),
+        (true, text) => given.set_description(format!("Filtered. {text}")),
+        (false, "") => {}
+        (false, text) => given.set_description(text.to_owned()),
     }
     match node.details {
         Some(true) => given.set_description("Details open"),

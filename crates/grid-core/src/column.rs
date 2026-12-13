@@ -147,6 +147,11 @@ pub struct ColumnSpec {
     /// overrides it.
     #[serde(default, skip_serializing_if = "crate::ColumnSizing::is_default")]
     pub sizing: crate::ColumnSizing,
+    /// What the column holds, in plain text: shown with its title when
+    /// the header is hovered, and given to assistive technology as the
+    /// header's description.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 impl ColumnSpec {
@@ -163,7 +168,14 @@ impl ColumnSpec {
             rules: Vec::new(),
             type_name: None,
             sizing: crate::ColumnSizing::default(),
+            description: None,
         }
+    }
+
+    /// Describes the column in plain text.
+    pub fn description(mut self, text: &str) -> Self {
+        self.description = Some(text.to_owned());
+        self
     }
 
     /// Sets the column's starting width, in rems.
