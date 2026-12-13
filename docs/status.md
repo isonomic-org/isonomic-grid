@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: a group row's box selects the rows it holds
+
+- **The view.** In the column of row boxes, a group row has a box that stands for every data row the group holds, open or closed: a press selects them all, or clears them when all are, and the box shows checked, mixed or empty (`GridState::group_row_ids`, `group_check_state`, `toggle_group_selected`). The rows of a closed group are found by running the query once with every group open, kept until the view changes. Rows selected in closed groups now count toward the header's box.
+- **Not built.** Group boxes over a paged source (its groups' rows are not all known); rows a rule makes unselectable; the box's press and focus states.
+- **Tests.** `crates/grid-gpui/tests/row_checks.rs` (2 more, 9): an open group's box selects its three rows, shows mixed when one is unticked, then selects all and clears; a closed group's box selects the three rows it hides, leaves the other groups empty, and the header shows mixed.
+
 ## 2026-12-13: cell tooltips that keys, scrolling and changes put away, and a host's rule
 
 - **The view.** A tooltip goes on a key (before the key's action), a scroll and any change to the rows or data, so it never shows another row's text or a value no longer held. A cut cell's tooltip is capped at the painted 2,000 characters with an ellipsis; a cell partly under a pinned band or past the edge counts as cut; a cell being edited shows none. `GridView::set_tooltip_rule` gives `CellTip::Auto`, `Off` or `Text` by row ID (`None` for a title) and column ID; a rule's text shows on a cell even with cell tooltips off.

@@ -96,6 +96,7 @@ mod filters;
 mod find_bar;
 mod frame;
 mod grid_lines;
+mod group_checks;
 mod groups;
 mod gutter;
 mod header_groups;

@@ -35,12 +35,14 @@ pub(crate) struct RowChecks {
     pub(crate) shown: bool,
     pub(crate) rows: RowSelection,
     /// The row last ticked or unticked, which a Shift press runs from.
-    anchor: Option<RowId>,
+    pub(crate) anchor: Option<RowId>,
     /// Bumped on every change, to know when a count kept is stale.
-    revision: u64,
+    pub(crate) revision: u64,
     /// The selected rows the view matches, kept with the view's and
     /// the selection's versions it was counted at.
     counted: Option<(u64, u64, usize)>,
+    /// What was worked out of the groups' rows for their boxes.
+    pub(crate) groups: crate::group_checks::GroupCache,
 }
 
 impl GridState {
@@ -139,7 +141,11 @@ impl GridState {
                 {
                     return count;
                 }
-                let result = self.result();
+                // Rows in closed groups count too.
+                let result = match self.query.group_by.is_empty() {
+                    true => self.result(),
+                    false => self.all_open().unwrap_or_else(|| self.result()),
+                };
                 let rows = &self.row_checks.rows;
                 let count = (result.rows.iter())
                     .filter(|row| matches!(row, ViewRow::Data { id, .. } if rows.contains(*id)))
@@ -200,7 +206,7 @@ impl GridState {
         }
     }
 
-    fn row_selection_changed(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn row_selection_changed(&mut self, cx: &mut Context<Self>) {
         self.row_checks.revision = self.row_checks.revision.wrapping_add(1);
         cx.notify();
     }
