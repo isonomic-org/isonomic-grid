@@ -56,6 +56,8 @@ pub struct GridState {
     pub(crate) now: u64,
     /// This view's changes the host has not taken yet.
     pub(crate) outbox: Vec<Change>,
+    /// Changes from elsewhere waiting for the next frame.
+    pub(crate) queue: crate::live_queue::Queue,
     /// The rows, when they are paged from a source and not held in
     /// the table.
     pub(crate) paged: Option<Box<crate::paged::Paged>>,
@@ -146,6 +148,7 @@ impl GridState {
             marks: CellMarks::default(),
             now: 0,
             outbox: Vec::new(),
+            queue: Default::default(),
             paged: None,
             sent: HashMap::new(),
             column_groups: Vec::new(),

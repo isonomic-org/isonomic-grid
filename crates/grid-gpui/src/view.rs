@@ -297,6 +297,7 @@ impl Focusable for GridView {
 impl Render for GridView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.watch_menu_focus(window, cx);
+        self.state.update(cx, |state, cx| state.apply_queued(cx));
         self.fit_declared(window, cx);
         if std::mem::take(&mut self.autoscroll) {
             self.drag_step(cx);

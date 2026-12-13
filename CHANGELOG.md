@@ -4,6 +4,7 @@
 
 ### Added
 
+- Changes from elsewhere can be queued for the next frame and applied there as one batch, a cell set many times keeping its last value (`GridState::queue_received`, `apply_queued`, `queued`, `MOST_QUEUED`, `grid_interact::coalesce_edits`).
 - Times of day: a duration column of type name `TIME_OF_DAY_TYPE` (`"time-of-day"`, a built-in type of the registry) holds a time since midnight, shown as `09:30` and read on a 24-hour or 12-hour clock (`format_time_of_day`, `display_time_of_day`, `parse_time_of_day`).
 - A link column takes only links that open when typed or pasted (`grid_formats::parse_link`) and shows hosts' internationalized labels decoded (`display_link`, `readable_host`).
 - A banner over the body when a paged source fails to load rows, with the reason, the tries and a "Retry" button that asks again at once (`GridState::load_failure`, `retry_loading`, `PagedRows::retry_now`).
