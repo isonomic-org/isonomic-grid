@@ -11,7 +11,7 @@ The memory executor and every data source must agree. A source that cannot honor
 | Nulls in sorting | Always last, ascending and descending. Pushed down explicitly, never left to a source's default. |
 | Not-a-number | After every number, before nulls. Filters use the same order: not-a-number equals itself, lies above every number and is not null. |
 | Ties | Broken by row ID, so every sort is total and repeatable. |
-| Text comparison | By the view's locale collation. A source that sorts text must use the same named collation, or the engine sorts that column. |
+| Text comparison | By the view's locale collation. A source that sorts text must use the same named collation, or the engine sorts that column. As built, one collation: folded form, then bytes; a column with `natural_order` compares runs of digits as numbers first (B4). |
 | Text search and "contains" | Case-insensitive and accent-insensitive by default; exact is an option per filter. On a choice column, search, "contains" and "starts with" test the option labels. Order tests on text ("less than" and the rest) follow the sort order, and are answered from the dictionary's ranks, never by comparing each row's text. |
 | Empty text and null | Different values. "Is empty" matches both; "is null" matches only null. |
 | Numbers | Integers and decimals are exact; floats compare by total order. An integer (or a date, date-time, duration, choice or reference) compares with a float, and with any other of these, exactly, neither rounded to the other's type: 2^53 + 1 is greater than the float 2^53. References are unsigned. Sorting, filters (one value or one of several) and every other comparison agree. Sum of decimals is exact. |

@@ -157,6 +157,12 @@ pub struct ColumnSpec {
     /// the JSON when on.
     #[serde(default = "sortable_default", skip_serializing_if = "Clone::clone")]
     pub sortable: bool,
+    /// Text in natural order: runs of digits sort as numbers, "item 2"
+    /// before "item 10" ([`crate::natural_cmp`]). Sorting, groups,
+    /// facets and order tests ("less than" and the rest) all follow
+    /// it. Off by default and left out of the JSON when off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub natural_order: bool,
 }
 
 fn sortable_default() -> bool {
@@ -179,12 +185,19 @@ impl ColumnSpec {
             sizing: crate::ColumnSizing::default(),
             description: None,
             sortable: true,
+            natural_order: false,
         }
     }
 
     /// Whether rows may be sorted by the column.
     pub fn sortable(mut self, sortable: bool) -> Self {
         self.sortable = sortable;
+        self
+    }
+
+    /// Sorts the column's text in natural order.
+    pub fn natural_order(mut self) -> Self {
+        self.natural_order = true;
         self
     }
 

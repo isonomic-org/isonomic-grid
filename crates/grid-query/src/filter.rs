@@ -140,7 +140,7 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
         }
         (Column::Text(text), Value::Text(wanted)) => {
             // Order tests: placed among the dictionary's ranks once.
-            let hits: Vec<bool> = crate::text_order::orderings(text, wanted)
+            let hits: Vec<bool> = crate::text_order::orderings(text, wanted, spec.natural_order)
                 .into_iter()
                 .map(|ordering| holds(ordering, test))
                 .collect();

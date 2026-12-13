@@ -136,6 +136,19 @@ fn main() {
     let none = execute_until(&table, &by_name, &stopped).expect("query");
     println!("sort by text, stopped: {:?} ({} results)", started.elapsed(), none.iter().count());
 
+    // The same names in natural order: digit runs as numbers. The first
+    // sort ranks the words in natural order; the next reuses the ranks.
+    let mut natural =
+        Table::new(vec![ColumnSpec::new("name", "Name", ColumnType::Text).natural_order()]);
+    for row in 0..table.len() {
+        natural.push(&[table.get(row, 2)]).expect("push");
+    }
+    for label in ["sort by text in natural order", "sort by text in natural order again"] {
+        let started = Instant::now();
+        let result = execute(&natural, &by_name).expect("query");
+        println!("{label}: {:?} ({} rows shown)", started.elapsed(), result.rows.len());
+    }
+
     // A pivot: city down the side, the thousands of the ID across the
     // top (ten columns), the sum of the amount.
     let mut decade = Table::new(vec![
