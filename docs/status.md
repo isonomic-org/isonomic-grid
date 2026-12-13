@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-13: cell tooltips that keys, scrolling and changes put away, and a host's rule
+
+- **The view.** A tooltip goes on a key (before the key's action), a scroll and any change to the rows or data, so it never shows another row's text or a value no longer held. A cut cell's tooltip is capped at the painted 2,000 characters with an ellipsis; a cell partly under a pinned band or past the edge counts as cut; a cell being edited shows none. `GridView::set_tooltip_rule` gives `CellTip::Auto`, `Off` or `Text` by row ID (`None` for a title) and column ID; a rule's text shows on a cell even with cell tooltips off.
+- **Not built or not checked.** Cell tooltips stay off by default (`set_cell_tooltips(true)`); right-to-left text checked by eye; screenshots; the Intel Mac pass over twenty cells; the frame time with a 1 MiB value (the text is shaped once, when the delay ends).
+- **Tests.** `crates/grid-gpui/tests/cell_tips.rs` (6): a 300-character cell in a 10 rem column shows its text after the delay, `abc` and a null cell none; a cut title; a key, a press and a scroll take it away; a 1 MiB value shows at most 2,001 characters ending in an ellipsis; deleting the hovered row closes it; a host's rule gives a title its own text and turns a row's off. The title tooltip tests still pass, the keyboard's included.
+- **Changelog.** 1.0.0-rc.9 to 1.0.0-rc.12 moved to `docs/changelog-1.0.0-rc.12.md`, keeping `CHANGELOG.md` under the size limit.
+
 ## 2026-12-13: painters per column type
 
 - **The view.** Each column is painted by a `Painter` from its type: text, numbers and dates to the right, a box for yes or no, a pill (the theme's secondary color) behind each choice, references as links in the link color, underlined. A host sets another by column ID with `GridState::set_column_painter`, including a progress bar (a number from 0 to 1, clamped; not a number draws the empty track) and a sparkline through the numbers written in a cell (over `MOST_SPARK_POINTS` cut to each stretch's lowest and highest; one point a dot). Bars and sparklines draw no text. Assistive technology hears a bar as "60 percent" or "not a number" and a box as "checked" or "not checked".
