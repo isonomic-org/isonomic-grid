@@ -110,6 +110,7 @@ mod lines;
 mod link;
 mod live;
 mod menu;
+mod new_row;
 mod paged;
 mod paged_asks;
 mod paged_find;
