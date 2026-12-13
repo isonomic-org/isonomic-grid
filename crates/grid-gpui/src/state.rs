@@ -6,10 +6,10 @@ use std::rc::Rc;
 
 use grid_core::limits::MAX_PAINTED_CHARS;
 use grid_core::{
-    Change, ColumnFilter, ColumnId, ColumnSpec, ColumnType, Expansion, FilterContext, FilterTree,
-    RowId, Table, ViewQuery,
+    Change, ColumnFilter, ColumnId, ColumnSpec, Expansion, FilterContext, FilterTree, RowId, Table,
+    ViewQuery,
 };
-use grid_formats::{display_value, format_value};
+use grid_formats::Align;
 use grid_interact::{Cell, CellMarks, EditLog, Move, Selection, Ticket};
 use grid_layout::Pins;
 use grid_query::{MemorySource, ViewResult, ViewRow};
@@ -89,6 +89,8 @@ pub struct GridState {
     /// Painters the host set, by column.
     pub(crate) painters: HashMap<ColumnId, crate::Painter>,
     pub(crate) sorting: crate::sorting::Sorting,
+    /// The column types the grid knows, by ID.
+    pub(crate) types: std::sync::Arc<grid_formats::TypeRegistry>,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -125,6 +127,7 @@ impl GridState {
         let mut state = Self {
             widths: table.specs().iter().map(grid_core::ColumnSpec::start_width).collect(),
             columns,
+            types: Default::default(),
             source: MemorySource::new(table),
             query: ViewQuery::default(),
             column_filters: Vec::new(),
@@ -222,9 +225,7 @@ impl GridState {
 
     /// Whether a column's cells read better right-aligned.
     pub fn is_numeric(&self, column: usize) -> bool {
-        self.spec(column).is_some_and(|spec| {
-            spec.ty.is_numeric() || matches!(spec.ty, ColumnType::Date | ColumnType::DateTime)
-        })
+        self.spec(column).is_some_and(|spec| self.types.resolve(spec).align == Align::End)
     }
 
     /// The text a cell shows: its value in the column's format, cut
@@ -232,7 +233,7 @@ impl GridState {
     /// count in the first column, and in each column the query's
     /// aggregates over that column, named: "Sum 1,250 · Max 90".
     pub fn cell_text(&mut self, row: usize, column: usize) -> String {
-        let mut text = self.text_as(row, column, display_value);
+        let mut text = self.text_as(row, column, self.type_of(column).display);
         if let Some(prefix) = self.row_prefix(row, column) {
             text = format!("{prefix}{text}");
         }
@@ -249,7 +250,7 @@ impl GridState {
     /// A cell's plain text: what the editor starts from and what a
     /// copy carries, whole, and it reads back to the same value.
     pub fn plain_text(&mut self, row: usize, column: usize) -> String {
-        self.text_as(row, column, format_value)
+        self.text_as(row, column, self.type_of(column).format)
     }
 
     /// The ID of the data row at a view row; `None` for a group row

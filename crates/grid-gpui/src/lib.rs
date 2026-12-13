@@ -137,6 +137,7 @@ mod state;
 mod status_bar;
 mod theme;
 mod tree_view;
+mod types;
 mod view;
 mod view_state;
 

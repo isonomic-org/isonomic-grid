@@ -64,6 +64,7 @@ mod invalid;
 mod paste;
 mod picker;
 mod text;
+mod types;
 
 pub use clip::{CLIP_KIND, CLIP_VERSION, Clip, ClipColumn, ClipError, clip_value};
 pub use condition::{condition_operands, operand_count, parse_condition};
@@ -82,3 +83,7 @@ pub use picker::{
     with_choice, with_day,
 };
 pub use text::{ParseError, format_value, parse_value};
+pub use types::{
+    Align, FormatFn, MAX_CHOICE_LABEL_BYTES, MAX_SYMBOL_BYTES, MAX_TYPE_ID_BYTES, ParseFn,
+    TypeEntry, TypeError, TypeRegistry, builtin_id,
+};
