@@ -41,5 +41,6 @@ pub fn check(table: &Table, query: &ViewQuery) -> Result<(), SourceError> {
     let columns = specs.len().max(Limits::default().columns);
     let mut empty = Table::with_limits(specs, Limits { columns, ..Limits::default() });
     empty.set_comparators(table.comparators().clone());
+    empty.set_functions(table.functions().clone());
     crate::execute(&empty, query).map(drop)
 }

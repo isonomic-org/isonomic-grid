@@ -173,6 +173,11 @@ impl GridState {
             let made = made.map_err(|error| format!("{}: {error}", filter.column.as_str()))?;
             parts.extend(made);
         }
+        // A part naming a function the table does not know goes.
+        let functions = self.table().functions();
+        if let Some(name) = parts.iter().find_map(|part| functions.first_unknown(part)) {
+            return Err(SourceError::UnknownFunction(name.to_owned()).to_string());
+        }
         let out = self.hidden_rows.filters();
         let alone = filters.is_empty() && out.is_empty();
         parts.extend(out);

@@ -131,6 +131,12 @@ pub trait PagedSource {
     fn changes(&mut self) -> Vec<Change> {
         Vec::new()
     }
+    /// Whether the source runs the named filter or aggregation
+    /// ([`crate::Functions`]) itself. None by default: a query naming
+    /// one it does not run is refused for this source.
+    fn pushes_down(&self, _name: &str) -> bool {
+        false
+    }
 }
 
 /// Any [`DataSource`] as a [`PagedSource`]: each request is answered

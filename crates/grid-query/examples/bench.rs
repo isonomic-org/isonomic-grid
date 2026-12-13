@@ -288,10 +288,10 @@ fn main() {
     let mut by_id = filtered.clone();
     by_id.sort = vec![sort("id")];
     view(&mut source, "source: a new sort, the filter kept", &by_id);
-    let edit = Edit::SetCell { row: ids[1], column: col("name"), value: Value::text("x") };
+    let edit = Edit::SetCell { row: ids[2], column: col("name"), value: Value::text("x") };
     source.apply(&[edit]).expect("edit");
     view(&mut source, "source: after an edit no stage reads", &by_id);
-    let edit = Edit::SetCell { row: ids[1], column: col("id"), value: Value::Int(5) };
+    let edit = Edit::SetCell { row: ids[2], column: col("id"), value: Value::Int(5) };
     source.apply(&[edit]).expect("edit");
     view(&mut source, "source: after an edit to the sorted column", &by_id);
     println!("source stage runs: {:?}", source.stage_runs());

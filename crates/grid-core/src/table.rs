@@ -68,6 +68,7 @@ pub struct Table {
     pub(crate) limits: Limits,
     pub(crate) version: u64,
     pub(crate) comparators: crate::Comparators,
+    pub(crate) functions: crate::Functions,
 }
 
 /// Renames every column whose ID an earlier column already has.
@@ -136,6 +137,7 @@ impl Table {
             limits,
             version: 0,
             comparators: crate::Comparators::default(),
+            functions: crate::Functions::new(),
         }
     }
 
@@ -163,6 +165,37 @@ impl Table {
         read.is_some_and(|read| {
             read.comparator.as_deref().is_none_or(|name| self.comparators.get(name).is_some())
         })
+    }
+
+    /// The filters and aggregations the table's queries may name: the
+    /// built-ins and those registered.
+    pub fn functions(&self) -> &crate::Functions {
+        &self.functions
+    }
+
+    /// Registers a filter under `name` for queries to name; a name
+    /// already taken is refused ([`crate::Functions::register_filter`]).
+    pub fn register_filter(
+        &mut self,
+        name: &str,
+        entry: crate::FilterEntry,
+    ) -> Result<(), SourceError> {
+        self.functions.register_filter(name, entry)
+    }
+
+    /// Registers an aggregation under `name` for queries to name; a
+    /// name already taken is refused.
+    pub fn register_aggregation(
+        &mut self,
+        name: &str,
+        entry: crate::AggregationEntry,
+    ) -> Result<(), SourceError> {
+        self.functions.register_aggregation(name, entry)
+    }
+
+    /// Replaces the table's filters and aggregations.
+    pub fn set_functions(&mut self, functions: crate::Functions) {
+        self.functions = functions;
     }
 
     /// Replaces the table's comparators.
