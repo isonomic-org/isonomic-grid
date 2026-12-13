@@ -9,6 +9,9 @@ Newest first.
 - **Tests.** `crates/grid-query/tests/edits.rs` (2): the rename, its inverse and undo; an empty, a too-long or an unknown column's rename refuses the whole batch. `crates/grid-gpui/tests/rename.rs` (9): Enter renames and says so; Escape keeps the title; an empty title is refused in the field; the same title; undo and redo; a refusal from the host; off by default; read-only; the field is drawn.
 - **Not built.** A double click on a title does not rename (a click sorts); the menu and the action do. Paged sources do not rename. Not looked at by hand; no screenshots.
 
+## 2026-12-13: every action driven in a window
+
+- **Tests.** `prop_view.rs`: random sequences of keys, typing, clicks, title clicks, clipboard, fills and row edits in a headless window, undone with the keys, restore the table, and redo replays it (1,900 cases on five bases pass). `keys_select.rs` (4): Shift with arrows, Home and End, and the page keys grow the range; the menu key opens the menu; clearing one column's filter leaves the others. `every_action_is_driven.rs` fails when an action has no test that presses or names it. `docs/qa/gui-coverage.md` maps each feature to its tests.
 ## 2026-12-13: seeded properties
 
 - **Tests.** Five seeded rules run over random cases (`docs/qa/properties.md`): undo restores and redo replays (`grid-interact`), save then load keeps every value (`grid-formats`), sort and filter match a plain model of the shared semantics (`grid-query`), and an axis matches prefix sums through resizes (`grid-layout`). A shared harness (`qa/props/harness.rs`) gives each case its own seed and prints the line that replays a failure. `cargo test` runs a few hundred cases per rule on a fixed seed; the new Properties workflow runs 10,000 per rule nightly from a new base each night.
