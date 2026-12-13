@@ -79,15 +79,38 @@ impl ColumnSizing {
         rems.is_finite().then(|| rems.clamp(min, max))
     }
 
-    /// The starting width, in rems, within the bounds.
+    /// The starting width, in rems, within the bounds: the width set,
+    /// else [`DEFAULT_WIDTH_REMS`].
     pub fn start(&self) -> f32 {
+        self.start_or(DEFAULT_WIDTH_REMS)
+    }
+
+    /// The starting width, in rems, within the bounds: the width set,
+    /// else `default`.
+    pub fn start_or(&self, default: f32) -> f32 {
         let (min, max) = self.bounds();
-        self.width.filter(|width| width.is_finite()).unwrap_or(DEFAULT_WIDTH_REMS).clamp(min, max)
+        let default = if default.is_finite() { default } else { DEFAULT_WIDTH_REMS };
+        self.width.filter(|width| width.is_finite()).unwrap_or(default).clamp(min, max)
     }
 
     /// The flex factor, when the column is flexible.
     pub fn flex_factor(&self) -> Option<f32> {
         flex_factor(self.flex)
+    }
+}
+
+/// The width, in rems, a column of a type starts at when it sets
+/// none: narrow for yes-or-no, numbers and dates, wider for date-times,
+/// lists and structured values, [`DEFAULT_WIDTH_REMS`] for text and
+/// anything else.
+pub fn type_width(ty: &crate::ColumnType) -> f32 {
+    use crate::ColumnType as T;
+    match ty {
+        T::Bool => 5.0,
+        T::Int | T::Float | T::Decimal | T::Date | T::Duration => 8.0,
+        T::DateTime | T::Choices => 12.0,
+        T::Json => 14.0,
+        _ => DEFAULT_WIDTH_REMS,
     }
 }
 

@@ -129,12 +129,13 @@ impl GridState {
             if seen.insert(index) {
                 columns.push(index);
                 let sizing = specs[index].sizing;
-                widths.push(sizing.clamp(layout.width).unwrap_or_else(|| sizing.start()));
+                widths
+                    .push(sizing.clamp(layout.width).unwrap_or_else(|| specs[index].start_width()));
             }
         }
         if columns.is_empty() {
             columns = (0..specs.len()).filter(|index| !self.is_pivot_parent(*index)).collect();
-            widths = columns.iter().map(|index| specs[*index].sizing.start()).collect();
+            widths = columns.iter().map(|index| specs[*index].start_width()).collect();
         }
         let leading = saved.pinned_left.min(columns.len());
         let trailing = saved.pinned_right.min(columns.len() - leading);

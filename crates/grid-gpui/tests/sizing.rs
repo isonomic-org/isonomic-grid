@@ -239,3 +239,29 @@ fn a_column_declared_to_fit_its_text_is_fitted_when_shown(cx: &mut TestAppContex
     common::next_frames(cx);
     assert_eq!(widths(&view, cx)[0], 15.0);
 }
+
+#[ui::test]
+fn columns_start_at_their_types_widths(cx: &mut TestAppContext) {
+    let specs = vec![
+        ColumnSpec::new("done", "Done", ColumnType::Bool),
+        ColumnSpec::new("n", "N", ColumnType::Int),
+        ColumnSpec::new("name", "Name", ColumnType::Text),
+        ColumnSpec::new("at", "At", ColumnType::DateTime),
+        ColumnSpec::new("wide", "Wide", ColumnType::Bool).width(9.0),
+    ];
+    let (view, cx) = open_table(cx, Table::new(specs));
+    assert_eq!(widths(&view, cx), [5.0, 8.0, 10.0, 12.0, 9.0]);
+    // A view saved with the number column missing, then shown again,
+    // starts it at its type's width.
+    let state = state(&view, cx);
+    let saved = GridViewState {
+        columns: vec![ColumnLayout { column: ColumnId::new("done"), width: 7.0 }],
+        ..GridViewState::default()
+    };
+    state.update(cx, |state, cx| state.set_view_state(&saved, cx));
+    settle(cx);
+    assert_eq!(widths(&view, cx), [7.0]);
+    state.update(cx, |state, cx| state.show_column(&ColumnId::new("n"), 1, cx));
+    settle(cx);
+    assert_eq!(widths(&view, cx), [7.0, 8.0]);
+}
