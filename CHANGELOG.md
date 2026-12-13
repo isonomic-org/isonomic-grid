@@ -4,6 +4,7 @@
 
 ### Added
 
+- Borders by style rules: `GridView::set_border_rules` with `BorderRule` (a filter, the columns and the sides), held by row ID.
 - A yes-or-no cell's box takes the pointing hand and a hover wash, and a link's text does too while the command key is held. Fitting a column measures what its painter draws (`Painter::measure`, `ART_FIT_REMS`).
 - Rows a host's rule keeps from being selected (`GridState::set_row_selectable`, `clear_row_selectable`, `is_row_selectable`) draw a disabled row box with the not-allowed cursor and never read as selected; a held row box draws pressed, and the one the keyboard ticked shows the focus ring.
 - Link cells: a text column of type name `LINK_TYPE` paints its cells as links; a command press or the `OpenLink` action (Command or Control with Alt and Enter) emits `GridEvent::OpenLink` for `http`, `https` and `mailto` links only (`grid_formats::link_target`); `AccessibleRole::Link`.
