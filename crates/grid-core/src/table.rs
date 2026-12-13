@@ -58,7 +58,12 @@ pub struct Table {
     pub(crate) specs: Vec<ColumnSpec>,
     pub(crate) columns: Vec<Column>,
     pub(crate) ids: Vec<RowId>,
+    /// Positions by row ID, kept only while `ids` is out of ID order
+    /// (a row put back or moved); in ID order, a row is found by binary
+    /// search and a removal renumbers nothing.
     pub(crate) index: HashMap<RowId, usize>,
+    /// Whether `ids` runs in ascending ID order, so `index` is empty.
+    pub(crate) ascending: bool,
     pub(crate) next_id: u64,
     pub(crate) limits: Limits,
     pub(crate) version: u64,
@@ -126,6 +131,7 @@ impl Table {
             columns,
             ids: Vec::new(),
             index: HashMap::new(),
+            ascending: true,
             next_id: 1,
             limits,
             version: 0,
@@ -225,7 +231,7 @@ impl Table {
 
     /// The position of a row, by ID.
     pub fn row_of(&self, id: RowId) -> Option<usize> {
-        self.index.get(&id).copied()
+        if self.ascending { self.ids.binary_search(&id).ok() } else { self.index.get(&id).copied() }
     }
 
     /// A cell, by positions; null when either is out of range.
@@ -280,8 +286,13 @@ impl Table {
         for (column, data) in self.columns.iter_mut().enumerate() {
             data.put(row, values.get(column).unwrap_or(&Value::Null));
         }
+        if self.ascending && self.ids.last().is_some_and(|last| *last > id) {
+            self.set_index(false);
+        }
         self.ids.push(id);
-        self.index.insert(id, row);
+        if !self.ascending {
+            self.index.insert(id, row);
+        }
         self.version += 1;
     }
 
@@ -303,19 +314,32 @@ impl Table {
             data.remove(row);
         }
         self.ids.remove(row);
-        self.index.remove(&id);
-        for (at, later) in self.ids.iter().enumerate().skip(row) {
-            self.index.insert(*later, at);
+        if !self.ascending {
+            self.index.remove(&id);
+            for (at, later) in self.ids.iter().enumerate().skip(row) {
+                self.index.insert(*later, at);
+            }
         }
         self.version += 1;
         Ok(values)
+    }
+
+    /// Keeps positions by ID in a map when `ids` is out of ID order,
+    /// or none when it is in order.
+    pub(crate) fn set_index(&mut self, ascending: bool) {
+        self.ascending = ascending;
+        self.index = if ascending {
+            HashMap::new()
+        } else {
+            self.ids.iter().enumerate().map(|(at, id)| (*id, at)).collect()
+        };
     }
 
     /// Puts back a removed row under its old ID, at the end. The largest
     /// ID is never handed out, so it is refused here.
     pub fn restore(&mut self, id: RowId, values: &[Value]) -> Result<(), SourceError> {
         check_restored(id)?;
-        if self.index.contains_key(&id) {
+        if self.row_of(id).is_some() {
             return Err(SourceError::Conflict);
         }
         self.check_row(values)?;

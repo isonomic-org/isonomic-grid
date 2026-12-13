@@ -39,6 +39,7 @@
 - Columns that cannot be sorted (`ColumnSpec::sortable`, refused in a query's sort by `execute` and `check`, dropped from a saved view with `Skipped::SortKey`), sorting off for a whole grid (`GridState::set_sorting_enabled`), and fixed keys that lead every sort the view sets (`GridState::set_fixed_sort`, `fixed_sort`, `can_sort`; `AccessibleNode::sort_locked`).
 - A comparator's ranks for a text column are kept until a new string arrives, so sorting by it again does not compare again (`TextColumn::ranks_by`); `grid_query::comparator_faults` and `column_comparator_faults` report values a comparator orders inconsistently.
 - `MemorySource` caches the rows a filter and search keep and their order apart from grouping and flattening, and runs only the stages a new query or an edit touches; `MemorySource::stage_runs` (`StageRuns`) counts them and `clear_caches` drops them. A batch of more than `limits::MAX_BATCH_EDITS` edits is refused up front, and a batch that cannot be taken back after failing reports `SourceError::Failed`.
+- A table whose rows run in ID order finds a row by binary search and keeps no map from ID to position, so a removal renumbers nothing and large tables hold less.
 
 ### Changed
 

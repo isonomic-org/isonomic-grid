@@ -8,6 +8,13 @@ Newest first.
 - **Tests.** `crates/grid-gpui/tests/progress.rs` (2): not shown right after the work starts; with no delay, shown while it runs, over the body, with the rows kept, and gone when it ends; work that ends before the delay shows nothing.
 - **Not built.** The stage and a fraction done (the executor reports neither), a cancel control that keeps the old result, and placing the line to avoid pinned columns. The delay's timer path is checked only for work that ends first (the test scheduler runs the work as it moves the clock). Not checked by hand on Linux or the Intel Mac.
 
+## 2026-12-13: rows found by ID without a map while in ID order
+
+- **Headless** (`grid-core/src/table.rs`, `rows.rs`). While a table's rows run in ID order, as they do until a row is put back out of order or moved, `Table::row_of` finds a row by binary search over the row IDs and the table keeps no map from ID to position: a removal renumbers nothing and a table of 1,000,000 rows holds no map of 1,000,000 entries. Once rows are out of ID order the map is built and kept as before; a batch that leaves them in order again drops it.
+- **Tests.** `crates/grid-core/tests/row_positions.rs` (3): 1,000 rows with every other one removed one at a time read back their values by ID; rows put back at the end, removed, pushed and moved are found at their positions throughout, and an unknown ID is not; 20,000 single removals from 200,000 rows.
+- **Measured** (`cargo run --release -p grid-query --example bench`, Linux, 1,000,000 rows, shared machine): deleting 1,000 rows one batch each takes 1.23 s here and 1.21 s on main: each removal still moves the later cells of every column down one, which is most of its cost. Other lines unchanged within noise.
+- **Not built.** Tombstoned or deferred removal, so that many single deletes do not each move every later cell; a validity bitmap in place of a flag per cell, and typed storage for decimals and multiple choices (both change the public `Column` enum, so they wait for 2.0); a measurement of the memory of 1,000,000 rows by 20 columns.
+
 ## 2026-12-13: a new-row line
 
 - **The view.** `GridView::set_new_row_line(true)` shows a line under the body, above the status bar: a quiet "New row" button as wide as the grid, with the pointing hand and the library's hover and press washes. A press commits an edit in progress, adds an empty row at the end of the table as one step of undo (`GridState::add_row_at_end`), makes it active and scrolls to it, so what is typed next goes in it. On a read-only table the line is disabled and the state refuses with the reason. Off by default. Over a paged source the row is sent and shows once the source confirms it.
