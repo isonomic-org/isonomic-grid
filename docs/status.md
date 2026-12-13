@@ -39,6 +39,13 @@ Newest first.
 - **Tests.** `grid-interact/tests/marks.rs` (the fraction left, a restart, a row's flash and a cell's, a shorter flash time later); `grid-gpui/tests/live.rs` (a flash fades by the clock; with less motion it stays whole until the same time and then goes).
 - **Not built.** Flashes by direction (up and down colors); the active cell's new value is not announced. No screenshots; not checked by hand on Linux or the Intel Mac.
 
+## 2026-12-13: natural order reads the digits of other scripts
+
+- **Headless** (`grid-core/src/natural.rs`). Natural order reads runs of decimal digits in Arabic-Indic, Extended Arabic-Indic, N'Ko, the scripts of India, Thai, Lao, Tibetan, Myanmar, Khmer, Mongolian and full-width forms as numbers, as it reads ASCII digits: "n ١٠" (ten) comes after "n ٢" (two). A run may mix scripts. The same number written in two scripts ties on the number and then follows the default order, so distinct strings still never tie. Superscripts and other characters that are numeric but not decimal digits stay text.
+- **Tests.** `natural.rs` unit tests: Arabic-Indic, Devanagari and full-width runs ordered by their numbers among ASCII ones; one number in two scripts does not tie; digit values of Thai nine, a superscript and a letter.
+- **Measured** (`cargo run --release -p grid-query --example bench`, Linux, 1,000,000 rows, shared machine): first natural sort 1.77 s (main 1.46 s beside it; runs vary by about a third here), again 202 ms (163 ms).
+- **Not built.** Named locale collations and a view locale, ranks worked out again when the locale changes, a source declaring the collation it sorts by, and progress during a long first sort.
+
 ## 2026-12-13: text tests in the filter builder
 
 - **The view.** A builder condition on a text or choice column offers, after the menus' kinds, "Ends with", "Equals, any case" and "Is null" (`TextTest`, `GridView::builder_set_text_test`). Contains, does not contain, starts with and ends with show a "Match case" box (`builder_set_match_case`): checked, case and accents count. Such a rule is set as a filter given whole (`FilterTree::Filter`, through the engine's `EndsWith`, `EqIgnoringCase`, `IsNull` and exact comparisons), and the builder reads it back as the rule it was; a menu kind chosen after puts the text test away, and a kind that cannot match case drops the box.
