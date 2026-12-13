@@ -19,7 +19,7 @@ fn keys(text: &str, under: &str) -> Vec<String> {
     let mut inside = under.is_empty();
     let mut out = Vec::new();
     for line in text.lines() {
-        if line.starts_with('#') || line.trim().is_empty() {
+        if line.trim_start().starts_with('#') || line.trim().is_empty() {
             continue;
         }
         let indent = line.len() - line.trim_start().len();
@@ -43,10 +43,17 @@ fn keys(text: &str, under: &str) -> Vec<String> {
 }
 
 #[test]
-fn it_starts_nightly_and_by_hand_never_on_a_pull_request() {
+fn it_starts_nightly_by_hand_and_on_a_release_pull_request_only() {
     let workflow = read(".github/workflows/grid-qa.yml");
-    assert_eq!(keys(&workflow, "on"), ["workflow_dispatch", "schedule"]);
-    assert!(!workflow.contains("pull_request"));
+    assert_eq!(keys(&workflow, "on"), ["workflow_dispatch", "pull_request", "schedule"]);
+    // Never on a branch outside this repository, and only for a release's
+    // pull request: every other one skips the job.
+    assert!(!workflow.contains("pull_request_target"));
+    assert!(workflow.contains("github.event_name != 'pull_request' ||"));
+    assert!(workflow.contains("startsWith(github.head_ref, 'release/')"));
+    assert!(
+        workflow.contains("github.event.pull_request.head.repo.full_name == github.repository")
+    );
     let top = keys(&workflow, "");
     for key in ["name", "on", "permissions", "concurrency", "jobs"] {
         assert_eq!(top.iter().filter(|k| *k == key).count(), 1, "top-level {key}");
@@ -66,11 +73,19 @@ fn it_calls_the_shared_workflow_at_a_full_commit() {
 }
 
 #[test]
-fn it_runs_on_linux_and_windows_with_no_keys() {
+fn it_runs_on_linux_and_windows_and_macos_when_asked_with_no_keys() {
     let workflow = read(".github/workflows/grid-qa.yml");
-    for (system, on) in [("linux", true), ("windows", true), ("macos", false)] {
-        assert!(workflow.contains(&format!("{system}: {on}")), "{system}: {on}");
+    for system in ["linux", "windows"] {
+        assert!(workflow.contains(&format!("{system}: true")), "{system}: true");
     }
+    // macOS costs about ten times as much: a release's pull request, or a
+    // run by hand with the box checked, never the nightly one.
+    assert!(
+        workflow
+            .contains("macos: ${{ github.event_name == 'pull_request' || inputs.macos == true }}")
+    );
+    assert!(workflow.contains("      macos:\n        description:"));
+    assert!(workflow.contains("        default: false"));
     // A public repository's runs pass no keys and run no extra steps.
     assert!(!workflow.contains("secrets"));
     assert!(!workflow.contains("extra-command"));

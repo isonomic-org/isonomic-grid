@@ -15,7 +15,8 @@ on:
         description: Run on macOS as well (its minutes cost about ten times Linux's).
         type: boolean
         default: false
-  # Only a release's pull request runs here (the job's condition below).
+  # Only a release's pull request, from a branch of this repository, runs
+  # here (the job's condition below); any other pull request skips it.
   pull_request:
     branches: [main]
   schedule:
@@ -30,7 +31,10 @@ permissions:
 
 jobs:
   ui-qa:
-    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')
+    if: >-
+      github.event_name != 'pull_request' ||
+      (startsWith(github.head_ref, 'release/') &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     # A full commit of the shared workflow. Move it by hand after reading
     # what changed there.
     uses: isonomic-org/isonomic-sdk/.github/workflows/ui-qa-shared.yml@203d2f669c2fbf3d75ff9232b204078189a1db4c

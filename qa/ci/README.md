@@ -3,7 +3,7 @@
 `.github/workflows/grid-qa.yml` runs the plan's tests, the workspace's tests
 and every scenario of the grid's end-to-end run, nightly and by hand, through
 the organisation's shared UI QA workflow on GitHub's Linux and Windows
-machines, with no keys. A pull request from a `release/` branch runs it on
+machines, with no keys. A pull request from a `release/` branch of this repository runs it on
 GitHub's macOS machines too, and so does a run started by hand with the
 `macos` box checked (macOS minutes cost about ten times Linux's, so the
 nightly run leaves it out). Each system's `runs/grid/hosted` folder
