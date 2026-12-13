@@ -4,6 +4,7 @@
 
 ### Added
 
+- `DescribeCell` shows the active cell's whole text in a tooltip at once; a group row's cut label shows its key and count in a tooltip.
 - Borders by style rules: `GridView::set_border_rules` with `BorderRule` (a filter, the columns and the sides), held by row ID.
 - A yes-or-no cell's box takes the pointing hand and a hover wash, and a link's text does too while the command key is held. Fitting a column measures what its painter draws (`Painter::measure`, `ART_FIT_REMS`).
 - Rows a host's rule keeps from being selected (`GridState::set_row_selectable`, `clear_row_selectable`, `is_row_selectable`) draw a disabled row box with the not-allowed cursor and never read as selected; a held row box draws pressed, and the one the keyboard ticked shows the focus ring.
@@ -31,6 +32,10 @@
 - Fitting every column to the grid's width: `GridState::fit_to_width`, `set_fit_width` (fit again whenever the width changes) and the actions `FitAllColumns` and `KeepColumnsFitted`, also in the column menu. `GridViewState` saves `flex` (factors set over the columns' own, by column ID) and `fit_width`; both are left out when unset, so views saved before read the same.
 - Sorting by several columns in the view: Shift-click on a title, or "Add to sort" and "Remove from sort" in the column menu (`AddToSort`, `RemoveFromSort`; `GridState::add_to_sort`, `add_sort_key`, `remove_from_sort`, `sort_priority`). Sorted titles end with the component library's arrow icon and, with several keys, each key's priority; assistive technology hears each title's direction and priority (`AccessibleNode::sort_priority`) and each change of the sort (`GridState::sort_announcement`). A query naming a column twice keeps its first key.
 - Columns that cannot be sorted (`ColumnSpec::sortable`, refused in a query's sort by `execute` and `check`, dropped from a saved view with `Skipped::SortKey`), sorting off for a whole grid (`GridState::set_sorting_enabled`), and fixed keys that lead every sort the view sets (`GridState::set_fixed_sort`, `fixed_sort`, `can_sort`; `AccessibleNode::sort_locked`).
+
+### Changed
+
+- Cell tooltips are on by default: a cut cell shows its whole text when the pointer rests on it (`GridView::set_cell_tooltips(false)` turns them off).
 
 ## 1.0.0, 13 December 2026
 

@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: cell tooltips on by default, on group rows, and from the keyboard
+
+- **The view.** A cut cell shows its whole text in a tooltip with nothing turned on; `GridView::set_cell_tooltips(false)` turns cell tooltips off. A group row's cut label shows the group's key and count, without its indent and arrow. The new `DescribeCell` action shows the active cell's whole text at once, cut or not: a group row's key and count, or the host's text where its rule gives one; an empty cell or one the rule turns off shows none, and it answers with cell tooltips off. Fixed: a key bound to an action did not put a tooltip away (the key-down listener never saw keys that a binding took); every key in the grid now does, before its action.
+- **Tests.** `crates/grid-gpui/tests/cell_tips_keys.rs` (4): a cut cell shows its text by default; a grouped view's cut label shows "key (2)"; `DescribeCell` on a cut cell, a fitting one, an empty one and with tooltips off; `DescribeCell` with the host's text and with the rule turning it off. `header_tips.rs` now turns cell tooltips off to check that they stay away.
+- **Not built.** Right-to-left text in the tooltip. Not checked on the Intel Mac.
+
 ## 2026-12-13: borders by style rules
 
 - **The view.** `GridView::set_border_rules` takes style rules that border cells: `BorderRule::new(filter, sides)`, optionally for some columns (`columns`). The rows a rule's filter keeps are worked out once per change of the data and held by row ID, so a border follows its row through a sort or a filter of the view and changes with an edit. A cell takes the sides of every rule its row passes, added to the host's rule from `set_cell_borders`; a rule whose filter cannot run borders nothing. Over a paged source the rules border nothing.
