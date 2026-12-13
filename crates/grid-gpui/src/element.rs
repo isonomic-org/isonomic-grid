@@ -4,7 +4,7 @@
 //! The one element that paints a grid. It asks the layout which rows
 //! and columns are visible, reads just those cells, and paints them.
 
-use grid_interact::{Cell, Mark};
+use grid_interact::Cell;
 use grid_layout::{Axis, Band, GridLayout, Viewport};
 use ui::{
     App, Bounds, CursorStyle, Element, ElementId, Entity, GlobalElementId, Hitbox, HitboxBehavior,
@@ -123,6 +123,7 @@ impl Element for GridElement {
         let scale = window.scale_factor();
         let mut frame = self.frame.borrow_mut();
         let lines = &mut frame.lines;
+        let still = cx.reduce_motion();
         let (cells, layout, viewport, page, spans) = self.state.update(cx, |state, _| {
             // A scrollbar that was dragged since the last frame says
             // where to be; the layout below clamps what it asked for.
@@ -263,18 +264,10 @@ impl Element for GridElement {
                         if text.contains(['\n', '\r']) {
                             text = text.replace(['\n', '\r'], " ");
                         }
-                        let mark = match (marked, id, state.columns.get(*column)) {
-                            (true, Some(id), Some(schema)) => {
-                                let spec = &state.table().specs()[*schema];
-                                match state.marks.mark(*id, &spec.id, state.now) {
-                                    Some(Mark::Flash) => 1,
-                                    Some(Mark::Pending) => 2,
-                                    Some(Mark::Failed(_)) => 3,
-                                    _ => 0,
-                                }
-                            }
-                            (_, None, _) if !*group && state.is_paged() => 4,
-                            _ => 0,
+                        let (mark, fade) = match (marked, id, state.columns.get(*column)) {
+                            (true, Some(id), Some(schema)) => state.paint_mark(*id, *schema, still),
+                            (_, None, _) if !*group && state.is_paged() => (4, 1.0),
+                            _ => (0, 1.0),
                         };
                         let wash = match *group {
                             true => self.colors.group,
@@ -291,6 +284,7 @@ impl Element for GridElement {
                             art,
                             wash,
                             mark,
+                            fade,
                             check,
                             editing: editing.map(|editing| EditPaint {
                                 caret: editing.line.caret(),
