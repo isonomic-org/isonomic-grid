@@ -87,6 +87,16 @@ When a cell being edited changes elsewhere, the editor keeps what was typed. The
 | Enter, in a filter menu or the builder | Apply it |
 | Escape, in a filter menu or the builder | Close it and change nothing |
 
+## Column panel
+
+| Key | Does |
+|---|---|
+| Command with Alt and C | Open or close the column panel beside the cells |
+| Up, Down | In the panel's list, move to the previous or next column |
+| Alt with Up or Down | Move the list's column one place among the shown ones |
+| Space, Enter | Show or hide the list's column |
+| Escape | Close the panel and go back to the cells |
+
 ## Pointer
 
 | Gesture | Does |

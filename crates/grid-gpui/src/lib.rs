@@ -147,6 +147,8 @@ mod sorting;
 mod state;
 mod status_bar;
 mod theme;
+mod tool_panel;
+mod tool_panel_view;
 mod tree_view;
 mod types;
 mod view;
@@ -190,6 +192,7 @@ pub use saving::Outgoing;
 pub use state::GridState;
 pub use status_bar::StatusText;
 pub use theme::GridTheme;
+pub use tool_panel::{PanelColumn, PinSide};
 pub use view::GridView;
 
 /// Registers the grid's key bindings. Call once at start-up.
