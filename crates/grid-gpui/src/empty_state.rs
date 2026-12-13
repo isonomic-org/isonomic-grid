@@ -16,6 +16,9 @@ use ui::{
 };
 
 use crate::state::GridState;
+
+/// What the body says when every row it would show is hidden.
+const ALL_HIDDEN: &str = "Every row is hidden";
 use crate::view::GridView;
 
 /// Why the body has no rows.
@@ -26,6 +29,9 @@ pub enum Empty {
     NoRows,
     /// It has rows, and the filter or search keeps none.
     NoMatches,
+    /// It has rows, and the user has hidden every one the filter and
+    /// search keep.
+    AllHidden,
 }
 
 /// What the empty body says, and whether it offers to add a row. A
@@ -61,6 +67,9 @@ impl GridState {
         {
             return None;
         }
+        if self.hidden_count() > 0 {
+            return Some(Empty::AllHidden);
+        }
         let narrowed = self.query.filter.is_some() || !self.query.search.is_empty();
         Some(if narrowed { Empty::NoMatches } else { Empty::NoRows })
     }
@@ -94,6 +103,7 @@ impl GridView {
         let empty = self.state.update(cx, |state, _| state.empty())?;
         Some(match empty {
             Empty::NoMatches => self.empty_text.no_matches.clone(),
+            Empty::AllHidden => ALL_HIDDEN.into(),
             _ => self.empty_text.no_rows.clone(),
         })
     }
@@ -116,8 +126,19 @@ impl GridView {
         let theme = cx.theme();
         let text = match empty {
             Empty::NoMatches => self.empty_text.no_matches.clone(),
+            Empty::AllHidden => ALL_HIDDEN.into(),
             _ => self.empty_text.no_rows.clone(),
         };
+        let show = (empty == Empty::AllHidden).then(|| {
+            div().debug_selector(|| "grid-show-hidden".into()).child(
+                Button::new("grid-show-hidden").small().ghost().label("Show hidden rows").on_click(
+                    cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.state.update(cx, |state, cx| state.show_hidden_rows(cx));
+                        window.focus(&this.focus, cx);
+                    }),
+                ),
+            )
+        });
         let clear = (empty == Empty::NoMatches).then(|| {
             div().debug_selector(|| "grid-clear-filters".into()).child(
                 Button::new("grid-clear-filters").small().ghost().label("Clear filters").on_click(
@@ -159,6 +180,7 @@ impl GridView {
                 .text_color(theme.muted_foreground)
                 .child(div().w_full().text_center().child(text))
                 .when_some(clear, |body, clear| body.child(clear))
+                .when_some(show, |body, show| body.child(show))
                 .when_some(add, |body, add| body.child(add)),
         )
     }

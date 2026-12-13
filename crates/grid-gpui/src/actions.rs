@@ -93,6 +93,8 @@ mod list {
             InsertRowAbove,
             InsertRowBelow,
             DeleteRows,
+            HideRows,
+            ShowHiddenRows,
             MoveRowsUp,
             MoveRowsDown,
             FillDown,

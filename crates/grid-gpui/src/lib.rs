@@ -105,6 +105,7 @@ mod gutter;
 mod header_groups;
 mod header_tip;
 mod held;
+mod hidden_rows;
 mod input;
 mod key_actions;
 mod lines;
@@ -149,6 +150,7 @@ mod theme;
 mod tree_view;
 mod types;
 mod view;
+mod view_actions;
 mod view_state;
 
 pub use a11y::{AccessibleNode, AccessibleRole};

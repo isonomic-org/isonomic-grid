@@ -74,6 +74,8 @@ pub struct GridState {
     pub(crate) renaming: bool,
     /// Whether the user may add, retype and delete columns.
     pub(crate) column_editing: bool,
+    /// Rows the user hid and rows the host trimmed, by ID.
+    pub(crate) hidden_rows: crate::hidden_rows::HiddenRows,
     /// The first row and column the last frame showed scrolling.
     pub(crate) seen_first: Option<(usize, usize)>,
     /// A row and column to scroll to in the next frame.
@@ -157,6 +159,7 @@ impl GridState {
             pivot: None,
             renaming: false,
             column_editing: false,
+            hidden_rows: Default::default(),
             seen_first: None,
             anchor: None,
             density: grid_core::Density::Normal,
@@ -306,6 +309,7 @@ impl GridState {
         }
         self.builder = query.filter.clone().map(FilterTree::Filter);
         self.column_filters.clear();
+        query.filter = self.with_rows_out(query.filter);
         self.query = query;
         self.changed(cx);
     }

@@ -389,22 +389,7 @@ impl Render for GridView {
                 let column = this.menu_target(cx);
                 this.open_rename(column, window, cx)
             }))
-            .on_action(cx.listener(|this, _: &InsertColumn, _, cx| {
-                let column = this.menu_target(cx);
-                this.state.update(cx, |state, cx| {
-                    if let Err(why) = state.insert_column(column, cx) {
-                        state.refuse(why, cx);
-                    }
-                })
-            }))
-            .on_action(cx.listener(|this, _: &DeleteColumn, _, cx| {
-                let column = this.menu_target(cx);
-                this.state.update(cx, |state, cx| {
-                    if let Err(why) = state.delete_column(column, cx) {
-                        state.refuse(why, cx);
-                    }
-                })
-            }))
+            .map(|el| self.column_and_row_actions(el, cx))
             .on_action(cx.listener(|this, _: &FitColumn, window, cx| {
                 let column = this.menu_target(cx);
                 this.fit_column(column, window, cx)

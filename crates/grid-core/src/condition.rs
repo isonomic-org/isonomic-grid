@@ -377,6 +377,7 @@ impl Filter {
             Self::Is { column, .. } | Self::OneOf { column, .. } | Self::IsNull { column } => {
                 column == id
             }
+            Self::Rows { .. } => false,
         }
     }
 
@@ -391,6 +392,7 @@ impl Filter {
                     out.push(column.clone());
                 }
             }
+            Self::Rows { .. } => {}
         }
     }
 
