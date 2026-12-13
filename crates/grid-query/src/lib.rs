@@ -90,6 +90,7 @@ mod paged;
 mod pivot;
 mod radix;
 pub mod semantics;
+mod stages;
 mod summary;
 mod text_order;
 mod text_test;
@@ -109,5 +110,6 @@ pub use paged::{
     Answer, DelayedSource, PagedConfig, PagedGroup, PagedRow, PagedRows, Polled, Settled,
 };
 pub use pivot::pivot;
+pub use stages::StageRuns;
 pub use summary::{Block, RowStatus, Summary, row_status, summarize};
 pub use tree::TreeNode;
