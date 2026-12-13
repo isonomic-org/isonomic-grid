@@ -9,6 +9,12 @@ Newest first.
 - **Tests.** `crates/grid-query/tests/edits.rs` (2): the rename, its inverse and undo; an empty, a too-long or an unknown column's rename refuses the whole batch. `crates/grid-gpui/tests/rename.rs` (9): Enter renames and says so; Escape keeps the title; an empty title is refused in the field; the same title; undo and redo; a refusal from the host; off by default; read-only; the field is drawn.
 - **Not built.** A double click on a title does not rename (a click sorts); the menu and the action do. Paged sources do not rename. Not looked at by hand; no screenshots.
 
+## 2026-12-13: reference images
+
+- **Tests.** Ten scenes of the grid rendered offscreen and compared with approved images on every pull request (`docs/qa/snapshots.md`, the `snapshots` example and CI job), with a diff of each changed frame kept by the run.
+- **Fixed.** Panels opened from the grid (the filter menu, the builder) are drawn after the rest of the view. The status bar was drawn over the bottom of the filter menu in a short window, and a press on the menu there went to the status bar's button; `panels_on_top.rs` keeps that case.
+- **Open.** In a window under about 760 points wide the status bar's figures run past its right edge and its "Clear filters" button is squeezed.
+
 ## 2026-12-13: the grid found by role and name
 
 - **The view.** The grid's frame, the search bar, the find bar and the status bar's row count and selection figures are observed by the component library's test support (`grid-search`, `grid-find`, `grid-status-rows`, `grid-status-figures`; roles Search and Status, named "Search", "Find", "Rows" and "Selection", the figures as values). With test support off this adds nothing. Tests on any system, and agents, find and press them by ID, role and name, as they already could the menu's entries and the bars' buttons.

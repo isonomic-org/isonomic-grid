@@ -26,6 +26,8 @@ ui = { path = "../ui" }
 
 [dev-dependencies]
 ui = { path = "../ui", features = ["test-support"] }
+# Reads and writes the reference images of the snapshots example.
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 # Its test runs its main on the main thread (macOS makes the platform
 # there only), so it uses no test harness.
@@ -37,6 +39,12 @@ harness = false
 # Its test pages its source without a window.
 [[example]]
 name = "paged"
+test = true
+
+# Its tests cover the comparison and open no window; the run itself
+# needs a renderer (`docs/qa/snapshots.md`).
+[[example]]
+name = "snapshots"
 test = true
 
 # Its tests cover the run's own bookkeeping and open no window.

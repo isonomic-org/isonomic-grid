@@ -3051,6 +3051,7 @@ dependencies = [
  "grid-interact",
  "grid-layout",
  "grid-query",
+ "image",
  "ui",
 ]
 

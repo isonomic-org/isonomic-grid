@@ -7,7 +7,7 @@
 
 use ui::{
     Anchor, AnyElement, Bounds, IntoElement, ParentElement as _, Pixels, Point, Size, anchored,
-    point, px,
+    deferred, point, px,
 };
 
 /// Where a panel goes and how large it may be.
@@ -48,14 +48,19 @@ pub(crate) fn place(
 
 impl Placement {
     /// The panel, hung from its point and shifted back inside the window
-    /// where it would pass an edge.
+    /// where it would pass an edge. It is drawn after the rest of the
+    /// view, so the status bar and the bars above the cells, drawn
+    /// later in the tree, neither cover it nor take its presses.
     pub(crate) fn hang(&self, panel: impl IntoElement) -> AnyElement {
-        anchored()
-            .position(self.at)
-            .anchor(self.anchor)
-            .snap_to_window_with_margin(self.margin)
-            .child(panel)
-            .into_any_element()
+        deferred(
+            anchored()
+                .position(self.at)
+                .anchor(self.anchor)
+                .snap_to_window_with_margin(self.margin)
+                .child(panel),
+        )
+        .with_priority(1)
+        .into_any_element()
     }
 }
 

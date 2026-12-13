@@ -31,6 +31,29 @@ jobs:
       # A host as INTEGRATION.md has it builds one copy of the component library.
       - run: qa/host/check.sh
 
+  # Reference images: each scene rendered offscreen with a software
+  # Vulkan driver and compared with its approved image
+  # (docs/qa/snapshots.md). The frames, and a diff of each that failed,
+  # are the run's artifact.
+  snapshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Window libraries and a software renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libvulkan-dev libfontconfig-dev libxcb1-dev libx11-xcb-dev mesa-vulkan-drivers
+      - run: cargo run --locked -p grid-gpui --example snapshots -- check qa/snapshots/linux runs/snapshots
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: runs/snapshots
+
   # The shared Rust checks the organization requires on every repository.
   rust:
     # A full commit of isonomic-sdk main. Move it by hand after reading what
