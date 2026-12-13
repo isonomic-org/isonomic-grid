@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-13: a banner and a retry when rows fail to load
+
+- **Headless.** `PagedRows::retry_now` asks again at once for wanted rows whose fetch failed, instead of after `retry_ms`; rows held stay.
+- **The view.** While a paged source fails to load rows, one banner shows over the top of the body, however many blocks failed: "Rows could not be loaded: <reason>", with "(N tries)" after a second failure, an alert for assistive technology, and a "Retry" button (named "Retry loading rows") that calls `GridState::retry_loading`. The view, its scroll and selection and the rows already shown stay; the banner goes when rows arrive. A reason is cut to 200 characters (`SHOWN_REASON_CHARS`); `GridState::load_failure` gives it whole with the count of tries.
+- **Tests.** `grid-query/tests/paged.rs` (a retry asks at once, fails again keeping the rows held, then loads); `grid-gpui/tests/load_errors.rs` (2): one banner for a failure over several blocks, a pressed retry asks at once and counts tries, then loads with the selection kept and the banner gone; a 1 MiB reason is cut for the banner and kept whole.
+- **Not built.** A growing backoff between automatic tries (the delay stays fixed), a busy or disabled retry while it is in flight, skeleton bars that move (placeholders stay still bars), copying the whole reason from the banner. Not checked by hand on Linux or the Intel Mac.
+
+## 2026-12-13: painters' boxes and links under the pointer, and fitting by painter
+
 ## 2026-12-13: a progress line during long background work
 
 - **The view.** When a big table's rows are worked out in the background for longer than `PROGRESS_DELAY` (200 ms, `GridView::set_progress_delay`), a line shows over the top of the body under the header: "Updating rows…" with the component library's indeterminate bar (still under reduced motion), a status for assistive technology. The old rows stay on screen and usable: the line takes no presses. Work done within the delay never shows it; a run started again meanwhile keeps one line; it goes when the work ends. `GridView::progress_shown` says whether it shows.

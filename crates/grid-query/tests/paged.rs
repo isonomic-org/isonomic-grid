@@ -253,6 +253,27 @@ fn a_failed_fetch_leaves_placeholders_and_is_tried_again_later() {
 }
 
 #[test]
+fn a_retry_asks_again_at_once_and_keeps_the_rows_held() {
+    let (source, mut paged) = open(1_000, PagedConfig { retry_ms: 500, ..config(100) });
+    show(&source, &mut paged, 0..30);
+    source.fail_fetches(Some("offline"));
+    paged.show(500..530, source.now());
+    settle(&source, &mut paged);
+    assert!(paged.row(500).is_none());
+    // A retry that fails again asks again and keeps the rows held.
+    paged.retry_now();
+    assert!(source.waiting() > 0, "asked again before the delay");
+    let polls = settle(&source, &mut paged);
+    assert!(polls.iter().any(|polled| !polled.errors.is_empty()));
+    assert_eq!(n(&paged, 0), Some(0), "rows held before stay");
+    source.fail_fetches(None);
+    paged.retry_now();
+    settle(&source, &mut paged);
+    assert_eq!(n(&paged, 500), Some(500));
+    assert!(!paged.is_loading());
+}
+
+#[test]
 fn flat_cases_of_the_shared_semantics_hold_through_a_paged_source() {
     let failures = check(|table, query| {
         if !query.group_by.is_empty() || !query.aggregates.is_empty() {
