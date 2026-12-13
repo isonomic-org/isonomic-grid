@@ -93,10 +93,7 @@ impl GridView {
             .on_action(cx.listener(|this, _: &SelectRow, _, cx| this.select_line(true, cx)))
             .on_action(cx.listener(|this, _: &SelectColumn, _, cx| this.select_line(false, cx)))
             .on_action(cx.listener(|this, _: &ToggleRowSelected, _, cx| {
-                this.state.update(cx, |state, cx| {
-                    let row = state.selection().active.row;
-                    state.toggle_row_selected(row, false, cx);
-                })
+                this.state.update(cx, |state, cx| state.toggle_active_row_selected(cx))
             }))
             .on_action(cx.listener(|this, _: &NextCell, _, cx| this.go(Move::Next, false, cx)))
             .on_action(

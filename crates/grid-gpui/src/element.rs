@@ -196,9 +196,8 @@ impl Element for GridElement {
             let painters: Vec<_> =
                 columns.iter().map(|(column, ..)| state.painter(*column)).collect();
             let ids: Vec<_> = rows.iter().map(|(row, ..)| state.row_id(*row)).collect();
-            let checked: Vec<bool> = (ids.iter())
-                .map(|id| id.is_some_and(|id| state.row_selection().contains(id)))
-                .collect();
+            let checked: Vec<bool> =
+                (ids.iter()).map(|id| id.is_some_and(|id| state.holds_row(id))).collect();
             if shown {
                 marks = crate::gutter::lay_out(
                     state,
