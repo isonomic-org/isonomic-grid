@@ -201,6 +201,17 @@ impl GridView {
                     })),
             );
         }
+        if let Some(hidden) = self.state.read(cx).hidden_notice() {
+            left = left.child(hidden).child(
+                Button::new("status-show-hidden")
+                    .ghost()
+                    .xsmall()
+                    .label("Show hidden rows")
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.state.update(cx, |state, cx| state.show_hidden_rows(cx));
+                    })),
+            );
+        }
         let right = div()
             .flex()
             .items_center()

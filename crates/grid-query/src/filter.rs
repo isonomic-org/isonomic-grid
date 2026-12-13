@@ -289,6 +289,15 @@ fn walk(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
             let (_, data) = table.column(index).ok_or(SourceError::UnknownColumn)?;
             Bitmap::from_fn(len, |row| data.is_null(row))
         }
+        Filter::Rows { ids } => {
+            let mut keep = vec![false; len];
+            for id in ids.iter() {
+                if let Some(row) = table.row_of(*id) {
+                    keep[row] = true;
+                }
+            }
+            Bitmap::from_fn(len, |row| keep[row])
+        }
         _ => return Err(SourceError::Unsupported("this filter")),
     })
 }

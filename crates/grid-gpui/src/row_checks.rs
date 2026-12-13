@@ -272,6 +272,7 @@ impl GridState {
             let table = self.source.table();
             rows.retain(|id| table.row_of(*id).is_some());
         }
+        self.hidden_rows.forget_gone(self.source.table());
     }
 
     pub(crate) fn row_selection_changed(&mut self, cx: &mut Context<Self>) {

@@ -173,14 +173,17 @@ impl GridState {
             let made = made.map_err(|error| format!("{}: {error}", filter.column.as_str()))?;
             parts.extend(made);
         }
+        let out = self.hidden_rows.filters();
+        let alone = filters.is_empty() && out.is_empty();
+        parts.extend(out);
         Ok(match parts.len() {
             0 => None,
-            1 if filters.is_empty() => parts.pop(),
+            1 if alone => parts.pop(),
             _ => Some(Filter::All(parts)),
         })
     }
 
-    fn refilter(
+    pub(crate) fn refilter(
         &mut self,
         filters: Vec<ColumnFilter>,
         builder: Option<FilterTree>,

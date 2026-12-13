@@ -98,6 +98,14 @@ pub enum Filter {
         /// The column tested.
         column: ColumnId,
     },
+    /// Rows with one of these IDs, whatever their cells: how a view
+    /// leaves out rows it hides (`Not` of the hidden ones) or keeps
+    /// only some (the shown ones, when fewer). IDs not in the table
+    /// are passed over.
+    Rows {
+        /// The rows' IDs.
+        ids: std::sync::Arc<[crate::RowId]>,
+    },
 }
 
 impl Filter {

@@ -2,13 +2,21 @@
 
 Newest first.
 
+## 2026-12-13: hidden and trimmed rows
+
+- **Headless.** `Filter::Rows` keeps rows by ID, whatever their cells; IDs not in the table are passed over. It tests no column, so a column's menu never takes it out.
+- **The view** (`grid-gpui/src/hidden_rows.rs`). `GridState::hide_rows`, `hide_selected_rows` (the `HideRows` action, "Hide rows" in the cell menu) and `hide_all_rows` hide rows by ID; `show_hidden_rows` (`ShowHiddenRows`, "Show hidden rows" in the menu and the status bar) shows them; `set_trimmed_rows` takes rows out for the host, and they stay out. Both reach the query as filters over row IDs, combined with the column filters and the built filter, so navigation, copy, search, find and the aggregates leave them out. A set over half the table is kept as the rows shown (`hidden_stored`). The active cell moves to the next row; every row hidden shows "Every row is hidden" with a "Show hidden rows" button (`Empty::AllHidden`); a deleted row leaves the set. Notices say "1 row hidden" and "1 row shown".
+- **Tests.** `grid-query/tests/row_ids_filter.rs` (3): rows 2 and 4 hidden return the others; aggregates with hidden rows equal those of a table of the rows left; the filter tests no column. `grid-gpui/tests/hidden_rows.rs` (5): hiding the active row moves to the next and says "1 row hidden", search passes over it, show all restores; hiding every row shows the empty state; hidden rows with a search and a deleted hidden row; trimmed rows stay out; 990 of 1,000 hidden are stored as the 10 shown.
+- **Not built.** A notice row in the body (the status bar carries the count and the button); a paged source is sent the filter like any other and may refuse it. A million rows hidden was not measured; the all-except form keeps the stored IDs to the smaller side. Not checked by hand on Linux or the Intel Mac.
+- **Code and specification.** `docs/spec/view.md` (B7).
+
 ## 2026-12-13: adding, moving, retyping and deleting columns
 
 - **Headless** (`grid-core/src/schema.rs`, `grid-query/src/schema_edit.rs`). Four schema edits through the source, all or nothing, each reported as a change whose inverse takes it back: add (a new ID, before a column or at the end, values by row ID), move, retype (a new declaration; values convert by `convert_value`, the rest become empty) and delete (the last column is kept). Deleting keeps the column's declaration, place and values by row ID, so undo after other edits puts back the values of the rows still there. A 2,001st column is refused with `Limit("columns")`. `DataSource::preview_retype` counts converted, lost and empty values at the source; the in-memory source answers it and sets `Capabilities::edit_columns`.
 - **The view** (`grid-gpui/src/schema_ops.rs`). `GridState::set_column_editing` turns on adding, retyping and deleting; the column menu's "Insert column right" adds an empty text column after the current one and makes it active, "Delete column" deletes it. Each is a step of undo with a notice. The view follows by column ID: shown columns keep their places and widths, a deleted column's sort keys, grouping, aggregates, filters and painters go with a notice, and a retyped column's filters go when they no longer apply.
 - **Tests.** `grid-query/tests/schema_ops.rs` (9): a preview over "1", "x", "3" to integers is 2 converted and 1 lost; 300 of 1,000 lost at 30% unparsable; retype, delete, add and move undo exactly, delete after other edits; refused batches change nothing; a 2,001st column is refused; conversions. `grid-gpui/tests/schema_ops.rs` (4): the menu inserts after the current column; deleting the active column drops its sort and filter and undo restores its values; retyping says what was lost and undo restores.
 - **Not built.** The preview dialogs (with their focus trap, labeled buttons, danger confirm and disabled confirm while counting) and a menu entry for retyping; the counts are there for a host's dialog. Dates convert only to dates. Not checked by hand on Linux or the Intel Mac.
-- **Code and specification.** `docs/spec/data.md` (B20) says what is built.
+- **Code and specification.** `docs/spec/edits.md` (B20, moved out of `data.md`) says what is built.
 
 ## 2026-12-13: changes from elsewhere batched per frame
 
