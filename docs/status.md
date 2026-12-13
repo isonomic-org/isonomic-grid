@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: the body says when there are no rows
+
+- **The view.** With no rows to show, the body under the header says "No rows", or "No rows match the filter" with a "Clear filters" button when the filter or search keeps none (`GridState::clear_filters_and_search`). `GridView::set_empty_text(no_rows, no_matches, add_row)` replaces the text and, with `add_row`, offers an "Add row" button on a table that is not read-only. The message is centered in the muted color, wraps, and is a status region named by its text. `GridState::empty()` gives `Empty::NoRows` or `Empty::NoMatches`, and `None` while rows are worked out in the background, while a paged source has not said its end is reached, and in a grouped view with every group closed. `GridView::empty_message` gives the text shown.
+- **Not checked.** That a screen reader announces the message once when it appears (the region has the status role, which platforms read politely; not heard on a device); the buttons' states beyond the library's own; screenshots at three densities; the Intel Mac.
+- **Tests.** `crates/grid-gpui/tests/empty_state.rs` (6): no rows says so under a header that still sorts, and keys are harmless; a search with no matches offers to clear, and clearing brings the rows back; the host's text and its add-row button add a row; a read-only table offers none; a grid with no columns shows the message; closed groups are not empty.
+
 ## 2026-12-13: row numbers
 
 - **The view** (`row_numbers.rs`). `GridState::set_row_numbers(true)` draws a column before the cells, pinned at the start and before the row boxes when both show, with each data row's one-based place in the view; group rows have none. Its width fits the largest number there is now, from the row count and the font. A press selects the row's cells (`GridState::select_rows`): Shift extends, the add key adds, a drag selects a run; the corner selects every cell. Numbers show the pointing hand, hover and press washes, and selected rows' color. They are row headers for assistive technology (`AccessibleRole::RowHeader`, "Row 5"), and with whole rows selected the grid's value ends "Row 42 selected" (`rows_selected_text`).
