@@ -50,6 +50,8 @@ pub struct GridView {
     pub(crate) over_group: bool,
     /// The row box under the pointer: `Some(None)` for the header's.
     pub(crate) over_check: Option<Option<usize>>,
+    /// The row number under the pointer: `Some(None)` for the corner.
+    pub(crate) over_number: Option<Option<usize>>,
     /// Whether the last render had the strip of bars above the header.
     strip: bool,
     /// Bring the active cell into view in the next frame, with that
@@ -129,6 +131,7 @@ impl GridView {
             hovered: Hit::Outside,
             over_group: false,
             over_check: None,
+            over_number: None,
             strip: false,
             reveal_active: false,
             accessible_name: "Table".into(),

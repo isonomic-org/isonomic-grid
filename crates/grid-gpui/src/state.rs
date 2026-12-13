@@ -80,6 +80,8 @@ pub struct GridState {
     pub(crate) background: crate::background::Background,
     /// Rows selected as rows, and their column of boxes.
     pub(crate) row_checks: crate::row_checks::RowChecks,
+    /// Whether the column of row numbers is drawn.
+    pub(crate) row_numbers: bool,
     /// Flex factors set over the columns' own, and fitting to the width.
     pub(crate) sizing: crate::sizing::Sizing,
 }
@@ -144,6 +146,7 @@ impl GridState {
             details: Default::default(),
             background: Default::default(),
             row_checks: Default::default(),
+            row_numbers: false,
             sizing: Default::default(),
             shown: Rc::new(ViewResult::default()),
         };

@@ -104,12 +104,12 @@ impl Element for GridElement {
         let rem = f32::from(window.rem_size());
         let padding = self.state.read(cx).row_padding_rems();
         let row_height = f32::from(window.line_height()) + 2.0 * padding * rem;
-        // The column of row boxes, when shown, takes the left of the
+        // The row numbers and boxes, when shown, take the left of the
         // grid; the cells are laid out in the rest.
         let full = bounds;
-        let shown = self.state.read(cx).row_checkboxes();
-        let gutter = crate::gutter::width(shown, window.line_height(), window.rem_size());
+        let (shown, numbers, gutter) = crate::row_numbers::gutters(&self.state, window, cx);
         let bounds = crate::gutter::cells(full, gutter);
+        let mut numbered = Vec::new();
         let mut marks = Vec::new();
         let at = |x: f32, y: f32, w: f32, h: f32| {
             Bounds::new(bounds.origin + point(px(x), px(y)), size(px(w), px(h)))
@@ -212,10 +212,13 @@ impl Element for GridElement {
                     &rows,
                     &checked,
                     (top, bottom),
-                    (full, gutter),
+                    (crate::gutter::cells(full, numbers), gutter - numbers),
                     (layout.header - row_height, row_height),
                 );
             }
+            let titles = (layout.header - row_height, row_height);
+            let span = (top, bottom);
+            numbered = crate::row_numbers::lay_out(state, &rows, span, (full, numbers), titles);
             lines.use_data(state.shown_version());
             state.show_rows(row_bands[1].indices.clone());
             for layer in 0..=2 {
@@ -403,16 +406,9 @@ impl Element for GridElement {
         frame.origin = bounds.origin;
         frame.bounds = full;
         frame.gutter = marks;
-        frame.nodes.clear();
-        if window.is_a11y_active() || frame.describe {
-            frame.nodes = self
-                .state
-                .update(cx, |state, _| state.accessible_nodes(&layout, &viewport, bounds.origin));
-            let frame = &mut *frame;
-            crate::gutter::describe(&mut frame.nodes, &frame.gutter);
-            frame.counts =
-                self.state.update(cx, |state, _| (state.row_count(), state.column_count()));
-        }
+        frame.numbers = numbered;
+        let at = (&layout, &viewport, bounds.origin);
+        crate::row_numbers::describe_frame(&mut frame, &self.state, at, window, cx);
         frame.scale = window.scale_factor();
         frame.layout = Some(layout);
         frame.viewport = Some(viewport);

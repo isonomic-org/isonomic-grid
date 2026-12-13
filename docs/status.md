@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: row numbers
+
+- **The view** (`row_numbers.rs`). `GridState::set_row_numbers(true)` draws a column before the cells, pinned at the start and before the row boxes when both show, with each data row's one-based place in the view; group rows have none. Its width fits the largest number there is now, from the row count and the font. A press selects the row's cells (`GridState::select_rows`): Shift extends, the add key adds, a drag selects a run; the corner selects every cell. Numbers show the pointing hand, hover and press washes, and selected rows' color. They are row headers for assistive technology (`AccessibleRole::RowHeader`, "Row 5"), and with whole rows selected the grid's value ends "Row 42 selected" (`rows_selected_text`).
+- **Tests.** `crates/grid-gpui/tests/row_numbers.rs` (8): numbers from one, the cells moved right, numbers before the boxes; seven digits at 1,000,000 rows wider than two, and the last number drawn whole; clicking 3 selects row 3 across every column, Shift-clicking 6 extends to 3 to 6, the add key adds, and what is said; a drag selects a run; the corner selects all; a filtered view numbers its rows from one and a grouped view's group rows have none; row headers in the shadow, selected, before their cells; the pointing hand on numbers and the corner.
+- **Not built or not tested.** A drag held past the top or bottom does not scroll. Row resize edges do not exist; the row handle stays on the cells' edge beside the number. The grid is not laid out right to left. Not looked at by hand on Linux or the Intel Mac; no screenshots in light and dark at three densities.
+
 ## 2026-12-13: column descriptions and title tooltips
 
 - **Headless.** `ColumnSpec::description`, plain text, saved with the column when set and left out when not. `grid_core::limits::cut_text` cuts text by characters with an ellipsis, reading no further than the cut; descriptions are cut at `MAX_DESCRIPTION_CHARS` (1,000).

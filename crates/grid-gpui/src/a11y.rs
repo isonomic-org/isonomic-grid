@@ -31,6 +31,9 @@ pub enum AccessibleRole {
     Cell,
     /// A group's row: its key, its count and whether it is open.
     GroupRow,
+    /// A row's number, before its cells, or the corner above them
+    /// (`row` `None`), which selects every cell.
+    RowHeader,
     /// A box in the column of row boxes: a row's, named "Select row"
     /// and its number, or the header's, "Select all rows".
     CheckBox,
@@ -291,7 +294,7 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
     let role = match node.role {
         AccessibleRole::ColumnHeader => Role::ColumnHeader,
         AccessibleRole::Cell => Role::GridCell,
-        AccessibleRole::GroupRow => Role::RowHeader,
+        AccessibleRole::GroupRow | AccessibleRole::RowHeader => Role::RowHeader,
         AccessibleRole::CheckBox => Role::CheckBox,
     };
     let mut given = Node::new(role);
@@ -303,7 +306,7 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
     // The titles are the first row; data rows follow.
     given.set_row_index(row);
     given.set_column_index(node.column);
-    if node.role == AccessibleRole::Cell {
+    if matches!(node.role, AccessibleRole::Cell | AccessibleRole::RowHeader) {
         given.set_selected(node.selected);
     }
     if let Some(open) = node.expanded {
@@ -351,5 +354,6 @@ pub(crate) fn active_text(state: &mut GridState) -> String {
         (0, Some(false)) => ", details closed",
         _ => "",
     };
-    format!("{title}: {text}, row {}{details}", active.row.saturating_add(1))
+    let rows = state.rows_selected_text().map_or_else(String::new, |rows| format!(", {rows}"));
+    format!("{title}: {text}, row {}{details}{rows}", active.row.saturating_add(1))
 }
