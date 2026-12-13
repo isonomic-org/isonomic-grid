@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-13: times of day
+
+- **Headless** (`grid-formats/src/time_of_day.rs`). `TIME_OF_DAY_TYPE` (`"time-of-day"`) is a built-in type of the registry over durations: a time since midnight from `00:00` up to `24:00`. `display_time_of_day` shows `09:30`, with seconds and a fraction only when there are some; `format_time_of_day` writes `09:30:00`, which reads back; `parse_time_of_day` reads `h:mm` and `h:mm:ss` with up to six places, on a 24-hour clock or with `am` or `pm` (12 am is midnight, 12 pm noon), and refuses 24 hours or more, a negative time and a 12-hour time outside 1 to 12. The type offers counts, minimum and maximum, not sum or average. A duration outside a day shows as a duration. No new stored type or value: the 1.x `Value` is unchanged.
+- **The view.** A duration column with that type name shows, edits and copies times of day, right-aligned, and refuses `25:00`.
+- **Tests.** Unit test: times read on both clocks, refusals, shown forms, and times through the day round-trip. `grid-formats/tests/types.rs`: the type is registered over durations with no sum. `grid-gpui/tests/types.rs`: a column of times shows `09:00`, takes `9:30 pm` as 21:30 and refuses `25:00`.
+- **Not built.** The locale's time format, a time picker, and times of day in a zone (a time of day has none).
+- **Code and specification.** `docs/spec/semantics.md` (B21, dates and times).
+
 ## 2026-12-13: link columns take only links and show readable hosts
 
 - **Headless** (`grid-formats/src/link.rs`, `idn.rs`). `parse_link` is the link type's reading of typed and pasted text: empty is null, a link that `link_target` would open is kept as typed (trimmed), and anything else is refused, its first 80 characters named. `display_link` shows a link with its host's `xn--` labels decoded from punycode (`readable_host`), an address's domain too; malformed or overflowing codes are kept as written. The registry's built-in `link` type uses both.

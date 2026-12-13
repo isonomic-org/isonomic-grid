@@ -80,7 +80,7 @@ fn a_column_of_an_unknown_type_shows_text_and_is_read_only() {
         assert_eq!(state.cell_text(0, 1), "x");
         assert!(!state.is_cell_editable(0, 1));
         assert!(state.set_cell_text(0, 1, "y", cx).is_err());
-        assert_eq!(state.types().len(), 16);
+        assert_eq!(state.types().len(), 17);
     });
 }
 
@@ -101,5 +101,24 @@ fn two_thousand_columns_of_unknown_types_load_and_show_text() {
         assert_eq!(state.column_count(), 2_000);
         assert_eq!(state.cell_text(0, 1_999), "v1999");
         assert!(!state.is_cell_editable(0, 1_999));
+    });
+}
+
+#[test]
+fn a_column_of_times_of_day_shows_and_reads_a_clock() {
+    let spec = ColumnSpec::new("at", "Opens", ColumnType::Duration)
+        .type_name(grid_formats::TIME_OF_DAY_TYPE);
+    let mut table = Table::new(vec![spec]);
+    table.push(&[Value::Duration(9 * 3_600_000_000)]).unwrap();
+    let mut cx = TestAppContext::single();
+    let state = cx.new(|cx| GridState::new(table, cx));
+    state.update(&mut cx, |state, cx| {
+        assert_eq!(state.cell_text(0, 0), "09:00");
+        assert_eq!(state.plain_text(0, 0), "09:00:00");
+        assert!(state.is_numeric(0));
+        state.set_cell_text(0, 0, "9:30 pm", cx).unwrap();
+        assert_eq!(state.table().get(0, 0), Value::Duration(21 * 3_600_000_000 + 1_800_000_000));
+        assert_eq!(state.cell_text(0, 0), "21:30");
+        assert!(state.set_cell_text(0, 0, "25:00", cx).is_err());
     });
 }
