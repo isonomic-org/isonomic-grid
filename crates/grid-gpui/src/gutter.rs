@@ -72,7 +72,9 @@ pub(crate) fn lay_out(
         state: state.all_rows_state(),
     });
     for ((row, y, h, pinned), checked) in rows.iter().zip(checked) {
-        if state.row_id(*row).is_none() {
+        // A group row's box stands for the rows it holds.
+        let group = state.group_check_state(*row);
+        if group.is_none() && state.row_id(*row).is_none() {
             continue;
         }
         let within = match pinned {
@@ -81,7 +83,11 @@ pub(crate) fn lay_out(
         };
         // A row taller by its detail band keeps its box by its cells.
         let slot = at(*y, h.min(height));
-        let state = if *checked { CheckState::Checked } else { CheckState::Empty };
+        let state = match group {
+            Some(group) => group,
+            None if *checked => CheckState::Checked,
+            None => CheckState::Empty,
+        };
         boxes.push(GutterBox { row: Some(*row), slot, within, state });
     }
     boxes
@@ -199,6 +205,7 @@ impl GridView {
         let Some(row) = self.gutter_at(at) else { return false };
         self.state.update(cx, |state: &mut GridState, cx| match row {
             None => state.toggle_all_rows(cx),
+            Some(row) if state.is_group(row) => state.toggle_group_selected(row, cx),
             Some(row) => state.toggle_row_selected(row, shift, cx),
         });
         true

@@ -4,6 +4,7 @@
 
 ### Added
 
+- A group row's box in the column of row boxes selects every row the group holds, open or closed, and shows mixed when some are (`GridState::group_row_ids`, `group_check_state`, `toggle_group_selected`).
 - `GridView::set_tooltip_rule` (`CellTip`) turns a title's or cell's tooltip off or gives a host's text; tooltips go on a key, a scroll and any change to the rows, and a cut cell's is capped at the painted length.
 - Painters per column type (`Painter`): pills behind choices, references as links, and, set by a host with `GridState::set_column_painter`, progress bars and sparklines. Assistive technology hears bars as percents and boxes as checked or not; it heard `true` and `false` before.
 - Starting widths by column type: a column that declares no width starts at its type's (`grid_core::type_width`; `ColumnSpec::start_width`, `ColumnSizing::start_or`), so yes-or-no, number and date columns start narrower than text and date-time columns wider. Before, every column started at 10 rems.

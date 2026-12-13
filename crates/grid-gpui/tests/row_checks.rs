@@ -204,3 +204,62 @@ fn boxes_are_named_checkboxes_for_assistive_technology(cx: &mut gpui::TestAppCon
     assert_eq!(boxes[2].checked, Some(CheckState::Empty));
     let _ = point(px(0.), px(0.));
 }
+
+fn grouped(view: &Entity<GridView>, cx: &mut VisualTestContext, expanded: grid_core::Expansion) {
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| {
+            let query =
+                ViewQuery { group_by: vec![ColumnId::new("team")], expanded, ..Default::default() };
+            state.set_query(query, cx)
+        })
+    });
+    settle(cx);
+}
+
+fn group_state(view: &Entity<GridView>, cx: &mut VisualTestContext, row: usize) -> CheckState {
+    view.update(cx, |view, cx| view.state().update(cx, |s, _| s.group_check_state(row).unwrap()))
+}
+
+#[ui::test]
+fn a_group_rows_box_selects_its_rows_and_shows_mixed(cx: &mut gpui::TestAppContext) {
+    // Nine rows in three teams of three, every group open.
+    let (view, cx) = open(cx, 9);
+    show(&view, cx);
+    grouped(&view, cx, grid_core::Expansion::All);
+    assert_eq!(group_state(&view, cx, 0), CheckState::Empty);
+    press(&view, cx, Some(0), false);
+    assert_eq!(group_state(&view, cx, 0), CheckState::Checked);
+    assert_eq!(selected(&view, cx), vec![1, 2, 3], "the group's three rows");
+    assert_eq!(
+        view.read_with(cx, |view, _| view.drawn_row_check(Some(0))),
+        Some(CheckState::Checked)
+    );
+    // One of its rows unticked: mixed; the group's box then selects all.
+    press(&view, cx, Some(2), false);
+    assert_eq!(group_state(&view, cx, 0), CheckState::Mixed);
+    assert_eq!(
+        view.read_with(cx, |view, _| view.drawn_row_check(Some(0))),
+        Some(CheckState::Mixed)
+    );
+    press(&view, cx, Some(0), false);
+    assert_eq!(selected(&view, cx), vec![1, 2, 3]);
+    press(&view, cx, Some(0), false);
+    assert!(selected(&view, cx).is_empty());
+}
+
+#[ui::test]
+fn a_closed_groups_box_selects_the_rows_it_hides(cx: &mut gpui::TestAppContext) {
+    let (view, cx) = open(cx, 9);
+    show(&view, cx);
+    grouped(&view, cx, grid_core::Expansion::None);
+    let rows = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.row_count()));
+    assert_eq!(rows, 3, "three closed groups");
+    press(&view, cx, Some(1), false);
+    assert_eq!(group_state(&view, cx, 1), CheckState::Checked);
+    let count =
+        view.update(cx, |view, cx| view.state().update(cx, |s, _| s.row_selection().clone()));
+    let RowSelection::Only(ids) = count else { panic!("an explicit set") };
+    assert_eq!(ids.len(), 3);
+    assert_eq!(group_state(&view, cx, 0), CheckState::Empty);
+    assert_eq!(header(&view, cx), CheckState::Mixed, "three of nine, though hidden");
+}
