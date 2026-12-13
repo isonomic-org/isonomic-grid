@@ -58,8 +58,10 @@ pub(crate) fn paint(
             let strip = Bounds::new(bounds.origin, size(bounds.size.width, px(layout.header)));
             window.paint_quad(fill(strip, colors.header));
         }
+        frame.pill_counts.clear();
         for band in cells.chunk_by(|one, next| one.band == next.band) {
-            paint_band(band, &mut frame.lines, &brush, bounds, window);
+            let counts = paint_band(band, &mut frame.lines, &brush, bounds, window);
+            frame.pill_counts.extend(counts);
         }
         frame.sort_marks =
             crate::sort_marks::paint(cells, &mut frame.lines, &brush, bounds, window, cx);
