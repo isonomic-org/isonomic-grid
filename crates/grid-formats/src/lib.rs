@@ -51,6 +51,7 @@
 
 #![warn(missing_docs)]
 
+mod amount;
 mod clip;
 mod condition;
 mod date;

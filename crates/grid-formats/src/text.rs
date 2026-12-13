@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use grid_core::{ColumnSpec, ColumnType, Decimal, Value, fold};
 
+use crate::amount::plain_number;
 use crate::date::{date_from_days, datetime_from_micros, days_from_any_date, micros_from_datetime};
 
 /// Cell text that is not a value of the column's type.
@@ -127,9 +128,14 @@ fn choice(spec: &ColumnSpec, label: &str) -> Option<u32> {
 }
 
 /// Reads cell text as a value of the column's type. Empty text is
-/// null.
+/// null. A number column also reads its own shown form: under a
+/// currency format "$1,234.50" and "(1,234.50)", under a percent
+/// format "25%" as 0.25, and thousands separators under any format but
+/// the plain one. Another currency's symbol is refused.
 pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
     let trimmed = text.trim();
+    // The text as the column's format shows numbers, read as plain.
+    let shown = |spec: &ColumnSpec| plain_number(trimmed, &spec.format);
     if trimmed.is_empty() && spec.ty != ColumnType::Text {
         return Ok(Value::Null);
     }
@@ -143,9 +149,15 @@ pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
             "false" | "no" | "0" => Some(Value::Bool(false)),
             _ => None,
         },
-        ColumnType::Int => trimmed.parse().ok().map(Value::Int),
-        ColumnType::Float => trimmed.parse().ok().map(Value::Float),
-        ColumnType::Decimal => parse_decimal(trimmed).map(Value::Decimal),
+        ColumnType::Int => {
+            trimmed.parse().ok().or_else(|| shown(spec)?.parse().ok()).map(Value::Int)
+        }
+        ColumnType::Float => {
+            trimmed.parse().ok().or_else(|| shown(spec)?.parse().ok()).map(Value::Float)
+        }
+        ColumnType::Decimal => {
+            parse_decimal(trimmed).or_else(|| parse_decimal(&shown(spec)?)).map(Value::Decimal)
+        }
         ColumnType::Date => parse_date(trimmed).map(Value::Date),
         ColumnType::DateTime => parse_datetime(trimmed).map(Value::DateTime),
         ColumnType::Duration => trimmed
