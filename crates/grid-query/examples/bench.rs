@@ -68,6 +68,10 @@ fn main() {
             ViewQuery { sort: vec![sort("code")], ..Default::default() },
         ),
         (
+            "sort with a comparator again, its ranks kept",
+            ViewQuery { sort: vec![sort("code")], ..Default::default() },
+        ),
+        (
             "numeric filter",
             ViewQuery {
                 filter: Some(is("id", Compare::Lt, Value::Int(1_000))),
