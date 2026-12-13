@@ -72,7 +72,7 @@ impl Element for GridElement {
         builder: &mut ui::a11y::A11ySubtreeBuilder,
     ) {
         let frame = self.frame.borrow();
-        crate::a11y::give(&frame.nodes, frame.counts, frame.scale, builder);
+        crate::a11y::give(&frame, builder);
     }
 
     fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
@@ -300,6 +300,7 @@ impl Element for GridElement {
                                 refused: editing.error.is_some(),
                             }),
                             bounds: at(*x, *y, width, *height),
+                            sort: None,
                             text,
                             line,
                             key,
@@ -365,16 +366,12 @@ impl Element for GridElement {
                         Some(held) if held == *column => 1 + u8::from(self.tint.pressed),
                         _ => 0,
                     };
-                    let (text, right) = (state.header_text(*column), state.is_numeric(*column));
+                    let (text, right) = (state.header_title(*column), state.is_numeric(*column));
                     let bounds = at(*x, titles, *width, row_height);
-                    cells.push(Painted::header(
-                        bounds,
-                        text,
-                        right,
-                        pinned,
-                        clip(pinned, true),
-                        tint,
-                    ));
+                    let mut title =
+                        Painted::header(bounds, text, right, pinned, clip(pinned, true), tint);
+                    title.sort = state.sort_mark(*column).map(|mark| (*column, mark));
+                    cells.push(title);
                 }
                 // The groups of columns above the titles, one run per
                 // stretch of columns a group holds in view.

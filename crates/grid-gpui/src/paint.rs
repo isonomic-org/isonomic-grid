@@ -100,7 +100,9 @@ pub(crate) fn paint_band(
         for cell in cells {
             let Some(line) = line_of(cell, lines, brush, window) else { continue };
             let mut origin = cell.bounds.origin + point(brush.padding, top(cell.bounds, brush));
-            let inner = cell.bounds.size.width - brush.padding * 2.0;
+            // A sorted title leaves room at its end for the sort mark.
+            let mark = crate::sort_marks::reserve(cell, lines, brush, window);
+            let inner = cell.bounds.size.width - brush.padding * 2.0 - mark;
             if let Some(edit) = &cell.editing {
                 // Text longer than the cell slides left so the caret
                 // stays in it.
@@ -115,8 +117,11 @@ pub(crate) fn paint_band(
             }
             let color = if cell.header { brush.colors.muted } else { brush.colors.foreground };
             if line.width > inner || cell.editing.is_some() {
-                // Text wider than its cell is cut at the cell's edge.
-                let mask = Some(ContentMask { bounds: cell.bounds });
+                // Text wider than its cell is cut at the cell's edge,
+                // or before a title's sort mark.
+                let mut cut = cell.bounds;
+                cut.size.width = (cut.size.width - mark).max(px(0.));
+                let mask = Some(ContentMask { bounds: cut });
                 window.with_content_mask(mask, |window| {
                     paint_glyphs(&line, origin, brush.line_height, color, window);
                 });
@@ -186,6 +191,16 @@ fn line_of(
 
 /// Paints a line's glyphs from its top left corner, centered in the
 /// line height as the library centers them.
+pub(crate) fn paint_line(
+    line: &ShapedLine,
+    origin: Point<Pixels>,
+    line_height: Pixels,
+    color: Hsla,
+    window: &mut Window,
+) {
+    paint_glyphs(line, origin, line_height, color, window);
+}
+
 fn paint_glyphs(
     line: &ShapedLine,
     origin: Point<Pixels>,

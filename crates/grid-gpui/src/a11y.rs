@@ -13,7 +13,7 @@ use grid_interact::Cell;
 use grid_layout::{GridLayout, Viewport};
 use grid_query::ViewRow;
 use ui::a11y::{
-    A11ySubtreeBuilder, A11ySubtreeExt as _, Node, Rect, Role, SortDirection, SyntheticNode,
+    A11ySubtreeBuilder, A11ySubtreeExt as _, Live, Node, Rect, Role, SortDirection, SyntheticNode,
     Toggled, tree_child_id,
 };
 use ui::{Bounds, Pixels, Point, point, px, size};
@@ -67,6 +67,10 @@ pub struct AccessibleNode {
     pub details: Option<bool>,
     /// How a column's title is sorted, if it is.
     pub sorted: Option<Direction>,
+    /// A sorted title's place among the sort's keys, from 1, when the
+    /// view sorts by more than one; told first in the title's description,
+    /// "Sort priority 2".
+    pub sort_priority: Option<usize>,
     /// A column's title whose column the view's filter tests; told as
     /// the title's description, "Filtered".
     pub filtered: bool,
@@ -128,10 +132,9 @@ impl GridState {
             })
             .collect();
         for ((column, x, width, _), title) in columns.iter().zip(&titles) {
-            let id = self.spec(*column).map(|spec| spec.id.clone());
-            let sorted = (self.query.sort.iter())
-                .find(|key| Some(&key.column) == id.as_ref())
-                .map(|key| key.direction);
+            let mark = self.sort_mark(*column);
+            let sorted = mark.map(|mark| mark.direction);
+            let sort_priority = mark.filter(|mark| mark.keys > 1).map(|mark| mark.priority);
             nodes.push(AccessibleNode {
                 role: AccessibleRole::ColumnHeader,
                 row: None,
@@ -143,6 +146,7 @@ impl GridState {
                 expanded: None,
                 details: None,
                 sorted,
+                sort_priority,
                 filtered: self.is_filtered(*column),
                 description: (self.spec(*column).and_then(|spec| spec.description.as_deref()))
                     .map(|text| cut_text(text.trim(), MAX_DESCRIPTION_CHARS).into_owned())
@@ -167,6 +171,7 @@ impl GridState {
                     expanded: Some(open),
                     details: None,
                     sorted: None,
+                    sort_priority: None,
                     filtered: false,
                     description: String::new(),
                     read_only: true,
@@ -197,6 +202,7 @@ impl GridState {
                         _ => None,
                     },
                     sorted: None,
+                    sort_priority: None,
                     filtered: false,
                     description: String::new(),
                     read_only: read_only || !self.is_cell_editable(*row, *column),
@@ -213,12 +219,9 @@ impl GridState {
 /// node, with their bounds in the window's device pixels. The grid's
 /// node says how many rows and columns there are and which cell is
 /// active.
-pub(crate) fn give(
-    nodes: &[AccessibleNode],
-    counts: (usize, usize),
-    scale: f32,
-    builder: &mut A11ySubtreeBuilder,
-) {
+pub(crate) fn give(frame: &crate::frame::Frame, builder: &mut A11ySubtreeBuilder) {
+    let (nodes, said, counts, scale) =
+        (&frame.nodes, frame.said.as_ref(), frame.counts, frame.scale);
     let scaled = |at: Pixels| f64::from(f32::from(at) * scale);
     let rect = |b: Bounds<Pixels>| Rect {
         x0: scaled(b.origin.x),
@@ -265,6 +268,14 @@ pub(crate) fn give(
         }
         builder.push_tree(SyntheticNode::new(("row", index), row_node).children(cells));
         at = end;
+    }
+    // The last change of the sort, said once and politely: a status
+    // node keyed by its count, so a sort said again is a new node.
+    if let Some((count, text)) = said {
+        let mut status = Node::new(Role::Status);
+        status.set_live(Live::Polite);
+        status.set_label(text.clone());
+        builder.push_tree(SyntheticNode::new(("said", *count), status));
     }
     let grid = builder.parent_node();
     grid.set_row_count(counts.0.saturating_add(1));
@@ -319,7 +330,13 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
         }
         None => {}
     }
-    match (node.filtered, node.description.as_str()) {
+    let priority = node.sort_priority.map(|at| format!("Sort priority {at}"));
+    let text = match (priority, node.description.as_str()) {
+        (Some(priority), "") => priority,
+        (Some(priority), text) => format!("{priority}. {text}"),
+        (None, text) => text.to_owned(),
+    };
+    match (node.filtered, text.as_str()) {
         (true, "") => given.set_description("Filtered"),
         (true, text) => given.set_description(format!("Filtered. {text}")),
         (false, "") => {}

@@ -85,6 +85,9 @@ pub struct Painted {
     pub(crate) editing: Option<EditPaint>,
     /// Behind the cell for its row: a group row's color or a stripe.
     pub(crate) wash: Option<Hsla>,
+    /// A sorted column's title: the shown column and its sort mark,
+    /// drawn at the title's end.
+    pub(crate) sort: Option<(usize, crate::sorting::SortMark)>,
 }
 
 impl Painted {
@@ -114,6 +117,7 @@ impl Painted {
             check: None,
             editing: None,
             wash: None,
+            sort: None,
         }
     }
 }

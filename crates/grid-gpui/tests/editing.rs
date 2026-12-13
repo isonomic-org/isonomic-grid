@@ -227,7 +227,8 @@ fn what_is_drawn_follows_edits_undo_and_sorting(cx: &mut TestAppContext) {
     settle(cx);
     all_match(&view, cx);
     let (_, shaped) = view.read_with(cx, |view, _| view.take_line_counts());
-    assert_eq!(shaped, 1, "only the title, which gained its arrow");
+    // The title keeps its text: its arrow is an icon drawn beside it.
+    assert_eq!(shaped, 0);
 }
 
 #[ui::test]

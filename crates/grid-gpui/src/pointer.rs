@@ -40,8 +40,8 @@ pub(crate) enum Drag {
     Select { at: Point<Pixels> },
     /// Pressed on a column's header: a click sorts by it, a drag moves
     /// it. `moved` is set once the pointer has gone far enough to be a
-    /// drag.
-    Column { column: usize, from: Pixels, moved: bool },
+    /// drag; `add` when Shift was held, so the click adds a sort key.
+    Column { column: usize, from: Pixels, moved: bool, add: bool },
     /// Dragging the fill handle; the cell under the pointer, if any,
     /// and its row's ID, by which it is found again when the rows
     /// change under the drag (see [`GridView::follow_fill`]).
@@ -130,7 +130,7 @@ impl GridView {
                 self.drag = Some(Drag::Rows { at: event.position, over });
                 self.row_drag(cx);
             }
-            Some(Drag::Column { column, from, moved }) => {
+            Some(Drag::Column { column, from, moved, add }) => {
                 let slack = window.rem_size() * DRAG_SLACK_REMS;
                 let moved = moved || (event.position.x - from).abs() > slack;
                 // The column goes where the pointer is, as it moves.
@@ -139,7 +139,7 @@ impl GridView {
                     _ => column,
                 };
                 self.state.update(cx, |state, cx| state.move_column(column, over, cx));
-                self.drag = Some(Drag::Column { column: over, from, moved });
+                self.drag = Some(Drag::Column { column: over, from, moved, add });
             }
         }
     }
@@ -302,9 +302,13 @@ impl GridView {
     }
 
     pub(crate) fn mouse_up(&mut self, cx: &mut Context<Self>) {
-        // A press on a header that never became a drag sorts by it.
-        if let Some(Drag::Column { column, moved: false, .. }) = self.drag {
-            self.state.update(cx, |state, cx| state.sort_by(column, cx));
+        // A press on a header that never became a drag sorts by it;
+        // with Shift held, it adds the column to the sort.
+        if let Some(Drag::Column { column, moved: false, add, .. }) = self.drag {
+            self.state.update(cx, |state, cx| match add {
+                true => state.add_to_sort(column, cx),
+                false => state.sort_by(column, cx),
+            });
         }
         self.fill_release(cx);
         self.rows_release(cx);
@@ -375,7 +379,9 @@ impl GridView {
         let (extend, add) = (event.modifiers.shift, event.modifiers.secondary(cx));
         match self.hit(event.position) {
             Hit::Header { column } => {
-                self.drag = Some(Drag::Column { column, from: event.position.x, moved: false });
+                let add = event.modifiers.shift;
+                self.drag =
+                    Some(Drag::Column { column, from: event.position.x, moved: false, add });
             }
             Hit::Cell { row, column } => {
                 if !extend && !add && self.on_detail_arrow(row, column, event.position, window, cx)

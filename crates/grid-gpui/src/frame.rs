@@ -40,11 +40,16 @@ pub struct Frame {
     /// connected or a host asked for it.
     pub nodes: Vec<crate::a11y::AccessibleNode>,
     pub counts: (usize, usize),
+    /// The last change of the sort to say, with its count.
+    pub said: Option<(u64, String)>,
     /// Keep `nodes` with no assistive technology connected.
     pub describe: bool,
     pub scale: f32,
     /// The spans of column groups drawn: level, title and bounds.
     pub spans: Vec<(usize, String, Bounds<Pixels>)>,
+    /// The sort marks drawn: each title's shown column and where its
+    /// icon went.
+    pub sort_marks: Vec<(usize, Bounds<Pixels>)>,
     /// Where the active cell's outline was drawn.
     pub outline: Option<Bounds<Pixels>>,
     /// The lines under group rows, in their own color.

@@ -241,6 +241,7 @@ pub(crate) fn describe(nodes: &mut Vec<AccessibleNode>, slots: &[NumberSlot]) {
             expanded: None,
             details: None,
             sorted: None,
+            sort_priority: None,
             filtered: false,
             description: String::new(),
             read_only: true,
@@ -348,4 +349,5 @@ pub(crate) fn describe_frame(
     crate::gutter::describe(&mut frame.nodes, &frame.gutter);
     describe(&mut frame.nodes, &frame.numbers);
     frame.counts = state.update(cx, |state, _| (state.row_count(), state.column_count()));
+    frame.said = state.read(cx).sort_said();
 }

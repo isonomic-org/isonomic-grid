@@ -152,7 +152,7 @@ impl GridState {
             }
         }
         query.sort.retain(|key| known(&key.column));
-        query.sort = self.totals_last(query.sort);
+        query.sort = self.totals_last(crate::sorting::dedup(query.sort));
         let pivot_tree =
             query.tree.as_ref().is_some_and(|tree| tree.parent.as_str() == crate::PIVOT_PARENT);
         if let Some(expanded) =

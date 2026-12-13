@@ -331,6 +331,8 @@ impl Render for GridView {
                 this.sort_column(Some(Direction::Descending), cx)
             }))
             .on_action(cx.listener(|this, _: &ClearSort, _, cx| this.sort_column(None, cx)))
+            .on_action(cx.listener(|this, _: &AddToSort, _, cx| this.sort_key(true, cx)))
+            .on_action(cx.listener(|this, _: &RemoveFromSort, _, cx| this.sort_key(false, cx)))
             .on_action(cx.listener(|this, _: &PinThroughColumn, _, cx| this.pin_through_column(cx)))
             .on_action(cx.listener(|this, _: &UnpinColumns, _, cx| this.unpin_columns(cx)))
             .on_action(cx.listener(|this, _: &HideColumn, _, cx| this.hide_menu_column(cx)))

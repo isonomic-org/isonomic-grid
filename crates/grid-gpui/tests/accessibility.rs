@@ -130,8 +130,9 @@ fn an_entry_of_the_key_menu_that_opens_a_panel_keeps_the_keyboard_there(cx: &mut
     let (view, cx) = open(cx, 20);
     keys(cx, "right");
     keys(cx, "shift-f10");
-    // Sort ascending, Sort descending, (Clear sort, off), Filter column.
-    keys(cx, "down down down enter");
+    // Sort ascending, Sort descending, Add to sort, (Remove from sort
+    // and Clear sort, off), Filter column.
+    keys(cx, "down down down down enter");
     assert_eq!(view.read_with(cx, |view, _| view.filter_menu_column()), Some(1));
     // Escape is the filter menu's: it closes, and the grid has the keys.
     keys(cx, "escape");

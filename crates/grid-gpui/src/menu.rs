@@ -15,10 +15,10 @@ use ui::component::menu::PopupMenu;
 use ui::{App, Context, Entity, MouseDownEvent, Pixels, Window, px};
 
 use crate::actions::{
-    BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteRows, DismissFailure,
-    FillDown, FilterColumn, FitAllColumns, FitColumn, HideColumn, InsertRowAbove, InsertRowBelow,
-    KeepColumnsFitted, OpenMenu, Paste, PinThroughColumn, ShowAllColumns, SortAscending,
-    SortDescending, UnpinColumns,
+    AddToSort, BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteRows,
+    DismissFailure, FillDown, FilterColumn, FitAllColumns, FitColumn, HideColumn, InsertRowAbove,
+    InsertRowBelow, KeepColumnsFitted, OpenMenu, Paste, PinThroughColumn, RemoveFromSort,
+    ShowAllColumns, SortAscending, SortDescending, UnpinColumns,
 };
 use crate::view::GridView;
 
@@ -107,6 +107,8 @@ impl GridView {
                 sorted == Some(Direction::Descending),
                 Box::new(SortDescending),
             )
+            .menu_with_disabled("Add to sort", Box::new(AddToSort), sorted.is_some())
+            .menu_with_disabled("Remove from sort", Box::new(RemoveFromSort), sorted.is_none())
             .menu_with_disabled("Clear sort", Box::new(ClearSort), state.query().sort.is_empty())
             .separator()
             .menu("Filter column…", Box::new(FilterColumn))
@@ -148,6 +150,15 @@ impl GridView {
     pub(crate) fn sort_column(&mut self, to: Option<Direction>, cx: &mut Context<Self>) {
         let column = self.menu_target(cx);
         self.state.update(cx, |state, cx| state.sort(column, to, cx));
+    }
+
+    /// Adds the menu's column to the sort, or takes it out.
+    pub(crate) fn sort_key(&mut self, add: bool, cx: &mut Context<Self>) {
+        let column = self.menu_target(cx);
+        self.state.update(cx, |state, cx| match add {
+            true => state.add_sort_key(column, cx),
+            false => state.remove_from_sort(column, cx),
+        });
     }
 
     pub(crate) fn pin_through_column(&mut self, cx: &mut Context<Self>) {
