@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: the row handle in the row numbers
+
+- **The view.** With row numbers shown, the handle that drags the selected rows sits in the active row's number, at its left edge, instead of on the cells' edge; a press on it moves rows as before, and the rest of the number still selects.
+- **Tests.** `crates/grid-gpui/tests/row_numbers.rs`: the handle is at the number's left edge and inside it, and dragging it moves the row below row 4.
+- **Not built.** Rows have no resize edges; the grid is not laid out right to left.
+
 ## 2026-12-13: choices past the edge end in a count
 
 - **The view.** A cell of choices too narrow for its pills draws the pills that fit whole, cuts the text after the last, and adds a pill in the muted color counting the rest ("+6"). The room kept for the count is that of the widest count, so the pills drawn do not move with the count's own width. When not even one pill fits beside the count, the text is cut at the cell's edge as before. Assistive technology still hears every choice.
