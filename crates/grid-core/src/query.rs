@@ -52,6 +52,17 @@ pub enum Compare {
     Contains,
     /// Text starts with, ignoring case and accents.
     StartsWith,
+    /// Text ends with, ignoring case and accents.
+    EndsWith,
+    /// Text equal, ignoring case and accents: "zurich" is "Zürich".
+    /// `Eq` is the exact test.
+    EqIgnoringCase,
+    /// Text contains, case and accents counting.
+    ContainsExact,
+    /// Text starts with, case and accents counting.
+    StartsWithExact,
+    /// Text ends with, case and accents counting.
+    EndsWithExact,
 }
 
 /// A filter expression. A comparison with a null cell is false;

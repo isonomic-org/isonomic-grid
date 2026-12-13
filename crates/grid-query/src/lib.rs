@@ -92,6 +92,7 @@ mod radix;
 pub mod semantics;
 mod summary;
 mod text_order;
+mod text_test;
 mod tree;
 
 pub use aggregate::aggregate;
