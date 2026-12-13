@@ -39,6 +39,27 @@ fn a_change_from_elsewhere_flashes_until_it_runs_out() {
 }
 
 #[test]
+fn a_flash_fades_by_the_time_it_has_left() {
+    let mut marks = CellMarks::new(1_000);
+    marks.flash(&[cell(1, "a", 1)], 0);
+    assert_eq!(marks.flash_left(RowId(1), &col("a"), 0), Some(1.0));
+    assert_eq!(marks.flash_left(RowId(1), &col("a"), 250), Some(0.75));
+    assert_eq!(marks.flash_left(RowId(1), &col("a"), 1_000), None, "run out");
+    assert_eq!(marks.flash_left(RowId(1), &col("b"), 0), None, "not flashing");
+    // A change mid-flash starts it again from full.
+    marks.flash(&[cell(1, "a", 2)], 600);
+    assert_eq!(marks.flash_left(RowId(1), &col("a"), 600), Some(1.0));
+    // A row's flash covers each of its cells; the longer one decides.
+    marks.flash(&[Change::Inserted { row: RowId(2) }], 500);
+    marks.flash(&[cell(2, "a", 1)], 900);
+    assert_eq!(marks.flash_left(RowId(2), &col("b"), 1_000), Some(0.5));
+    assert_eq!(marks.flash_left(RowId(2), &col("a"), 1_000), Some(0.9));
+    // A shorter flash time later does not make a fraction above one.
+    marks.set_flash_ms(100);
+    assert_eq!(marks.flash_left(RowId(2), &col("a"), 1_000), Some(1.0));
+}
+
+#[test]
 fn reduced_motion_turns_flashes_off() {
     let mut marks = CellMarks::new(0);
     marks.flash(&[cell(1, "a", 1), Change::Moved { row: RowId(1), from: None, to: None }], 0);

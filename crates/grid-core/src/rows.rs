@@ -94,7 +94,7 @@ impl Batch<'_> {
     fn find(&self, id: RowId) -> Option<usize> {
         let node = match self.added.get(&id) {
             Some(node) => *node,
-            None => *self.table.index.get(&id)?,
+            None => self.table.row_of(id)?,
         };
         self.links.alive[node].then_some(node)
     }
@@ -148,7 +148,7 @@ impl Batch<'_> {
     fn step(&mut self, edit: &Edit) -> Result<Option<Change>, SourceError> {
         Ok(Some(match edit {
             Edit::SetCell { .. } => return Err(SourceError::Unsupported("a cell edit here")),
-            Edit::RenameColumn { .. } => {
+            edit if edit.is_schema() => {
                 return Err(SourceError::Unsupported("a schema edit here"));
             }
             Edit::InsertRow { values, before } => {
@@ -186,6 +186,7 @@ impl Batch<'_> {
                 self.links.link_before(node, anchor);
                 Change::Moved { row: *row, from, to: self.id_of(anchor) }
             }
+            _ => return Err(SourceError::Unsupported("this edit here")),
         }))
     }
 }
@@ -241,8 +242,16 @@ impl Table {
             let old = std::mem::replace(column, Column::Other(Vec::new()));
             *column = old.gather(&order, &values);
         }
-        self.index = ids.iter().enumerate().map(|(at, id)| (*id, at)).collect();
+        let ascending = ids.windows(2).all(|pair| pair[0] < pair[1]);
         self.ids = ids;
+        self.set_index(ascending);
+        // Rows added here are derived where they now sit.
+        if self.specs.iter().any(|spec| spec.derived.is_some()) {
+            let added = order.iter().enumerate().filter(|(_, slot)| matches!(slot, Slot::New(_)));
+            for row in added.map(|(at, _)| at).collect::<Vec<_>>() {
+                self.derive_row(row);
+            }
+        }
         self.next_id = next_id;
         self.version += 1;
         Ok(changes)

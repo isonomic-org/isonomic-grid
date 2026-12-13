@@ -84,7 +84,11 @@ pub fn validate_edits(specs: &[ColumnSpec], edits: &[Edit]) -> Result<(), Box<In
             Edit::DeleteRow { .. }
             | Edit::RestoreRow { .. }
             | Edit::MoveRow { .. }
-            | Edit::RenameColumn { .. } => {}
+            | Edit::RenameColumn { .. }
+            | Edit::AddColumn { .. }
+            | Edit::DeleteColumn { .. }
+            | Edit::MoveColumn { .. }
+            | Edit::RetypeColumn { .. } => {}
         }
     }
     Ok(())

@@ -17,7 +17,7 @@ impl GridState {
         &mut self,
         row: usize,
         column: usize,
-        write: fn(&Value, &ColumnSpec) -> String,
+        write: &dyn Fn(&Value, &ColumnSpec) -> String,
     ) -> String {
         if let Some(group) = self.paged.as_ref().and_then(|paged| paged.rows.group(row)) {
             if column != 0 {
@@ -37,6 +37,10 @@ impl GridState {
             Some(ViewRow::Data { row, id, .. }) => {
                 let Some(schema) = self.columns.get(column).copied() else { return String::new() };
                 let Some(at) = self.position_of(*row, *id) else { return String::new() };
+                // A derived cell that could not be derived says so.
+                if self.table().derive_failed(at, schema) {
+                    return crate::DERIVE_ERROR_TEXT.to_owned();
+                }
                 let value = self.table().get(at, schema);
                 self.spec(column).map(|spec| write(&value, spec)).unwrap_or_default()
             }
@@ -56,7 +60,7 @@ impl GridState {
         key: Option<&Value>,
         open: bool,
         count: usize,
-        write: fn(&Value, &ColumnSpec) -> String,
+        write: &dyn Fn(&Value, &ColumnSpec) -> String,
     ) -> String {
         let grouped = &self.shown_query().group_by;
         let column = grouped.get(depth).and_then(|id| self.table().column_index(id));
@@ -108,6 +112,25 @@ impl GridState {
     /// The figures a group row shows in a column: each of the query's
     /// aggregates over the column, named, in order. `None` for a row
     /// that is not a loaded group row, or a column no aggregate reads.
+    /// For each row drawn, whether each column drawn holds a group
+    /// row's figures: a group row's first cell runs up to the first,
+    /// or across the grid when it has none.
+    pub(crate) fn figured(
+        &mut self,
+        rows: &[(usize, f32, f32, bool)],
+        columns: &[(usize, f32, f32, bool)],
+        groups: &[bool],
+    ) -> Vec<Vec<bool>> {
+        let mut figured = Vec::with_capacity(rows.len());
+        for ((row, ..), group) in rows.iter().zip(groups) {
+            let has = |(column, ..): &(usize, f32, f32, bool)| {
+                *group && self.group_figures(*row, *column).is_some()
+            };
+            figured.push(columns.iter().map(has).collect());
+        }
+        figured
+    }
+
     pub(crate) fn group_figures(&mut self, row: usize, column: usize) -> Option<String> {
         let schema = *self.columns.get(column)?;
         let id = self.table().specs().get(schema)?.id.clone();
@@ -194,7 +217,8 @@ impl GridState {
 }
 
 /// The name a group row gives a figure.
-/// `None` for a function this version does not know: it shows no figure.
+/// `None` for a function this version does not know: it shows no figure. A named
+/// one shows its name.
 fn figure_name(function: AggregateFn) -> Option<&'static str> {
     Some(match function {
         AggregateFn::Count => "Count",
@@ -204,6 +228,7 @@ fn figure_name(function: AggregateFn) -> Option<&'static str> {
         AggregateFn::Average => "Average",
         AggregateFn::Min => "Min",
         AggregateFn::Max => "Max",
+        AggregateFn::Named(name) => name.as_str(),
         _ => return None,
     })
 }

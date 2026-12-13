@@ -79,6 +79,32 @@ fn a_change_from_elsewhere_shows_and_flashes_until_the_clock_passes(cx: &mut Tes
 }
 
 #[ui::test]
+fn a_flash_fades_and_with_less_motion_stays_still_for_as_long(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 3);
+    let id = with(&view, cx, |state, _| state.row_id(1)).unwrap();
+    with(&view, cx, |state, cx| state.receive(&[set_n(id, 42)], 1_000, cx));
+    let flash = |view: &Entity<GridView>, cx: &mut VisualTestContext| {
+        with(view, cx, |state, cx| state.cell_flash(1, 2, cx))
+    };
+    assert_eq!(flash(&view, cx), Some(1.0));
+    with(&view, cx, |state, cx| state.tick(1_250, cx));
+    assert_eq!(flash(&view, cx), Some(0.75), "fades as its time runs out");
+    // Less motion: the same flash is drawn whole and still.
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    assert_eq!(flash(&view, cx), Some(1.0));
+    with(&view, cx, |state, cx| state.tick(1_900, cx));
+    assert_eq!(flash(&view, cx), Some(1.0), "still until the same time");
+    assert_eq!(mark(&view, cx, 1, 2).as_deref(), Some("Flash"));
+    with(&view, cx, |state, cx| state.tick(2_000, cx));
+    assert_eq!(flash(&view, cx), None, "gone when its time is up");
+    // A new change restarts the fade from full; other cells stay plain.
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    with(&view, cx, |state, cx| state.receive(&[set_n(id, 99)], 3_000, cx));
+    assert_eq!(flash(&view, cx), Some(1.0));
+    assert_eq!(with(&view, cx, |state, cx| state.cell_flash(0, 2, cx)), None);
+}
+
+#[ui::test]
 fn a_newer_value_is_told_for_the_editors_own_row_when_rows_move(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 3);
     let seen = events(&view, cx);

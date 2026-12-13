@@ -58,10 +58,18 @@ pub struct Table {
     pub(crate) specs: Vec<ColumnSpec>,
     pub(crate) columns: Vec<Column>,
     pub(crate) ids: Vec<RowId>,
+    /// Positions by row ID, kept only while `ids` is out of ID order
+    /// (a row put back or moved); in ID order, a row is found by binary
+    /// search and a removal renumbers nothing.
     pub(crate) index: HashMap<RowId, usize>,
+    /// Whether `ids` runs in ascending ID order, so `index` is empty.
+    pub(crate) ascending: bool,
     pub(crate) next_id: u64,
     pub(crate) limits: Limits,
     pub(crate) version: u64,
+    pub(crate) comparators: crate::Comparators,
+    pub(crate) functions: crate::Functions,
+    pub(crate) derive_errors: crate::derived::DeriveErrors,
 }
 
 /// Renames every column whose ID an earlier column already has.
@@ -125,10 +133,78 @@ impl Table {
             columns,
             ids: Vec::new(),
             index: HashMap::new(),
+            ascending: true,
             next_id: 1,
             limits,
             version: 0,
+            comparators: crate::Comparators::default(),
+            functions: crate::Functions::new(),
+            derive_errors: Default::default(),
         }
+    }
+
+    /// The comparators the table's columns may sort by.
+    pub fn comparators(&self) -> &crate::Comparators {
+        &self.comparators
+    }
+
+    /// Registers `comparator` under `name` for the table's columns to
+    /// sort by, replacing one of the same name.
+    pub fn register_comparator(&mut self, name: &str, comparator: crate::Comparator) {
+        self.comparators.register(name, comparator);
+    }
+
+    /// Whether rows can be sorted by the column `id`: it is there and
+    /// sortable, the column it sorts by is there, and the comparator
+    /// and derivation that column names are registered.
+    pub fn can_sort_by(&self, id: &ColumnId) -> bool {
+        let find = |id: &ColumnId| self.specs.iter().find(|spec| spec.id == *id);
+        let Some(spec) = find(id).filter(|spec| spec.sortable) else { return false };
+        let read = match &spec.sort_by {
+            Some(other) => find(other),
+            None => Some(spec),
+        };
+        read.is_some_and(|read| {
+            read.comparator.as_deref().is_none_or(|name| self.comparators.get(name).is_some())
+                && (read.derived.as_ref())
+                    .is_none_or(|derived| self.functions.derived(&derived.function).is_some())
+        })
+    }
+
+    /// The filters and aggregations the table's queries may name: the
+    /// built-ins and those registered.
+    pub fn functions(&self) -> &crate::Functions {
+        &self.functions
+    }
+
+    /// Registers a filter under `name` for queries to name; a name
+    /// already taken is refused ([`crate::Functions::register_filter`]).
+    pub fn register_filter(
+        &mut self,
+        name: &str,
+        entry: crate::FilterEntry,
+    ) -> Result<(), SourceError> {
+        self.functions.register_filter(name, entry)
+    }
+
+    /// Registers an aggregation under `name` for queries to name; a
+    /// name already taken is refused.
+    pub fn register_aggregation(
+        &mut self,
+        name: &str,
+        entry: crate::AggregationEntry,
+    ) -> Result<(), SourceError> {
+        self.functions.register_aggregation(name, entry)
+    }
+
+    /// Replaces the table's filters and aggregations.
+    pub fn set_functions(&mut self, functions: crate::Functions) {
+        self.functions = functions;
+    }
+
+    /// Replaces the table's comparators.
+    pub fn set_comparators(&mut self, comparators: crate::Comparators) {
+        self.comparators = comparators;
     }
 
     /// The columns' declarations, in order.
@@ -192,7 +268,7 @@ impl Table {
 
     /// The position of a row, by ID.
     pub fn row_of(&self, id: RowId) -> Option<usize> {
-        self.index.get(&id).copied()
+        if self.ascending { self.ids.binary_search(&id).ok() } else { self.index.get(&id).copied() }
     }
 
     /// A cell, by positions; null when either is out of range.
@@ -247,8 +323,17 @@ impl Table {
         for (column, data) in self.columns.iter_mut().enumerate() {
             data.put(row, values.get(column).unwrap_or(&Value::Null));
         }
+        let derives = self.specs.iter().any(|spec| spec.derived.is_some());
+        if self.ascending && self.ids.last().is_some_and(|last| *last > id) {
+            self.set_index(false);
+        }
         self.ids.push(id);
-        self.index.insert(id, row);
+        if !self.ascending {
+            self.index.insert(id, row);
+        }
+        if derives {
+            self.derive_row(row);
+        }
         self.version += 1;
     }
 
@@ -256,8 +341,12 @@ impl Table {
     pub fn set(&mut self, id: RowId, column: usize, value: &Value) -> Result<Value, SourceError> {
         let row = self.row_of(id).ok_or(SourceError::UnknownRow(id))?;
         self.check(column, value)?;
+        if self.specs[column].derived.is_some() {
+            return Err(SourceError::Refused("a derived column's cells are derived"));
+        }
         let old = self.get(row, column);
         self.columns[column].put(row, value);
+        self.derive_after(row, column);
         self.version += 1;
         Ok(old)
     }
@@ -270,19 +359,32 @@ impl Table {
             data.remove(row);
         }
         self.ids.remove(row);
-        self.index.remove(&id);
-        for (at, later) in self.ids.iter().enumerate().skip(row) {
-            self.index.insert(*later, at);
+        if !self.ascending {
+            self.index.remove(&id);
+            for (at, later) in self.ids.iter().enumerate().skip(row) {
+                self.index.insert(*later, at);
+            }
         }
         self.version += 1;
         Ok(values)
+    }
+
+    /// Keeps positions by ID in a map when `ids` is out of ID order,
+    /// or none when it is in order.
+    pub(crate) fn set_index(&mut self, ascending: bool) {
+        self.ascending = ascending;
+        self.index = if ascending {
+            HashMap::new()
+        } else {
+            self.ids.iter().enumerate().map(|(at, id)| (*id, at)).collect()
+        };
     }
 
     /// Puts back a removed row under its old ID, at the end. The largest
     /// ID is never handed out, so it is refused here.
     pub fn restore(&mut self, id: RowId, values: &[Value]) -> Result<(), SourceError> {
         check_restored(id)?;
-        if self.index.contains_key(&id) {
+        if self.row_of(id).is_some() {
             return Err(SourceError::Conflict);
         }
         self.check_row(values)?;

@@ -157,6 +157,26 @@ pub struct ColumnSpec {
     /// the JSON when on.
     #[serde(default = "sortable_default", skip_serializing_if = "Clone::clone")]
     pub sortable: bool,
+    /// Text in natural order: runs of digits sort as numbers, "item 2"
+    /// before "item 10" ([`crate::natural_cmp`]). Sorting, groups,
+    /// facets and order tests ("less than" and the rest) all follow
+    /// it. Off by default and left out of the JSON when off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub natural_order: bool,
+    /// The registered [`Comparator`](crate::Comparator) the column
+    /// sorts by, in place of its type's order. A name the table does
+    /// not know makes a sort on the column fail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparator: Option<String>,
+    /// Another column whose values this one sorts by, such as a hidden
+    /// weight for a status. Sorting follows that column's type and
+    /// comparator; it is followed one step, never further.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_by: Option<ColumnId>,
+    /// The registered derivation the column's cells come from, read
+    /// from other columns of the same row. Such a column is read-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derived: Option<crate::Derived>,
 }
 
 fn sortable_default() -> bool {
@@ -179,7 +199,31 @@ impl ColumnSpec {
             sizing: crate::ColumnSizing::default(),
             description: None,
             sortable: true,
+            natural_order: false,
+            comparator: None,
+            sort_by: None,
+            derived: None,
         }
+    }
+
+    /// Derives the column's cells with the derivation registered as
+    /// `function` from the columns `inputs`, and makes it read-only.
+    pub fn derived(mut self, function: &str, inputs: &[&str]) -> Self {
+        self.derived = Some(crate::Derived::new(function, inputs));
+        self.editable = false;
+        self
+    }
+
+    /// Sorts the column with the comparator registered under `name`.
+    pub fn comparator(mut self, name: &str) -> Self {
+        self.comparator = Some(name.to_owned());
+        self
+    }
+
+    /// Sorts the column by the values of the column `id`.
+    pub fn sort_by(mut self, id: &str) -> Self {
+        self.sort_by = Some(ColumnId::new(id));
+        self
     }
 
     /// Whether rows may be sorted by the column.
@@ -188,10 +232,22 @@ impl ColumnSpec {
         self
     }
 
+    /// Sorts the column's text in natural order.
+    pub fn natural_order(mut self) -> Self {
+        self.natural_order = true;
+        self
+    }
+
     /// Describes the column in plain text.
     pub fn description(mut self, text: &str) -> Self {
         self.description = Some(text.to_owned());
         self
+    }
+
+    /// The width, in rems, the column starts at: its own, else its
+    /// type's ([`crate::type_width`]), within its bounds.
+    pub fn start_width(&self) -> f32 {
+        self.sizing.start_or(crate::type_width(&self.ty))
     }
 
     /// Sets the column's starting width, in rems.

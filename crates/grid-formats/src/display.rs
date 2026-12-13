@@ -5,6 +5,9 @@ use grid_core::{ColumnSpec, Decimal, Format, Value};
 
 use crate::format_value;
 
+/// What a choice whose option is gone shows.
+pub const UNKNOWN_OPTION: &str = "Unknown option";
+
 /// The most decimal places a format shows.
 const MAX_DECIMALS: u8 = 28;
 
@@ -109,8 +112,9 @@ fn join(sign: bool, before: &str, whole: &str, fraction: &str, after: &str) -> S
 /// the even digit: 0.125 at two places shows "0.12", and 2.675, held
 /// as a little less, shows "2.67". A column that needs decimal
 /// rounding holds decimals.
-/// A value the format does not cover (text, a date, not-a-number, an
-/// infinity) shows its plain form, and null shows nothing.
+/// A duration shows on a clock (`1:02:03.5`). Another value the format
+/// does not cover (text, a date, not-a-number, an infinity) shows its
+/// plain form, and null shows nothing.
 pub fn display_value(value: &Value, spec: &ColumnSpec) -> String {
     let shown = match &spec.format {
         Format::Plain => None,
@@ -125,5 +129,21 @@ pub fn display_value(value: &Value, spec: &ColumnSpec) -> String {
         Format::Percent { decimals } => fixed(value, *decimals, 2)
             .map(|(sign, whole, fraction)| join(sign, "", &grouped(&whole), &fraction, "%")),
     };
-    shown.unwrap_or_else(|| format_value(value, spec))
+    shown.unwrap_or_else(|| match value {
+        // A duration shows on a clock; its plain form is in seconds.
+        Value::Duration(micros) => crate::zone::duration_text(*micros),
+        Value::Choice(index) => label(spec, *index),
+        // The labels in option order, as a list is read aloud.
+        Value::Choices(indices) => {
+            indices.iter().map(|index| label(spec, *index)).collect::<Vec<_>>().join(", ")
+        }
+        _ => format_value(value, spec),
+    })
+}
+
+/// The label a choice shows; an index past the options shows as an
+/// unknown option.
+fn label(spec: &ColumnSpec, index: u32) -> String {
+    let known = usize::try_from(index).ok().and_then(|at| spec.choices.get(at));
+    known.cloned().unwrap_or_else(|| UNKNOWN_OPTION.to_owned())
 }

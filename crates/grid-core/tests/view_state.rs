@@ -165,3 +165,21 @@ fn a_column_description_saves_and_reads_back() {
     let huge = "é".repeat(1 << 20);
     assert_eq!(cut_text(&huge, 1_000).chars().count(), 1_001);
 }
+
+#[test]
+fn a_column_starts_at_its_types_width_unless_it_sets_one() {
+    use grid_core::{ColumnSpec, ColumnType, DEFAULT_WIDTH_REMS, type_width};
+    let start = |ty: ColumnType| ColumnSpec::new("a", "A", ty).start_width();
+    assert_eq!(start(ColumnType::Bool), 5.0);
+    assert_eq!(start(ColumnType::Int), 8.0);
+    assert_eq!(start(ColumnType::Date), 8.0);
+    assert_eq!(start(ColumnType::DateTime), 12.0);
+    assert_eq!(start(ColumnType::Text), DEFAULT_WIDTH_REMS);
+    assert_eq!(type_width(&ColumnType::Json), 14.0);
+    // Its own width, and its bounds, come first.
+    assert_eq!(ColumnSpec::new("a", "A", ColumnType::Bool).width(9.0).start_width(), 9.0);
+    assert_eq!(ColumnSpec::new("a", "A", ColumnType::Bool).min_width(6.0).start_width(), 6.0);
+    assert_eq!(ColumnSpec::new("a", "A", ColumnType::Json).max_width(11.0).start_width(), 11.0);
+    let spec = ColumnSpec::new("a", "A", ColumnType::Int);
+    assert_eq!(spec.sizing.start_or(f32::NAN), DEFAULT_WIDTH_REMS);
+}

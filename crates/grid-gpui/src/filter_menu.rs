@@ -9,7 +9,6 @@
 
 use std::cmp::Ordering;
 
-use grid_core::conditions_for;
 use grid_core::{ColumnId, ColumnSpec, Condition, ConditionKind, DatePreset, Value, compare};
 use grid_formats::{condition_operands, display_value, parse_condition};
 use grid_query::Facet;
@@ -165,7 +164,7 @@ pub(crate) struct FilterMenu {
     pub(crate) column: usize,
     pub(crate) id: ColumnId,
     pub(crate) spec: ColumnSpec,
-    pub(crate) kinds: &'static [ConditionKind],
+    pub(crate) kinds: Vec<ConditionKind>,
     pub(crate) kind: ConditionKind,
     pub(crate) first: Entity<InputState>,
     pub(crate) second: Entity<InputState>,
@@ -233,7 +232,7 @@ impl GridView {
         }
         let Some(spec) = self.state.read(cx).spec(column).cloned() else { return };
         self.builder = None;
-        let kinds = conditions_for(spec.ty);
+        let kinds = self.state.read(cx).types().resolve(&spec).conditions.clone();
         let Some(&default) = kinds.iter().find(|k| **k == ConditionKind::InSet).or(kinds.first())
         else {
             return;

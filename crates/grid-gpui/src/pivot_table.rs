@@ -344,7 +344,8 @@ fn figure_title(function: AggregateFn, column: &str) -> String {
     figure_name(function).map_or_else(|| column.to_owned(), |name| format!("{name} of {column}"))
 }
 
-/// `None` for a function this version does not know: it shows no figure.
+/// `None` for a function this version does not know: it shows no figure. A named
+/// one shows its name.
 fn figure_name(function: AggregateFn) -> Option<&'static str> {
     Some(match function {
         AggregateFn::Count => "Count",
@@ -354,6 +355,7 @@ fn figure_name(function: AggregateFn) -> Option<&'static str> {
         AggregateFn::Average => "Average",
         AggregateFn::Min => "Min",
         AggregateFn::Max => "Max",
+        AggregateFn::Named(name) => name.as_str(),
         _ => return None,
     })
 }

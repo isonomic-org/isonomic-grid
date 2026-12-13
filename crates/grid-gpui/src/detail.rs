@@ -110,7 +110,8 @@ impl GridState {
     /// What assistive technology calls a row's details region: the
     /// row's first shown cell, as it reads.
     pub(crate) fn detail_label(&mut self, row: usize) -> String {
-        let text = self.text_as(row, 0, grid_formats::display_value);
+        let write = self.shown_writer(0);
+        let text = self.text_as(row, 0, &write);
         match text.trim() {
             "" => format!("Details of row {}", row + 1),
             text => format!("Details of {text}"),

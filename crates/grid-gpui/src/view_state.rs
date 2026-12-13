@@ -129,12 +129,13 @@ impl GridState {
             if seen.insert(index) {
                 columns.push(index);
                 let sizing = specs[index].sizing;
-                widths.push(sizing.clamp(layout.width).unwrap_or_else(|| sizing.start()));
+                widths
+                    .push(sizing.clamp(layout.width).unwrap_or_else(|| specs[index].start_width()));
             }
         }
         if columns.is_empty() {
             columns = (0..specs.len()).filter(|index| !self.is_pivot_parent(*index)).collect();
-            widths = columns.iter().map(|index| specs[*index].sizing.start()).collect();
+            widths = columns.iter().map(|index| specs[*index].start_width()).collect();
         }
         let leading = saved.pinned_left.min(columns.len());
         let trailing = saved.pinned_right.min(columns.len() - leading);
@@ -152,8 +153,10 @@ impl GridState {
             }
         }
         query.sort.retain(|key| known(&key.column));
-        // A key on a column that can no longer be sorted is dropped.
-        let sortable = |id: &ColumnId| specs.iter().any(|spec| spec.id == *id && spec.sortable);
+        // A key on a column that can no longer be sorted, or names a
+        // comparator the table does not know, is dropped.
+        let table = self.table();
+        let sortable = |id: &ColumnId| table.can_sort_by(id);
         for key in query.sort.iter().filter(|key| !sortable(&key.column)) {
             skipped.push(Skipped::SortKey(key.column.clone()));
         }
@@ -168,6 +171,18 @@ impl GridState {
         }
         query.group_by.retain(|id| known(id));
         query.aggregates.retain(|aggregate| known(&aggregate.column));
+        // An aggregate naming a function the table does not know goes.
+        let functions = self.table().functions();
+        let unregistered = |aggregate: &grid_core::Aggregate| match aggregate.function {
+            grid_core::AggregateFn::Named(name) => functions.aggregation(name.as_str()).is_none(),
+            _ => false,
+        };
+        for aggregate in query.aggregates.iter().filter(|a| unregistered(a)) {
+            if let grid_core::AggregateFn::Named(name) = aggregate.function {
+                skipped.push(Skipped::Function(name.as_str().to_owned()));
+            }
+        }
+        query.aggregates.retain(|aggregate| !unregistered(aggregate));
         query.columns.retain(|id| known(id));
         if let Some(tree) = saved.query.tree.as_ref().filter(|tree| !known(&tree.parent)) {
             unknown(&tree.parent, &mut skipped);

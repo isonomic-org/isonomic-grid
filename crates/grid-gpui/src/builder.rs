@@ -14,10 +14,11 @@ use grid_core::{
     ColumnFilter, ColumnId, ColumnSpec, Condition, ConditionKind, DatePreset, FilterTree,
     conditions_for,
 };
-use grid_formats::{condition_operands, parse_condition};
+use grid_formats::{condition_operands, operand_count, parse_condition};
 use ui::base::input::{InputEvent, InputState};
 use ui::{AppContext as _, Context, Entity, FocusHandle, Window};
 
+use crate::builder_text::{TextTest, can_match_case, offers_text, text_filter, text_label};
 use crate::filter_menu::kind_label;
 use crate::view::GridView;
 
@@ -35,6 +36,10 @@ pub(crate) struct RuleDraft {
     pub(crate) preset: DatePreset,
     /// A checklist set before, kept as it was while its kind stays.
     pub(crate) kept: Option<Condition>,
+    /// A text test the column menus do not offer, in place of `kind`.
+    pub(crate) text: Option<TextTest>,
+    /// Case and accents count, where the kind allows.
+    pub(crate) exact: bool,
 }
 
 pub(crate) enum Draft {
@@ -94,6 +99,16 @@ impl Builder {
                     let spec = specs.iter().find(|spec| spec.id == rule.column);
                     let spec = spec.ok_or_else(|| "a condition's column is gone".to_owned())?;
                     let named = |why: String| format!("{}: {why}", spec.title);
+                    let first = rule.first.read(cx).value().to_string();
+                    if let Some(filter) =
+                        text_filter(&rule.column, rule.kind, rule.text, rule.exact, &first)
+                    {
+                        if first.is_empty() && operand_count(rule.kind) > 0 {
+                            let label = rule.text.map_or(kind_label(rule.kind), text_label);
+                            return Err(named(format!("\"{label}\" needs a value")));
+                        }
+                        return Ok(FilterTree::Filter(filter));
+                    }
                     let condition = match rule.kind {
                         ConditionKind::InSet => rule.kept.clone(),
                         ConditionKind::Within => Some(Condition::Within(rule.preset)),
@@ -136,7 +151,7 @@ impl GridView {
         input
     }
 
-    fn rule_draft(
+    pub(crate) fn rule_draft(
         &self,
         rule: Option<&ColumnFilter>,
         window: &mut Window,
@@ -163,6 +178,8 @@ impl GridView {
                 _ => DatePreset::Today,
             },
             kept: condition.filter(|c| c.kind() == ConditionKind::InSet).cloned(),
+            text: None,
+            exact: false,
         })
     }
 
@@ -186,6 +203,9 @@ impl GridView {
                 Some(draft) => Draft::Rule(draft),
                 None => Draft::Kept(tree.clone()),
             },
+            FilterTree::Filter(filter) => {
+                self.text_draft(filter, window, cx).unwrap_or_else(|| Draft::Kept(tree.clone()))
+            }
             _ => Draft::Kept(tree.clone()),
         }
     }
@@ -313,6 +333,10 @@ impl GridView {
                 let kinds = rule_kinds(&spec);
                 rule.column = spec.id.clone();
                 rule.kept = None;
+                if !offers_text(&spec) {
+                    rule.text = None;
+                    rule.exact = false;
+                }
                 if !kinds.contains(&rule.kind) {
                     rule.kind = kinds.first().copied().unwrap_or(ConditionKind::IsEmpty);
                 }
@@ -330,6 +354,8 @@ impl GridView {
         self.with_draft(path, cx, |draft| {
             if let Draft::Rule(rule) = draft {
                 rule.kind = kind;
+                rule.text = None;
+                rule.exact &= can_match_case(kind, None);
             }
         });
     }

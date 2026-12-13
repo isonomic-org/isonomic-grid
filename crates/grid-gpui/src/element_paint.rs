@@ -58,8 +58,10 @@ pub(crate) fn paint(
             let strip = Bounds::new(bounds.origin, size(bounds.size.width, px(layout.header)));
             window.paint_quad(fill(strip, colors.header));
         }
+        frame.pill_counts.clear();
         for band in cells.chunk_by(|one, next| one.band == next.band) {
-            paint_band(band, &mut frame.lines, &brush, bounds, window);
+            let counts = paint_band(band, &mut frame.lines, &brush, bounds, window);
+            frame.pill_counts.extend(counts);
         }
         frame.sort_marks =
             crate::sort_marks::paint(cells, &mut frame.lines, &brush, bounds, window, cx);
@@ -78,12 +80,12 @@ pub(crate) fn paint(
             let mask = Some(ContentMask { bounds: within.intersect(&bounds) });
             window.with_content_mask(mask, |window| window.paint_quad(fill(*rule, colors.border)));
         }
-        let hovered = element.tint.check;
-        crate::gutter::paint(&frame.gutter, hovered, &colors, padding, line_height, window);
+        let (tint, focused) = (element.tint, element.focus.is_focused(window));
+        let held = (tint.check, tint.check_held);
+        crate::gutter::paint(&frame.gutter, held, &colors, (padding, line_height), focused, window);
         let held = (element.tint.number, element.tint.number_held);
         crate::row_numbers::paint(&frame.numbers, held, &colors, padding, window, cx);
         // The active cell's outline goes over the rules around it.
-        let focused = element.focus.is_focused(window);
         for cell in cells.iter().filter(|cell| cell.active && cell.editing.is_none()) {
             let color = if focused { colors.caret } else { colors.muted };
             let clear = ui::transparent_black();

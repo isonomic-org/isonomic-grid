@@ -98,11 +98,14 @@ fn the_status_bar_totals_durations_as_durations(cx: &mut TestAppContext) {
         table.push(&[Value::Duration(seconds * 1_000_000), Value::Int(n)]).unwrap();
     }
     let (view, cx) = open_table(cx, table);
-    // A duration column's figures are durations, in seconds as its
+    // A duration column's figures are durations, on a clock as its
     // cells show them, the sum and average as well as the extremes.
     click(&view, cx, 0, 0, Modifiers::default());
     click(&view, cx, 1, 0, shift());
-    assert_eq!(figures(&view, cx), ["Count 2", "Sum 3", "Average 1.5", "Min 1", "Max 2"]);
+    assert_eq!(
+        figures(&view, cx),
+        ["Count 2", "Sum 0:00:03", "Average 0:00:01.5", "Min 0:00:01", "Max 0:00:02"]
+    );
     // Durations with plain numbers neither add nor compare: the count
     // alone shows.
     click(&view, cx, 1, 1, shift());

@@ -7,6 +7,14 @@
 /// How deep a filter expression may nest. A single test is depth 1.
 pub const MAX_FILTER_DEPTH: usize = 16;
 
+/// Bytes of the text a filter's text test looks for ("contains" and
+/// the rest). A longer needle is refused.
+pub const MAX_FILTER_TEXT_BYTES: usize = 64 << 10;
+
+/// Edits one batch may hold; a longer batch is refused before any is
+/// made.
+pub const MAX_BATCH_EDITS: usize = 1_000_000;
+
 /// Rows copied or exported in one action.
 pub const MAX_EXPORT_ROWS: usize = 1_000_000;
 

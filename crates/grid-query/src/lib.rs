@@ -80,6 +80,7 @@
 mod aggregate;
 mod bitmap;
 mod cancel;
+mod comparator_check;
 mod exec;
 mod facet;
 mod filter;
@@ -89,14 +90,18 @@ mod memory;
 mod paged;
 mod pivot;
 mod radix;
+mod schema_edit;
 pub mod semantics;
+mod stages;
 mod summary;
 mod text_order;
+mod text_test;
 mod tree;
 
 pub use aggregate::aggregate;
 pub use bitmap::Bitmap;
 pub use cancel::{Cancel, check};
+pub use comparator_check::{ComparatorFault, column_comparator_faults, comparator_faults};
 pub use exec::{ViewResult, ViewRow, execute, execute_until};
 pub use facet::{facet, facet_for, facet_over};
 pub use filter::{matching, search};
@@ -108,5 +113,6 @@ pub use paged::{
     Answer, DelayedSource, PagedConfig, PagedGroup, PagedRow, PagedRows, Polled, Settled,
 };
 pub use pivot::pivot;
+pub use stages::StageRuns;
 pub use summary::{Block, RowStatus, Summary, row_status, summarize};
 pub use tree::TreeNode;

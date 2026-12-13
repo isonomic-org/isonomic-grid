@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use grid_core::{ColumnSpec, ColumnType, Decimal, Value, fold};
 
+use crate::amount::plain_number;
 use crate::date::{date_from_days, datetime_from_micros, days_from_any_date, micros_from_datetime};
 
 /// Cell text that is not a value of the column's type.
@@ -126,10 +127,35 @@ fn choice(spec: &ColumnSpec, label: &str) -> Option<u32> {
     spec.choices.iter().position(|known| fold(known) == wanted).map(|index| index as u32)
 }
 
+/// Reads labels separated by semicolons as a multiple choice, each
+/// option once, in option order. A label that is not an option is
+/// refused by name.
+fn choices(spec: &ColumnSpec, text: &str) -> Result<Value, ParseError> {
+    let mut picked = Vec::new();
+    for label in text.split(';') {
+        match choice(spec, label) {
+            Some(index) => picked.push(index),
+            None => {
+                // An empty part names the whole text, as nothing else does.
+                let named = if label.trim().is_empty() { text } else { label.trim() };
+                return Err(ParseError { expected: spec.ty, text: named.to_owned() });
+            }
+        }
+    }
+    picked.sort_unstable();
+    picked.dedup();
+    Ok(Value::Choices(picked))
+}
+
 /// Reads cell text as a value of the column's type. Empty text is
-/// null.
+/// null. A number column also reads its own shown form: under a
+/// currency format "$1,234.50" and "(1,234.50)", under a percent
+/// format "25%" as 0.25, and thousands separators under any format but
+/// the plain one. Another currency's symbol is refused.
 pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
     let trimmed = text.trim();
+    // The text as the column's format shows numbers, read as plain.
+    let shown = |spec: &ColumnSpec| plain_number(trimmed, &spec.format);
     if trimmed.is_empty() && spec.ty != ColumnType::Text {
         return Ok(Value::Null);
     }
@@ -143,22 +169,27 @@ pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
             "false" | "no" | "0" => Some(Value::Bool(false)),
             _ => None,
         },
-        ColumnType::Int => trimmed.parse().ok().map(Value::Int),
-        ColumnType::Float => trimmed.parse().ok().map(Value::Float),
-        ColumnType::Decimal => parse_decimal(trimmed).map(Value::Decimal),
+        ColumnType::Int => {
+            trimmed.parse().ok().or_else(|| shown(spec)?.parse().ok()).map(Value::Int)
+        }
+        ColumnType::Float => {
+            trimmed.parse().ok().or_else(|| shown(spec)?.parse().ok()).map(Value::Float)
+        }
+        ColumnType::Decimal => {
+            parse_decimal(trimmed).or_else(|| parse_decimal(&shown(spec)?)).map(Value::Decimal)
+        }
         ColumnType::Date => parse_date(trimmed).map(Value::Date),
         ColumnType::DateTime => parse_datetime(trimmed).map(Value::DateTime),
-        ColumnType::Duration => trimmed
-            .parse::<f64>()
-            .ok()
-            .filter(|seconds| seconds.is_finite())
-            .map(|seconds| Value::Duration((seconds * 1_000_000.0).round() as i64)),
+        ColumnType::Duration => match crate::zone::parse_clock(trimmed) {
+            Some(micros) => Some(Value::Duration(micros)),
+            None => trimmed
+                .parse::<f64>()
+                .ok()
+                .filter(|seconds| seconds.is_finite())
+                .map(|seconds| Value::Duration((seconds * 1_000_000.0).round() as i64)),
+        },
         ColumnType::Choice => choice(spec, trimmed).map(Value::Choice),
-        ColumnType::Choices => trimmed
-            .split(';')
-            .map(|label| choice(spec, label))
-            .collect::<Option<Vec<u32>>>()
-            .map(Value::Choices),
+        ColumnType::Choices => return choices(spec, trimmed),
         ColumnType::Ref => trimmed.parse().ok().map(Value::Ref),
         ColumnType::Bytes => parse_bytes(trimmed).map(Value::Bytes),
         // A type this version does not know is read as text.

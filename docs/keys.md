@@ -20,6 +20,7 @@
 | Command with A | Select everything |
 | Alt with Right, Alt with Left | Open or close the active row: a group, a tree row with rows under it, or else its detail band |
 | Alt with Enter | Open or close the active row's detail band, in a tree too; not while a cell is being edited |
+| Command with Alt and Enter, Command-click | Open the active link cell's link, or the one pressed, through the host (only `http`, `https` and `mailto`; a plain click only selects) |
 
 ## Editing
 
@@ -113,4 +114,4 @@ When a cell being edited changes elsewhere, the editor keeps what was typed. The
 
 ## Actions without a key
 
-A host can bind these or put them in its own menus. They act on the column last opened with a secondary click, or else on the active cell's column: `SortAscending`, `SortDescending`, `ClearSort`, `AddToSort` (the column becomes the last key, ascending), `RemoveFromSort`, `PinThroughColumn`, `UnpinColumns`, `FitColumn`, `HideColumn`, `ShowAllColumns`, `ClearColumnFilter`, `ClearFilters`, `BuildFilter`. `FitAllColumns` fits every shown column to the grid's width, and `KeepColumnsFitted` turns fitting again on each change of width on or off. `RenameColumn` opens a field over the title, when the host allows renaming: Enter renames and Escape lets it go. `DescribeColumn` shows the active cell's column's tooltip at once: its full title and description. `DismissFailure` acts on the active cell: it puts back the saved value of a cell whose change the host could not save.
+A host can bind these or put them in its own menus. They act on the column last opened with a secondary click, or else on the active cell's column: `SortAscending`, `SortDescending`, `ClearSort`, `AddToSort` (the column becomes the last key, ascending), `RemoveFromSort`, `PinThroughColumn`, `UnpinColumns`, `FitColumn`, `HideColumn`, `ShowAllColumns`, `ClearColumnFilter`, `ClearFilters`, `BuildFilter`. `FitAllColumns` fits every shown column to the grid's width, and `KeepColumnsFitted` turns fitting again on each change of width on or off. `RenameColumn` opens a field over the title, when the host allows renaming: Enter renames and Escape lets it go. `DescribeColumn` shows the active cell's column's tooltip at once: its full title and description. `DescribeCell` shows the active cell's whole text in a tooltip at once. `DismissFailure` acts on the active cell: it puts back the saved value of a cell whose change the host could not save.

@@ -137,7 +137,7 @@ fn several_choices_are_picked_one_after_another(cx: &mut TestAppContext) {
     let listed = with(&view, cx, |state, _| state.editor_choices());
     assert_eq!(listed, vec![(0, "Red".to_owned()), (2, "Blue".to_owned())], "Green is named");
     press(cx, "editor-choice-1");
-    assert_eq!(text(&view, cx, 0, 1), "Green;Blue", "a press picks and commits");
+    assert_eq!(text(&view, cx, 0, 1), "Green, Blue", "a press picks and commits");
     assert!(with(&view, cx, |state, _| state.editing().is_none()));
     keys(cx, "down");
     assert_eq!(active(&view, cx), Cell { row: 1, column: 1 }, "the keys are the grid's again");
@@ -258,7 +258,7 @@ fn tab_commits_the_marked_choice_or_day_and_moves_right(cx: &mut TestAppContext)
     cx.simulate_input(";");
     settle(cx);
     keys(cx, "down down tab");
-    assert_eq!(text(&view, cx, 0, 1), "Red;Blue");
+    assert_eq!(text(&view, cx, 0, 1), "Red, Blue");
     assert_eq!(active(&view, cx), Cell { row: 0, column: 2 });
 
     // A date stepped with keys is committed by Tab.
@@ -289,7 +289,7 @@ fn empty_parts_are_dropped_when_nothing_is_marked(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(marked(&view, cx), None);
     keys(cx, "enter");
-    assert_eq!(text(&view, cx, 1, 1), "Red;Blue");
+    assert_eq!(text(&view, cx, 1, 1), "Red, Blue");
     assert!(with(&view, cx, |state, _| state.editing().is_none()));
 }
 

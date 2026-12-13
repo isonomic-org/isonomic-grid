@@ -231,6 +231,18 @@ impl PagedRows {
         if !query.aggregates.is_empty() && !can.aggregate {
             return refuse("aggregates");
         }
+        // A named function goes to the source only if it runs it.
+        let mut names = Vec::new();
+        if let Some(filter) = &query.filter {
+            grid_core::function_names(filter, &mut names);
+        }
+        names.extend(query.aggregates.iter().filter_map(|aggregate| match aggregate.function {
+            grid_core::AggregateFn::Named(name) => Some(name.as_str()),
+            _ => None,
+        }));
+        if let Some(name) = names.into_iter().find(|name| !self.source.pushes_down(name)) {
+            return Err(SourceError::UnknownFunction(name.to_owned()));
+        }
         Ok(())
     }
 
@@ -442,6 +454,17 @@ impl PagedRows {
         }
         self.failed.clear();
         self.unkeyed.clear();
+    }
+
+    /// Asks again at once for the wanted rows whose fetch failed,
+    /// rather than after the retry delay, as when a person retries.
+    /// The rows already held stay.
+    pub fn retry_now(&mut self) {
+        self.failed.clear();
+        if let Some(tree) = &mut self.groups {
+            tree.levels.iter_mut().for_each(|level| level.failed.clear());
+        }
+        self.request();
     }
 
     /// The rows may have changed at the source. The rows on screen
