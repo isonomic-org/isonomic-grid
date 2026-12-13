@@ -68,6 +68,8 @@ pub struct GridView {
     pub(crate) detail: Option<crate::detail::DetailFn>,
     /// The grid's own colors over the library's theme.
     pub(crate) theme: crate::GridTheme,
+    /// What the body says with no rows.
+    pub(crate) empty_text: crate::empty_state::EmptyText,
     /// The lines between cells, and the host's rule for borders.
     pub(crate) lines: crate::GridLines,
     pub(crate) borders: Option<crate::grid_lines::BorderFn>,
@@ -139,6 +141,7 @@ impl GridView {
             menu_focus: None,
             detail: None,
             theme: Default::default(),
+            empty_text: Default::default(),
             lines: Default::default(),
             borders: None,
             tip: None,
@@ -395,6 +398,7 @@ impl Render for GridView {
             .flex_1()
             .min_h_0()
             .child(grid)
+            .children(self.empty_body(cx))
             .children(self.tip_panel(window, cx))
             .children(self.filter_menu_panel(window, cx))
             .children(self.builder_panel(window, cx))

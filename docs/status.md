@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: the body says when there are no rows
+
+- **The view.** With no rows to show, the body under the header says "No rows", or "No rows match the filter" with a "Clear filters" button when the filter or search keeps none (`GridState::clear_filters_and_search`). `GridView::set_empty_text(no_rows, no_matches, add_row)` replaces the text and, with `add_row`, offers an "Add row" button on a table that is not read-only. The message is centered in the muted color, wraps, and is a status region named by its text. `GridState::empty()` gives `Empty::NoRows` or `Empty::NoMatches`, and `None` while rows are worked out in the background, while a paged source has not said its end is reached, and in a grouped view with every group closed. `GridView::empty_message` gives the text shown.
+- **Not checked.** That a screen reader announces the message once when it appears (the region has the status role, which platforms read politely; not heard on a device); the buttons' states beyond the library's own; screenshots at three densities; the Intel Mac.
+- **Tests.** `crates/grid-gpui/tests/empty_state.rs` (6): no rows says so under a header that still sorts, and keys are harmless; a search with no matches offers to clear, and clearing brings the rows back; the host's text and its add-row button add a row; a read-only table offers none; a grid with no columns shows the message; closed groups are not empty.
+
 ## 2026-12-13: row numbers
 
 - **The view** (`row_numbers.rs`). `GridState::set_row_numbers(true)` draws a column before the cells, pinned at the start and before the row boxes when both show, with each data row's one-based place in the view; group rows have none. Its width fits the largest number there is now, from the row count and the font. A press selects the row's cells (`GridState::select_rows`): Shift extends, the add key adds, a drag selects a run; the corner selects every cell. Numbers show the pointing hand, hover and press washes, and selected rows' color. They are row headers for assistive technology (`AccessibleRole::RowHeader`, "Row 5"), and with whole rows selected the grid's value ends "Row 42 selected" (`rows_selected_text`).
@@ -41,45 +47,5 @@ Newest first.
 - **Grid QA fixes.** The demo's test runs its `main` with no test harness, since macOS makes the window platform on the main thread only; the QA workflow checks read the file with Windows line ends too, assert `default: false` inside the `macos` input itself, and test the readers they use.
 - **Code and specification.** No behavior changed.
 
-## 2026-12-10: 1.0.0-rc.15
-
-- The workspace is at version `1.0.0-rc.15`; `CHANGELOG.md` says what changed since 1.0.0-rc.14.
-
-## 2026-12-10: column types, filters, compares and aggregates may gain variants
-
-- **The API.** `ColumnType`, `Filter`, `Compare` and `AggregateFn` (`grid-core`) are `#[non_exhaustive]`, so a column type, a named filter or an aggregate added after 1.0 is not a breaking change. A host's `match` on one of them ends with a wildcard arm. `ColumnSpec::type_name` (with a builder of the same name) names the registered type a custom column holds; it is `None` by default, left out of the JSON when `None`, and only kept for now.
-- **The executor.** `grid-query` refuses a filter, compare or aggregate it does not know with `SourceError::Unsupported` before any row is read, in `execute`, `check`, `pivot` and so `MemorySource`; `aggregate` alone, with no error to give, gives null.
-- **The view.** A column type it does not know is read as text and its cells are read-only; a figure of an aggregate it does not know is left out of a group row, and a pivot's column for one is titled by its column alone.
-- **Formats.** A column type it does not know imports as text.
-- **Code and specification.** No behavior changed for the existing variants. `docs/integration-paged.md` lists the four enums among those a source answers with an error when it does not know a variant.
-
-## 2026-12-09: 1.0.0-rc.14
-
-- The workspace is at version `1.0.0-rc.14`; `CHANGELOG.md` says what changed since 1.0.0-rc.13.
-
-## 2026-12-09: five enums may gain variants
-
-- **The API.** `DatePreset` (`grid-core`), `Move` and `Mark` (`grid-interact`), `Hit` (`grid-layout`) and `ViewRow` (`grid-query`) are `#[non_exhaustive]`, so a variant added after 1.0 is not a breaking change. A host's `match` on one of them ends with a wildcard arm.
-- **The view.** A variant it does not know degrades: a date span is labelled "Date range", a press on an unknown part of the view does nothing and opens the menu for no column, a cell with an unknown mark draws none, and a row of a kind it does not know is left out where only data or group rows count (export, a row's tree depth, a group's figures).
-- **Tests.** Matches over rows in the tests of other crates end with a wildcard; where a test lists every row, a row of another kind shows as itself and fails the comparison.
-- **Code and specification.** No behavior changed.
-
-## 2026-12-09: the public API before 1.0
-
-- **Docs.** Every library crate warns on a public item without docs (the component library's crate, which only re-exports, has the lint too); the documentation builds with warnings denied (a link from `grid_query::aggregate` to a private helper is gone). Each crate's front page example still runs against the current API.
-- **Examples.** Runnable examples on `Table`, `ViewQuery`, `PagedSource` (a source that hands requests to a worker of the host's), `GridViewState` (an empty or newer saved view reads), `MemorySource` (edits all or nothing), `DelayedSource`, `GridState::new`, `GridState::paged`, `GridView::new` and `GridTheme`. The view's run in a headless window, so `cargo test --workspace` runs them; only the front page's, which opens a real window, is compiled and not run.
-- **Visibility.** The public items of every crate, their fields and re-exports were gone through against the examples, tests, the demo, the host check and the integration guides. Nothing a host uses changed. `GridView::painted_cells`, `take_line_counts`, `take_line_peak` and `deferred_lines` (renderer counts for timing), `GridState::marks_mut` (marks changed through it fall out of step with `send_changes`) and `grid_layout::SumsBox` are `#[doc(hidden)]`: they still work and are left out of the stability promise. What the last frame drew (`drawn_text`, `cell_bounds`, `header_point` and the rest) moved from `view.rs` to `drawn.rs`, and `GridEvent` from `state.rs` to `event.rs`, to keep the files under the size limit; their paths from the crate root are the same.
-- **Stability.** `README.md` says what 1.0 promises: semantic versioning; non-exhaustive enums and structs, constructors and literals ending in `..Default::default()` so types can grow; saved views that read across versions; the shared semantics; and what is not covered (hidden items, the wording of messages, pixel output, performance). The oldest toolchain is Rust 1.98.
-- **Tests.** `crates/grid-core/tests/view_state.rs`: a saved view as this version writes it (`tests/data/view_state_1_0.json`) reads as the same view.
-- **Changelog.** 1.0.0-rc.5 to 1.0.0-rc.8 moved to `docs/changelog-1.0.0-rc.8.md`.
-
-## 2026-12-09: a performance baseline for 1.0
-
-- **The baseline** (`crates/grid-formats/examples/perf`, `cargo xtask perf`). Scroll, sort and edit at 100,000 and 1,000,000 rows of 30 seeded columns, each the median of 5 runs and a ratio to R, the time to sum 1,000,000 integers in a plain vector (no code of the grid's, so R does not move when the grid does), measured in the same run. Scroll is one frame's work for 200 viewports at seeded offsets: the layout's visible rows and columns, each cell's place, its value through the view row and its text in the column's format. Sorts by an integer key and by a mostly distinct name, first (just after a new word) and later. Edits under a filter and a sort: one cell, a paste of 100 by 10 cells and a fill of 1,000 down, and the undo of each, each followed by the view worked out again. `cargo xtask perf` runs it in a release build, never fails on a time, and refuses sizes, runs and frame counts out of range. The `frames` example now prints R and each mean's ratio to it.
-- **Numbers** (8-core arm64 Linux, R = 0.555 ms; `docs/perf-baseline.md` has every line). At 1,000,000 rows: a frame's cells 0.71 ms (1.27 R), sort by integer 66 ms (118 R), first text sort 499 ms (899 R), later text sort 70 ms (127 R), a cell edit with the view again 40 ms (71 R), a 1,000-cell paste or fill 40 ms (73 R) and its undo the same. At 100,000 rows everything is under 3 ms but the first text sort, 31 ms. `frames` at 1,000,000 rows: 4.0 to 4.3 ms scrolling three rows a frame (7.1 to 7.2 R), 5.1 to 5.4 ms a screen a frame (8.6 to 9.2 R).
-- **Budgets** (B16). Sorts by a number, first and later sorts of text are met at 1,000,000 rows with room. The mean frame is under 6 ms on this machine and thin on the Intel Mac the budget is set for; the 99th percentile frame is 8.3 to 10.3 ms when new text comes in, so that part is not met. B16 sets no budget for edits; from 100,000 rows the query an edit sets off runs off the window's thread.
-- **Tests.** The example's tests (6): a frame reads the same cells at 2,000 and 20,000 rows over the same offsets; the top of the view reads 120 rows of the 20 columns that fill it, and their text; a paste and a fill write 1,000 cells, no new rows, the view is worked out after each and after its undo, and undo puts every value back; an edit moves its row in the view it gives back; a new word after a first sort makes the next text sort rank the words again; the reference sums every number.
-- **Code and specification.** `docs/spec/view.md` (B16) named `cargo xtask report`, which did not exist; it now names `cargo xtask perf` and the baseline.
-
-Earlier entries: [`status-2026-12-09-10.md`](status-2026-12-09-10.md), [`status-2026-12-09-9.md`](status-2026-12-09-9.md), [`status-2026-12-09-8.md`](status-2026-12-09-8.md), [`status-2026-12-09-7.md`](status-2026-12-09-7.md), [`status-2026-12-09-6.md`](status-2026-12-09-6.md), [`status-2026-12-09-5.md`](status-2026-12-09-5.md), [`status-2026-12-09-4.md`](status-2026-12-09-4.md), [`status-2026-12-09-3.md`](status-2026-12-09-3.md), [`status-2026-12-09-2.md`](status-2026-12-09-2.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08-4.md`](status-2026-12-08-4.md), [`status-2026-12-08-3.md`](status-2026-12-08-3.md), [`status-2026-12-08-2.md`](status-2026-12-08-2.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-06.md`](status-2026-12-06.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-25.md`](status-2026-11-25.md).
+Earlier entries: [`status-2026-12-10.md`](status-2026-12-10.md), [`status-2026-12-09-10.md`](status-2026-12-09-10.md), [`status-2026-12-09-9.md`](status-2026-12-09-9.md), [`status-2026-12-09-8.md`](status-2026-12-09-8.md), [`status-2026-12-09-7.md`](status-2026-12-09-7.md), [`status-2026-12-09-6.md`](status-2026-12-09-6.md), [`status-2026-12-09-5.md`](status-2026-12-09-5.md), [`status-2026-12-09-4.md`](status-2026-12-09-4.md), [`status-2026-12-09-3.md`](status-2026-12-09-3.md), [`status-2026-12-09-2.md`](status-2026-12-09-2.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08-4.md`](status-2026-12-08-4.md), [`status-2026-12-08-3.md`](status-2026-12-08-3.md), [`status-2026-12-08-2.md`](status-2026-12-08-2.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-06.md`](status-2026-12-06.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
