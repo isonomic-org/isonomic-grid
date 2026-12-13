@@ -107,7 +107,12 @@ impl GridView {
         let (empty, read_only) =
             self.state.update(cx, |state, _| (state.empty(), state.is_read_only()));
         let empty = empty?;
-        let header = self.frame.borrow().layout.as_ref().map_or(0.0, |layout| layout.header);
+        // Under the header as laid out; before the first frame lays it
+        // out, wait for the next.
+        let Some(header) = self.frame.borrow().layout.as_ref().map(|layout| layout.header) else {
+            cx.notify();
+            return None;
+        };
         let theme = cx.theme();
         let text = match empty {
             Empty::NoMatches => self.empty_text.no_matches.clone(),

@@ -29,6 +29,7 @@ fn rows(view: &Entity<GridView>, cx: &mut VisualTestContext) -> usize {
 #[ui::test]
 fn a_table_with_no_rows_says_so_under_a_working_header(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 0);
+    settle(cx);
     assert_eq!(empty(&view, cx), Some(Empty::NoRows));
     assert_eq!(message(&view, cx).as_deref(), Some("No rows"));
     let body = cx.debug_bounds("grid-empty").expect("the message is drawn");
