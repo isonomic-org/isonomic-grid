@@ -4,6 +4,10 @@
 
 Nothing yet.
 
+## 1.0.0, 13 December 2026
+
+The first stable release. Its code is that of 1.0.0-rc.15; from here the crates follow semantic versioning as `README.md` (Stability) says, and saved views written by 1.0.0 read in every later 1.x. Take it by the tag `v1.0.0`. `docs/release-notes-1.0.0.md` says what 1.0 holds, what it promises and what it leaves for later.
+
 ## 1.0.0-rc.15, 10 December 2026
 
 The fifteenth release candidate for 1.0.0. Column types, filters, comparisons and aggregates may gain variants after 1.0, so later versions can add column types and named filters and aggregates without a break; `ColumnSpec::type_name` is reserved for a registered type. Pin it by commit or tag.

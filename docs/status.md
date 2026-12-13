@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: 1.0.0
+
+- **The release.** The workspace is at version `1.0.0`, the code of 1.0.0-rc.15 unchanged. `CHANGELOG.md` has its entry; `docs/release-notes-1.0.0.md` says what 1.0 holds, promises and leaves for later. `INTEGRATION.md` pins the crates to the tag `v1.0.0`, and `README.md` (Stability) points at the notes.
+- **Grid QA on macOS.** `.github/workflows/grid-qa.yml` runs on a pull request from a `release/` branch, on GitHub's Linux, Windows and macOS machines, and its hand-started run has a `macos` box (off by default) that adds macOS. The nightly run stays on Linux and Windows. On 12 December the nightly run passed every scenario on Linux and Windows at the commit of 1.0.0-rc.15.
+- **Code and specification.** No behavior changed.
+
 ## 2026-12-10: 1.0.0-rc.15
 
 - The workspace is at version `1.0.0-rc.15`; `CHANGELOG.md` says what changed since 1.0.0-rc.14.

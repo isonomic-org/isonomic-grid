@@ -4,12 +4,12 @@ How an app puts a grid on screen, drives it and saves what the user changed. Eve
 
 ## Depend on it
 
-Take the crates from git, pinned to a commit of `main` (or to a release tag once one is cut):
+Take the crates from git, pinned to a release tag (or to a commit of `main`):
 
 ```toml
 [dependencies]
-grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", rev = "<commit>" }
-grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", rev = "<commit>" }
+grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0" }
+grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0" }
 # As needed: grid-formats (delimited text, parsing), grid-query (headless queries),
 # grid-interact (selection types), grid-layout (geometry).
 ```

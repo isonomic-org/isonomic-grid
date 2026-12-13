@@ -1,13 +1,23 @@
 # Grid QA: the workspace's tests and the grid's end-to-end run, which drives
 # every feature of the demo through the window's input and records a video
 # of each failure. It runs through the organisation's shared UI QA
-# workflow, nightly and by hand, on GitHub's Linux and Windows machines;
-# each system's runs/grid/hosted folder (status.md, logs, results.json,
-# failure videos) is a run artifact. qa/ci/README.md has the rest.
+# workflow, nightly and by hand, on GitHub's Linux and Windows machines,
+# and on macOS too for a pull request from a release/ branch or a run by
+# hand with "macos" checked; each system's runs/grid/hosted folder
+# (status.md, logs, results.json, failure videos) is a run artifact.
+# qa/ci/README.md has the rest.
 name: Grid QA
 
 on:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Run on macOS as well (its minutes cost about ten times Linux's).
+        type: boolean
+        default: false
+  # Only a release's pull request runs here (the job's condition below).
+  pull_request:
+    branches: [main]
   schedule:
     - cron: "0 3 * * *"
 
@@ -20,6 +30,7 @@ permissions:
 
 jobs:
   ui-qa:
+    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')
     # A full commit of the shared workflow. Move it by hand after reading
     # what changed there.
     uses: isonomic-org/isonomic-sdk/.github/workflows/ui-qa-shared.yml@203d2f669c2fbf3d75ff9232b204078189a1db4c
@@ -31,6 +42,6 @@ jobs:
       artifacts: runs/grid/hosted
       linux: true
       windows: true
-      macos: false
+      macos: ${{ github.event_name == 'pull_request' || inputs.macos == true }}
       apt-packages: mesa-vulkan-drivers libvulkan-dev ffmpeg
       timeout-minutes: 90
