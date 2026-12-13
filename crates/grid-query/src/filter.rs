@@ -9,7 +9,7 @@ use grid_core::{
     compare_whole_float, fold,
 };
 
-use grid_core::limits::MAX_FILTER_DEPTH;
+use grid_core::limits::{MAX_FILTER_DEPTH, MAX_FILTER_TEXT_BYTES};
 
 use crate::Bitmap;
 
@@ -62,7 +62,7 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
     if value.is_null() {
         return Bitmap::new(len, false);
     }
-    let textual = matches!(test, Compare::Contains | Compare::StartsWith);
+    let textual = crate::text_test::is_text_test(test);
     match (column, value) {
         (Column::Int(data, valid), Value::Int(_) | Value::Date(_) | Value::DateTime(_))
         | (Column::Int(data, valid), Value::Duration(_) | Value::Choice(_) | Value::Ref(_))
@@ -97,10 +97,10 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
             if textual && spec.ty == ColumnType::Choice =>
         {
             // A text test on choices tests their labels, as search does.
-            let needle = fold(wanted);
-            let prefix = test == Compare::StartsWith;
-            let hits: Vec<bool> =
-                spec.choices.iter().map(|label| text_matches(label, &needle, prefix)).collect();
+            let Some(tested) = crate::text_test::TextTest::new(test, wanted) else {
+                return Bitmap::new(len, false);
+            };
+            let hits: Vec<bool> = spec.choices.iter().map(|label| tested.hits(label)).collect();
             Bitmap::from_fn(len, |row| {
                 let label = usize::try_from(data[row]).ok().and_then(|at| hits.get(at));
                 valid[row] && label.copied().unwrap_or(false)
@@ -118,13 +118,11 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
         }
         (Column::Text(text), Value::Text(wanted)) if textual => {
             // Match each distinct string once, then look rows up.
-            let needle = fold(wanted);
-            let prefix = test == Compare::StartsWith;
-            let hits: Vec<bool> = text
-                .dictionary()
-                .iter()
-                .map(|entry| text_matches(entry, &needle, prefix))
-                .collect();
+            let Some(tested) = crate::text_test::TextTest::new(test, wanted) else {
+                return Bitmap::new(len, false);
+            };
+            let hits: Vec<bool> =
+                text.dictionary().iter().map(|entry| tested.hits(entry)).collect();
             let (codes, valid) = (text.codes(), text.validity());
             Bitmap::from_fn(len, |row| valid[row] && hits[codes[row] as usize])
         }
@@ -277,6 +275,12 @@ fn walk(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
             if !known(*compare) {
                 return Err(SourceError::Unsupported("this comparison"));
             }
+            if let Value::Text(needle) = value
+                && crate::text_test::is_text_test(*compare)
+                && needle.len() > MAX_FILTER_TEXT_BYTES
+            {
+                return Err(SourceError::Limit("filter text"));
+            }
             leaf(table, column_of(table, column)?, *compare, value)
         }
         Filter::OneOf { column, values } => one_of(table, column_of(table, column)?, values),
@@ -301,6 +305,11 @@ fn known(test: Compare) -> bool {
             | Compare::Ge
             | Compare::Contains
             | Compare::StartsWith
+            | Compare::EndsWith
+            | Compare::EqIgnoringCase
+            | Compare::ContainsExact
+            | Compare::StartsWithExact
+            | Compare::EndsWithExact
     )
 }
 
@@ -347,7 +356,12 @@ mod known_tests {
     #[test]
     fn every_comparison_of_this_version_is_known() {
         use Compare as C;
-        for test in [C::Eq, C::Ne, C::Lt, C::Le, C::Gt, C::Ge, C::Contains, C::StartsWith] {
+        let text = [C::EndsWith, C::EqIgnoringCase, C::ContainsExact, C::StartsWithExact];
+        for test in [C::Eq, C::Ne, C::Lt, C::Le, C::Gt, C::Ge, C::Contains, C::StartsWith]
+            .into_iter()
+            .chain(text)
+            .chain([C::EndsWithExact])
+        {
             assert!(known(test), "{test:?}");
         }
     }
