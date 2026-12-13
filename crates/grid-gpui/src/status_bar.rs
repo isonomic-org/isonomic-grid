@@ -182,6 +182,7 @@ impl GridView {
     pub(crate) fn status_bar(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let text = self.status_text(cx);
         let failure = self.state.read(cx).active_failure();
+        let controls = self.page_controls(cx);
         let theme = cx.theme();
         let mut left = div().flex().items_center().gap_3().child(text.rows);
         if let Some(computing) = text.computing {
@@ -211,6 +212,9 @@ impl GridView {
                         this.state.update(cx, |state, cx| state.show_hidden_rows(cx));
                     })),
             );
+        }
+        if let Some(controls) = controls {
+            left = left.child(controls);
         }
         let right = div()
             .flex()

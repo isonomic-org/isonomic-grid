@@ -76,6 +76,8 @@ pub struct GridState {
     pub(crate) column_editing: bool,
     /// Rows the user hid and rows the host trimmed, by ID.
     pub(crate) hidden_rows: crate::hidden_rows::HiddenRows,
+    /// The page shown, while the view shows pages.
+    pub(crate) paging: crate::pagination::Paging,
     /// The first row and column the last frame showed scrolling.
     pub(crate) seen_first: Option<(usize, usize)>,
     /// A row and column to scroll to in the next frame.
@@ -160,6 +162,7 @@ impl GridState {
             renaming: false,
             column_editing: false,
             hidden_rows: Default::default(),
+            paging: Default::default(),
             seen_first: None,
             anchor: None,
             density: grid_core::Density::Normal,
@@ -207,7 +210,13 @@ impl GridState {
     /// While a big table's query is worked out in the background, the
     /// rows shown before it.
     pub fn result(&mut self) -> Rc<ViewResult> {
-        let result = self.waiting_result().unwrap_or_else(|| self.fresh_result());
+        let result = match self.waiting_result() {
+            Some(result) => result,
+            None => {
+                let full = self.fresh_result();
+                self.page_of(full)
+            }
+        };
         self.shown = result.clone();
         result
     }
@@ -282,6 +291,7 @@ impl GridState {
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
         let changes = grid_core::DataSource::changes(&mut self.source);
         self.follow_schema(&changes, cx);
+        self.follow_pages();
         self.marks.edited(&changes);
         self.outbox.extend(changes);
         self.start_background(cx);
@@ -348,6 +358,10 @@ impl GridState {
         page: usize,
         cx: &mut Context<Self>,
     ) -> Cell {
+        if self.page_step(step, extend, cx) {
+            cx.emit(GridEvent::SelectionChanged);
+            return self.selection.active;
+        }
         let (rows, columns) = (self.row_count(), self.column_count());
         let to = self.selection.navigate(step, rows, columns, page, extend);
         self.hold_selection();
