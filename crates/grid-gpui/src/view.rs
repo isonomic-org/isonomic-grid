@@ -77,6 +77,7 @@ pub struct GridView {
     /// cells whose text is cut have one.
     pub(crate) tip: Option<crate::header_tip::Tip>,
     pub(crate) cell_tips: bool,
+    pub(crate) tip_rule: Option<crate::header_tip::TipFn>,
     /// The field over a title being renamed.
     pub(crate) rename: Option<crate::rename::Renaming>,
     scroll: GridScrollHandle,
@@ -116,6 +117,8 @@ impl GridView {
         let events = cx.subscribe(&state, |this, _, event: &crate::GridEvent, cx| {
             if *event == crate::GridEvent::Changed {
                 this.follow_fill(cx);
+                // Never another row's text, or a value no longer held.
+                this.hide_tip(cx);
             }
         });
         Self {
@@ -148,6 +151,7 @@ impl GridView {
             borders: None,
             tip: None,
             cell_tips: false,
+            tip_rule: None,
             rename: None,
             scroll: GridScrollHandle::default(),
             _observe: observe,
@@ -359,7 +363,8 @@ impl Render for GridView {
                 let column = this.menu_target(cx);
                 this.fit_column(column, window, cx)
             }))
-            .on_scroll(cx.listener(Self::scroll));
+            .on_scroll(cx.listener(Self::scroll))
+            .capture_key_down(cx.listener(|this, _: &ui::KeyDownEvent, _, cx| this.hide_tip(cx)));
         let bands = self.detail_bands(f32::from(header), window, cx);
         let grid = grid
             .child(element)

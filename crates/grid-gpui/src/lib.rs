@@ -152,6 +152,7 @@ pub use filters::StatusLine;
 pub use grid_interact::Ticket;
 pub use grid_lines::{CellBorders, GridLines};
 pub use header_groups::ColumnGroup;
+pub use header_tip::CellTip;
 pub use paged_asks::Lookup;
 pub use painters::{MOST_SPARK_POINTS, Painter};
 pub use pivot_rows::DrillThrough;

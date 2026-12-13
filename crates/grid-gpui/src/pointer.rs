@@ -437,6 +437,7 @@ impl GridView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.hide_tip(cx);
         let delta = event.delta.pixel_delta(window.line_height());
         let limits = {
             let frame = self.frame.borrow();
