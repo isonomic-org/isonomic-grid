@@ -240,6 +240,11 @@ fn main() {
     }
     let mut source = MemorySource::new(table);
     let ids = source.table().row_ids().to_vec();
+    let started = Instant::now();
+    for row in ids.iter().skip(1).step_by(1_000) {
+        source.apply(&[Edit::DeleteRow { row: *row }]).expect("delete");
+    }
+    println!("delete 1,000 rows one batch each: {:?}", started.elapsed());
     // An edit while a query elsewhere holds the table copies it first.
     let held = source.snapshot();
     let mut timed = |label: &str, edits: Vec<Edit>| {

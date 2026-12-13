@@ -94,7 +94,7 @@ impl Batch<'_> {
     fn find(&self, id: RowId) -> Option<usize> {
         let node = match self.added.get(&id) {
             Some(node) => *node,
-            None => *self.table.index.get(&id)?,
+            None => self.table.row_of(id)?,
         };
         self.links.alive[node].then_some(node)
     }
@@ -241,8 +241,9 @@ impl Table {
             let old = std::mem::replace(column, Column::Other(Vec::new()));
             *column = old.gather(&order, &values);
         }
-        self.index = ids.iter().enumerate().map(|(at, id)| (*id, at)).collect();
+        let ascending = ids.windows(2).all(|pair| pair[0] < pair[1]);
         self.ids = ids;
+        self.set_index(ascending);
         self.next_id = next_id;
         self.version += 1;
         Ok(changes)
