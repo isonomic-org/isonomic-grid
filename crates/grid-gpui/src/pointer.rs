@@ -403,6 +403,12 @@ impl GridView {
                     self.state.update(cx, |state, cx| state.toggle_group(row, cx));
                     return;
                 }
+                // A press with the command key on a link opens it, through
+                // the host; a plain press only selects.
+                if add && !extend && self.state.read(cx).is_link(column) {
+                    self.state.update(cx, |state, cx| state.open_link(row, column, cx));
+                    return;
+                }
                 let boxed =
                     !extend && !add && self.on_check_box(row, column, event.position, window);
                 let group = self.state.update(cx, |state, cx| {

@@ -20,6 +20,7 @@
 | Command with A | Select everything |
 | Alt with Right, Alt with Left | Open or close the active row: a group, a tree row with rows under it, or else its detail band |
 | Alt with Enter | Open or close the active row's detail band, in a tree too; not while a cell is being edited |
+| Command with Alt and Enter, Command-click | Open the active link cell's link, or the one pressed, through the host (only `http`, `https` and `mailto`; a plain click only selects) |
 
 ## Editing
 

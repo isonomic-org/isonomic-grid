@@ -242,7 +242,8 @@ impl Default for TypeRegistry {
 }
 
 impl TypeRegistry {
-    /// A registry of the built-in types.
+    /// A registry of the built-in types: one for each stored type, and
+    /// links ([`crate::LINK_TYPE`]), held as text.
     pub fn new() -> Self {
         let mut registry = Self::empty();
         for ty in BUILTINS {
@@ -251,6 +252,8 @@ impl TypeRegistry {
                 registry.entries.insert(entry.id.clone(), Arc::new(entry));
             }
         }
+        let link = TypeEntry::new(crate::LINK_TYPE, ColumnType::Text);
+        registry.entries.insert(link.id.clone(), Arc::new(link));
         registry
     }
 
