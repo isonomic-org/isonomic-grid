@@ -76,6 +76,8 @@
 mod column;
 mod comparator;
 mod condition;
+mod function_name;
+mod functions;
 mod groups;
 pub mod limits;
 mod lookup;
@@ -98,6 +100,11 @@ pub use column::{Column, ColumnId, ColumnSpec, ColumnType, Format};
 pub use comparator::{Comparator, Comparators};
 pub use condition::{
     ColumnFilter, Condition, ConditionKind, DatePreset, FilterContext, conditions_for, span,
+};
+pub use function_name::{FunctionName, MAX_FUNCTION_NAME_BYTES, MAX_FUNCTION_NAMES};
+pub use functions::{
+    AggregationEntry, AggregationRun, FilterEntry, FilterTest, Functions, ParamType,
+    names_in as function_names,
 };
 pub use groups::{OpenGroups, path_hash};
 pub use lookup::{Facet, FacetRequest, FindMatch, FindReply, FindRequest, FindStep};

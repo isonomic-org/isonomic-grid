@@ -1,7 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use grid_core::{AggregateFn, Column, ColumnType, Decimal, SourceError, Table, Value, compare};
+use grid_core::{
+    AggregateFn, Column, ColumnId, ColumnType, Decimal, SourceError, Table, Value, compare,
+};
 
 /// The exact sum of decimals, at the finest scale among them. `None`
 /// when it does not fit, and the caller falls back to a float; null
@@ -104,6 +106,45 @@ pub(crate) fn refuse_unknown<'a>(
     }
 }
 
+/// Refuses an aggregate the table cannot work out: a function this
+/// version does not know, or a named one the table has not registered
+/// or that does not work over its column's type. A column the table
+/// does not have is left to the run to refuse.
+pub(crate) fn refuse_unknown_in<'a>(
+    table: &Table,
+    mut aggregates: impl Iterator<Item = (&'a ColumnId, &'a AggregateFn)>,
+) -> Result<(), SourceError> {
+    aggregates.try_for_each(|(column, function)| match function {
+        AggregateFn::Named(name) => {
+            let Some(at) = table.column_index(column) else { return Ok(()) };
+            let ty = table.specs()[at].ty;
+            table.functions().check_aggregation(name.as_str(), ty).map(drop)
+        }
+        other => refuse_unknown(std::iter::once(other)),
+    })
+}
+
+/// A named aggregation: a built-in works out as its function does; an
+/// app's is given the non-null cells that are not not-a-number, in row
+/// order. Null when the name is not registered or the function panics.
+fn named(table: &Table, index: usize, name: grid_core::FunctionName, rows: &[u32]) -> Value {
+    let Some(entry) = table.functions().aggregation(name.as_str()) else { return Value::Null };
+    if let Some(function) = entry.builtin() {
+        return aggregate(table, index, function, rows);
+    }
+    let (Some(run), Some((spec, column))) = (entry.run(), table.column(index)) else {
+        return Value::Null;
+    };
+    if !entry.applies(spec.ty) {
+        return Value::Null;
+    }
+    let cells: Vec<Value> = (rows.iter())
+        .map(|row| column.get(spec.ty, *row as usize))
+        .filter(|cell| cell.class() == 0)
+        .collect();
+    std::panic::catch_unwind(|| run(&cells)).unwrap_or(Value::Null)
+}
+
 /// One aggregate over the given rows of one column. Nulls are
 /// skipped; so is not-a-number, except by the distinct count, where
 /// it is one value. A sum of decimals is exact while it fits. Sum and
@@ -114,6 +155,9 @@ pub(crate) fn refuse_unknown<'a>(
 /// half away from zero. An aggregate over no values is null, except
 /// the counts.
 pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32]) -> Value {
+    if let AggregateFn::Named(name) = function {
+        return named(table, index, name, rows);
+    }
     // The runs refuse an unknown function first (`known`); here, with
     // no error to give, it has no figure.
     if !known(function) {

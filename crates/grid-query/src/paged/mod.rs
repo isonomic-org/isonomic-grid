@@ -231,6 +231,18 @@ impl PagedRows {
         if !query.aggregates.is_empty() && !can.aggregate {
             return refuse("aggregates");
         }
+        // A named function goes to the source only if it runs it.
+        let mut names = Vec::new();
+        if let Some(filter) = &query.filter {
+            grid_core::function_names(filter, &mut names);
+        }
+        names.extend(query.aggregates.iter().filter_map(|aggregate| match aggregate.function {
+            grid_core::AggregateFn::Named(name) => Some(name.as_str()),
+            _ => None,
+        }));
+        if let Some(name) = names.into_iter().find(|name| !self.source.pushes_down(name)) {
+            return Err(SourceError::UnknownFunction(name.to_owned()));
+        }
         Ok(())
     }
 

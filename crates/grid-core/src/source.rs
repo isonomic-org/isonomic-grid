@@ -502,6 +502,12 @@ pub enum SourceError {
     /// Refused by the grid in this view, whatever the source can do;
     /// says why.
     Refused(&'static str),
+    /// A query names a function no registry holds; says which.
+    UnknownFunction(String),
+    /// A query uses a registered function as it cannot be used: over
+    /// a column type it does not take, with parameters not of its
+    /// types, or it failed when called. Says which and why.
+    FunctionMisuse(String, &'static str),
 }
 
 impl fmt::Display for SourceError {
@@ -515,6 +521,8 @@ impl fmt::Display for SourceError {
             Self::Unsupported(what) => write!(f, "the source does not support {what}"),
             Self::Failed(why) => write!(f, "the source failed: {why}"),
             Self::Refused(why) => f.write_str(why),
+            Self::UnknownFunction(name) => write!(f, "no function is registered as {name:?}"),
+            Self::FunctionMisuse(name, why) => write!(f, "the function {name:?} {why}"),
         }
     }
 }

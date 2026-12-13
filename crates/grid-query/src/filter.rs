@@ -5,8 +5,8 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 
 use grid_core::{
-    Column, ColumnId, ColumnType, Compare, Filter, SourceError, Table, Value, compare,
-    compare_whole_float, fold,
+    Column, ColumnId, ColumnType, Compare, Filter, FilterTest, Functions, SourceError, Table,
+    Value, compare, compare_whole_float, fold,
 };
 
 use grid_core::limits::{MAX_FILTER_DEPTH, MAX_FILTER_TEXT_BYTES};
@@ -298,8 +298,48 @@ fn walk(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
             }
             Bitmap::from_fn(len, |row| keep[row])
         }
+        Filter::Named { column, name, params } => {
+            let index = column_of(table, column)?;
+            let ty = table.specs()[index].ty;
+            let entry = table.functions().check_filter(name, ty, params)?;
+            match (Functions::expand(entry, column, params), entry.test()) {
+                (Some(inner), _) => walk(table, &inner)?,
+                (None, Some(test)) => named(table, index, name, test, params)?,
+                (None, None) => return Err(SourceError::Unsupported("this filter")),
+            }
+        }
         _ => return Err(SourceError::Unsupported("this filter")),
     })
+}
+
+/// The rows an app's registered filter keeps: each distinct string of
+/// a text column is tested once, every other cell on its own; a null
+/// cell fails. A test that panics is caught where the platform
+/// unwinds, and refuses the query.
+fn named(
+    table: &Table,
+    index: usize,
+    name: &str,
+    test: FilterTest,
+    params: &[Value],
+) -> Result<Bitmap, SourceError> {
+    let len = table.len();
+    let Some((spec, column)) = table.column(index) else { return Err(SourceError::UnknownColumn) };
+    let run = || match column {
+        Column::Text(text) => {
+            let hits: Vec<bool> = (text.dictionary().iter())
+                .map(|entry| test(&Value::Text(entry.clone()), params))
+                .collect();
+            let (codes, valid) = (text.codes(), text.validity());
+            Bitmap::from_fn(len, |row| valid[row] && hits[codes[row] as usize])
+        }
+        _ => Bitmap::from_fn(len, |row| {
+            let cell = column.get(spec.ty, row);
+            !cell.is_null() && test(&cell, params)
+        }),
+    };
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
+        .map_err(|_| SourceError::FunctionMisuse(name.to_owned(), "failed when called"))
 }
 
 /// Whether this version knows how to test a comparison.

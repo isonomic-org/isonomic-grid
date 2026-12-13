@@ -107,7 +107,10 @@ impl Stages {
         table: &Table,
         query: &ViewQuery,
     ) -> Result<ViewResult, SourceError> {
-        crate::aggregate::refuse_unknown(query.aggregates.iter().map(|spec| &spec.function))?;
+        crate::aggregate::refuse_unknown_in(
+            table,
+            query.aggregates.iter().map(|spec| (&spec.column, &spec.function)),
+        )?;
         let index = |ids: &[ColumnId]| -> Option<Vec<usize>> {
             ids.iter().map(|id| table.column_index(id)).collect()
         };

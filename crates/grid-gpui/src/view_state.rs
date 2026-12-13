@@ -171,6 +171,18 @@ impl GridState {
         }
         query.group_by.retain(|id| known(id));
         query.aggregates.retain(|aggregate| known(&aggregate.column));
+        // An aggregate naming a function the table does not know goes.
+        let functions = self.table().functions();
+        let unregistered = |aggregate: &grid_core::Aggregate| match aggregate.function {
+            grid_core::AggregateFn::Named(name) => functions.aggregation(name.as_str()).is_none(),
+            _ => false,
+        };
+        for aggregate in query.aggregates.iter().filter(|a| unregistered(a)) {
+            if let grid_core::AggregateFn::Named(name) = aggregate.function {
+                skipped.push(Skipped::Function(name.as_str().to_owned()));
+            }
+        }
+        query.aggregates.retain(|aggregate| !unregistered(aggregate));
         query.columns.retain(|id| known(id));
         if let Some(tree) = saved.query.tree.as_ref().filter(|tree| !known(&tree.parent)) {
             unknown(&tree.parent, &mut skipped);

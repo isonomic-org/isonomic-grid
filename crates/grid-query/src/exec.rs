@@ -182,7 +182,10 @@ fn run(
         // A pivot's rows and columns are not a flat view's.
         return Err(SourceError::Unsupported("a pivot here; use grid_query::pivot"));
     }
-    crate::aggregate::refuse_unknown(query.aggregates.iter().map(|spec| &spec.function))?;
+    crate::aggregate::refuse_unknown_in(
+        table,
+        query.aggregates.iter().map(|spec| (&spec.column, &spec.function)),
+    )?;
     let keep = kept(table, query.filter.as_ref(), query)?;
     if stopped() {
         return Ok(None);

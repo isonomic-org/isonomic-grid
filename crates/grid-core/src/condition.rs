@@ -374,9 +374,10 @@ impl Filter {
         match self {
             Self::All(parts) | Self::Any(parts) => parts.iter().all(|part| part.only_on(id)),
             Self::Not(inner) => inner.only_on(id),
-            Self::Is { column, .. } | Self::OneOf { column, .. } | Self::IsNull { column } => {
-                column == id
-            }
+            Self::Is { column, .. }
+            | Self::OneOf { column, .. }
+            | Self::IsNull { column }
+            | Self::Named { column, .. } => column == id,
             Self::Rows { .. } => false,
         }
     }
@@ -387,7 +388,10 @@ impl Filter {
         match self {
             Self::All(parts) | Self::Any(parts) => parts.iter().for_each(|part| part.columns(out)),
             Self::Not(inner) => inner.columns(out),
-            Self::Is { column, .. } | Self::OneOf { column, .. } | Self::IsNull { column } => {
+            Self::Is { column, .. }
+            | Self::OneOf { column, .. }
+            | Self::IsNull { column }
+            | Self::Named { column, .. } => {
                 if !out.contains(column) {
                     out.push(column.clone());
                 }
