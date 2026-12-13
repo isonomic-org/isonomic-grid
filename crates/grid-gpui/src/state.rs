@@ -233,7 +233,8 @@ impl GridState {
     /// count in the first column, and in each column the query's
     /// aggregates over that column, named: "Sum 1,250 · Max 90".
     pub fn cell_text(&mut self, row: usize, column: usize) -> String {
-        let mut text = self.text_as(row, column, self.type_of(column).display);
+        let write = self.shown_writer(column);
+        let mut text = self.text_as(row, column, &write);
         if let Some(prefix) = self.row_prefix(row, column) {
             text = format!("{prefix}{text}");
         }
@@ -250,7 +251,8 @@ impl GridState {
     /// A cell's plain text: what the editor starts from and what a
     /// copy carries, whole, and it reads back to the same value.
     pub fn plain_text(&mut self, row: usize, column: usize) -> String {
-        self.text_as(row, column, self.type_of(column).format)
+        let write = self.plain_writer(column);
+        self.text_as(row, column, &write)
     }
 
     /// The ID of the data row at a view row; `None` for a group row

@@ -157,7 +157,7 @@ impl GridState {
     ) -> Result<(), String> {
         let id = self.row_id(row).ok_or("not a data row")?;
         let spec = self.spec(column).ok_or("no such column")?.clone();
-        let value = (self.type_of(column).parse)(text, &spec).map_err(|error| error.to_string())?;
+        let value = self.parse_for(column, text, &spec).map_err(|error| error.to_string())?;
         self.apply(&[Edit::SetCell { row: id, column: spec.id, value }], cx)
     }
 

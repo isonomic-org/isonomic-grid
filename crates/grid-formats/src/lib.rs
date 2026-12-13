@@ -66,6 +66,7 @@ mod paste;
 mod picker;
 mod text;
 mod types;
+mod zone;
 
 pub use clip::{CLIP_KIND, CLIP_VERSION, Clip, ClipColumn, ClipError, clip_value};
 pub use condition::{condition_operands, operand_count, parse_condition};
@@ -89,3 +90,4 @@ pub use types::{
     Align, FormatFn, MAX_CHOICE_LABEL_BYTES, MAX_SYMBOL_BYTES, MAX_TYPE_ID_BYTES, ParseFn,
     TypeEntry, TypeError, TypeRegistry, builtin_id,
 };
+pub use zone::{display_in, duration_text, format_in, parse_in};

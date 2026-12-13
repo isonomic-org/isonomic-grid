@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use grid_core::ColumnSpec;
-use grid_formats::{TypeEntry, TypeRegistry};
+use grid_core::{ColumnSpec, ColumnType, Value};
+use grid_formats::{ParseError, TypeEntry, TypeRegistry, builtin_id};
 use ui::Context;
 
 use crate::GridState;
@@ -59,6 +59,54 @@ impl GridState {
         match self.spec(column) {
             Some(spec) => self.types.resolve(spec),
             None => self.types.resolve(&FALLBACK),
+        }
+    }
+
+    /// The view's zone for a shown column whose type is the built-in
+    /// date-time type; `None` for any other type, which writes and
+    /// reads its own text.
+    fn zone_of(&self, column: usize) -> Option<i32> {
+        let entry = self.type_of(column);
+        (Some(&*entry.id) == builtin_id(ColumnType::DateTime)).then(|| self.zone())
+    }
+
+    /// The text a shown column's cells show: its type's, with
+    /// date-times in the view's zone.
+    pub(crate) fn shown_writer(
+        &self,
+        column: usize,
+    ) -> impl Fn(&Value, &ColumnSpec) -> String + use<> {
+        let (display, zone) = (self.type_of(column).display, self.zone_of(column));
+        move |value, spec| match zone {
+            Some(zone) => grid_formats::display_in(value, spec, zone),
+            None => display(value, spec),
+        }
+    }
+
+    /// A shown column's plain text: its type's, with date-times in the
+    /// view's zone and their offset written, so it reads back.
+    pub(crate) fn plain_writer(
+        &self,
+        column: usize,
+    ) -> impl Fn(&Value, &ColumnSpec) -> String + use<> {
+        let (format, zone) = (self.type_of(column).format, self.zone_of(column));
+        move |value, spec| match zone {
+            Some(zone) => grid_formats::format_in(value, spec, zone),
+            None => format(value, spec),
+        }
+    }
+
+    /// Reads typed text for a shown column: by its type, with a
+    /// date-time typed without an offset in the view's zone.
+    pub(crate) fn parse_for(
+        &self,
+        column: usize,
+        text: &str,
+        spec: &ColumnSpec,
+    ) -> Result<Value, ParseError> {
+        match self.zone_of(column) {
+            Some(zone) => grid_formats::parse_in(text, spec, zone),
+            None => (self.type_of(column).parse)(text, spec),
         }
     }
 

@@ -160,11 +160,14 @@ pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
         }
         ColumnType::Date => parse_date(trimmed).map(Value::Date),
         ColumnType::DateTime => parse_datetime(trimmed).map(Value::DateTime),
-        ColumnType::Duration => trimmed
-            .parse::<f64>()
-            .ok()
-            .filter(|seconds| seconds.is_finite())
-            .map(|seconds| Value::Duration((seconds * 1_000_000.0).round() as i64)),
+        ColumnType::Duration => match crate::zone::parse_clock(trimmed) {
+            Some(micros) => Some(Value::Duration(micros)),
+            None => trimmed
+                .parse::<f64>()
+                .ok()
+                .filter(|seconds| seconds.is_finite())
+                .map(|seconds| Value::Duration((seconds * 1_000_000.0).round() as i64)),
+        },
         ColumnType::Choice => choice(spec, trimmed).map(Value::Choice),
         ColumnType::Choices => trimmed
             .split(';')
