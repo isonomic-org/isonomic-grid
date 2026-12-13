@@ -263,4 +263,27 @@ fn main() {
         "insert a row in the middle",
         vec![Edit::InsertRow { values: vec![], before: Some(ids[rows / 2]) }],
     );
+    // The source's stage caches: a new sort keeps the filter's rows,
+    // and an edit to a column no stage reads keeps the order.
+    let filtered = ViewQuery {
+        filter: Some(is("city", Compare::Ne, Value::text("Rabat"))),
+        sort: vec![sort("amount")],
+        ..Default::default()
+    };
+    let view = |source: &mut MemorySource, label: &str, query: &ViewQuery| {
+        let started = Instant::now();
+        let result = source.view(query).expect("view");
+        println!("{label}: {:?} ({} rows shown)", started.elapsed(), result.rows.len());
+    };
+    view(&mut source, "source: filter and sort", &filtered);
+    let mut by_id = filtered.clone();
+    by_id.sort = vec![sort("id")];
+    view(&mut source, "source: a new sort, the filter kept", &by_id);
+    let edit = Edit::SetCell { row: ids[1], column: col("name"), value: Value::text("x") };
+    source.apply(&[edit]).expect("edit");
+    view(&mut source, "source: after an edit no stage reads", &by_id);
+    let edit = Edit::SetCell { row: ids[1], column: col("id"), value: Value::Int(5) };
+    source.apply(&[edit]).expect("edit");
+    view(&mut source, "source: after an edit to the sorted column", &by_id);
+    println!("source stage runs: {:?}", source.stage_runs());
 }
