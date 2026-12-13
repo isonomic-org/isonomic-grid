@@ -62,7 +62,7 @@ Keys and pointer gestures are listed in `docs/keys.md`.
 
 ## Stability
 
-From 1.0.0 the crates follow semantic versioning: a minor or patch version does not break code that uses the public API as documented, within the room to grow below (a struct with public fields may gain one). The release candidates before it may still change it.
+From 1.0.0 the crates follow semantic versioning: a minor or patch version does not break code that uses the public API as documented, within the room to grow below (a struct with public fields may gain one). The release candidates before it were free to change it. `docs/release-notes-1.0.0.md` says what 1.0.0 holds.
 
 - **Room to grow.** Enums marked `#[non_exhaustive]` (`GridEvent`, `Edit`, `Change`, `SourceError`, `SourceRequest`, `DatePreset`, `Move`, `Hit`, `ViewRow`, `Mark`, `ColumnType`, `Filter`, `Compare`, `AggregateFn` and others) may gain variants, so a match on one ends with a wildcard; a source refuses a filter, compare or aggregate it does not know with a `SourceError`, and the grid shows a column type it does not know as read-only text. Structs marked `#[non_exhaustive]` may gain fields and are made with their constructors (`FetchRequest::new`, `Page::new`, `TreePlace::new` and the like). Structs with public fields (`ViewQuery`, `GridViewState`, `GridTheme`, `Capabilities`, `PagedConfig`, `ColumnSpec`, `ImportOptions`, `ExportOptions` and others) may gain fields too, each with a default: build them from their default or a constructor, as a literal ending in `..Default::default()` or `..ImportOptions::new(',')`, and do not destructure them without `..`. Every enum not marked (`Value`, `Format`, `Rule`, `Condition`, `Count`, `Axis` among them) is fixed for 1.x: a new variant waits for 2.0. So are the small structs with neither a default nor a constructor, written whole (`CellRef`, `RangeRef`, `ColumnLayout`, `TreeSpec`). New methods, functions and trait methods with a default may be added at any time.
 - **Saved views.** A `GridViewState` serialized by one 1.x version reads in every later one: fields are only added, each with a default, and a field a reader does not know is skipped. A view saved by a newer version reads in an older one as long as it holds nothing the older one lacks a variant for (a new kind of pivot row, say). A view restored over a table that changed since leaves out what the table no longer has, and says so.
@@ -80,7 +80,7 @@ cargo xtask deps      # headless crates stay headless
 cargo xtask sizes     # every file under 20 KB
 ```
 
-The end-to-end run drives every feature of the demo and the playground through the window's input, offscreen, and records a video of each failure under `runs/grid/`: `cargo run -p grid-gpui --example e2e`, or `qa/ci/run.sh` for the tests and the run together. The Grid QA workflow runs it nightly and by hand on the listed machines; `qa/ci/README.md` has the details. Bugs it finds are in `QA_FINDINGS.md`.
+The end-to-end run drives every feature of the demo and the playground through the window's input, offscreen, and records a video of each failure under `runs/grid/`: `cargo run -p grid-gpui --example e2e`, or `qa/ci/run.sh` for the tests and the run together. The Grid QA workflow runs it nightly and by hand on GitHub's Linux and Windows machines, and on macOS for a release's pull request or by hand; `qa/ci/README.md` has the details. Bugs it finds are in `QA_FINDINGS.md`.
 
 The specification is in `docs/spec.md`. Working rules are in `CLAUDE.md`. Current state is in `docs/status.md`.
 
