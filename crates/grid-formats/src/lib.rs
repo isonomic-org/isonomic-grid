@@ -69,6 +69,7 @@ mod paste;
 mod picker;
 mod preview;
 mod text;
+mod time_of_day;
 mod types;
 mod zone;
 
@@ -96,6 +97,9 @@ pub use preview::{
     Downgrade, ImportPreview, Loaded, PreviewColumn, preview_delimited, table_from_records,
 };
 pub use text::{ParseError, format_value, parse_value};
+pub use time_of_day::{
+    TIME_OF_DAY_TYPE, display_time_of_day, format_time_of_day, parse_time_of_day,
+};
 pub use types::{
     Align, FormatFn, MAX_CHOICE_LABEL_BYTES, MAX_SYMBOL_BYTES, MAX_TYPE_ID_BYTES, ParseFn,
     TypeEntry, TypeError, TypeRegistry, builtin_id,

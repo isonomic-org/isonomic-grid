@@ -242,8 +242,9 @@ impl Default for TypeRegistry {
 }
 
 impl TypeRegistry {
-    /// A registry of the built-in types: one for each stored type, and
-    /// links ([`crate::LINK_TYPE`]), held as text.
+    /// A registry of the built-in types: one for each stored type,
+    /// links ([`crate::LINK_TYPE`]), held as text, and times of day
+    /// ([`crate::TIME_OF_DAY_TYPE`]), held as durations since midnight.
     pub fn new() -> Self {
         let mut registry = Self::empty();
         for ty in BUILTINS {
@@ -256,6 +257,16 @@ impl TypeRegistry {
             .display(crate::display_link)
             .parse(crate::parse_link);
         registry.entries.insert(link.id.clone(), Arc::new(link));
+        // Times of day are durations since midnight; a sum or an
+        // average of them means nothing.
+        let mut aggregates = COUNTS.to_vec();
+        aggregates.extend([AggregateFn::Min, AggregateFn::Max]);
+        let time = TypeEntry::new(crate::TIME_OF_DAY_TYPE, ColumnType::Duration)
+            .format(crate::format_time_of_day)
+            .display(crate::display_time_of_day)
+            .parse(crate::parse_time_of_day)
+            .aggregates(&aggregates);
+        registry.entries.insert(time.id.clone(), Arc::new(time));
         registry
     }
 

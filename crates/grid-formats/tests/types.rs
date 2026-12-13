@@ -72,6 +72,14 @@ fn every_builtin_type_is_registered_and_found_by_its_column() {
         assert_eq!(Some(entry.id.as_ref()), builtin_id(ty));
         assert!(entry.editable && registry.knows(&spec));
     }
+    // Times of day are a built-in type held as durations, with no sum.
+    let time =
+        ColumnSpec::new("t", "T", ColumnType::Duration).type_name(grid_formats::TIME_OF_DAY_TYPE);
+    let entry = registry.resolve(&time);
+    assert_eq!((entry.id.as_ref(), entry.base), ("time-of-day", ColumnType::Duration));
+    assert!(entry.editable && !entry.aggregates.contains(&grid_core::AggregateFn::Sum));
+    assert!(entry.aggregates.contains(&grid_core::AggregateFn::Max));
+    assert_eq!((entry.display)(&Value::Duration(34_200_000_000), &time), "09:30");
     // Links are a built-in type held as text, and take edits.
     let link = ColumnSpec::new("l", "L", ColumnType::Text).type_name(grid_formats::LINK_TYPE);
     let entry = registry.resolve(&link);
@@ -127,7 +135,7 @@ fn two_thousand_distinct_types_each_resolve_to_their_own() {
             ColumnSpec::new(&format!("c{n}"), "C", ColumnType::Custom).type_name(&id)
         })
         .collect();
-    assert_eq!(registry.len(), 2_000 + 15);
+    assert_eq!(registry.len(), 2_000 + 16);
     for (n, spec) in specs.iter().enumerate() {
         assert_eq!(registry.resolve(spec).id.as_ref(), format!("kind-{n}"));
     }
