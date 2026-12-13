@@ -55,9 +55,10 @@ impl GridView {
                 });
                 let on = match boxed {
                     true => self.on_check_box(row, column, at, window),
-                    false => {
+                    false if command => {
                         self.link_at(row, column, window, cx).is_some_and(|it| it.contains(&at))
                     }
+                    false => false,
                 };
                 on.then_some(Cell { row, column })
             }
