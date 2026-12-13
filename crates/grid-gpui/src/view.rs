@@ -441,6 +441,7 @@ impl Render for GridView {
             .min_h_0()
             .child(grid)
             .children(self.empty_body(cx))
+            .children(self.load_banner(cx))
             .children(self.progress_line(window, cx))
             .children(self.tip_panel(window, cx))
             .children(self.filter_menu_panel(window, cx))

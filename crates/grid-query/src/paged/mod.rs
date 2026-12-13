@@ -444,6 +444,17 @@ impl PagedRows {
         self.unkeyed.clear();
     }
 
+    /// Asks again at once for the wanted rows whose fetch failed,
+    /// rather than after the retry delay, as when a person retries.
+    /// The rows already held stay.
+    pub fn retry_now(&mut self) {
+        self.failed.clear();
+        if let Some(tree) = &mut self.groups {
+            tree.levels.iter_mut().for_each(|level| level.failed.clear());
+        }
+        self.request();
+    }
+
     /// The rows may have changed at the source. The rows on screen
     /// stay until they have been fetched again; the rest go.
     pub fn reload(&mut self) {
