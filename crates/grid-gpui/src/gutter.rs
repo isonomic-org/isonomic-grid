@@ -28,6 +28,10 @@ pub(crate) struct GutterBox {
     /// pinned rows and the header start.
     pub(crate) within: Bounds<Pixels>,
     pub(crate) state: CheckState,
+    /// A row the host's rule turns down: drawn faint, and not pressed.
+    pub(crate) disabled: bool,
+    /// A row's box the keyboard last ticked, while its row is active.
+    pub(crate) keyed: bool,
 }
 
 /// The column's width: a box as tall as a line, with the cells'
@@ -70,13 +74,19 @@ pub(crate) fn lay_out(
         slot: header,
         within: header,
         state: state.all_rows_state(),
+        disabled: false,
+        keyed: false,
     });
+    let active = state.selection().active.row;
+    let keyed = state.row_checks.keyed;
     for ((row, y, h, pinned), checked) in rows.iter().zip(checked) {
         // A group row's box stands for the rows it holds.
         let group = state.group_check_state(*row);
-        if group.is_none() && state.row_id(*row).is_none() {
+        let id = state.row_id(*row);
+        if group.is_none() && id.is_none() {
             continue;
         }
+        let disabled = id.is_some_and(|id| !state.is_row_selectable(id));
         let within = match pinned {
             true => at(0.0, f32::from(full.size.height)),
             false => at(span.0, span.1 - span.0),
@@ -88,20 +98,23 @@ pub(crate) fn lay_out(
             None if *checked => CheckState::Checked,
             None => CheckState::Empty,
         };
-        boxes.push(GutterBox { row: Some(*row), slot, within, state });
+        let keyed = *row == active && id.is_some() && id == keyed;
+        boxes.push(GutterBox { row: Some(*row), slot, within, state, disabled, keyed });
     }
     boxes
 }
 
 /// Paints the column's boxes over its slots, a selected row's slot on
-/// the selection's color and the box under the pointer on the hover
-/// wash.
+/// the selection's color, the box under the pointer on the hover wash
+/// or, held, the pressed one, a box the rule turns down faint, and the
+/// one the keyboard last ticked with the focus ring while the grid
+/// has focus.
 pub(crate) fn paint(
     boxes: &[GutterBox],
-    hovered: Option<Option<usize>>,
+    (hovered, held): (Option<Option<usize>>, bool),
     colors: &Colors,
-    padding: Pixels,
-    line: Pixels,
+    (padding, line): (Pixels, Pixels),
+    focused: bool,
     window: &mut Window,
 ) {
     for at in boxes {
@@ -111,10 +124,23 @@ pub(crate) fn paint(
                 window.paint_quad(fill(at.slot, colors.selection));
             }
             let square = check_box(at.slot, padding, line);
+            if at.disabled {
+                window.paint_quad(fill(square, colors.border.opacity(0.5)));
+                window.paint_quad(outline(square, colors.border, BorderStyle::Solid));
+                return;
+            }
             if hovered == Some(at.row) {
-                window.paint_quad(fill(square, colors.hover));
+                let wash = if held { colors.pressed } else { colors.hover };
+                window.paint_quad(fill(square, wash));
             }
             window.paint_quad(outline(square, colors.muted, BorderStyle::Solid));
+            if at.keyed && focused {
+                let ring = Bounds::new(
+                    square.origin - point(px(2.), px(2.)),
+                    size(square.size.width + px(4.), square.size.height + px(4.)),
+                );
+                window.paint_quad(outline(ring, colors.caret, BorderStyle::Solid));
+            }
             // The mark inside: a filled square for checked, a bar for
             // some of the rows, nothing for none.
             let inset = (line / 4.).max(px(1.));
@@ -159,8 +185,11 @@ pub(crate) fn describe(nodes: &mut Vec<AccessibleNode>, boxes: &[GutterBox]) {
             sort_priority: None,
             sort_locked: false,
             filtered: false,
-            description: String::new(),
-            read_only: false,
+            description: match at.disabled {
+                true => "Cannot be selected".to_owned(),
+                false => String::new(),
+            },
+            read_only: at.disabled,
             bounds: at.slot,
             checked: Some(at.state),
         };
@@ -186,6 +215,26 @@ impl GridView {
         frame.gutter.iter().find(|slot| slot.row == row).map(|slot| slot.slot)
     }
 
+    /// Whether a row's box was last drawn disabled, as the host's rule
+    /// turns its row down.
+    pub fn row_checkbox_disabled(&self, row: usize) -> bool {
+        let frame = self.frame.borrow();
+        frame.gutter.iter().any(|slot| slot.row == Some(row) && slot.disabled)
+    }
+
+    /// Whether a row box is held by the pointer, drawn pressed.
+    #[doc(hidden)]
+    pub fn row_checkbox_held(&self) -> bool {
+        self.held_check
+    }
+
+    /// Whether a row's box was last drawn with the focus ring.
+    #[doc(hidden)]
+    pub fn row_checkbox_keyed(&self, row: usize) -> bool {
+        let frame = self.frame.borrow();
+        frame.gutter.iter().any(|slot| slot.row == Some(row) && slot.keyed)
+    }
+
     /// What the last frame drew in a row's box, or the header's for
     /// `None`; `None` when it was not drawn.
     pub fn drawn_row_check(&self, row: Option<usize>) -> Option<CheckState> {
@@ -203,6 +252,11 @@ impl GridView {
         cx: &mut Context<Self>,
     ) -> bool {
         let Some(row) = self.gutter_at(at) else { return false };
+        if row.is_some_and(|row| self.row_checkbox_disabled(row)) {
+            return true;
+        }
+        self.held_check = true;
+        self.state.update(cx, |state: &mut GridState, _| state.row_checks.keyed = None);
         self.state.update(cx, |state: &mut GridState, cx| match row {
             None => state.toggle_all_rows(cx),
             Some(row) if state.is_group(row) => state.toggle_group_selected(row, cx),

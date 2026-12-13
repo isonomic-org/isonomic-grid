@@ -258,6 +258,9 @@ impl GridView {
         if self.over_edge {
             return CursorStyle::ResizeColumn;
         }
+        if self.over_check.flatten().is_some_and(|row| self.row_checkbox_disabled(row)) {
+            return CursorStyle::OperationNotAllowed;
+        }
         if self.over_check.is_some() || self.over_number.is_some() {
             return CursorStyle::PointingHand;
         }
@@ -300,7 +303,8 @@ impl GridView {
             return Tint { number: self.over_number, ..Tint::default() };
         }
         if self.over_check.is_some() {
-            return Tint { check: self.over_check, ..Tint::default() };
+            let held = self.held_check;
+            return Tint { check: self.over_check, check_held: held, ..Tint::default() };
         }
         match self.hovered {
             Hit::Header { column } => Tint { header: Some(column), ..Tint::default() },
@@ -322,6 +326,9 @@ impl GridView {
         }
         self.fill_release(cx);
         self.rows_release(cx);
+        if std::mem::take(&mut self.held_check) {
+            cx.notify();
+        }
         self.drag = None;
         self.autoscroll = false;
     }

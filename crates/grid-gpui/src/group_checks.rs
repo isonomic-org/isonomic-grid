@@ -63,8 +63,8 @@ impl GridState {
             return Some(*state);
         }
         let ids = self.group_row_ids(row)?;
-        let rows = &self.row_checks.rows;
-        let selected = ids.iter().filter(|id| rows.contains(**id)).count();
+        let ids: Vec<RowId> = ids.into_iter().filter(|id| self.is_row_selectable(*id)).collect();
+        let selected = ids.iter().filter(|id| self.row_checks.rows.contains(**id)).count();
         let state = match selected {
             0 => CheckState::Empty,
             n if n == ids.len() => CheckState::Checked,
@@ -81,7 +81,9 @@ impl GridState {
         let Some(ids) = self.group_row_ids(row) else { return };
         let selected = state != CheckState::Checked;
         for id in ids {
-            self.row_checks.rows.set(id, selected);
+            if self.is_row_selectable(id) {
+                self.row_checks.rows.set(id, selected);
+            }
         }
         self.row_checks.anchor = None;
         self.row_selection_changed(cx);
