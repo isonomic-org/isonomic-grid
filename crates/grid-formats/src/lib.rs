@@ -61,10 +61,12 @@ mod display;
 mod export;
 mod import;
 mod import_with;
+mod infer;
 mod invalid;
 mod link;
 mod paste;
 mod picker;
+mod preview;
 mod text;
 mod types;
 mod zone;
@@ -80,12 +82,16 @@ pub use import::{import_delimited, infer_format, infer_type};
 pub use import_with::{
     BadField, Field, ImportColumn, ImportError, ImportOptions, import_delimited_with,
 };
+pub use infer::{InferOptions, Inferred, has_leading_zeros, infer_column, unique_titles};
 pub use invalid::describe_invalid;
 pub use link::{LINK_TYPE, MAX_LINK_BYTES, link_target};
 pub use paste::{Pasted, clip_edits, paste_edits};
 pub use picker::{
     MonthGrid, add_months, choice_needle, edited_day, matching_choices, step_date, weekday,
     with_choice, with_day,
+};
+pub use preview::{
+    Downgrade, ImportPreview, Loaded, PreviewColumn, preview_delimited, table_from_records,
 };
 pub use text::{ParseError, format_value, parse_value};
 pub use types::{
