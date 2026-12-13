@@ -74,6 +74,8 @@ pub struct GridView {
     pub(crate) theme: crate::GridTheme,
     /// What the body says with no rows.
     pub(crate) empty_text: crate::empty_state::EmptyText,
+    /// Whether the new-row line shows under the body.
+    pub(crate) new_row_line: bool,
     /// The lines between cells, and the host's rule for borders.
     pub(crate) lines: crate::GridLines,
     pub(crate) borders: Option<crate::grid_lines::BorderFn>,
@@ -165,6 +167,7 @@ impl GridView {
             detail: None,
             theme: Default::default(),
             empty_text: Default::default(),
+            new_row_line: false,
             lines: Default::default(),
             borders: None,
             border_rules: Default::default(),
@@ -444,6 +447,13 @@ impl Render for GridView {
             .children(self.fill_handle(cx))
             .children(self.row_drop(cx))
             .children(self.row_handle(cx));
-        div().flex().flex_col().size_full().children(bars).child(body).child(self.status_bar(cx))
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .children(bars)
+            .child(body)
+            .children(self.new_row_bar(cx))
+            .child(self.status_bar(cx))
     }
 }

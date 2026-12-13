@@ -123,7 +123,7 @@ impl GridState {
 
     /// Makes a row's cell in the active column active, if the row is
     /// shown. A big table's rows are worked out at once for it.
-    fn go_to_row(&mut self, id: RowId, cx: &mut Context<Self>) {
+    pub(crate) fn go_to_row(&mut self, id: RowId, cx: &mut Context<Self>) {
         self.rows_now(cx);
         let result = self.result();
         let found = result
