@@ -80,7 +80,7 @@ pub(crate) fn paint(
         let left = (right - digits_width - side).max(cell.bounds.origin.x);
         let top = cell.bounds.origin.y + ((cell.bounds.size.height - side) / 2.).max(px(0.));
         let icon = Bounds::new(point(left, top), size(side, side));
-        let color = if mark.priority == 1 { brush.colors.foreground } else { brush.colors.muted };
+        let color = if mark.priority <= 1 { brush.colors.foreground } else { brush.colors.muted };
         let name = match mark.direction {
             Direction::Ascending => IconName::ArrowUp,
             Direction::Descending => IconName::ArrowDown,

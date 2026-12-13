@@ -149,6 +149,8 @@ pub enum Skipped {
     /// filter was kept. When the filter does not run either, each
     /// column filter and the filter tree are said as skipped too.
     Query(String),
+    /// A sort key on a column that cannot be sorted.
+    SortKey(ColumnId),
     /// The active cell's row or column is not there.
     Active,
     /// A selected range's corner, or the cell scrolled to, is not
@@ -163,6 +165,7 @@ impl std::fmt::Display for Skipped {
             Self::ColumnFilter(id, why) => write!(f, "filter on {}: {why}", id.as_str()),
             Self::FilterTree(why) => write!(f, "filter: {why}"),
             Self::Query(why) => write!(f, "view: {why}"),
+            Self::SortKey(id) => write!(f, "{} cannot be sorted", id.as_str()),
             Self::Active => f.write_str("the active cell is not there"),
             Self::Selection => f.write_str("part of the selection is not there"),
         }

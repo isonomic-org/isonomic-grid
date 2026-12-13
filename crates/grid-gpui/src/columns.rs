@@ -44,11 +44,16 @@ impl GridState {
     }
 
     /// Sorts by one shown column in a direction, or by nothing.
+    /// Fixed keys stay ahead of it; a column that cannot be sorted
+    /// (see [`GridState::can_sort`]) is not.
     pub fn sort(&mut self, column: usize, to: Option<Direction>, cx: &mut Context<Self>) {
-        let Some(id) = self.spec(column).map(|spec| spec.id.clone()) else { return };
-        let sort = to.map(|direction| SortKey { column: id, direction }).into_iter().collect();
-        self.query.sort = self.totals_last(sort);
-        self.changed(cx);
+        let id = self.sortable_id(column);
+        let sort = match (id, to) {
+            (Some(id), Some(direction)) => vec![SortKey { column: id, direction }],
+            (_, None) => Vec::new(),
+            (None, Some(_)) => return,
+        };
+        self.set_sort(sort, cx);
     }
 
     /// Moves a shown column to another place among them.

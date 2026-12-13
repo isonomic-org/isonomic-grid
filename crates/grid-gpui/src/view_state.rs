@@ -152,7 +152,13 @@ impl GridState {
             }
         }
         query.sort.retain(|key| known(&key.column));
-        query.sort = self.totals_last(crate::sorting::dedup(query.sort));
+        // A key on a column that can no longer be sorted is dropped.
+        let sortable = |id: &ColumnId| specs.iter().any(|spec| spec.id == *id && spec.sortable);
+        for key in query.sort.iter().filter(|key| !sortable(&key.column)) {
+            skipped.push(Skipped::SortKey(key.column.clone()));
+        }
+        query.sort.retain(|key| sortable(&key.column));
+        query.sort = self.compose_sort(query.sort);
         let pivot_tree =
             query.tree.as_ref().is_some_and(|tree| tree.parent.as_str() == crate::PIVOT_PARENT);
         if let Some(expanded) =

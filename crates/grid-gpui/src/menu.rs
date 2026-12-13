@@ -88,6 +88,8 @@ impl GridView {
         let column = self.menu_target(cx);
         let state = self.state.read(cx);
         let sorted = state.sorted(column);
+        // A column that cannot be sorted has its sort entries disabled.
+        let fixed = !state.can_sort(column);
         let (pins, _) = state.pins();
         let hidden = state.hidden_columns().len();
         let filtered =
@@ -97,19 +99,25 @@ impl GridView {
         // actions refuse from the keyboard too.
         let read_only = state.is_read_only();
         menu.action_context(self.focus.clone())
-            .menu_with_check(
+            .menu_with_check_and_disabled(
                 "Sort ascending",
                 sorted == Some(Direction::Ascending),
                 Box::new(SortAscending),
+                fixed,
             )
-            .menu_with_check(
+            .menu_with_check_and_disabled(
                 "Sort descending",
                 sorted == Some(Direction::Descending),
                 Box::new(SortDescending),
+                fixed,
             )
-            .menu_with_disabled("Add to sort", Box::new(AddToSort), sorted.is_some())
-            .menu_with_disabled("Remove from sort", Box::new(RemoveFromSort), sorted.is_none())
-            .menu_with_disabled("Clear sort", Box::new(ClearSort), state.query().sort.is_empty())
+            .menu_with_disabled("Add to sort", Box::new(AddToSort), fixed || sorted.is_some())
+            .menu_with_disabled(
+                "Remove from sort",
+                Box::new(RemoveFromSort),
+                fixed || sorted.is_none(),
+            )
+            .menu_with_disabled("Clear sort", Box::new(ClearSort), state.user_sort().is_empty())
             .separator()
             .menu("Filter column…", Box::new(FilterColumn))
             .menu_with_disabled("Clear column filter", Box::new(ClearColumnFilter), !filtered)

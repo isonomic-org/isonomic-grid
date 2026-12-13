@@ -152,6 +152,15 @@ pub struct ColumnSpec {
     /// header's description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// Whether rows may be sorted by the column. A query sorting by a
+    /// column that may not is refused. On by default, and left out of
+    /// the JSON when on.
+    #[serde(default = "sortable_default", skip_serializing_if = "Clone::clone")]
+    pub sortable: bool,
+}
+
+fn sortable_default() -> bool {
+    true
 }
 
 impl ColumnSpec {
@@ -169,7 +178,14 @@ impl ColumnSpec {
             type_name: None,
             sizing: crate::ColumnSizing::default(),
             description: None,
+            sortable: true,
         }
+    }
+
+    /// Whether rows may be sorted by the column.
+    pub fn sortable(mut self, sortable: bool) -> Self {
+        self.sortable = sortable;
+        self
     }
 
     /// Describes the column in plain text.

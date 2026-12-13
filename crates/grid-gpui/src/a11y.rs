@@ -71,6 +71,9 @@ pub struct AccessibleNode {
     /// view sorts by more than one; told first in the title's description,
     /// "Sort priority 2".
     pub sort_priority: Option<usize>,
+    /// A title whose column holds a fixed key of the sort, which the
+    /// view cannot change; told as "Sort locked".
+    pub sort_locked: bool,
     /// A column's title whose column the view's filter tests; told as
     /// the title's description, "Filtered".
     pub filtered: bool,
@@ -147,6 +150,7 @@ impl GridState {
                 details: None,
                 sorted,
                 sort_priority,
+                sort_locked: mark.is_some_and(|mark| mark.locked),
                 filtered: self.is_filtered(*column),
                 description: (self.spec(*column).and_then(|spec| spec.description.as_deref()))
                     .map(|text| cut_text(text.trim(), MAX_DESCRIPTION_CHARS).into_owned())
@@ -172,6 +176,7 @@ impl GridState {
                     details: None,
                     sorted: None,
                     sort_priority: None,
+                    sort_locked: false,
                     filtered: false,
                     description: String::new(),
                     read_only: true,
@@ -203,6 +208,7 @@ impl GridState {
                     },
                     sorted: None,
                     sort_priority: None,
+                    sort_locked: false,
                     filtered: false,
                     description: String::new(),
                     read_only: read_only || !self.is_cell_editable(*row, *column),
@@ -331,6 +337,7 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
         None => {}
     }
     let priority = node.sort_priority.map(|at| format!("Sort priority {at}"));
+    let priority = priority.or_else(|| node.sort_locked.then(|| "Sort locked".to_owned()));
     let text = match (priority, node.description.as_str()) {
         (Some(priority), "") => priority,
         (Some(priority), text) => format!("{priority}. {text}"),

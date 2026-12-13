@@ -279,7 +279,7 @@ impl Render for GridView {
             frame: self.frame.clone(),
             scroll: self.scroll.clone(),
             cursor: self.pointer_cursor(cx),
-            tint: self.tint(),
+            tint: self.tint(cx),
             colors,
             reveal: false,
             lines: self.lines,

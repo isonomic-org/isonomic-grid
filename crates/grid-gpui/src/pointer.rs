@@ -243,7 +243,10 @@ impl GridView {
         match self.drag {
             Some(Drag::Resize { .. }) => return CursorStyle::ResizeColumn,
             Some(Drag::Column { moved: true, .. }) => return CursorStyle::ClosedHand,
-            Some(Drag::Column { .. }) => return CursorStyle::PointingHand,
+            Some(Drag::Column { column, .. }) if self.state.read(cx).can_sort(column) => {
+                return CursorStyle::PointingHand;
+            }
+            Some(Drag::Column { .. }) => return CursorStyle::Arrow,
             Some(Drag::Select { .. }) => return CursorStyle::Arrow,
             Some(Drag::Fill { .. }) => return CursorStyle::Crosshair,
             Some(Drag::Rows { .. }) => return CursorStyle::ClosedHand,
@@ -257,7 +260,11 @@ impl GridView {
             return CursorStyle::PointingHand;
         }
         match self.hovered {
-            Hit::Header { .. } => CursorStyle::PointingHand,
+            // A title that sorts takes the pointing hand; one that
+            // cannot be sorted, the arrow.
+            Hit::Header { column } if self.state.read(cx).can_sort(column) => {
+                CursorStyle::PointingHand
+            }
             Hit::Cell { .. } if self.over_group => CursorStyle::PointingHand,
             Hit::Cell { row, column }
                 if self
@@ -274,11 +281,12 @@ impl GridView {
 
     /// What the header and group rows tint: the header under the pointer
     /// or held by it, and the group row under the pointer.
-    pub(crate) fn tint(&self) -> Tint {
+    pub(crate) fn tint(&self, cx: &App) -> Tint {
         if let Some(Drag::Column { column, moved, .. }) = self.drag {
-            // A held header reads pressed until it moves; then it rides
-            // along with the pointer, still tinted.
-            return Tint { header: Some(column), pressed: !moved, ..Tint::default() };
+            // A held header reads pressed until it moves, if a click
+            // sorts it; then it rides along with the pointer, tinted.
+            let pressed = !moved && self.state.read(cx).can_sort(column);
+            return Tint { header: Some(column), pressed, ..Tint::default() };
         }
         if let Some(Drag::Numbers) = self.drag {
             return Tint { number: self.over_number, number_held: true, ..Tint::default() };
