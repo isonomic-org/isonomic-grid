@@ -401,5 +401,6 @@ pub fn cases() -> Vec<Case> {
     ]
     .into_iter()
     .chain(super::exact::cases())
+    .chain(super::search_cases::cases())
     .collect()
 }

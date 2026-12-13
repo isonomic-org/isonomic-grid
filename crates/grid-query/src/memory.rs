@@ -249,6 +249,7 @@ impl DataSource for MemorySource {
         Capabilities {
             filter: true,
             search: true,
+            search_options: true,
             sort: true,
             group: true,
             aggregate: true,

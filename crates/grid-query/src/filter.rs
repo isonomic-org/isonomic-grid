@@ -362,42 +362,6 @@ fn known(test: Compare) -> bool {
     )
 }
 
-/// The rows whose text, in any of the given columns, contains the
-/// search text. Case and accents are ignored.
-pub fn search(table: &Table, text: &str, columns: &[usize]) -> Bitmap {
-    let needle = fold(text.trim());
-    let mut out = Bitmap::new(table.len(), needle.is_empty());
-    if needle.is_empty() {
-        return out;
-    }
-    for index in columns {
-        let Some((spec, column)) = table.column(*index) else { continue };
-        let hit = match column {
-            Column::Text(text) => {
-                let hits: Vec<bool> = text
-                    .dictionary()
-                    .iter()
-                    .map(|entry| text_matches(entry, &needle, false))
-                    .collect();
-                let (codes, valid) = (text.codes(), text.validity());
-                Bitmap::from_fn(table.len(), |row| valid[row] && hits[codes[row] as usize])
-            }
-            _ if spec.ty == ColumnType::Choice => {
-                Bitmap::from_fn(table.len(), |row| match column.get(spec.ty, row) {
-                    Value::Choice(choice) => spec
-                        .choices
-                        .get(choice as usize)
-                        .is_some_and(|label| text_matches(label, &needle, false)),
-                    _ => false,
-                })
-            }
-            _ => continue,
-        };
-        out.or(&hit);
-    }
-    out
-}
-
 #[cfg(test)]
 mod known_tests {
     use super::*;

@@ -6,7 +6,7 @@ use grid_core::{
 };
 
 use crate::keys::{Key, compared_keys, keys};
-use crate::{Bitmap, aggregate, matching, search};
+use crate::{Bitmap, aggregate, matching, search_with};
 
 /// One row of a flattened result.
 #[derive(Clone, Debug, PartialEq)]
@@ -148,7 +148,7 @@ pub(crate) fn kept(
         if searched.is_empty() {
             searched = (0..table.specs().len()).collect();
         }
-        keep.and(&search(table, &query.search, &searched));
+        keep.and(&search_with(table, &query.search, &query.search_options, &searched));
     }
     Ok(keep)
 }

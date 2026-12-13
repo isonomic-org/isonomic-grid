@@ -89,6 +89,7 @@ mod query;
 mod rows;
 mod rule;
 mod schema;
+mod search;
 mod sizing;
 mod source;
 mod table;
@@ -121,6 +122,7 @@ pub use query::{
 };
 pub use rule::{Invalid, Rule, validate, validate_edits};
 pub use schema::{RetypePreview, convert_value, retyped_spec};
+pub use search::SearchOptions;
 pub use sizing::{
     ColumnSizing, DEFAULT_WIDTH_REMS, MAX_WIDTH_REMS, MIN_WIDTH_REMS, flex_factor, type_width,
 };

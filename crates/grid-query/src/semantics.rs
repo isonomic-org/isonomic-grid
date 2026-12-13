@@ -24,6 +24,7 @@
 mod cases;
 mod exact;
 mod lookups;
+mod search_cases;
 
 use grid_core::{RowId, SourceError, Table, Value, ViewQuery};
 

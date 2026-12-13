@@ -22,6 +22,8 @@ fn full() -> GridViewState {
             columns: vec![ColumnId::new("n"), ColumnId::new("name")],
             filter: Some(Filter::Not(Box::new(Filter::IsNull { column: ColumnId::new("team") }))),
             search: "ro".into(),
+            // Added after 1.0: a view saved then reads with the default.
+            search_options: grid_core::SearchOptions::default(),
             sort: vec![SortKey { column: ColumnId::new("n"), direction: Direction::Descending }],
             group_by: vec![ColumnId::new("team")],
             aggregates: vec![Aggregate::new("n", AggregateFn::Sum)],
