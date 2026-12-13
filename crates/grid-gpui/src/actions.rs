@@ -73,6 +73,8 @@ mod list {
             DescribeColumn,
             DescribeCell,
             RenameColumn,
+            InsertColumn,
+            DeleteColumn,
             HideColumn,
             ShowAllColumns,
             Search,

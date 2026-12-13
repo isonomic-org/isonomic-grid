@@ -72,6 +72,8 @@ pub struct GridState {
     pub(crate) pivot: Option<Box<crate::pivot_rows::PivotRows>>,
     /// Whether the user may rename columns from their headers.
     pub(crate) renaming: bool,
+    /// Whether the user may add, retype and delete columns.
+    pub(crate) column_editing: bool,
     /// The first row and column the last frame showed scrolling.
     pub(crate) seen_first: Option<(usize, usize)>,
     /// A row and column to scroll to in the next frame.
@@ -154,6 +156,7 @@ impl GridState {
             column_groups: Vec::new(),
             pivot: None,
             renaming: false,
+            column_editing: false,
             seen_first: None,
             anchor: None,
             density: grid_core::Density::Normal,
@@ -274,6 +277,10 @@ impl GridState {
     }
 
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
+        let changes = grid_core::DataSource::changes(&mut self.source);
+        self.follow_schema(&changes, cx);
+        self.marks.edited(&changes);
+        self.outbox.extend(changes);
         self.start_background(cx);
         self.sync_paged(cx);
         self.flush_changes();
