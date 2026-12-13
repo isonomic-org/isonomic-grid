@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-13: renaming a column from its header
+
+- **Headless.** `Edit::RenameColumn` and `Change::Renamed`, a schema edit whose inverse renames back; `Capabilities::rename_columns`; `Table::rename_column` trims the title and refuses an empty one or one over `MAX_TITLE_CHARS` (256). The in-memory source takes it, all or nothing with the rest of its batch.
+- **The view** (`rename.rs`). Off until `GridState::set_column_renaming(true)`; then the column menu's "Rename column…" (`RenameColumn`) opens a field named "Column name" over the title, holding it selected. Enter renames (`GridState::rename_column`): shown at once, one step of undo, said as a notice, handed to the host with the other changes and pending (`is_title_pending`) until it answers; a refusal puts the old title back. Escape lets the field go. A refused title keeps the field open with the reason under it until the text changes. The same title changes nothing. A read-only, paged or pivot grid, or a source without renames, has the entry disabled.
+- **Tests.** `crates/grid-query/tests/edits.rs` (2): the rename, its inverse and undo; an empty, a too-long or an unknown column's rename refuses the whole batch. `crates/grid-gpui/tests/rename.rs` (9): Enter renames and says so; Escape keeps the title; an empty title is refused in the field; the same title; undo and redo; a refusal from the host; off by default; read-only; the field is drawn.
+- **Not built.** A double click on a title does not rename (a click sorts); the menu and the action do. Paged sources do not rename. Not looked at by hand; no screenshots.
+
 ## 2026-12-13: seeded properties
 
 - **Tests.** Five seeded rules run over random cases (`docs/qa/properties.md`): undo restores and redo replays (`grid-interact`), save then load keeps every value (`grid-formats`), sort and filter match a plain model of the shared semantics (`grid-query`), and an axis matches prefix sums through resizes (`grid-layout`). A shared harness (`qa/props/harness.rs`) gives each case its own seed and prints the line that replays a failure. `cargo test` runs a few hundred cases per rule on a fixed seed; the new Properties workflow runs 10,000 per rule nightly from a new base each night.

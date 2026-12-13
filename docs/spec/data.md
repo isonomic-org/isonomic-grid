@@ -107,6 +107,7 @@ pub struct ViewQuery {
 - **Conflicts.** If a live update changes a cell that has a pending local edit, the value from elsewhere stands: it is what the store holds, the answer to the pending edit no longer marks or changes the cell, and the cell flashes. An open editor is never overwritten: the user sees the change on commit and chooses.
 - **Undo** against a source sends the inverse edit; it can fail like any edit and says so.
 - **Schema operations** (the Tables app needs them): add, rename, reorder, retype and delete a column; add and delete rows; all through `DataSource`, each with a preview. Retyping shows how many values convert and how many would be lost before it runs.
+  As built, renaming only: `Edit::RenameColumn` gives a column a new title, trimmed, not empty and at most 256 characters, its ID unchanged, as `Change::Renamed` whose inverse renames back. A source that takes it says so in `Capabilities::rename_columns`; the in-memory source does. In the view it is optimistic like a cell edit: shown at once, pending until the host answers, its old title back on refusal, one step of undo.
 
 ## B21. Semantics shared by every executor
 

@@ -11,6 +11,8 @@ pub const SEARCH_CONTEXT: &str = "IsonomicGridSearch";
 pub const FIND_CONTEXT: &str = "IsonomicGridFind";
 /// The key context of a column's filter menu and the filter builder.
 pub const FILTER_CONTEXT: &str = "IsonomicGridFilter";
+/// The key context of the field that renames a column.
+pub const RENAME_CONTEXT: &str = "IsonomicGridRename";
 
 // The grid's actions, one per command, in the `grid` namespace. Each
 // is named for what it does; `docs/keys.md` lists the keys bound to
@@ -69,6 +71,7 @@ mod list {
             FitAllColumns,
             KeepColumnsFitted,
             DescribeColumn,
+            RenameColumn,
             HideColumn,
             ShowAllColumns,
             Search,
@@ -180,6 +183,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("escape", Cancel, Some(SEARCH_CONTEXT)),
         KeyBinding::new("escape", Cancel, find),
         KeyBinding::new("escape", Cancel, Some(FILTER_CONTEXT)),
+        KeyBinding::new("escape", Cancel, Some(RENAME_CONTEXT)),
         KeyBinding::new("f3", FindNext, find),
         KeyBinding::new("shift-f3", FindPrevious, find),
     ]);

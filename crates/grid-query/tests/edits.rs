@@ -170,3 +170,38 @@ fn restoring_a_row_checks_it_like_an_insert() {
     source.apply(&[set(ids[1], 2)]).unwrap();
     assert_eq!(by_id(&source), before);
 }
+
+fn rename(id: &str, title: &str) -> Edit {
+    Edit::RenameColumn { column: col(id), title: title.to_owned() }
+}
+
+#[test]
+fn a_rename_changes_the_title_and_undoes_by_its_inverse() {
+    let mut source = MemorySource::new(table(Limits::default()));
+    assert!(source.capabilities().rename_columns);
+    let version = source.table().version();
+    let changes = source.apply(&[rename("n", "  Count ")]).unwrap();
+    let renamed = Change::Renamed { column: col("n"), old: "N".into(), new: "Count".into() };
+    assert_eq!(changes, vec![renamed.clone()]);
+    assert_eq!(source.table().specs()[1].title, "Count");
+    assert!(source.table().version() > version);
+    assert_eq!(renamed.inverse(), Some(rename("n", "N")));
+    source.apply(&Change::undo_all(&changes)).unwrap();
+    assert_eq!(source.table().specs()[1].title, "N");
+    assert!(rename("n", "x").is_schema() && !rename("n", "x").is_structural());
+}
+
+#[test]
+fn a_bad_rename_is_refused_with_the_whole_batch() {
+    let mut source = MemorySource::new(table(Limits::default()));
+    let ids: Vec<RowId> = source.table().row_ids().to_vec();
+    let before = by_id(&source);
+    let long = "x".repeat(limits::MAX_TITLE_CHARS + 1);
+    for bad in [rename("n", "   "), rename("n", &long), rename("gone", "Gone")] {
+        assert!(source.apply(&[set(ids[0], 9), rename("name", "Who"), bad]).is_err());
+        assert_eq!(by_id(&source), before);
+        assert_eq!(source.table().specs()[0].title, "Name");
+    }
+    let most = "y".repeat(limits::MAX_TITLE_CHARS);
+    assert!(source.apply(&[rename("n", &most)]).is_ok());
+}

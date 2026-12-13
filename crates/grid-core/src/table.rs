@@ -136,6 +136,24 @@ impl Table {
         &self.specs
     }
 
+    /// Gives a column a new title, trimmed, and returns the old one.
+    /// An empty title or one longer than
+    /// [`crate::limits::MAX_TITLE_CHARS`] is refused, as is a column
+    /// the table does not have.
+    pub fn rename_column(&mut self, id: &ColumnId, title: &str) -> Result<String, SourceError> {
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(SourceError::Refused("a column's title cannot be empty"));
+        }
+        if title.chars().nth(crate::limits::MAX_TITLE_CHARS).is_some() {
+            return Err(SourceError::Limit("a column's title is too long"));
+        }
+        let index = self.column_index(id).ok_or(SourceError::UnknownColumn)?;
+        let old = std::mem::replace(&mut self.specs[index].title, title.to_owned());
+        self.version += 1;
+        Ok(old)
+    }
+
     /// The number of rows.
     pub fn len(&self) -> usize {
         self.ids.len()

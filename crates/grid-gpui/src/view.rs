@@ -77,6 +77,8 @@ pub struct GridView {
     /// cells whose text is cut have one.
     pub(crate) tip: Option<crate::header_tip::Tip>,
     pub(crate) cell_tips: bool,
+    /// The field over a title being renamed.
+    pub(crate) rename: Option<crate::rename::Renaming>,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
@@ -146,6 +148,7 @@ impl GridView {
             borders: None,
             tip: None,
             cell_tips: false,
+            rename: None,
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
@@ -348,6 +351,10 @@ impl Render for GridView {
                     this.describe_column(window, cx)
                 }),
             )
+            .on_action(cx.listener(|this, _: &RenameColumn, window, cx| {
+                let column = this.menu_target(cx);
+                this.open_rename(column, window, cx)
+            }))
             .on_action(cx.listener(|this, _: &FitColumn, window, cx| {
                 let column = this.menu_target(cx);
                 this.fit_column(column, window, cx)
@@ -405,6 +412,7 @@ impl Render for GridView {
             .children(self.filter_menu_panel(window, cx))
             .children(self.builder_panel(window, cx))
             .children(self.editor_panel(cx))
+            .children(self.rename_field(cx))
             .children(self.fill_preview(cx))
             .children(self.fill_handle(cx))
             .children(self.row_drop(cx))
