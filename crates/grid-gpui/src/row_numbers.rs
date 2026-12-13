@@ -282,6 +282,15 @@ impl GridView {
         frame.numbers.iter().find(|slot| slot.row == row).map(|slot| slot.slot)
     }
 
+    /// The part of a row's number that shows, in the window; `None`
+    /// when it was not drawn or none of it shows.
+    pub(crate) fn number_shown(&self, row: usize) -> Option<Bounds<Pixels>> {
+        let frame = self.frame.borrow();
+        let slot = frame.numbers.iter().find(|slot| slot.row == Some(row))?;
+        let shown = slot.within.intersect(&slot.slot);
+        (shown.size.height > Pixels::ZERO && shown.size.width > Pixels::ZERO).then_some(shown)
+    }
+
     /// The numbers the last frame drew, by view row, top to bottom.
     pub fn drawn_row_numbers(&self) -> Vec<(usize, usize)> {
         let frame = self.frame.borrow();
@@ -304,17 +313,29 @@ impl GridView {
             Some(row) => state.select_rows(row, extend, add, cx),
         });
         if row.is_some() {
-            self.drag = Some(crate::pointer::Drag::Numbers);
+            self.drag = Some(crate::pointer::Drag::Numbers { at });
         }
         true
     }
 
     /// A drag down the numbers: the last range runs to the row level
-    /// with the pointer.
+    /// with the pointer. Held past the top or bottom, it scrolls that
+    /// way and keeps scrolling, as a drag over the cells does.
     pub(crate) fn number_drag(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        if let Some(row) = self.number_row_level(at) {
-            self.state.update(cx, |state, cx| state.select_rows(row, true, false, cx));
-        }
+        self.drag = Some(crate::pointer::Drag::Numbers { at });
+        let Some(held) = self.held_at(at, false, true) else { return };
+        let row = self.number_row_level(at).or(match held.hit {
+            grid_layout::Hit::Cell { row, .. } => Some(row),
+            _ => None,
+        });
+        self.state.update(cx, |state, cx| {
+            state.scroll_to(held.scroll.0, held.scroll.1, cx);
+            if let Some(row) = row.filter(|row| !state.is_group(*row)) {
+                state.select_rows(row, true, false, cx);
+            }
+        });
+        // The change redraws the grid, and drawing it takes the next step.
+        self.autoscroll = held.moved;
     }
 }
 

@@ -1,9 +1,11 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use grid_core::{Direction, Filter, OpenGroups, RowId, SourceError, Table, Value, ViewQuery};
+use grid_core::{
+    Comparator, Direction, Filter, OpenGroups, RowId, SourceError, Table, Value, ViewQuery,
+};
 
-use crate::keys::{Key, keys};
+use crate::keys::{Key, compared_keys, keys};
 use crate::{Bitmap, aggregate, matching, search};
 
 /// One row of a flattened result.
@@ -71,9 +73,9 @@ struct Plan<'a> {
     /// The query's expansion, indexed once for every group.
     open: OpenGroups<'a>,
     /// Matched rows in final order.
-    rows: Vec<u32>,
+    rows: &'a [u32],
     /// One key vector per grouping level, in the same order.
-    group_keys: Vec<Vec<Key>>,
+    group_keys: &'a [Vec<Key>],
     group_columns: Vec<usize>,
     aggregates: Vec<(usize, grid_core::AggregateFn)>,
 }
@@ -180,8 +182,10 @@ fn run(
         // A pivot's rows and columns are not a flat view's.
         return Err(SourceError::Unsupported("a pivot here; use grid_query::pivot"));
     }
-    crate::aggregate::refuse_unknown(query.aggregates.iter().map(|spec| &spec.function))?;
-    let column = |id| table.column_index(id).ok_or(SourceError::UnknownColumn);
+    crate::aggregate::refuse_unknown_in(
+        table,
+        query.aggregates.iter().map(|spec| (&spec.column, &spec.function)),
+    )?;
     let keep = kept(table, query.filter.as_ref(), query)?;
     if stopped() {
         return Ok(None);
@@ -199,6 +203,57 @@ fn run(
         Some(parent) => crate::tree::with_ancestors(table, parent, &kept_rows),
         None => kept_rows.clone(),
     };
+    let Some((sorted, group_keys)) = order(table, query, &rows, cancel)? else {
+        return Ok(None);
+    };
+    if stopped() {
+        return Ok(None);
+    }
+    let Some(parent) = tree else {
+        return flatten(table, query, &sorted, &group_keys).map(Some);
+    };
+    let aggregates = aggregate_columns(table, query)?;
+    let open = OpenGroups::new(&query.expanded);
+    let laid = crate::tree::lay_out(table, parent, &sorted, &open);
+    let plan = Plan {
+        table,
+        open,
+        rows: &kept_rows,
+        group_keys: &[],
+        group_columns: Vec::new(),
+        aggregates,
+    };
+    let totals = plan.totals(plan.rows);
+    Ok(Some(ViewResult { matched: plan.rows.len(), totals, rows: laid.rows, tree: laid.nodes }))
+}
+
+/// The columns and functions of the query's aggregates.
+fn aggregate_columns(
+    table: &Table,
+    query: &ViewQuery,
+) -> Result<Vec<(usize, grid_core::AggregateFn)>, SourceError> {
+    let mut aggregates = Vec::new();
+    for spec in &query.aggregates {
+        let column = table.column_index(&spec.column).ok_or(SourceError::UnknownColumn)?;
+        aggregates.push((column, spec.function));
+    }
+    Ok(aggregates)
+}
+
+/// Rows in sort order: the rows given, ordered by the query's group
+/// columns then its sort keys, ties by row ID; with one key vector per
+/// grouping level, in that order. `Ok(None)` once `cancel` is set.
+pub(crate) type Ordered = (Vec<u32>, Vec<Vec<Key>>);
+
+/// The sort stage: see [`Ordered`].
+pub(crate) fn order(
+    table: &Table,
+    query: &ViewQuery,
+    rows: &[u32],
+    cancel: Option<&crate::Cancel>,
+) -> Result<Option<Ordered>, SourceError> {
+    let stopped = || cancel.is_some_and(crate::Cancel::is_cancelled);
+    let column = |id| table.column_index(id).ok_or(SourceError::UnknownColumn);
     let mut group_columns = Vec::new();
     for id in &query.group_by {
         group_columns.push(column(id)?);
@@ -208,17 +263,26 @@ fn run(
         if stopped() {
             return Ok(None);
         }
-        all_keys.push(keys(table, *index, &rows, Direction::Ascending));
+        all_keys.push(keys(table, *index, rows, Direction::Ascending));
     }
     for sort in &query.sort {
         let index = column(&sort.column)?;
         if table.specs().get(index).is_some_and(|spec| !spec.sortable) {
             return Err(SourceError::Unsupported("sorting by a column that cannot be sorted"));
         }
+        let index = sorted_by(table, index)?;
+        if !table.derivation_known(index) {
+            return Err(SourceError::Unsupported(
+                "sorting by a column whose derivation the table does not know",
+            ));
+        }
         if stopped() {
             return Ok(None);
         }
-        all_keys.push(keys(table, index, &rows, sort.direction));
+        all_keys.push(match comparator_of(table, index)? {
+            Some(comparator) => compared_keys(table, index, rows, sort.direction, comparator),
+            None => keys(table, index, rows, sort.direction),
+        });
     }
     let ids = table.row_ids();
     // Ties break by row ID. Sorting is stable and runs from the
@@ -244,29 +308,51 @@ fn run(
         .take(group_columns.len())
         .map(|keys| order.iter().map(|at| keys[*at as usize]).collect())
         .collect();
-    let mut aggregates = Vec::new();
-    for spec in &query.aggregates {
-        aggregates.push((column(&spec.column)?, spec.function));
+    Ok(Some((sorted, group_keys)))
+}
+
+/// The group, aggregate and flatten stage over rows in sort order and
+/// their group keys ([`order`]): group rows with their figures, the
+/// rows of open groups, and the totals.
+pub(crate) fn flatten(
+    table: &Table,
+    query: &ViewQuery,
+    sorted: &[u32],
+    group_keys: &[Vec<Key>],
+) -> Result<ViewResult, SourceError> {
+    let mut group_columns = Vec::new();
+    for id in &query.group_by {
+        group_columns.push(table.column_index(id).ok_or(SourceError::UnknownColumn)?);
     }
-    if stopped() {
-        return Ok(None);
-    }
+    let aggregates = aggregate_columns(table, query)?;
     let open = OpenGroups::new(&query.expanded);
-    if let Some(parent) = tree {
-        let laid = crate::tree::lay_out(table, parent, &sorted, &open);
-        let plan = Plan { table, open, rows: kept_rows, group_keys, group_columns, aggregates };
-        let totals = plan.totals(&plan.rows);
-        return Ok(Some(ViewResult {
-            matched: plan.rows.len(),
-            totals,
-            rows: laid.rows,
-            tree: laid.nodes,
-        }));
-    }
     let plan = Plan { table, open, rows: sorted, group_keys, group_columns, aggregates };
     let mut out =
         Vec::with_capacity(if plan.group_columns.is_empty() { plan.rows.len() } else { 64 });
     plan.emit(0, 0, plan.rows.len(), &mut Vec::new(), &mut out);
-    let (matched, totals) = (plan.rows.len(), plan.totals(&plan.rows));
-    Ok(Some(ViewResult { matched, totals, rows: out, tree: Vec::new() }))
+    let (matched, totals) = (plan.rows.len(), plan.totals(plan.rows));
+    Ok(ViewResult { matched, totals, rows: out, tree: Vec::new() })
+}
+
+/// The column a sort on the column at `index` reads: the column its
+/// spec sorts by, followed one step, or itself.
+fn sorted_by(table: &Table, index: usize) -> Result<usize, SourceError> {
+    match table.specs().get(index).and_then(|spec| spec.sort_by.as_ref()) {
+        Some(other) => table.column_index(other).ok_or(SourceError::UnknownColumn),
+        None => Ok(index),
+    }
+}
+
+/// The registered comparator the column at `index` sorts by, if it
+/// names one, or `SourceError::Unsupported` when the table does not
+/// know the name.
+fn comparator_of(table: &Table, index: usize) -> Result<Option<Comparator>, SourceError> {
+    match table.specs().get(index).and_then(|spec| spec.comparator.as_deref()) {
+        Some(name) => {
+            table.comparators().get(name).map(Some).ok_or(SourceError::Unsupported(
+                "sorting with a comparator the table does not know",
+            ))
+        }
+        None => Ok(None),
+    }
 }

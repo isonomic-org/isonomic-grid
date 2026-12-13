@@ -6,10 +6,10 @@ use std::rc::Rc;
 
 use grid_core::limits::MAX_PAINTED_CHARS;
 use grid_core::{
-    Change, ColumnFilter, ColumnId, ColumnSpec, ColumnType, Expansion, FilterContext, FilterTree,
-    RowId, Table, ViewQuery,
+    Change, ColumnFilter, ColumnId, ColumnSpec, Expansion, FilterContext, FilterTree, RowId, Table,
+    ViewQuery,
 };
-use grid_formats::{display_value, format_value};
+use grid_formats::Align;
 use grid_interact::{Cell, CellMarks, EditLog, Move, Selection, Ticket};
 use grid_layout::Pins;
 use grid_query::{MemorySource, ViewResult, ViewRow};
@@ -56,6 +56,8 @@ pub struct GridState {
     pub(crate) now: u64,
     /// This view's changes the host has not taken yet.
     pub(crate) outbox: Vec<Change>,
+    /// Changes from elsewhere waiting for the next frame.
+    pub(crate) queue: crate::live_queue::Queue,
     /// The rows, when they are paged from a source and not held in
     /// the table.
     pub(crate) paged: Option<Box<crate::paged::Paged>>,
@@ -70,6 +72,10 @@ pub struct GridState {
     pub(crate) pivot: Option<Box<crate::pivot_rows::PivotRows>>,
     /// Whether the user may rename columns from their headers.
     pub(crate) renaming: bool,
+    /// Whether the user may add, retype and delete columns.
+    pub(crate) column_editing: bool,
+    /// Rows the user hid and rows the host trimmed, by ID.
+    pub(crate) hidden_rows: crate::hidden_rows::HiddenRows,
     /// The first row and column the last frame showed scrolling.
     pub(crate) seen_first: Option<(usize, usize)>,
     /// A row and column to scroll to in the next frame.
@@ -86,7 +92,13 @@ pub struct GridState {
     pub(crate) row_numbers: bool,
     /// Flex factors set over the columns' own, and fitting to the width.
     pub(crate) sizing: crate::sizing::Sizing,
+    /// Painters the host set, by column.
+    pub(crate) painters: HashMap<ColumnId, crate::Painter>,
+    /// Painters crates registered for columns.
+    pub(crate) cell_painters: crate::cell_painter::Registered,
     pub(crate) sorting: crate::sorting::Sorting,
+    /// The column types the grid knows, by ID.
+    pub(crate) types: std::sync::Arc<grid_formats::TypeRegistry>,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -121,8 +133,9 @@ impl GridState {
     pub fn new(table: Table, _cx: &mut Context<Self>) -> Self {
         let columns: Vec<usize> = (0..table.specs().len()).collect();
         let mut state = Self {
-            widths: table.specs().iter().map(|spec| spec.sizing.start()).collect(),
+            widths: table.specs().iter().map(grid_core::ColumnSpec::start_width).collect(),
             columns,
+            types: Default::default(),
             source: MemorySource::new(table),
             query: ViewQuery::default(),
             column_filters: Vec::new(),
@@ -139,11 +152,14 @@ impl GridState {
             marks: CellMarks::default(),
             now: 0,
             outbox: Vec::new(),
+            queue: Default::default(),
             paged: None,
             sent: HashMap::new(),
             column_groups: Vec::new(),
             pivot: None,
             renaming: false,
+            column_editing: false,
+            hidden_rows: Default::default(),
             seen_first: None,
             anchor: None,
             density: grid_core::Density::Normal,
@@ -152,6 +168,8 @@ impl GridState {
             row_checks: Default::default(),
             row_numbers: false,
             sizing: Default::default(),
+            painters: HashMap::new(),
+            cell_painters: HashMap::new(),
             sorting: Default::default(),
             shown: Rc::new(ViewResult::default()),
         };
@@ -219,9 +237,7 @@ impl GridState {
 
     /// Whether a column's cells read better right-aligned.
     pub fn is_numeric(&self, column: usize) -> bool {
-        self.spec(column).is_some_and(|spec| {
-            spec.ty.is_numeric() || matches!(spec.ty, ColumnType::Date | ColumnType::DateTime)
-        })
+        self.spec(column).is_some_and(|spec| self.types.resolve(spec).align == Align::End)
     }
 
     /// The text a cell shows: its value in the column's format, cut
@@ -229,14 +245,15 @@ impl GridState {
     /// count in the first column, and in each column the query's
     /// aggregates over that column, named: "Sum 1,250 · Max 90".
     pub fn cell_text(&mut self, row: usize, column: usize) -> String {
-        let mut text = self.text_as(row, column, display_value);
+        let write = self.shown_writer(column);
+        let mut text = self.text_as(row, column, &write);
         if let Some(prefix) = self.row_prefix(row, column) {
             text = format!("{prefix}{text}");
         }
         if let Some(figures) = self.group_figures(row, column) {
             text = if text.is_empty() { figures } else { format!("{text}  {figures}") };
         }
-        if let Some((cut, _)) = text.char_indices().nth(MAX_PAINTED_CHARS) {
+        if let Some(cut) = grid_formats::painted_cut(&text, MAX_PAINTED_CHARS) {
             text.truncate(cut);
             text.push('…');
         }
@@ -246,7 +263,8 @@ impl GridState {
     /// A cell's plain text: what the editor starts from and what a
     /// copy carries, whole, and it reads back to the same value.
     pub fn plain_text(&mut self, row: usize, column: usize) -> String {
-        self.text_as(row, column, format_value)
+        let write = self.plain_writer(column);
+        self.text_as(row, column, &write)
     }
 
     /// The ID of the data row at a view row; `None` for a group row
@@ -262,6 +280,10 @@ impl GridState {
     }
 
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
+        let changes = grid_core::DataSource::changes(&mut self.source);
+        self.follow_schema(&changes, cx);
+        self.marks.edited(&changes);
+        self.outbox.extend(changes);
         self.start_background(cx);
         self.sync_paged(cx);
         self.flush_changes();
@@ -287,6 +309,7 @@ impl GridState {
         }
         self.builder = query.filter.clone().map(FilterTree::Filter);
         self.column_filters.clear();
+        query.filter = self.with_rows_out(query.filter);
         self.query = query;
         self.changed(cx);
     }

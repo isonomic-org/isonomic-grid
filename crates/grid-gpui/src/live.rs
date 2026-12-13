@@ -4,7 +4,7 @@
 //! Changes that arrive from elsewhere, and the marks they leave on
 //! cells.
 
-use grid_core::{Change, Edit};
+use grid_core::{Change, Edit, RowId};
 use grid_interact::{CellMarks, Mark};
 use ui::Context;
 
@@ -47,17 +47,47 @@ impl GridState {
         self.changed(cx);
     }
 
-    /// Moves the host's clock on and drops flashes that ran out. Says
+    /// Moves the host's clock on and drops flashes that ran out, and
+    /// fades those still showing, unless the user asked for less
+    /// motion. Says
     /// whether any are still showing, so the host knows to call again;
     /// [`GridState::next_expiry`] says when.
     pub fn tick(&mut self, now: u64, cx: &mut Context<Self>) -> bool {
         self.now = self.now.max(now);
         let before = self.marks.next_expiry();
         let left = self.marks.expire(self.now);
-        if self.marks.next_expiry() != before {
+        // A fading flash is drawn again at each tick; a still one only
+        // when it goes.
+        if self.marks.next_expiry() != before || (left && !cx.reduce_motion()) {
             cx.notify();
         }
         left
+    }
+
+    /// What a cell of a row and schema column is drawn with: its mark
+    /// (1 flashing, 2 pending, 3 failed) and how strong a flash is.
+    /// A flash fades as its time runs out; with less motion it stays
+    /// still and whole for the same time.
+    pub(crate) fn paint_mark(&self, id: RowId, schema: usize, still: bool) -> (u8, f32) {
+        let Some(spec) = self.table().specs().get(schema) else { return (0, 1.0) };
+        match self.marks.mark(id, &spec.id, self.now) {
+            Some(Mark::Flash) if still => (1, 1.0),
+            Some(Mark::Flash) => (1, self.marks.flash_left(id, &spec.id, self.now).unwrap_or(1.0)),
+            Some(Mark::Pending) => (2, 1.0),
+            Some(Mark::Failed(_)) => (3, 1.0),
+            _ => (0, 1.0),
+        }
+    }
+
+    /// How strongly a cell's flash is drawn now, by view row and
+    /// visible column: from 1 down as it fades, or 1 throughout with
+    /// less motion. `None` when the cell is not flashing.
+    pub fn cell_flash(&mut self, row: usize, column: usize, cx: &ui::App) -> Option<f32> {
+        let id = self.row_id(row)?;
+        match self.paint_mark(id, *self.columns.get(column)?, cx.reduce_motion()) {
+            (1, fade) => Some(fade),
+            _ => None,
+        }
     }
 
     /// When the next flash runs out, on the host's clock.
@@ -65,8 +95,9 @@ impl GridState {
         self.marks.next_expiry()
     }
 
-    /// How long a change flashes, in milliseconds; zero for none, for
-    /// a user who asked for less motion.
+    /// How long a change flashes, in milliseconds; zero for none. With
+    /// less motion asked for ([`ui::App::reduce_motion`]) a flash does
+    /// not fade: the cell keeps a still mark for the same time.
     pub fn set_flash_ms(&mut self, flash_ms: u64, cx: &mut Context<Self>) {
         self.marks.set_flash_ms(flash_ms);
         cx.notify();

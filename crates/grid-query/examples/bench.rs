@@ -18,6 +18,7 @@ fn main() {
         ColumnSpec::new("amount", "Amount", ColumnType::Float),
         ColumnSpec::new("name", "Name", ColumnType::Text),
         ColumnSpec::new("city", "City", ColumnType::Text),
+        ColumnSpec::new("code", "Code", ColumnType::Text).comparator("backwards"),
     ];
     let cities = ["Rabat", "Tanger", "Toronto", "Miami", "Buffalo", "Lisbon", "Zürich", "Århus"];
     let mut state = 0x9E37_79B9_7F4A_7C15u64;
@@ -29,6 +30,12 @@ fn main() {
     };
     let started = Instant::now();
     let mut table = Table::new(specs);
+    // A comparator the keys cannot see through: text compared from its
+    // last character back, so the rows are sorted by comparison.
+    table.register_comparator("backwards", |a, b| {
+        let (a, b) = (a.as_str().unwrap_or(""), b.as_str().unwrap_or(""));
+        a.chars().rev().cmp(b.chars().rev())
+    });
     for _ in 0..rows {
         let n = next();
         let row = [
@@ -36,6 +43,7 @@ fn main() {
             Value::Float((n >> 20) as f64 / 1e6),
             Value::text(&format!("Customer {:07}", n % 5_000_000)),
             Value::text(cities[(n >> 40) as usize % cities.len()]),
+            Value::text(&format!("{:07}", n % 3_000_000)),
         ];
         table.push(&row).expect("push");
     }
@@ -54,6 +62,14 @@ fn main() {
         (
             "sort by text, mostly distinct",
             ViewQuery { sort: vec![sort("name")], ..Default::default() },
+        ),
+        (
+            "sort with a comparator, mostly distinct",
+            ViewQuery { sort: vec![sort("code")], ..Default::default() },
+        ),
+        (
+            "sort with a comparator again, its ranks kept",
+            ViewQuery { sort: vec![sort("code")], ..Default::default() },
         ),
         (
             "numeric filter",
@@ -136,6 +152,19 @@ fn main() {
     let none = execute_until(&table, &by_name, &stopped).expect("query");
     println!("sort by text, stopped: {:?} ({} results)", started.elapsed(), none.iter().count());
 
+    // The same names in natural order: digit runs as numbers. The first
+    // sort ranks the words in natural order; the next reuses the ranks.
+    let mut natural =
+        Table::new(vec![ColumnSpec::new("name", "Name", ColumnType::Text).natural_order()]);
+    for row in 0..table.len() {
+        natural.push(&[table.get(row, 2)]).expect("push");
+    }
+    for label in ["sort by text in natural order", "sort by text in natural order again"] {
+        let started = Instant::now();
+        let result = execute(&natural, &by_name).expect("query");
+        println!("{label}: {:?} ({} rows shown)", started.elapsed(), result.rows.len());
+    }
+
     // A pivot: city down the side, the thousands of the ID across the
     // top (ten columns), the sum of the amount.
     let mut decade = Table::new(vec![
@@ -211,6 +240,11 @@ fn main() {
     }
     let mut source = MemorySource::new(table);
     let ids = source.table().row_ids().to_vec();
+    let started = Instant::now();
+    for row in ids.iter().skip(1).step_by(1_000) {
+        source.apply(&[Edit::DeleteRow { row: *row }]).expect("delete");
+    }
+    println!("delete 1,000 rows one batch each: {:?}", started.elapsed());
     // An edit while a query elsewhere holds the table copies it first.
     let held = source.snapshot();
     let mut timed = |label: &str, edits: Vec<Edit>| {
@@ -238,4 +272,27 @@ fn main() {
         "insert a row in the middle",
         vec![Edit::InsertRow { values: vec![], before: Some(ids[rows / 2]) }],
     );
+    // The source's stage caches: a new sort keeps the filter's rows,
+    // and an edit to a column no stage reads keeps the order.
+    let filtered = ViewQuery {
+        filter: Some(is("city", Compare::Ne, Value::text("Rabat"))),
+        sort: vec![sort("amount")],
+        ..Default::default()
+    };
+    let view = |source: &mut MemorySource, label: &str, query: &ViewQuery| {
+        let started = Instant::now();
+        let result = source.view(query).expect("view");
+        println!("{label}: {:?} ({} rows shown)", started.elapsed(), result.rows.len());
+    };
+    view(&mut source, "source: filter and sort", &filtered);
+    let mut by_id = filtered.clone();
+    by_id.sort = vec![sort("id")];
+    view(&mut source, "source: a new sort, the filter kept", &by_id);
+    let edit = Edit::SetCell { row: ids[2], column: col("name"), value: Value::text("x") };
+    source.apply(&[edit]).expect("edit");
+    view(&mut source, "source: after an edit no stage reads", &by_id);
+    let edit = Edit::SetCell { row: ids[2], column: col("id"), value: Value::Int(5) };
+    source.apply(&[edit]).expect("edit");
+    view(&mut source, "source: after an edit to the sorted column", &by_id);
+    println!("source stage runs: {:?}", source.stage_runs());
 }

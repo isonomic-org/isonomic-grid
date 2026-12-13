@@ -51,33 +51,57 @@
 
 #![warn(missing_docs)]
 
+mod amount;
 mod clip;
 mod condition;
+mod cut;
 mod date;
 mod delimited;
 mod display;
 mod export;
+mod idn;
 mod import;
 mod import_with;
+mod infer;
 mod invalid;
+mod link;
 mod paste;
 mod picker;
+mod preview;
 mod text;
+mod time_of_day;
+mod types;
+mod zone;
 
 pub use clip::{CLIP_KIND, CLIP_VERSION, Clip, ClipColumn, ClipError, clip_value};
 pub use condition::{condition_operands, operand_count, parse_condition};
+pub use cut::painted_cut;
 pub use date::{date_from_days, datetime_from_micros, days_from_date, micros_from_datetime};
 pub use delimited::{read_delimited, write_delimited};
-pub use display::display_value;
+pub use display::{UNKNOWN_OPTION, display_value};
 pub use export::{Export, ExportOptions, export_delimited};
+pub use idn::readable_host;
 pub use import::{import_delimited, infer_format, infer_type};
 pub use import_with::{
     BadField, Field, ImportColumn, ImportError, ImportOptions, import_delimited_with,
 };
+pub use infer::{InferOptions, Inferred, has_leading_zeros, infer_column, unique_titles};
 pub use invalid::describe_invalid;
+pub use link::{LINK_TYPE, MAX_LINK_BYTES, display_link, link_target, parse_link};
 pub use paste::{Pasted, clip_edits, paste_edits};
 pub use picker::{
     MonthGrid, add_months, choice_needle, edited_day, matching_choices, step_date, weekday,
     with_choice, with_day,
 };
+pub use preview::{
+    Downgrade, ImportPreview, Loaded, PreviewColumn, preview_delimited, table_from_records,
+};
 pub use text::{ParseError, format_value, parse_value};
+pub use time_of_day::{
+    TIME_OF_DAY_TYPE, display_time_of_day, format_time_of_day, parse_time_of_day,
+};
+pub use types::{
+    Align, FormatFn, MAX_CHOICE_LABEL_BYTES, MAX_SYMBOL_BYTES, MAX_TYPE_ID_BYTES, ParseFn,
+    TypeEntry, TypeError, TypeRegistry, builtin_id,
+};
+pub use zone::{display_in, duration_text, format_in, parse_in};

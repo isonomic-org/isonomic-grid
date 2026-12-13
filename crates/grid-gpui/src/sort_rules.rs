@@ -22,7 +22,8 @@ impl GridState {
 
     pub(crate) fn sortable_id(&self, column: usize) -> Option<ColumnId> {
         let spec = self.spec(column)?;
-        (!self.sorting.off && spec.sortable && !self.is_fixed(&spec.id)).then(|| spec.id.clone())
+        let sortable = self.table().can_sort_by(&spec.id);
+        (!self.sorting.off && sortable && !self.is_fixed(&spec.id)).then(|| spec.id.clone())
     }
 
     pub(crate) fn is_fixed(&self, id: &ColumnId) -> bool {

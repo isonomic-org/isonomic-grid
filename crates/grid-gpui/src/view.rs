@@ -50,8 +50,12 @@ pub struct GridView {
     pub(crate) over_group: bool,
     /// The row box under the pointer: `Some(None)` for the header's.
     pub(crate) over_check: Option<Option<usize>>,
+    /// Whether a row box is held by the pointer.
+    pub(crate) held_check: bool,
     /// The row number under the pointer: `Some(None)` for the corner.
     pub(crate) over_number: Option<Option<usize>>,
+    /// The yes-or-no box or link text under the pointer, by cell.
+    pub(crate) over_part: Option<grid_interact::Cell>,
     /// Whether the last render had the strip of bars above the header.
     strip: bool,
     /// Bring the active cell into view in the next frame, with that
@@ -70,18 +74,26 @@ pub struct GridView {
     pub(crate) theme: crate::GridTheme,
     /// What the body says with no rows.
     pub(crate) empty_text: crate::empty_state::EmptyText,
+    /// The progress line over the body during background work.
+    pub(crate) progress: crate::progress::ProgressLine,
+    /// Whether the new-row line shows under the body.
+    pub(crate) new_row_line: bool,
     /// The lines between cells, and the host's rule for borders.
     pub(crate) lines: crate::GridLines,
     pub(crate) borders: Option<crate::grid_lines::BorderFn>,
+    /// Style rules that border cells.
+    pub(crate) border_rules: crate::border_rules::BorderRules,
     /// The tooltip over a title or cell, waiting or shown, and whether
     /// cells whose text is cut have one.
     pub(crate) tip: Option<crate::header_tip::Tip>,
     pub(crate) cell_tips: bool,
+    pub(crate) tip_rule: Option<crate::header_tip::TipFn>,
     /// The field over a title being renamed.
     pub(crate) rename: Option<crate::rename::Renaming>,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
+    _keys: Subscription,
 }
 
 impl GridView {
@@ -116,11 +128,22 @@ impl GridView {
         let events = cx.subscribe(&state, |this, _, event: &crate::GridEvent, cx| {
             if *event == crate::GridEvent::Changed {
                 this.follow_fill(cx);
+                // Never another row's text, or a value no longer held.
+                this.hide_tip(cx);
+            }
+        });
+        // Any key in the grid puts the tooltip away before the key's own
+        // action, so a key that shows one (`DescribeCell`) still does.
+        let focus = cx.focus_handle();
+        let (this, inside) = (cx.weak_entity(), focus.clone());
+        let keys = cx.intercept_keystrokes(move |_, window, cx| {
+            if inside.contains_focused(window, cx) {
+                let _ = this.update(cx, |this, cx| this.hide_tip(cx));
             }
         });
         Self {
             state,
-            focus: cx.focus_handle(),
+            focus,
             frame: SharedFrame::default(),
             drag: None,
             autoscroll: false,
@@ -135,6 +158,8 @@ impl GridView {
             hovered: Hit::Outside,
             over_group: false,
             over_check: None,
+            held_check: false,
+            over_part: None,
             over_number: None,
             strip: false,
             reveal_active: false,
@@ -144,14 +169,19 @@ impl GridView {
             detail: None,
             theme: Default::default(),
             empty_text: Default::default(),
+            progress: Default::default(),
+            new_row_line: false,
             lines: Default::default(),
             borders: None,
+            border_rules: Default::default(),
             tip: None,
-            cell_tips: false,
+            cell_tips: true,
+            tip_rule: None,
             rename: None,
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
+            _keys: keys,
         }
     }
 
@@ -267,6 +297,7 @@ impl Focusable for GridView {
 impl Render for GridView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.watch_menu_focus(window, cx);
+        self.state.update(cx, |state, cx| state.apply_queued(cx));
         self.fit_declared(window, cx);
         if std::mem::take(&mut self.autoscroll) {
             self.drag_step(cx);
@@ -286,7 +317,7 @@ impl Render for GridView {
             colors,
             reveal: false,
             lines: self.lines,
-            borders: self.borders.clone(),
+            borders: self.borders_now(cx),
         };
         // The bars sit beside the cells, not inside them, so that keys
         // typed in them are not also the grid's. An open bar takes a
@@ -354,10 +385,14 @@ impl Render for GridView {
                     this.describe_column(window, cx)
                 }),
             )
+            .on_action(
+                cx.listener(|this, _: &DescribeCell, window, cx| this.describe_cell(window, cx)),
+            )
             .on_action(cx.listener(|this, _: &RenameColumn, window, cx| {
                 let column = this.menu_target(cx);
                 this.open_rename(column, window, cx)
             }))
+            .map(|el| self.column_and_row_actions(el, cx))
             .on_action(cx.listener(|this, _: &FitColumn, window, cx| {
                 let column = this.menu_target(cx);
                 this.fit_column(column, window, cx)
@@ -411,6 +446,8 @@ impl Render for GridView {
             .min_h_0()
             .child(grid)
             .children(self.empty_body(cx))
+            .children(self.load_banner(cx))
+            .children(self.progress_line(window, cx))
             .children(self.tip_panel(window, cx))
             .children(self.filter_menu_panel(window, cx))
             .children(self.builder_panel(window, cx))
@@ -420,6 +457,13 @@ impl Render for GridView {
             .children(self.fill_handle(cx))
             .children(self.row_drop(cx))
             .children(self.row_handle(cx));
-        div().flex().flex_col().size_full().children(bars).child(body).child(self.status_bar(cx))
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .children(bars)
+            .child(body)
+            .children(self.new_row_bar(cx))
+            .child(self.status_bar(cx))
     }
 }

@@ -5,11 +5,14 @@ This is the specification the code is built against. When code and specification
 | Part | Sections |
 |---|---|
 | [Scope, rules and layout](spec/foundations.md) | B1. Scope, B2. Rules, B3. Repository layout |
-| [Data model, sources and the view query](spec/data.md) | B4. Data model, B5. Data sources, B6. The view query, B20. Edits against a source, and schema operations |
+| [Data model, sources and the view query](spec/data.md) | B4. Data model, B5. Data sources, B6. The view query |
+| [Edits against a source](spec/edits.md) | B20. Edits against a source, and schema operations |
 | [Paged rows](spec/paged.md) | B5 as built: the window over a paged source |
 | [Pivot](spec/pivot.md) | B10 as built: the pivot's spec, result and drill-through |
 | [Background work](spec/background.md) | B16 as built: a big table's queries worked out off the window's thread |
 | [Semantics shared by every executor](spec/semantics.md) | B21. Semantics shared by every executor |
+| [Comparators and sorting by another value](spec/sorting.md) | Part of B6: registered comparators, sorting by another column, kept ranks and the comparator check |
+| [Filters and aggregations by name](spec/functions.md) | Part of B6: the function registry, built-in names, checks before running, pushing down and saved views |
 | [Layout and rendering](spec/view.md) | B7. Layout, B8. Rendering, B10. Grouping, aggregation, tree data, pivot, B15. Accessibility and languages, B16. Performance budgets |
 | [Interaction and view state](spec/interaction.md) | B9. Interaction, B11. View state |
 | [Formats, computed columns, agents, testing and integration](spec/integration.md) | B12. Formats, B13. Computed columns, B14. Agents, B17. Testing, B18. Integration, B19. Limits |

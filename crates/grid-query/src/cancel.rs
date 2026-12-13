@@ -39,6 +39,8 @@ impl Cancel {
 pub fn check(table: &Table, query: &ViewQuery) -> Result<(), SourceError> {
     let specs = table.specs().to_vec();
     let columns = specs.len().max(Limits::default().columns);
-    let empty = Table::with_limits(specs, Limits { columns, ..Limits::default() });
+    let mut empty = Table::with_limits(specs, Limits { columns, ..Limits::default() });
+    empty.set_comparators(table.comparators().clone());
+    empty.set_functions(table.functions().clone());
     crate::execute(&empty, query).map(drop)
 }

@@ -105,8 +105,9 @@ fn group_rows_and_aggregates_show_as_on_a_table(cx: &mut TestAppContext) {
     assert_eq!(with(&view, cx, |state, _| state.row_count()), rows);
     assert_eq!(shown(&paged, cx, 12), want);
     assert!(with(&view, cx, |state, _| state.is_group(0) && state.row_id(0).is_none()));
-    // Durations total as durations: seconds, as the cells show them.
-    let sum = (0..300).filter(|index| index % 3 == 1).sum::<i64>() as f64 * 1.5;
+    // Durations total as durations, on a clock as the cells show them.
+    let sum = (0..300).filter(|index| index % 3 == 1).sum::<i64>() * 1_500_000;
+    let sum = grid_formats::duration_text(sum);
     assert!(want.iter().any(|line| line.contains(&format!("| {sum}"))), "{want:?}");
 }
 

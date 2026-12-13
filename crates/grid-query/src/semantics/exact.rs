@@ -38,6 +38,7 @@ pub fn cases() -> Vec<Case> {
     };
     let labels = ["Zulu", "alpha", "Mike"];
     let picks = || choice(&labels, &[Choice(2), Choice(0), Null, Choice(1)]);
+    let towns = || texts(&[Some("Zürich"), Some("zurich"), Some("Bazurka"), None]);
     let sums = || totals(&[AggregateFn::Sum, AggregateFn::Average]);
     let neither = || Expect::Totals(vec![Null, Null]);
     vec![
@@ -153,6 +154,44 @@ pub fn cases() -> Vec<Case> {
             column(ColumnType::Text, &[text("1"), text("2")]),
             sums(),
             neither(),
+        ),
+        case(
+            "ends-with ignores case and accents",
+            Topic::TextSearch,
+            towns(),
+            filter(is(Compare::EndsWith, text("ICH"))),
+            rows(vec![0, 1]),
+        ),
+        case(
+            "equal ignoring case and accents",
+            Topic::TextSearch,
+            towns(),
+            filter(is(Compare::EqIgnoringCase, text("zurich"))),
+            rows(vec![0, 1]),
+        ),
+        case(
+            "exact contains counts case and accents",
+            Topic::TextSearch,
+            towns(),
+            filter(is(Compare::ContainsExact, text("ür"))),
+            rows(vec![0]),
+        ),
+        case(
+            "exact starts-with and ends-with count case",
+            Topic::TextSearch,
+            towns(),
+            filter(Filter::Any(vec![
+                is(Compare::StartsWithExact, text("zu")),
+                is(Compare::EndsWithExact, text("KA")),
+            ])),
+            rows(vec![1]),
+        ),
+        case(
+            "ends-with on choices tests the labels",
+            Topic::TextSearch,
+            picks(),
+            filter(is(Compare::EndsWith, text("KE"))),
+            rows(vec![0]),
         ),
     ]
 }

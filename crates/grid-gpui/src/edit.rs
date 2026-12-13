@@ -7,7 +7,7 @@
 //! `clipboard.rs`.
 
 use grid_core::{ColumnId, ColumnSpec, ColumnType, Edit, RowId, Value, validate_edits};
-use grid_formats::{Export, ExportOptions, describe_invalid, export_delimited, parse_value};
+use grid_formats::{Export, ExportOptions, describe_invalid, export_delimited};
 use grid_interact::{Cell, CellRange, LineEdit};
 use grid_query::ViewRow;
 use ui::Context;
@@ -102,7 +102,7 @@ impl GridState {
             if self.locked.contains(&(*row, column.clone())) {
                 return Err("the cell is read-only".to_owned());
             }
-            if specs.iter().any(|spec| spec.id == *column && !crate::editors::takes_edits(spec)) {
+            if specs.iter().any(|spec| spec.id == *column && !self.takes_edits(spec)) {
                 return Err("the column is read-only".to_owned());
             }
         }
@@ -131,9 +131,7 @@ impl GridState {
     pub fn is_cell_editable(&mut self, row: usize, column: usize) -> bool {
         let Some(id) = self.row_id(row) else { return false };
         match self.spec(column) {
-            Some(spec) => {
-                crate::editors::takes_edits(spec) && !self.locked.contains(&(id, spec.id.clone()))
-            }
+            Some(spec) => self.takes_edits(spec) && !self.locked.contains(&(id, spec.id.clone())),
             None => false,
         }
     }
@@ -159,7 +157,7 @@ impl GridState {
     ) -> Result<(), String> {
         let id = self.row_id(row).ok_or("not a data row")?;
         let spec = self.spec(column).ok_or("no such column")?.clone();
-        let value = parse_value(text, &spec).map_err(|error| error.to_string())?;
+        let value = self.parse_for(column, text, &spec).map_err(|error| error.to_string())?;
         self.apply(&[Edit::SetCell { row: id, column: spec.id, value }], cx)
     }
 
@@ -306,8 +304,7 @@ impl GridState {
             let (rows, columns) = self.targets(range);
             for row in &rows {
                 let open = |spec: &&ColumnSpec| {
-                    crate::editors::takes_edits(spec)
-                        && !self.locked.contains(&(*row, spec.id.clone()))
+                    self.takes_edits(spec) && !self.locked.contains(&(*row, spec.id.clone()))
                 };
                 for spec in columns.iter().filter(open) {
                     let (row, column) = (*row, spec.id.clone());

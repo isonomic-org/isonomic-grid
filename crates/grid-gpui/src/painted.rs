@@ -32,6 +32,9 @@ pub struct Colors {
     /// Behind a group row, and every second row, when set.
     pub group: Option<Hsla>,
     pub stripe: Option<Hsla>,
+    /// A link's text and underline, and the pills behind choices.
+    pub link: Hsla,
+    pub pill: Hsla,
     /// The line under a group row.
     pub group_line: Hsla,
 }
@@ -45,10 +48,26 @@ pub struct Tint {
     pub group: Option<usize>,
     /// The row box under the pointer: `Some(None)` for the header's.
     pub check: Option<Option<usize>>,
+    /// Whether that box is held.
+    pub check_held: bool,
     /// The row number under the pointer, or the corner for
     /// `Some(None)`, and whether it is held.
     pub number: Option<Option<usize>>,
     pub number_held: bool,
+    /// The yes-or-no box or link text under the pointer, by cell.
+    pub part: Option<grid_interact::Cell>,
+}
+
+impl Tint {
+    /// What a cell of the body is tinted: 1 for a group row under the
+    /// pointer, 3 for a cell whose box or link is.
+    pub(crate) fn cell(&self, group: bool, cell: grid_interact::Cell) -> u8 {
+        match () {
+            _ if group && self.group == Some(cell.row) => 1,
+            _ if !group && self.part == Some(cell) => 3,
+            _ => 0,
+        }
+    }
 }
 
 pub struct Painted {
@@ -71,13 +90,15 @@ pub struct Painted {
     /// cell scrolled partly under a pinned band is cut off by it.
     pub(crate) within: Bounds<Pixels>,
     pub(crate) selected: bool,
-    /// 1 under the pointer, 2 held by it.
+    /// 1 under the pointer, 2 held by it, 3 a box or link under it.
     pub(crate) tint: u8,
     /// The cell the keyboard acts on.
     pub(crate) active: bool,
     /// 1 flashing, 2 pending, 3 failed: see [`grid_interact::Mark`].
     /// 4 is a row not loaded yet.
     pub(crate) mark: u8,
+    /// How strong a flash is drawn, from 1 down as it fades.
+    pub(crate) fade: f32,
     /// A yes-or-no cell, drawn as a box: whether it is checked.
     pub(crate) check: Option<bool>,
     /// Being edited: where the caret is, what is being composed, and
@@ -85,6 +106,8 @@ pub struct Painted {
     pub(crate) editing: Option<EditPaint>,
     /// Behind the cell for its row: a group row's color or a stripe.
     pub(crate) wash: Option<Hsla>,
+    /// What the column's painter draws besides, or instead of, text.
+    pub(crate) art: Option<crate::painters::Art>,
     /// A sorted column's title: the shown column and its sort mark,
     /// drawn at the title's end.
     pub(crate) sort: Option<(usize, crate::sorting::SortMark)>,
@@ -114,9 +137,11 @@ impl Painted {
             tint,
             active: false,
             mark: 0,
+            fade: 1.0,
             check: None,
             editing: None,
             wash: None,
+            art: None,
             sort: None,
         }
     }

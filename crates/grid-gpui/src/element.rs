@@ -4,7 +4,7 @@
 //! The one element that paints a grid. It asks the layout which rows
 //! and columns are visible, reads just those cells, and paints them.
 
-use grid_interact::{Cell, Mark};
+use grid_interact::Cell;
 use grid_layout::{Axis, Band, GridLayout, Viewport};
 use ui::{
     App, Bounds, CursorStyle, Element, ElementId, Entity, GlobalElementId, Hitbox, HitboxBehavior,
@@ -123,6 +123,7 @@ impl Element for GridElement {
         let scale = window.scale_factor();
         let mut frame = self.frame.borrow_mut();
         let lines = &mut frame.lines;
+        let still = cx.reduce_motion();
         let (cells, layout, viewport, page, spans) = self.state.update(cx, |state, _| {
             // A scrollbar that was dragged since the last frame says
             // where to be; the layout below clamps what it asked for.
@@ -192,20 +193,12 @@ impl Element for GridElement {
             let checks: Vec<bool> =
                 columns.iter().map(|(column, ..)| state.is_check(*column)).collect();
             let groups: Vec<bool> = rows.iter().map(|(row, ..)| state.is_group(*row)).collect();
-            // Where each group row's figures start: its first cell runs
-            // up to them, or across the grid when it has none.
-            let figured: Vec<Vec<bool>> = (rows.iter().zip(&groups))
-                .map(|((row, ..), group)| {
-                    let has = |(column, ..): &(usize, f32, f32, bool)| {
-                        *group && state.group_figures(*row, *column).is_some()
-                    };
-                    columns.iter().map(has).collect()
-                })
-                .collect();
+            let figured = state.figured(&rows, &columns, &groups);
+            let painters: Vec<_> =
+                columns.iter().map(|(column, ..)| state.painter(*column)).collect();
             let ids: Vec<_> = rows.iter().map(|(row, ..)| state.row_id(*row)).collect();
-            let checked: Vec<bool> = (ids.iter())
-                .map(|id| id.is_some_and(|id| state.row_selection().contains(id)))
-                .collect();
+            let checked: Vec<bool> =
+                (ids.iter()).map(|id| id.is_some_and(|id| state.holds_row(id))).collect();
             if shown {
                 marks = crate::gutter::lay_out(
                     state,
@@ -248,10 +241,14 @@ impl Element for GridElement {
                         if let Some(checked) = check {
                             boxes.push((cell, checked));
                         }
+                        let art = (!*group && editing.is_none())
+                            .then(|| state.art(painters[position], *row, *column))
+                            .flatten();
+                        let bare = art.as_ref().is_some_and(|art| art.hides_text());
                         // A cell drawn a moment ago still has its line;
                         // its text is not even read again.
                         let key = match (editing, id, state.columns.get(*column)) {
-                            (None, Some(id), Some(schema)) if check.is_none() => {
+                            (None, Some(id), Some(schema)) if check.is_none() && !bare => {
                                 Some((*id, *schema))
                             }
                             _ => None,
@@ -259,6 +256,7 @@ impl Element for GridElement {
                         let line = key.and_then(|key| lines.cell(key));
                         let mut text = match (editing, &line) {
                             _ if check.is_some() => crate::checkbox::mark(check),
+                            _ if bare => String::new(),
                             (Some(editing), _) => editing.text().to_owned(),
                             (None, Some(_)) => String::new(),
                             (None, None) => state.cell_text(*row, *column),
@@ -266,18 +264,10 @@ impl Element for GridElement {
                         if text.contains(['\n', '\r']) {
                             text = text.replace(['\n', '\r'], " ");
                         }
-                        let mark = match (marked, id, state.columns.get(*column)) {
-                            (true, Some(id), Some(schema)) => {
-                                let spec = &state.table().specs()[*schema];
-                                match state.marks.mark(*id, &spec.id, state.now) {
-                                    Some(Mark::Flash) => 1,
-                                    Some(Mark::Pending) => 2,
-                                    Some(Mark::Failed(_)) => 3,
-                                    _ => 0,
-                                }
-                            }
-                            (_, None, _) if !*group && state.is_paged() => 4,
-                            _ => 0,
+                        let (mark, fade) = match (marked, id, state.columns.get(*column)) {
+                            (true, Some(id), Some(schema)) => state.paint_mark(*id, *schema, still),
+                            (_, None, _) if !*group && state.is_paged() => (4, 1.0),
+                            _ => (0, 1.0),
                         };
                         let wash = match *group {
                             true => self.colors.group,
@@ -291,8 +281,10 @@ impl Element for GridElement {
                             bordered.push((*row, *column, at(*x, *y, width, *height), within));
                         }
                         cells.push(Painted {
+                            art,
                             wash,
                             mark,
+                            fade,
                             check,
                             editing: editing.map(|editing| EditPaint {
                                 caret: editing.line.caret(),
@@ -314,7 +306,7 @@ impl Element for GridElement {
                             opaque: *row_pinned || *column_pinned,
                             within: clip(*column_pinned, *row_pinned),
                             selected: !*group && (*checked || selection.contains(cell)),
-                            tint: u8::from(*group && self.tint.group == Some(*row)),
+                            tint: self.tint.cell(*group, cell),
                             // A group row shows focus on its whole row.
                             active: match *group {
                                 true => position == 0 && selection.active.row == *row,

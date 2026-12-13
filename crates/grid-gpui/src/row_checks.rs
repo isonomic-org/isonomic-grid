@@ -29,19 +29,30 @@ pub enum CheckState {
 }
 
 /// The rows selected as rows, and the column of boxes that shows them.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub(crate) struct RowChecks {
     /// Whether the column of boxes is drawn.
     pub(crate) shown: bool,
     pub(crate) rows: RowSelection,
     /// The row last ticked or unticked, which a Shift press runs from.
-    anchor: Option<RowId>,
+    pub(crate) anchor: Option<RowId>,
     /// Bumped on every change, to know when a count kept is stale.
-    revision: u64,
+    pub(crate) revision: u64,
     /// The selected rows the view matches, kept with the view's and
     /// the selection's versions it was counted at.
-    counted: Option<(u64, u64, usize)>,
+    counted: Option<(u64, u64, usize, usize)>,
+    /// What was worked out of the groups' rows for their boxes.
+    pub(crate) groups: crate::group_checks::GroupCache,
+    /// The host's rule for which rows can be selected; every row can
+    /// when there is none.
+    pub(crate) selectable: Option<SelectableFn>,
+    /// The row whose box the keyboard last ticked, which shows the
+    /// focus ring while that row stays active.
+    pub(crate) keyed: Option<RowId>,
 }
+
+/// A host's rule for which rows can be selected as rows, by row ID.
+pub(crate) type SelectableFn = std::rc::Rc<dyn Fn(RowId) -> bool>;
 
 impl GridState {
     /// Draws a column of boxes before the cells, or takes it away. A
@@ -72,15 +83,59 @@ impl GridState {
 
     /// Whether the data row at a view row is selected as a row.
     pub fn is_row_selected(&mut self, row: usize) -> bool {
-        self.row_id(row).is_some_and(|id| self.row_checks.rows.contains(id))
+        self.row_id(row).is_some_and(|id| self.holds_row(id))
+    }
+
+    /// Lets the host say which rows can be selected as rows. A row the
+    /// rule turns down draws a disabled box, ignores presses and
+    /// Shift runs over it, and never reads as selected, even under
+    /// "select all". Over a paged source the header's count is not
+    /// lessened by rows the rule turns down, as those rows are not
+    /// all known.
+    pub fn set_row_selectable(
+        &mut self,
+        rule: impl Fn(RowId) -> bool + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.row_checks.selectable = Some(std::rc::Rc::new(rule));
+        self.row_selection_changed(cx);
+    }
+
+    /// Lets every row be selected again.
+    pub fn clear_row_selectable(&mut self, cx: &mut Context<Self>) {
+        self.row_checks.selectable = None;
+        self.row_selection_changed(cx);
+    }
+
+    /// Whether the host's rule lets a row be selected as a row.
+    pub fn is_row_selectable(&self, id: RowId) -> bool {
+        self.row_checks.selectable.as_ref().is_none_or(|rule| rule(id))
+    }
+
+    /// Whether a row is selected as a row: held by the selection and
+    /// let by the host's rule.
+    pub(crate) fn holds_row(&self, id: RowId) -> bool {
+        self.row_checks.rows.contains(id) && self.is_row_selectable(id)
+    }
+
+    /// Ticks or unticks the active cell's row, from the keyboard: its
+    /// box then shows the focus ring.
+    pub(crate) fn toggle_active_row_selected(&mut self, cx: &mut Context<Self>) {
+        let row = self.selection().active.row;
+        self.toggle_row_selected(row, false, cx);
+        self.row_checks.keyed = self.row_id(row);
     }
 
     /// A press on a row's box: ticks or unticks it. With `run`, as
     /// with Shift held, every row from the one last ticked or
-    /// unticked to this one takes that row's state instead. A group
-    /// row, or one not loaded, has no box and is left be.
+    /// unticked to this one takes that row's state instead, rows the
+    /// host's rule turns down left out. A group row, one not loaded
+    /// and one that cannot be selected are left be.
     pub fn toggle_row_selected(&mut self, row: usize, run: bool, cx: &mut Context<Self>) {
         let Some(id) = self.row_id(row) else { return };
+        if !self.is_row_selectable(id) {
+            return;
+        }
         let from = match (run, self.row_checks.anchor) {
             (true, Some(anchor)) => self.row_position(anchor),
             _ => None,
@@ -89,7 +144,9 @@ impl GridState {
             Some(from) => {
                 let selected = self.row_checks.rows.contains(self.row_checks.anchor.unwrap_or(id));
                 for at in from.min(row)..=from.max(row) {
-                    if let Some(id) = self.row_id(at) {
+                    if let Some(id) = self.row_id(at)
+                        && self.is_row_selectable(id)
+                    {
                         self.row_checks.rows.set(id, selected);
                     }
                 }
@@ -126,38 +183,55 @@ impl GridState {
     /// Selecting all and then leaving rows out counts the rows matched
     /// less those left out, without reading any row.
     pub fn row_selection_count(&mut self) -> usize {
-        let matched = self.matched_rows();
-        match &self.row_checks.rows {
-            RowSelection::AllExcept(_) => self.row_checks.rows.count(matched),
-            RowSelection::Only(rows) if rows.is_empty() => 0,
-            RowSelection::Only(rows) if self.paged.is_some() => rows.len().min(matched),
-            RowSelection::Only(_) => {
-                let version = self.shown_version();
-                let revision = self.row_checks.revision;
-                if let Some((at, of, count)) = self.row_checks.counted
-                    && (at, of) == (version, revision)
-                {
-                    return count;
-                }
-                let result = self.result();
-                let rows = &self.row_checks.rows;
-                let count = (result.rows.iter())
-                    .filter(|row| matches!(row, ViewRow::Data { id, .. } if rows.contains(*id)))
-                    .count();
-                self.row_checks.counted = Some((version, revision, count));
-                count
-            }
-        }
+        self.counts().0
     }
 
     /// What the header's box shows: checked when every row the view
-    /// matches is selected, mixed when some are, empty when none.
+    /// matches that can be selected is, mixed when some are, empty
+    /// when none.
     pub fn all_rows_state(&mut self) -> CheckState {
-        let (count, matched) = (self.row_selection_count(), self.matched_rows());
+        let (count, matched) = self.counts();
         match count {
             0 => CheckState::Empty,
             _ if count >= matched => CheckState::Checked,
             _ => CheckState::Mixed,
+        }
+    }
+
+    /// The rows the view matches that are selected as rows, and those
+    /// that can be: read from the rows only when a list or the host's
+    /// rule asks for it, and kept until the view or selection changes.
+    fn counts(&mut self) -> (usize, usize) {
+        let matched = self.matched_rows();
+        let ruled = self.row_checks.selectable.is_some() && self.paged.is_none();
+        match &self.row_checks.rows {
+            RowSelection::AllExcept(_) if !ruled => (self.row_checks.rows.count(matched), matched),
+            RowSelection::Only(rows) if rows.is_empty() && !ruled => (0, matched),
+            RowSelection::Only(rows) if self.paged.is_some() => (rows.len().min(matched), matched),
+            _ => {
+                let at = (self.shown_version(), self.row_checks.revision);
+                if let Some((version, revision, count, can)) = self.row_checks.counted
+                    && (version, revision) == at
+                {
+                    return (count, can);
+                }
+                // Rows in closed groups count too.
+                let result = match self.query.group_by.is_empty() {
+                    true => self.result(),
+                    false => self.all_open().unwrap_or_else(|| self.result()),
+                };
+                let (mut count, mut can) = (0, 0);
+                for row in &result.rows {
+                    if let ViewRow::Data { id, .. } = row
+                        && self.is_row_selectable(*id)
+                    {
+                        can += 1;
+                        count += usize::from(self.row_checks.rows.contains(*id));
+                    }
+                }
+                self.row_checks.counted = Some((at.0, at.1, count, can));
+                (count, can)
+            }
         }
     }
 
@@ -180,7 +254,7 @@ impl GridState {
         let mut rows = Vec::new();
         for at in 0..count {
             if let Some(id) = self.row_id(at)
-                && self.row_checks.rows.contains(id)
+                && self.holds_row(id)
             {
                 rows.push(id);
             }
@@ -198,9 +272,10 @@ impl GridState {
             let table = self.source.table();
             rows.retain(|id| table.row_of(*id).is_some());
         }
+        self.hidden_rows.forget_gone(self.source.table());
     }
 
-    fn row_selection_changed(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn row_selection_changed(&mut self, cx: &mut Context<Self>) {
         self.row_checks.revision = self.row_checks.revision.wrapping_add(1);
         cx.notify();
     }

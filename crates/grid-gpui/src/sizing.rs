@@ -94,7 +94,7 @@ impl GridState {
 
     /// A column's starting width, by its index in the table.
     pub(crate) fn start_width(&self, index: usize) -> f32 {
-        self.table().specs().get(index).map_or(crate::state::COLUMN_REMS, |s| s.sizing.start())
+        self.table().specs().get(index).map_or(crate::state::COLUMN_REMS, |s| s.start_width())
     }
 
     /// Whether the columns are fitted to the grid's width each time it
