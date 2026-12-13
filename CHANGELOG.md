@@ -4,6 +4,7 @@
 
 ### Added
 
+- A link column takes only links that open when typed or pasted (`grid_formats::parse_link`) and shows hosts' internationalized labels decoded (`display_link`, `readable_host`).
 - A banner over the body when a paged source fails to load rows, with the reason, the tries and a "Retry" button that asks again at once (`GridState::load_failure`, `retry_loading`, `PagedRows::retry_now`).
 - A progress line over the body when rows are worked out in the background for longer than `PROGRESS_DELAY` (`GridView::progress_shown`, `set_progress_delay`).
 - A new-row line under the body, shown when a host asks (`GridView::set_new_row_line`), adds an empty row at the end and makes it active, so what is typed next goes in it (`GridState::add_row_at_end`); disabled on a read-only table.

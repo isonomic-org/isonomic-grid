@@ -114,3 +114,22 @@ fn a_link_cell_paints_as_a_link_and_takes_edits(cx: &mut TestAppContext) {
         assert!(state.editing().is_some(), "a link cell is edited as text");
     });
 }
+
+#[gpui::test]
+fn a_link_column_takes_only_links_and_shows_hosts_readable(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    let state = view.read_with(cx, |view, _| view.state().clone());
+    state.update(cx, |state, cx| {
+        assert!(state.set_cell_text(0, 0, "javascript:alert(1)", cx).is_err());
+        assert!(state.set_cell_text(0, 0, "not a link", cx).is_err());
+        assert_eq!(state.table().get(0, 0), Value::text("https://example.org/a"));
+        state.set_cell_text(0, 0, "https://xn--bcher-kva.example/", cx).unwrap();
+        assert_eq!(state.cell_text(0, 0), "https://bücher.example/");
+        // Edited, copied and opened as written.
+        assert_eq!(state.plain_text(0, 0), "https://xn--bcher-kva.example/");
+        state.set_cell_text(0, 0, "", cx).unwrap();
+        assert_eq!(state.table().get(0, 0), Value::Null);
+        // Text that is not a link column's takes anything.
+        state.set_cell_text(0, 1, "javascript:alert(1)", cx).unwrap();
+    });
+}
