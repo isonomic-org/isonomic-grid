@@ -20,6 +20,11 @@ pub(crate) struct Sorting {
     announcement: Option<String>,
     /// Counts announcements, so that one said twice is told apart.
     pub(crate) said: u64,
+    /// Keys that always lead the sort and cannot be changed from the
+    /// view; see [`GridState::set_fixed_sort`].
+    pub(crate) fixed: Vec<SortKey>,
+    /// Sorting from the view is off for the whole grid.
+    pub(crate) off: bool,
 }
 
 /// How a title shows its column's key: its direction, its place among
@@ -29,12 +34,14 @@ pub(crate) struct SortMark {
     pub(crate) direction: Direction,
     pub(crate) priority: usize,
     pub(crate) keys: usize,
+    /// A fixed key: drawn with no number, and told as locked.
+    pub(crate) locked: bool,
 }
 
 impl SortMark {
     /// The priority as drawn: only when there are several keys.
     pub(crate) fn number(&self) -> Option<String> {
-        (self.keys > 1).then(|| self.priority.to_string())
+        (self.keys > 1 && !self.locked).then(|| self.priority.to_string())
     }
 }
 
@@ -64,7 +71,7 @@ impl GridState {
     /// A header click: on the only key, ascending, then descending,
     /// then no sort; on any other column, that column alone, ascending.
     pub fn sort_by(&mut self, column: usize, cx: &mut Context<Self>) {
-        let Some(id) = self.spec(column).map(|spec| spec.id.clone()) else { return };
+        let Some(id) = self.sortable_id(column) else { return };
         let sort = match self.user_sort().as_slice() {
             [only] if only.column == id => match only.direction {
                 Direction::Ascending => {
@@ -81,7 +88,7 @@ impl GridState {
     /// last key, ascending; a key ascending turns descending; a key
     /// descending is removed, and the keys after it move up.
     pub fn add_to_sort(&mut self, column: usize, cx: &mut Context<Self>) {
-        let Some(id) = self.spec(column).map(|spec| spec.id.clone()) else { return };
+        let Some(id) = self.sortable_id(column) else { return };
         let mut sort = self.user_sort();
         match sort.iter().position(|key| key.column == id) {
             None => sort.push(SortKey { column: id, direction: Direction::Ascending }),
@@ -98,7 +105,7 @@ impl GridState {
     /// Adds a shown column as the last key, ascending; nothing for a
     /// column already sorted on.
     pub fn add_sort_key(&mut self, column: usize, cx: &mut Context<Self>) {
-        let Some(id) = self.spec(column).map(|spec| spec.id.clone()) else { return };
+        let Some(id) = self.sortable_id(column) else { return };
         let mut sort = self.user_sort();
         if sort.iter().any(|key| key.column == id) {
             return;
@@ -109,14 +116,15 @@ impl GridState {
 
     /// Removes a shown column's key; the keys after it move up.
     pub fn remove_from_sort(&mut self, column: usize, cx: &mut Context<Self>) {
-        let Some(id) = self.spec(column).map(|spec| spec.id.clone()) else { return };
+        let Some(id) = self.sortable_id(column) else { return };
         let mut sort = self.user_sort();
         sort.retain(|key| key.column != id);
         self.set_sort(sort, cx);
     }
 
-    fn set_sort(&mut self, sort: Vec<SortKey>, cx: &mut Context<Self>) {
-        self.query.sort = self.totals_last(dedup(sort));
+    /// Sorts by the fixed keys and then these.
+    pub(crate) fn set_sort(&mut self, sort: Vec<SortKey>, cx: &mut Context<Self>) {
+        self.query.sort = self.compose_sort(sort);
         self.changed(cx);
     }
 
@@ -127,19 +135,26 @@ impl GridState {
         self.user_sort().iter().position(|key| &key.column == id).map(|at| at + 1)
     }
 
-    /// The sort's keys as the person set them: on a pivot, without the
-    /// key that keeps its row of totals last.
+    /// The sort's keys as the person set them: without the fixed keys
+    /// and, on a pivot, the key that keeps its row of totals last.
     pub(crate) fn user_sort(&self) -> Vec<SortKey> {
         let totals = (self.pivot.is_some()).then(|| ColumnId::new(crate::PIVOT_TOTALS));
         let sort = self.query.sort.iter();
-        sort.filter(|key| Some(&key.column) != totals.as_ref()).cloned().collect()
+        sort.filter(|key| Some(&key.column) != totals.as_ref() && !self.is_fixed(&key.column))
+            .cloned()
+            .collect()
     }
 
     pub(crate) fn sort_mark(&self, column: usize) -> Option<SortMark> {
         let id = &self.spec(column)?.id;
+        let fixed = self.sorting.fixed.iter().find(|key| &key.column == id);
+        if let Some(key) = fixed.filter(|_| self.query.sort.iter().any(|key| &key.column == id)) {
+            return Some(SortMark { direction: key.direction, priority: 0, keys: 0, locked: true });
+        }
         let sort = self.user_sort();
         let at = sort.iter().position(|key| &key.column == id)?;
-        Some(SortMark { direction: sort[at].direction, priority: at + 1, keys: sort.len() })
+        let (direction, keys) = (sort[at].direction, sort.len());
+        Some(SortMark { direction, priority: at + 1, keys, locked: false })
     }
 
     /// A column's title, with an arrow when the view sorts by it (and
@@ -154,6 +169,9 @@ impl GridState {
                 Direction::Descending => " ↓",
             });
             text.push_str(&mark.number().unwrap_or_default());
+            if mark.locked {
+                text.push_str(" (locked)");
+            }
         }
         if self.is_filtered(column) {
             text.push_str(" •");
@@ -195,12 +213,17 @@ impl GridState {
                 .and_then(|index| table.specs().get(index))
                 .map_or_else(|| id.as_str().to_owned(), |spec| spec.title.clone())
         };
-        let said = match self.user_sort().as_slice() {
+        let keys: Vec<SortKey> =
+            self.sorting.fixed.iter().cloned().chain(self.user_sort()).collect();
+        let said = match keys.as_slice() {
             [] => "Sort cleared".to_owned(),
             keys => {
                 let parts: Vec<String> = keys
                     .iter()
-                    .map(|key| format!("{}, {}", title(&key.column), spoken(key.direction)))
+                    .map(|key| {
+                        let locked = if self.is_fixed(&key.column) { ", locked" } else { "" };
+                        format!("{}, {}{locked}", title(&key.column), spoken(key.direction))
+                    })
                     .collect();
                 format!("Sorted by {}", parts.join(", then by "))
             }

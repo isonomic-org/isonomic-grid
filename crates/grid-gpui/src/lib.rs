@@ -128,6 +128,7 @@ mod scroll;
 mod search;
 mod sizing;
 mod sort_marks;
+mod sort_rules;
 mod sorting;
 mod state;
 mod status_bar;

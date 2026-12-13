@@ -151,6 +151,7 @@ pub(crate) fn describe(nodes: &mut Vec<AccessibleNode>, boxes: &[GutterBox]) {
             details: None,
             sorted: None,
             sort_priority: None,
+            sort_locked: false,
             filtered: false,
             description: String::new(),
             read_only: false,

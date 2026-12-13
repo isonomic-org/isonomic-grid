@@ -212,6 +212,9 @@ fn run(
     }
     for sort in &query.sort {
         let index = column(&sort.column)?;
+        if table.specs().get(index).is_some_and(|spec| !spec.sortable) {
+            return Err(SourceError::Unsupported("sorting by a column that cannot be sorted"));
+        }
         if stopped() {
             return Ok(None);
         }
