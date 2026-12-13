@@ -282,6 +282,15 @@ impl GridView {
         frame.numbers.iter().find(|slot| slot.row == row).map(|slot| slot.slot)
     }
 
+    /// The part of a row's number that shows, in the window; `None`
+    /// when it was not drawn or none of it shows.
+    pub(crate) fn number_shown(&self, row: usize) -> Option<Bounds<Pixels>> {
+        let frame = self.frame.borrow();
+        let slot = frame.numbers.iter().find(|slot| slot.row == Some(row))?;
+        let shown = slot.within.intersect(&slot.slot);
+        (shown.size.height > Pixels::ZERO && shown.size.width > Pixels::ZERO).then_some(shown)
+    }
+
     /// The numbers the last frame drew, by view row, top to bottom.
     pub fn drawn_row_numbers(&self) -> Vec<(usize, usize)> {
         let frame = self.frame.borrow();

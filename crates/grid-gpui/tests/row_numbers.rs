@@ -263,3 +263,44 @@ fn a_drag_held_past_the_bottom_scrolls_and_selects_further(cx: &mut gpui::TestAp
     common::next_frames(cx);
     assert_eq!(view.read_with(cx, |view, _| view.visible_rows().start), now);
 }
+
+#[ui::test]
+fn the_row_handle_sits_in_the_active_rows_number(cx: &mut gpui::TestAppContext) {
+    let (view, cx) = open(cx, 10);
+    show(&view, cx);
+    let cell = view.read_with(cx, |view, _| view.cell_bounds(1, 1)).unwrap().center();
+    cx.simulate_click(cell, Modifiers::none());
+    settle(cx);
+    let number = view.read_with(cx, |view, _| view.row_number_bounds(Some(1))).unwrap();
+    let handle = cx.debug_bounds("row-handle").expect("the handle is drawn");
+    assert_eq!(handle.origin, number.origin, "at the number's left edge");
+    assert!(handle.right() < number.right(), "inside the number");
+    // Dragging it moves the row, and does not select a run of rows.
+    let left = MouseButton::Left;
+    let from = handle.center();
+    cx.simulate_event(MouseDownEvent {
+        position: from,
+        button: left,
+        click_count: 1,
+        ..Default::default()
+    });
+    settle(cx);
+    let below = view.read_with(cx, |view, _| view.cell_bounds(4, 1)).unwrap();
+    let to = ui::point(below.center().x, below.bottom() - below.size.height / 4.);
+    cx.simulate_event(MouseMoveEvent {
+        position: to,
+        pressed_button: Some(left),
+        ..Default::default()
+    });
+    settle(cx);
+    cx.simulate_event(MouseUpEvent {
+        position: to,
+        button: left,
+        click_count: 1,
+        ..Default::default()
+    });
+    settle(cx);
+    let name = |cx: &mut VisualTestContext, row| common::text(&view, cx, row, 0);
+    assert_eq!(name(cx, 4), "row 000001", "row 1 went below row 4");
+    assert_eq!(name(cx, 1), "row 000002");
+}
