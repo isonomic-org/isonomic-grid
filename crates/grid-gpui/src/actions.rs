@@ -105,6 +105,7 @@ mod list {
             FillRight,
             DismissFailure,
             ToggleColumnPanel,
+            ToggleFilterPanel,
         ]
     );
 }
@@ -190,11 +191,13 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary!("d"), FillDown, context),
         KeyBinding::new(secondary!("r"), FillRight, context),
         KeyBinding::new(secondary!("alt-c"), ToggleColumnPanel, context),
+        KeyBinding::new(secondary!("alt-f"), ToggleFilterPanel, context),
     ]);
     let list = Some(PANEL_LIST_CONTEXT);
     cx.bind_keys([
         KeyBinding::new("escape", Cancel, Some(PANEL_CONTEXT)),
         KeyBinding::new(secondary!("alt-c"), ToggleColumnPanel, Some(PANEL_CONTEXT)),
+        KeyBinding::new(secondary!("alt-f"), ToggleFilterPanel, Some(PANEL_CONTEXT)),
         KeyBinding::new("up", MoveUp, list),
         KeyBinding::new("down", MoveDown, list),
         KeyBinding::new("alt-up", MoveRowsUp, list),

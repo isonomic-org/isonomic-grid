@@ -92,6 +92,7 @@ When a cell being edited changes elsewhere, the editor keeps what was typed. The
 | Key | Does |
 |---|---|
 | Command with Alt and C | Open or close the column panel beside the cells |
+| Command with Alt and F | Open or close the panel's filter tab |
 | Up, Down | In the panel's list, move to the previous or next column |
 | Alt with Up or Down | Move the list's column one place among the shown ones |
 | Space, Enter | Show or hide the list's column |

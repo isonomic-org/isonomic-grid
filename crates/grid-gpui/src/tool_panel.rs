@@ -45,8 +45,22 @@ pub struct PanelColumn {
     pub grouped: bool,
 }
 
+/// What the side panel lists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PanelTab {
+    /// Every column, to show, hide, reorder, pin and group.
+    Columns,
+    /// Every column's filter.
+    Filters,
+}
+
 /// The open panel.
 pub(crate) struct ToolPanel {
+    /// What it lists.
+    pub(crate) tab: PanelTab,
+    /// Its width, once dragged from its edge.
+    pub(crate) width: Option<ui::Pixels>,
     /// The field that narrows the list by name.
     pub(crate) search: Entity<InputState>,
     /// The list's own focus, which its keys answer in.
@@ -66,6 +80,20 @@ impl GridView {
     /// the keyboard to its search field; closing gives it back to the
     /// cells.
     pub fn toggle_column_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.toggle_panel(PanelTab::Columns, window, cx);
+    }
+
+    /// Opens the side panel on a tab, goes to that tab when the panel
+    /// is open on the other, or closes it when open on that tab.
+    pub fn toggle_panel(&mut self, tab: PanelTab, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(panel) = &mut self.tool_panel
+            && panel.tab != tab
+        {
+            panel.tab = tab;
+            panel.current = None;
+            panel.notice = None;
+            return cx.notify();
+        }
         if self.tool_panel.take().is_some() {
             window.focus(&self.focus, cx);
             cx.notify();
@@ -83,6 +111,8 @@ impl GridView {
         .detach();
         search.focus_handle(cx).focus(window, cx);
         self.tool_panel = Some(ToolPanel {
+            tab,
+            width: None,
             search,
             focus: cx.focus_handle(),
             current: None,
@@ -95,7 +125,17 @@ impl GridView {
 
     /// Whether the column panel is open.
     pub fn column_panel_open(&self) -> bool {
-        self.tool_panel.is_some()
+        self.panel_tab() == Some(PanelTab::Columns)
+    }
+
+    /// The tab the side panel is open on, if it is open.
+    pub fn panel_tab(&self) -> Option<PanelTab> {
+        self.tool_panel.as_ref().map(|panel| panel.tab)
+    }
+
+    /// The side panel's width, once dragged from its edge.
+    pub fn panel_width(&self) -> Option<ui::Pixels> {
+        self.tool_panel.as_ref()?.width
     }
 
     /// What the column panel last said, such as why it refused to hide
