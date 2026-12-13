@@ -49,3 +49,7 @@ When a pull request changes what the grid draws on purpose:
   menu in a short window, and a press on the menu there went to the
   status bar's "Clear filters". Panels now draw above the rest of the
   view; `panels_on_top.rs` keeps the press case.
+- `filter-menu`, `builder`: in a window under about 760 points wide
+  the selection's figures ran past the status bar's edge and squeezed
+  its "Clear filters". The figures now give way, cut at the bar's
+  end; `status_bar_narrow.rs` keeps the case.

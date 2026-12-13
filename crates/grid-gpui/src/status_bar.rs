@@ -193,7 +193,9 @@ impl GridView {
             .aria_value(text.rows.clone())
             .test_support()
             .child(text.rows);
-        let mut left = div().flex().items_center().gap_3().child(rows);
+        // The left side keeps its size; in a narrow window the figures
+        // give way and are cut at the bar's end.
+        let mut left = div().flex().flex_none().items_center().gap_3().child(rows);
         if let Some(computing) = text.computing {
             left = left.child(div().text_color(theme.info).child(computing));
         }
@@ -230,13 +232,19 @@ impl GridView {
             .aria_label("Selection")
             .aria_value(figures.join(", "))
             .test_support()
+            .ml_auto()
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
             .flex()
             .items_center()
             .gap_3()
             .children(figures);
+        // One row in the bar's middle, which takes its whole width: its
+        // own end regions shrink alike and would squeeze the buttons.
+        let line = div().w_full().min_w_0().flex().items_center().gap_3().child(left).child(right);
         StatusBar::new()
-            .left(left)
-            .right(right)
+            .child(line)
             .px_3()
             .py_1()
             .text_sm()

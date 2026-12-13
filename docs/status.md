@@ -15,7 +15,7 @@ Newest first.
 - **Tests.** Ten scenes of the grid rendered offscreen and compared with approved images on every pull request (`docs/qa/snapshots.md`, the `snapshots` example and CI job), with a diff of each changed frame kept by the run.
 - **Fixed.** Panels opened from the grid (the filter menu, the builder) are drawn after the rest of the view. The status bar was drawn over the bottom of the filter menu in a short window, and a press on the menu there went to the status bar's button; `panels_on_top.rs` keeps that case.
 - **References.** Taken again after columns started at a width by their type: number and date columns are narrower, so the Since and Active columns now show in every scene with them. No other change in any frame.
-- **Open.** In a window under about 760 points wide the status bar's figures run past its right edge and its "Clear filters" button is squeezed.
+- **Fixed.** In a window under about 760 points wide the status bar's figures ran past its right edge and squeezed its "Clear filters" button. The rows, notices and buttons now keep their size and the figures are cut at the bar's end (`status_bar_narrow.rs`: whole and inside the window at 760, 640 and 520 points); the `filter-menu` and `builder` references show it.
 
 ## 2026-12-13: the grid found by role and name
 
