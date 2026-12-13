@@ -129,6 +129,7 @@ fn select_all_leaves_out_the_rows_the_rule_turns_down(cx: &mut gpui::TestAppCont
 fn a_disabled_box_reads_as_read_only_to_assistive_technology(cx: &mut gpui::TestAppContext) {
     let (view, cx) = open(cx, 6);
     ruled(&view, cx);
+    view.update(cx, |view, cx| view.describe_for_assistive_technology(true, cx));
     settle(cx);
     let nodes = view.read_with(cx, |view, _| view.accessible_nodes());
     let boxes: Vec<_> = nodes.iter().filter(|node| node.role == AccessibleRole::CheckBox).collect();
