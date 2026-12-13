@@ -108,6 +108,25 @@ impl GridState {
     /// The figures a group row shows in a column: each of the query's
     /// aggregates over the column, named, in order. `None` for a row
     /// that is not a loaded group row, or a column no aggregate reads.
+    /// For each row drawn, whether each column drawn holds a group
+    /// row's figures: a group row's first cell runs up to the first,
+    /// or across the grid when it has none.
+    pub(crate) fn figured(
+        &mut self,
+        rows: &[(usize, f32, f32, bool)],
+        columns: &[(usize, f32, f32, bool)],
+        groups: &[bool],
+    ) -> Vec<Vec<bool>> {
+        let mut figured = Vec::with_capacity(rows.len());
+        for ((row, ..), group) in rows.iter().zip(groups) {
+            let has = |(column, ..): &(usize, f32, f32, bool)| {
+                *group && self.group_figures(*row, *column).is_some()
+            };
+            figured.push(columns.iter().map(has).collect());
+        }
+        figured
+    }
+
     pub(crate) fn group_figures(&mut self, row: usize, column: usize) -> Option<String> {
         let schema = *self.columns.get(column)?;
         let id = self.table().specs().get(schema)?.id.clone();

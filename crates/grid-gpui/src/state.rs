@@ -86,6 +86,8 @@ pub struct GridState {
     pub(crate) row_numbers: bool,
     /// Flex factors set over the columns' own, and fitting to the width.
     pub(crate) sizing: crate::sizing::Sizing,
+    /// Painters the host set, by column.
+    pub(crate) painters: HashMap<ColumnId, crate::Painter>,
     pub(crate) sorting: crate::sorting::Sorting,
 }
 
@@ -152,6 +154,7 @@ impl GridState {
             row_checks: Default::default(),
             row_numbers: false,
             sizing: Default::default(),
+            painters: HashMap::new(),
             sorting: Default::default(),
             shown: Rc::new(ViewResult::default()),
         };

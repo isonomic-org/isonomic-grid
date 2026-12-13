@@ -4,6 +4,7 @@
 
 ### Added
 
+- Painters per column type (`Painter`): pills behind choices, references as links, and, set by a host with `GridState::set_column_painter`, progress bars and sparklines. Assistive technology hears bars as percents and boxes as checked or not; it heard `true` and `false` before.
 - Starting widths by column type: a column that declares no width starts at its type's (`grid_core::type_width`; `ColumnSpec::start_width`, `ColumnSizing::start_or`), so yes-or-no, number and date columns start narrower than text and date-time columns wider. Before, every column started at 10 rems.
 - The body says when there are no rows, or none matches, with buttons to clear the filter and search or, when the host allows, add a row (`GridView::set_empty_text`, `GridState::empty`, `Empty`).
 - Renaming a column from its header: `Edit::RenameColumn`, `Change::Renamed`, `Capabilities::rename_columns` (the in-memory source sets it) and `Table::rename_column`, titles trimmed and held to `limits::MAX_TITLE_CHARS`. `GridState::set_column_renaming` turns on the column menu's "Rename column…" (`RenameColumn`), a field over the title that renames on Enter and is let go with Escape; `GridState::rename_column`, `can_rename_column` and `is_title_pending`. A `Capabilities` written as a literal without `..Default::default()` needs the new field.

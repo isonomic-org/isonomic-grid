@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: painters per column type
+
+- **The view.** Each column is painted by a `Painter` from its type: text, numbers and dates to the right, a box for yes or no, a pill (the theme's secondary color) behind each choice, references as links in the link color, underlined. A host sets another by column ID with `GridState::set_column_painter`, including a progress bar (a number from 0 to 1, clamped; not a number draws the empty track) and a sparkline through the numbers written in a cell (over `MOST_SPARK_POINTS` cut to each stretch's lowest and highest; one point a dot). Bars and sparklines draw no text. Assistive technology hears a bar as "60 percent" or "not a number" and a box as "checked" or "not checked".
+- **Not built.** A painter trait for other crates, a painter's own measure for fit and automatic heights, pills cut with a count, sparkline points kept between frames (a cell of a million numbers is read again every frame), and the timing of 2,500 pills or a frame of sparklines on the Intel Mac. No screenshots taken.
+- **Tests.** `crates/grid-gpui/tests/painters.rs` (3): painters by type and the host's, and back; every painter draws null, good and bad values (not a number, the smallest integer, nine choices in a narrow cell, text with no numbers) without panicking; values in words for assistive technology, a null cell saying nothing. Unit tests (4): the painter for each type, fractions clamped and not a number, a sparkline from text with peaks kept over a million points, and the pills' spans.
+
 ## 2026-12-13: a drag down the row numbers scrolls
 
 - **The view.** A drag down the row numbers held past the top or bottom of the grid scrolls that way, faster the further out, and keeps extending the run of rows, as a drag over the cells does; letting go stops it.

@@ -17,6 +17,47 @@ use ui::{
 use crate::checkbox::check_box;
 use crate::element::{CARET, Colors, HAIRLINE, Painted};
 use crate::lines::{Line, LineCache};
+use crate::painters::{Art, pill_spans};
+
+/// What a painter puts under a cell's text: a pill behind each choice,
+/// or a link's underline. Cut at the cell's edge.
+fn art_under_text(
+    cell: &Painted,
+    line: &ShapedLine,
+    origin: Point<Pixels>,
+    brush: &Brush,
+    window: &mut Window,
+) {
+    let mask = Some(ContentMask { bounds: cell.bounds });
+    window.with_content_mask(mask, |window| match cell.art {
+        Some(Art::Pills) => {
+            let pad = brush.padding / 2.;
+            for (start, end) in pill_spans(&line.text) {
+                let (from, to) = (line.x_for_index(start), line.x_for_index(end));
+                let at = Bounds::new(
+                    origin + point(from - pad, px(0.)),
+                    size(to - from + pad * 2., brush.line_height),
+                );
+                let clear = ui::transparent_black();
+                let pill = ui::quad(
+                    at,
+                    brush.line_height / 2.,
+                    brush.colors.pill,
+                    px(0.),
+                    clear,
+                    BorderStyle::Solid,
+                );
+                window.paint_quad(pill);
+            }
+        }
+        Some(Art::Link) => {
+            let y = origin.y + brush.line_height - HAIRLINE;
+            let rule = Bounds::new(point(origin.x, y), size(line.width, HAIRLINE));
+            window.paint_quad(fill(rule, brush.colors.link));
+        }
+        _ => {}
+    });
+}
 
 /// How far a cell's line of text sits below its top: in the middle,
 /// whatever the rows' density.
@@ -93,6 +134,11 @@ pub(crate) fn paint_band(
             let square = check_box(cell.bounds, brush.padding, brush.line_height);
             window.paint_quad(outline(square, brush.colors.muted, BorderStyle::Solid));
         }
+        if let Some(art) = &cell.art {
+            let (sizes, inks) =
+                ((brush.padding, brush.line_height), (colors.pending, colors.caret));
+            crate::painters::paint_art(art, cell.bounds, sizes, inks, window);
+        }
     }
     // Where the text of a cell being edited was put, and its line.
     let mut edited = None;
@@ -115,7 +161,14 @@ pub(crate) fn paint_band(
                 // The mark sits in the middle of its box.
                 origin.x += ((brush.line_height - line.width) / 2.).max(px(0.));
             }
-            let color = if cell.header { brush.colors.muted } else { brush.colors.foreground };
+            let color = match (cell.header, &cell.art) {
+                (true, _) => brush.colors.muted,
+                (false, Some(Art::Link)) => brush.colors.link,
+                _ => brush.colors.foreground,
+            };
+            if cell.art.is_some() {
+                art_under_text(cell, &line, origin, brush, window);
+            }
             if line.width > inner || cell.editing.is_some() {
                 // Text wider than its cell is cut at the cell's edge,
                 // or before a title's sort mark.

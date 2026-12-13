@@ -32,6 +32,9 @@ pub struct Colors {
     /// Behind a group row, and every second row, when set.
     pub group: Option<Hsla>,
     pub stripe: Option<Hsla>,
+    /// A link's text and underline, and the pills behind choices.
+    pub link: Hsla,
+    pub pill: Hsla,
     /// The line under a group row.
     pub group_line: Hsla,
 }
@@ -85,6 +88,8 @@ pub struct Painted {
     pub(crate) editing: Option<EditPaint>,
     /// Behind the cell for its row: a group row's color or a stripe.
     pub(crate) wash: Option<Hsla>,
+    /// What the column's painter draws besides, or instead of, text.
+    pub(crate) art: Option<crate::painters::Art>,
     /// A sorted column's title: the shown column and its sort mark,
     /// drawn at the title's end.
     pub(crate) sort: Option<(usize, crate::sorting::SortMark)>,
@@ -117,6 +122,7 @@ impl Painted {
             check: None,
             editing: None,
             wash: None,
+            art: None,
             sort: None,
         }
     }

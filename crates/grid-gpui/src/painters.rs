@@ -1,0 +1,295 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! How a column's cells are painted: as text, numbers to the right,
+//! boxes, pills for choices, links, dates, progress bars or lines of
+//! numbers. Each column gets a painter from its type, and a host may
+//! set another. A painter reads the cell's value and the theme's
+//! colors and changes nothing; what it paints for a value is the same
+//! every frame.
+
+use grid_core::{ColumnId, ColumnType, Value};
+use ui::{Bounds, Hsla, Pixels, Window, fill, point, px, size};
+
+use crate::state::GridState;
+
+/// The most points of a line of numbers kept for one cell; more are
+/// cut down to the lowest and highest of each stretch.
+pub const MOST_SPARK_POINTS: usize = 512;
+
+/// How a column's cells are painted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Painter {
+    /// Text from the left, cut at the cell's edge.
+    Text,
+    /// Numbers and durations, to the right.
+    Number,
+    /// Dates and date-times, to the right.
+    Date,
+    /// A box, checked for yes.
+    Check,
+    /// Each choice on a pill.
+    Pills,
+    /// Text in the link color, underlined.
+    Link,
+    /// A bar filled by a number from 0 to 1.
+    Progress,
+    /// A line through numbers written in the cell, such as "3, 5, 2".
+    Sparkline,
+}
+
+impl Painter {
+    /// The painter a column of a type gets unless a host sets another.
+    pub fn for_type(ty: ColumnType) -> Self {
+        match ty {
+            ColumnType::Bool => Self::Check,
+            ColumnType::Date | ColumnType::DateTime => Self::Date,
+            ColumnType::Choice | ColumnType::Choices => Self::Pills,
+            ColumnType::Ref => Self::Link,
+            ty if ty.is_numeric() => Self::Number,
+            _ => Self::Text,
+        }
+    }
+}
+
+/// What a painter draws beside, or instead of, a cell's text.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Art {
+    /// A bar filled this far, 0 to 1; `None` for not a number.
+    Progress(Option<f32>),
+    /// Points from 0 (lowest) to 1 (highest), in order.
+    Spark(Vec<f32>),
+    Pills,
+    Link,
+}
+
+impl Art {
+    /// Whether the cell shows no text, only the art.
+    pub(crate) fn hides_text(&self) -> bool {
+        matches!(self, Self::Progress(_) | Self::Spark(_))
+    }
+}
+
+impl GridState {
+    /// Paints a column's cells with a painter of the host's choosing,
+    /// by column ID; `None` goes back to the one its type gets.
+    pub fn set_column_painter(
+        &mut self,
+        column: ColumnId,
+        painter: Option<Painter>,
+        cx: &mut ui::Context<Self>,
+    ) {
+        match painter {
+            Some(painter) => drop(self.painters.insert(column, painter)),
+            None => drop(self.painters.remove(&column)),
+        }
+        cx.notify();
+    }
+
+    /// How a shown column's cells are painted.
+    pub fn painter(&self, column: usize) -> Painter {
+        let Some(spec) = self.spec(column) else { return Painter::Text };
+        (self.painters.get(&spec.id).copied()).unwrap_or_else(|| Painter::for_type(spec.ty))
+    }
+
+    /// What a cell's painter draws besides its text; `None` for a
+    /// painter that draws text alone, or a null cell.
+    pub(crate) fn art(&mut self, painter: Painter, row: usize, column: usize) -> Option<Art> {
+        match painter {
+            Painter::Pills => Some(Art::Pills),
+            Painter::Link => Some(Art::Link),
+            Painter::Progress => match self.cell_value(row, column)? {
+                Value::Null => None,
+                value => Some(Art::Progress(fraction(&value))),
+            },
+            Painter::Sparkline => match self.cell_value(row, column)? {
+                Value::Null => None,
+                _ => Some(Art::Spark(spark(&self.plain_text(row, column)))),
+            },
+            _ => None,
+        }
+    }
+
+    /// What assistive technology is told a cell holds, from its
+    /// painter: "60 percent" for a bar, "checked" or "not checked" for
+    /// a box, and the text shown for the rest.
+    pub(crate) fn spoken(&mut self, row: usize, column: usize) -> String {
+        let text = self.text_as(row, column, grid_formats::display_value);
+        let value = self.cell_value(row, column);
+        match (self.painter(column), value) {
+            (_, None | Some(Value::Null)) => text,
+            (Painter::Check, Some(Value::Bool(yes))) => {
+                (if yes { "checked" } else { "not checked" }).to_owned()
+            }
+            (Painter::Progress, Some(value)) => match fraction(&value) {
+                Some(part) => format!("{} percent", (part * 100.0).round()),
+                None => "not a number".to_owned(),
+            },
+            _ => text,
+        }
+    }
+}
+
+/// A number read as a share from 0 to 1, clamped; `None` for not a
+/// number or a value that is not one.
+fn fraction(value: &Value) -> Option<f32> {
+    let number = match value {
+        Value::Int(n) => *n as f64,
+        Value::Float(f) => *f,
+        Value::Decimal(d) => d.to_f64(),
+        _ => return None,
+    };
+    (!number.is_nan()).then(|| number.clamp(0.0, 1.0) as f32)
+}
+
+/// The numbers written in a text, in order, scaled from 0 (lowest) to
+/// 1 (highest); all at the middle when they are equal. More than
+/// [`MOST_SPARK_POINTS`] are cut down to the lowest and highest of
+/// each stretch, so the line keeps its peaks.
+pub(crate) fn spark(text: &str) -> Vec<f32> {
+    let numbers: Vec<f64> = (text.split(|c: char| !(c.is_ascii_digit() || "+-.eE".contains(c))))
+        .filter_map(|word| word.parse::<f64>().ok())
+        .filter(|number| number.is_finite())
+        .collect();
+    let numbers = decimate(numbers, MOST_SPARK_POINTS);
+    let low = numbers.iter().copied().fold(f64::INFINITY, f64::min);
+    let high = numbers.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let span = high - low;
+    numbers.iter().map(|n| if span > 0.0 { ((n - low) / span) as f32 } else { 0.5 }).collect()
+}
+
+/// At most `most` numbers: the lowest and highest of each stretch, in
+/// the order they come.
+fn decimate(numbers: Vec<f64>, most: usize) -> Vec<f64> {
+    if numbers.len() <= most || most < 2 {
+        return numbers;
+    }
+    let stretch = numbers.len().div_ceil(most / 2);
+    let mut kept = Vec::with_capacity(most);
+    for part in numbers.chunks(stretch) {
+        let (mut low, mut high) = (0, 0);
+        for (at, n) in part.iter().enumerate() {
+            if *n < part[low] {
+                low = at;
+            }
+            if *n > part[high] {
+                high = at;
+            }
+        }
+        kept.push(part[low.min(high)]);
+        kept.push(part[low.max(high)]);
+    }
+    kept
+}
+
+/// Paints a bar or a line of numbers inside a cell's padding, in the
+/// middle line's height: the track in `track`, what fills it in `ink`.
+pub(crate) fn paint_art(
+    art: &Art,
+    cell: Bounds<Pixels>,
+    (padding, line): (Pixels, Pixels),
+    (track, ink): (Hsla, Hsla),
+    window: &mut Window,
+) {
+    let width = (cell.size.width - padding * 2.).max(px(0.));
+    let top = cell.origin.y + ((cell.size.height - line) / 2.).max(px(0.));
+    let left = cell.origin.x + padding;
+    match art {
+        Art::Progress(part) => {
+            let height = (line / 3.).max(px(1.));
+            let y = top + (line - height) / 2.;
+            window.paint_quad(fill(Bounds::new(point(left, y), size(width, height)), track));
+            if let Some(part) = part {
+                let filled = Bounds::new(point(left, y), size(width * *part, height));
+                window.paint_quad(fill(filled, ink));
+            }
+        }
+        Art::Spark(points) => {
+            let dot = (line / 8.).max(px(1.));
+            let place = |at: usize, value: f32| {
+                let across = match points.len() {
+                    0 | 1 => 0.5,
+                    count => at as f32 / (count - 1) as f32,
+                };
+                point(left + width * across, top + (line - dot) * (1.0 - value))
+            };
+            let mut path = ui::PathBuilder::stroke(dot);
+            for (at, value) in points.iter().enumerate() {
+                match at {
+                    0 => path.move_to(place(at, *value)),
+                    _ => path.line_to(place(at, *value)),
+                }
+            }
+            if points.len() == 1 {
+                // One point is a dot.
+                let at = place(0, points[0]);
+                window.paint_quad(fill(Bounds::new(at, size(dot, dot)), ink));
+            } else if let Ok(path) = path.build() {
+                window.paint_path(path, ink);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Where each choice's pill goes behind a line of choices: from the
+/// start to the end of each label, by byte, between the `;` that join
+/// them.
+pub(crate) fn pill_spans(text: &str) -> Vec<(usize, usize)> {
+    let mut spans = Vec::new();
+    let mut start = 0;
+    for part in text.split(';') {
+        let lead = part.len() - part.trim_start().len();
+        let label = part.trim();
+        if !label.is_empty() {
+            spans.push((start + lead, start + lead + label.len()));
+        }
+        start += part.len() + 1;
+    }
+    spans
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_type_picks_its_painter() {
+        assert_eq!(Painter::for_type(ColumnType::Bool), Painter::Check);
+        assert_eq!(Painter::for_type(ColumnType::Int), Painter::Number);
+        assert_eq!(Painter::for_type(ColumnType::Duration), Painter::Number);
+        assert_eq!(Painter::for_type(ColumnType::Date), Painter::Date);
+        assert_eq!(Painter::for_type(ColumnType::Choices), Painter::Pills);
+        assert_eq!(Painter::for_type(ColumnType::Ref), Painter::Link);
+        assert_eq!(Painter::for_type(ColumnType::Text), Painter::Text);
+        assert_eq!(Painter::for_type(ColumnType::Json), Painter::Text);
+    }
+
+    #[test]
+    fn fractions_clamp_and_not_a_number_has_none() {
+        assert_eq!(fraction(&Value::Float(0.6)), Some(0.6));
+        assert_eq!(fraction(&Value::Float(7.0)), Some(1.0));
+        assert_eq!(fraction(&Value::Int(-3)), Some(0.0));
+        assert_eq!(fraction(&Value::Float(f64::NAN)), None);
+        assert_eq!(fraction(&Value::text("x")), None);
+    }
+
+    #[test]
+    fn a_spark_reads_numbers_and_keeps_peaks() {
+        assert_eq!(spark("1, 3, 2"), vec![0.0, 1.0, 0.5]);
+        assert_eq!(spark("[4]"), vec![0.5]);
+        assert!(spark("").is_empty());
+        assert!(spark("no numbers").is_empty());
+        let many: Vec<String> = (0..1_000_000).map(|n| (n % 1000).to_string()).collect();
+        let points = spark(&many.join(","));
+        assert!(points.len() <= MOST_SPARK_POINTS);
+        assert!(points.contains(&0.0) && points.contains(&1.0));
+    }
+
+    #[test]
+    fn pills_cover_each_label() {
+        assert_eq!(pill_spans("red;green; blue"), vec![(0, 3), (4, 9), (11, 15)]);
+        assert!(pill_spans("").is_empty());
+    }
+}

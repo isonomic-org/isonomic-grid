@@ -192,7 +192,7 @@ impl GridState {
                     row: Some(*row),
                     column: *column,
                     label: title.clone(),
-                    value: self.text_as(*row, *column, grid_formats::display_value),
+                    value: self.spoken(*row, *column),
                     selected: selection.contains(cell),
                     active: selection.active == cell,
                     // A tree row with rows under it says if it is open;
