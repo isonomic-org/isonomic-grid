@@ -54,6 +54,8 @@ pub struct Frame {
     pub(crate) borders: Vec<(Bounds<Pixels>, Bounds<Pixels>)>,
     /// The boxes of the column of row boxes, when it is shown.
     pub(crate) gutter: Vec<crate::gutter::GutterBox>,
+    /// The row numbers drawn, and the corner above them.
+    pub(crate) numbers: Vec<crate::row_numbers::NumberSlot>,
     /// A row's height without a detail band, in pixels.
     pub row_height: f32,
 }

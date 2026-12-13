@@ -51,6 +51,8 @@ pub(crate) enum Drag {
     /// `over.1`: the rows would go just below it, or else just above.
     /// `None` is nowhere they would move to.
     Rows { at: Point<Pixels>, over: Option<(usize, bool)> },
+    /// Dragging down the row numbers, selecting a run of rows.
+    Numbers,
 }
 
 /// Where a drag held at a point lands: see [`GridView::held_at`].
@@ -99,8 +101,10 @@ impl GridView {
                     _ => false,
                 };
                 let check = self.gutter_at(event.position);
-                if check != self.over_check {
+                let number = self.number_at(event.position);
+                if check != self.over_check || number != self.over_number {
                     self.over_check = check;
+                    self.over_number = number;
                     cx.notify();
                 }
                 if over != self.over_edge || hovered != self.hovered || group != self.over_group {
@@ -121,6 +125,7 @@ impl GridView {
                 self.drag_select(cx);
             }
             Some(Drag::Fill { .. }) => self.fill_drag(event.position, cx),
+            Some(Drag::Numbers) => self.number_drag(event.position, cx),
             Some(Drag::Rows { over, .. }) => {
                 self.drag = Some(Drag::Rows { at: event.position, over });
                 self.row_drag(cx);
@@ -217,7 +222,8 @@ impl GridView {
 
     /// The pointer left the grid: nothing in it is hovered.
     pub(crate) fn leave(&mut self, cx: &mut Context<Self>) {
-        if self.drag.is_none() && self.over_check.take().is_some() {
+        if self.drag.is_none() && (self.over_check.take(), self.over_number.take()) != (None, None)
+        {
             cx.notify();
         }
         self.hide_tip(cx);
@@ -241,12 +247,13 @@ impl GridView {
             Some(Drag::Select { .. }) => return CursorStyle::Arrow,
             Some(Drag::Fill { .. }) => return CursorStyle::Crosshair,
             Some(Drag::Rows { .. }) => return CursorStyle::ClosedHand,
+            Some(Drag::Numbers) => return CursorStyle::PointingHand,
             None => {}
         }
         if self.over_edge {
             return CursorStyle::ResizeColumn;
         }
-        if self.over_check.is_some() {
+        if self.over_check.is_some() || self.over_number.is_some() {
             return CursorStyle::PointingHand;
         }
         match self.hovered {
@@ -273,8 +280,14 @@ impl GridView {
             // along with the pointer, still tinted.
             return Tint { header: Some(column), pressed: !moved, ..Tint::default() };
         }
+        if let Some(Drag::Numbers) = self.drag {
+            return Tint { number: self.over_number, number_held: true, ..Tint::default() };
+        }
         if self.drag.is_some() || self.over_edge {
             return Tint::default();
+        }
+        if self.over_number.is_some() {
+            return Tint { number: self.over_number, ..Tint::default() };
         }
         if self.over_check.is_some() {
             return Tint { check: self.over_check, ..Tint::default() };
@@ -342,6 +355,10 @@ impl GridView {
         // A press, and any drag it starts, puts the tooltip away.
         self.hide_tip(cx);
         if !self.state.update(cx, |state, cx| state.commit_edit(cx)) {
+            return;
+        }
+        let keys = (event.modifiers.shift, event.modifiers.secondary(cx));
+        if self.number_press(event.position, keys, cx) {
             return;
         }
         if self.gutter_press(event.position, event.modifiers.shift, cx) {

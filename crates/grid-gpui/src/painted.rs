@@ -45,6 +45,10 @@ pub struct Tint {
     pub group: Option<usize>,
     /// The row box under the pointer: `Some(None)` for the header's.
     pub check: Option<Option<usize>>,
+    /// The row number under the pointer, or the corner for
+    /// `Some(None)`, and whether it is held.
+    pub number: Option<Option<usize>>,
+    pub number_held: bool,
 }
 
 pub struct Painted {

@@ -78,6 +78,8 @@ pub(crate) fn paint(
         }
         let hovered = element.tint.check;
         crate::gutter::paint(&frame.gutter, hovered, &colors, padding, line_height, window);
+        let held = (element.tint.number, element.tint.number_held);
+        crate::row_numbers::paint(&frame.numbers, held, &colors, padding, window, cx);
         // The active cell's outline goes over the rules around it.
         let focused = element.focus.is_focused(window);
         for cell in cells.iter().filter(|cell| cell.active && cell.editing.is_none()) {
