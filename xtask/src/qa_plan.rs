@@ -10,8 +10,27 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap_or(Path::new(".")).to_owned()
 }
 
+/// The file's text with `\n` line ends, however the checkout wrote them.
 fn read(path: &str) -> String {
-    std::fs::read_to_string(root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+    unix_lines(
+        &std::fs::read_to_string(root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}")),
+    )
+}
+
+/// A Windows checkout may end lines with `\r\n`.
+fn unix_lines(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
+/// The lines of the block that starts at `header`: those indented deeper
+/// than it, up to the first that is not.
+fn block<'a>(text: &'a str, header: &str) -> Vec<&'a str> {
+    let mut lines = text.lines().skip_while(|line| line.trim_end() != header);
+    let Some(first) = lines.next() else { return Vec::new() };
+    let indent = first.len() - first.trim_start().len();
+    lines
+        .take_while(|line| line.trim().is_empty() || line.len() - line.trim_start().len() > indent)
+        .collect()
 }
 
 /// The keys at the top level, and those one level under `on` and `jobs`.
@@ -62,6 +81,25 @@ fn it_starts_nightly_by_hand_and_on_a_release_pull_request_only() {
 }
 
 #[test]
+fn the_keys_reader_skips_comments_and_blank_lines() {
+    let text = "# a comment: here\nname: x\n\non:\n  # push:\n  pull_request:\n    branches: [main]\n  schedule:\njobs:\n  a:\n";
+    assert_eq!(keys(text, ""), ["name", "on", "jobs"]);
+    assert_eq!(keys(text, "on"), ["pull_request", "schedule"]);
+    assert_eq!(keys(text, "jobs"), ["a"]);
+}
+
+#[test]
+fn the_block_reader_stops_at_the_first_line_not_under_it() {
+    let text = "    inputs:\n      macos:\n        type: boolean\n\n        default: false\n      other:\n        default: true\n";
+    assert_eq!(
+        block(text, "      macos:"),
+        ["        type: boolean", "", "        default: false"]
+    );
+    assert!(block(text, "      missing:").is_empty());
+    assert_eq!(unix_lines("a:\r\n  b: 1\r\n"), "a:\n  b: 1\n");
+}
+
+#[test]
 fn it_calls_the_shared_workflow_at_a_full_commit() {
     let workflow = read(".github/workflows/grid-qa.yml");
     let at = workflow.find("/ui-qa-shared.yml@").expect("the shared workflow is called");
@@ -84,8 +122,10 @@ fn it_runs_on_linux_and_windows_and_macos_when_asked_with_no_keys() {
         workflow
             .contains("macos: ${{ github.event_name == 'pull_request' || inputs.macos == true }}")
     );
-    assert!(workflow.contains("      macos:\n        description:"));
-    assert!(workflow.contains("        default: false"));
+    let macos = block(&workflow, "      macos:");
+    assert!(macos.iter().any(|line| line.trim_start().starts_with("description:")));
+    assert!(macos.iter().any(|line| line.trim() == "type: boolean"));
+    assert!(macos.iter().any(|line| line.trim() == "default: false"), "macos defaults to off");
     // A public repository's runs pass no keys and run no extra steps.
     assert!(!workflow.contains("secrets"));
     assert!(!workflow.contains("extra-command"));

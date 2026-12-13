@@ -27,9 +27,12 @@ ui = { path = "../ui" }
 [dev-dependencies]
 ui = { path = "../ui", features = ["test-support"] }
 
+# Its test runs its main on the main thread (macOS makes the platform
+# there only), so it uses no test harness.
 [[example]]
 name = "demo"
 test = true
+harness = false
 
 # Its test pages its source without a window.
 [[example]]

@@ -185,6 +185,8 @@ fn headless() -> HeadlessAppContext {
     HeadlessAppContext::new(ui::platform::current_platform(true).text_system())
 }
 
+// `cargo test` runs this main too (`test = true`, `harness = false` in the
+// manifest), so the demo keeps working as the grid changes.
 fn main() -> ExitCode {
     if std::env::args().any(|arg| arg == "--window") {
         window();
@@ -195,11 +197,4 @@ fn main() -> ExitCode {
         Some(_) => ExitCode::SUCCESS,
         None => ExitCode::FAILURE,
     }
-}
-
-// `cargo test` runs the steps too (`test = true` in the manifest), so
-// the demo keeps working as the grid changes.
-#[test]
-fn the_steps_run() {
-    assert!(headless().update(load).is_some());
 }

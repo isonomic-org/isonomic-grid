@@ -6,6 +6,7 @@ Newest first.
 
 - **The release.** The workspace is at version `1.0.0`, the code of 1.0.0-rc.15 unchanged. `CHANGELOG.md` has its entry; `docs/release-notes-1.0.0.md` says what 1.0 holds, promises and leaves for later. `INTEGRATION.md` pins the crates to the tag `v1.0.0`, and `README.md` (Stability) points at the notes.
 - **Grid QA on macOS.** `.github/workflows/grid-qa.yml` runs on a pull request from a `release/` branch of this repository (any other pull request skips it), on GitHub's Linux, Windows and macOS machines, and its hand-started run has a `macos` box (off by default) that adds macOS. The nightly run stays on Linux and Windows. `xtask`'s checks of the workflow's shape say so, and their reader of its keys now skips indented comments. On 12 December the nightly run passed every scenario on Linux and Windows at the commit of 1.0.0-rc.15.
+- **Grid QA fixes.** The demo's test runs its `main` with no test harness, since macOS makes the window platform on the main thread only; the QA workflow checks read the file with Windows line ends too, assert `default: false` inside the `macos` input itself, and test the readers they use.
 - **Code and specification.** No behavior changed.
 
 ## 2026-12-10: 1.0.0-rc.15
