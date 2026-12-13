@@ -43,6 +43,8 @@ pub struct Capabilities {
     /// Runs [`ViewQuery::tree`]: a page of a tree's rows in tree order,
     /// as its expansion shows them, each with its [`TreePlace`].
     pub tree: bool,
+    /// Takes [`Edit::RenameColumn`]: a column's title changed in place.
+    pub rename_columns: bool,
 }
 
 /// Which rows of a level a fetch wants.
@@ -231,6 +233,15 @@ pub enum Edit {
         /// The row it goes before; `None` is the end.
         before: Option<RowId>,
     },
+    /// Gives a column a new title, its ID unchanged: a schema
+    /// operation. The title is trimmed; an empty one, or one longer
+    /// than [`crate::limits::MAX_TITLE_CHARS`], is refused.
+    RenameColumn {
+        /// The column.
+        column: ColumnId,
+        /// Its new title.
+        title: String,
+    },
 }
 
 impl Edit {
@@ -240,9 +251,14 @@ impl Edit {
     }
 
     /// Whether the edit adds, removes or moves a row, rather than
-    /// changing a cell.
+    /// changing a cell or the schema.
     pub fn is_structural(&self) -> bool {
-        !matches!(self, Self::SetCell { .. })
+        !matches!(self, Self::SetCell { .. } | Self::RenameColumn { .. })
+    }
+
+    /// Whether the edit changes the columns rather than the rows.
+    pub fn is_schema(&self) -> bool {
+        matches!(self, Self::RenameColumn { .. })
     }
 }
 
@@ -286,6 +302,15 @@ pub enum Change {
         /// The row it is before now.
         to: Option<RowId>,
     },
+    /// A column was given a new title.
+    Renamed {
+        /// The column.
+        column: ColumnId,
+        /// The title before.
+        old: String,
+        /// The title now.
+        new: String,
+    },
     /// Too much changed to list; fetch again.
     Reset,
 }
@@ -302,6 +327,9 @@ impl Change {
                 Edit::RestoreRow { row: *row, values: values.clone(), before: *before }
             }
             Self::Moved { row, from, .. } => Edit::MoveRow { row: *row, before: *from },
+            Self::Renamed { column, old, .. } => {
+                Edit::RenameColumn { column: column.clone(), title: old.clone() }
+            }
             Self::Reset => return None,
         })
     }

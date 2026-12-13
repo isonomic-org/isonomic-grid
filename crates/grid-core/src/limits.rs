@@ -37,3 +37,6 @@ pub fn cut_text(text: &str, most: usize) -> std::borrow::Cow<'_, str> {
         None => text.into(),
     }
 }
+
+/// The most characters a column's title may have when it is renamed.
+pub const MAX_TITLE_CHARS: usize = 256;

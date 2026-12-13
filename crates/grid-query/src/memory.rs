@@ -115,6 +115,13 @@ impl MemorySource {
                             }]
                         })
                 }
+                Edit::RenameColumn { column, title } => {
+                    at += 1;
+                    Arc::make_mut(&mut self.table).rename_column(column, title).map(|old| {
+                        let new = title.trim().to_owned();
+                        vec![Change::Renamed { column: column.clone(), old, new }]
+                    })
+                }
                 Edit::InsertRow { values, before: None } => {
                     at += 1;
                     Arc::make_mut(&mut self.table)
@@ -214,6 +221,7 @@ impl DataSource for MemorySource {
             seek: false,
             pivot: true,
             tree: true,
+            rename_columns: true,
         }
     }
 

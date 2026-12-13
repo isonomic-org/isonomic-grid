@@ -118,6 +118,7 @@ mod pivot_rows;
 mod pivot_table;
 mod placement;
 mod pointer;
+mod rename;
 mod row_actions;
 mod row_checks;
 mod row_drag;

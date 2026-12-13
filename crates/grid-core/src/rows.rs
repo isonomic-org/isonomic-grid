@@ -148,6 +148,9 @@ impl Batch<'_> {
     fn step(&mut self, edit: &Edit) -> Result<Option<Change>, SourceError> {
         Ok(Some(match edit {
             Edit::SetCell { .. } => return Err(SourceError::Unsupported("a cell edit here")),
+            Edit::RenameColumn { .. } => {
+                return Err(SourceError::Unsupported("a schema edit here"));
+            }
             Edit::InsertRow { values, before } => {
                 let values = self.checked(values)?;
                 let id = take_id(&mut self.next_id)?;

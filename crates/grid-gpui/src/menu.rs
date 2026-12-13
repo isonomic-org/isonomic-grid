@@ -18,7 +18,7 @@ use crate::actions::{
     AddToSort, BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteRows,
     DismissFailure, FillDown, FilterColumn, FitAllColumns, FitColumn, HideColumn, InsertRowAbove,
     InsertRowBelow, KeepColumnsFitted, OpenMenu, Paste, PinThroughColumn, RemoveFromSort,
-    ShowAllColumns, SortAscending, SortDescending, UnpinColumns,
+    RenameColumn, ShowAllColumns, SortAscending, SortDescending, UnpinColumns,
 };
 use crate::view::GridView;
 
@@ -131,6 +131,11 @@ impl GridView {
                 pins.leading + pins.trailing == 0,
             )
             .separator()
+            .menu_with_disabled(
+                "Rename column…",
+                Box::new(RenameColumn),
+                !state.can_rename_column(column),
+            )
             .menu("Fit column to its text", Box::new(FitColumn))
             .menu("Fit all columns to the width", Box::new(FitAllColumns))
             .menu_with_check(

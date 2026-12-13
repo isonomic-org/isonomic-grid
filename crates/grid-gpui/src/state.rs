@@ -68,6 +68,8 @@ pub struct GridState {
     pub(crate) column_groups: Vec<Vec<crate::ColumnGroup>>,
     /// The pivot the grid is on, when it is.
     pub(crate) pivot: Option<Box<crate::pivot_rows::PivotRows>>,
+    /// Whether the user may rename columns from their headers.
+    pub(crate) renaming: bool,
     /// The first row and column the last frame showed scrolling.
     pub(crate) seen_first: Option<(usize, usize)>,
     /// A row and column to scroll to in the next frame.
@@ -141,6 +143,7 @@ impl GridState {
             sent: HashMap::new(),
             column_groups: Vec::new(),
             pivot: None,
+            renaming: false,
             seen_first: None,
             anchor: None,
             density: grid_core::Density::Normal,
