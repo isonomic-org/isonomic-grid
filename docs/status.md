@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-13: a painted cut that keeps characters whole
+
+- **Headless.** `grid_formats::painted_cut` finds where a long text is cut for painting: after the given count of characters, moved on past combining marks, variation selectors, skin tones and the characters a zero-width joiner joins.
+- **The view.** A cell longer than 2,000 characters is cut with `painted_cut`, so an accent or an emoji sequence at the cut is never split; the editor and a copy keep the whole value as before.
+- **Tests.** `grid-gpui/tests/text_cells.rs` (4): empty text reads as null and a blank as text; 1,000,000 rows of one value keep one dictionary entry; a 5,000-character value paints 2,000 characters and an ellipsis and copies whole, and a 1 MiB value of accented letters is cut after a whole letter; ends-with and contains match "Zürich" and "zurich". Unit tests of `painted_cut`.
+- **Not built.** Wrapping text and automatic row heights; an ellipsis at the cell's edge (text is clipped there); a cell's direction from its own text in a right-to-left grid. Not checked by hand on Linux or the Intel Mac.
+
 ## 2026-12-13: the row handle in the row numbers
 
 - **The view.** With row numbers shown, the handle that drags the selected rows sits in the active row's number, at its left edge, instead of on the cells' edge; a press on it moves rows as before, and the rest of the number still selects.

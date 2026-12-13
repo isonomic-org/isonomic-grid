@@ -6,6 +6,7 @@
 
 - A group row's box in the column of row boxes selects every row the group holds, open or closed, and shows mixed when some are (`GridState::group_row_ids`, `group_check_state`, `toggle_group_selected`).
 - A column type registry: `grid_formats::TypeRegistry` and `TypeEntry` give each type, by a stable ID, its text, parsing, filter conditions, aggregates, starting width, alignment and editability; `GridState::set_types` hands one to a grid. A column whose `type_name` is not registered shows as text and is read-only.
+- `grid_formats::painted_cut`: the painted cut of a long cell no longer splits a letter from its accents or an emoji sequence.
 - `GridView::set_tooltip_rule` (`CellTip`) turns a title's or cell's tooltip off or gives a host's text; tooltips go on a key, a scroll and any change to the rows, and a cut cell's is capped at the painted length.
 - Choices wider than their cell end at the last whole pill with a pill counting the rest.
 - Painters per column type (`Painter`): pills behind choices, references as links, and, set by a host with `GridState::set_column_painter`, progress bars and sparklines. Assistive technology hears bars as percents and boxes as checked or not; it heard `true` and `false` before.
