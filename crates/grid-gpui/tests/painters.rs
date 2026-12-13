@@ -113,7 +113,7 @@ fn every_painter_draws_null_good_and_bad_values(cx: &mut TestAppContext) {
     }
     // Choices still draw their labels, over their pills.
     let tags = view.update(cx, |view, cx| view.drawn_text(0, 3, cx));
-    assert_eq!(tags.as_deref(), Some("red;blue"));
+    assert_eq!(tags.as_deref(), Some("red, blue"));
 }
 
 #[ui::test]

@@ -1,0 +1,67 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Single and multiple choices: labels read, each option once in
+//! option order, refusals that name the label, unknown options and
+//! option order in sorting.
+
+use grid_core::{ColumnSpec, ColumnType, Direction, SortKey, Table, Value, ViewQuery};
+use grid_formats::{UNKNOWN_OPTION, display_value, format_value, parse_value};
+use grid_query::{ViewRow, execute};
+
+fn spec(ty: ColumnType) -> ColumnSpec {
+    ColumnSpec::new("c", "C", ty).choices(&["Red", "Blue"])
+}
+
+#[test]
+fn a_label_reads_as_its_option_and_another_is_refused() {
+    assert_eq!(parse_value("red", &spec(ColumnType::Choice)), Ok(Value::Choice(0)));
+    assert!(parse_value("Green", &spec(ColumnType::Choice)).is_err());
+}
+
+#[test]
+fn several_labels_read_once_each_in_option_order() {
+    let many = spec(ColumnType::Choices);
+    assert_eq!(parse_value("Blue;Red", &many), Ok(Value::Choices(vec![0, 1])));
+    assert_eq!(parse_value("Blue;blue;BLUE", &many), Ok(Value::Choices(vec![1])));
+    let error = parse_value("Red;Green", &many).unwrap_err();
+    assert_eq!(error.text, "Green");
+    assert!(error.to_string().contains("Green"));
+}
+
+#[test]
+fn several_choices_show_as_a_list_and_copy_as_labels() {
+    let many = spec(ColumnType::Choices);
+    let both = Value::Choices(vec![0, 1]);
+    assert_eq!(display_value(&both, &many), "Red, Blue");
+    assert_eq!(format_value(&both, &many), "Red;Blue");
+}
+
+#[test]
+fn an_option_past_the_list_shows_as_unknown_without_a_panic() {
+    let one = spec(ColumnType::Choice);
+    assert_eq!(display_value(&Value::Choice(4_000_000_000), &one), UNKNOWN_OPTION);
+    let many = spec(ColumnType::Choices);
+    let mixed = Value::Choices(vec![0, u32::MAX]);
+    assert_eq!(display_value(&mixed, &many), format!("Red, {UNKNOWN_OPTION}"));
+}
+
+#[test]
+fn choices_sort_by_option_order_with_unknown_options_after() {
+    let mut table = Table::new(vec![spec(ColumnType::Choice)]);
+    for index in [1, 7, 0] {
+        table.push(&[Value::Choice(index)]).unwrap();
+    }
+    let query =
+        ViewQuery { sort: vec![SortKey::new("c", Direction::Ascending)], ..ViewQuery::default() };
+    let result = execute(&table, &query).unwrap();
+    let order: Vec<Value> = result
+        .rows
+        .iter()
+        .filter_map(|row| match row {
+            ViewRow::Data { row, .. } => Some(table.get(*row as usize, 0)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(order, [Value::Choice(0), Value::Choice(1), Value::Choice(7)]);
+}

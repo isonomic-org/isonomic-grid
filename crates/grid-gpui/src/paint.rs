@@ -17,7 +17,7 @@ use ui::{
 use crate::checkbox::check_box;
 use crate::element::{CARET, Colors, HAIRLINE, Painted};
 use crate::lines::{CellKey, Line, LineCache};
-use crate::painters::{Art, pill_spans, pills_that_fit};
+use crate::painters::{Art, pills_that_fit, spans_in};
 
 /// What a painter puts under a cell's text: a pill behind each choice,
 /// or a link's underline. Cut at the cell's edge.
@@ -31,9 +31,9 @@ fn art_under_text(
 ) {
     let mask = Some(ContentMask { bounds: cell.bounds });
     window.with_content_mask(mask, |window| match cell.art {
-        Some(Art::Pills) => {
+        Some(ref art @ Art::Pills(_)) => {
             let pad = brush.padding / 2.;
-            for (start, end) in pill_spans(&line.text).into_iter().take(shown) {
+            for (start, end) in spans_in(art, &line.text).into_iter().take(shown) {
                 let (from, to) = (line.x_for_index(start), line.x_for_index(end));
                 let at = Bounds::new(
                     origin + point(from - pad, px(0.)),
@@ -189,8 +189,8 @@ pub(crate) fn paint_band(
             // Choices wider than the cell end at the last whole pill,
             // and a count of the rest follows.
             let counted = match (&cell.art, cell.editing.is_none()) {
-                (Some(Art::Pills), true) if line.width > inner => {
-                    pill_count(&line, inner, lines, brush, window)
+                (Some(art @ Art::Pills(_)), true) if line.width > inner => {
+                    pill_count(&spans_in(art, &line.text), &line, inner, lines, brush, window)
                 }
                 _ => None,
             };
@@ -199,7 +199,8 @@ pub(crate) fn paint_band(
                 art_under_text(cell, &line, origin, brush, shown, window);
             }
             if let (Some((shown, ..)), Some(key)) = (&counted, cell.key) {
-                counts.push((key, pill_spans(&line.text).len() - shown));
+                let spans = cell.art.as_ref().map_or(0, |art| spans_in(art, &line.text).len());
+                counts.push((key, spans.saturating_sub(*shown)));
             }
             if let Some((_, end, count)) = &counted {
                 let pad = brush.padding / 2.;
@@ -267,13 +268,13 @@ pub(crate) fn paint_band(
 /// last of them ends from the line's start, and the count of the rest.
 /// None when every pill fits, or not even the first with a count.
 fn pill_count(
+    spans: &[(usize, usize)],
     line: &ShapedLine,
     inner: Pixels,
     lines: &mut LineCache,
     brush: &Brush,
     window: &mut Window,
 ) -> Option<(usize, Pixels, Line)> {
-    let spans = pill_spans(&line.text);
     let pad = brush.padding / 2.;
     let ends: Vec<f32> =
         spans.iter().map(|&(_, end)| f32::from(line.x_for_index(end) + pad)).collect();

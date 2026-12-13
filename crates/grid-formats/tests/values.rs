@@ -50,7 +50,10 @@ fn round_trip(ty: ColumnType, value: Value, text: &str) {
 fn refused(ty: ColumnType, texts: &[&str]) {
     for text in texts {
         let error = parse(ty, text).expect_err(text);
-        assert_eq!((error.expected, error.text.as_str()), (ty, *text));
+        // A multiple choice names the label it refused, or all of it.
+        let named = text.split(';').map(str::trim).find(|label| *label == error.text);
+        let named = if ty == ColumnType::Choices { named.unwrap_or(text) } else { text };
+        assert_eq!((error.expected, error.text.as_str()), (ty, named));
     }
 }
 
@@ -191,14 +194,16 @@ fn durations_round_to_microseconds() {
 }
 
 #[test]
-fn choices_match_by_folded_label_in_the_order_given() {
+fn choices_match_by_folded_label_each_once_in_option_order() {
     use ColumnType::{Choice, Choices};
     for text in ["Médium", "medium", "MEDIUM", "Mèdium", "  médium\t"] {
         assert_eq!(parse(Choice, text), Ok(Value::Choice(1)), "{text}");
         assert_eq!(parse(Choices, text), Ok(Value::Choices(vec![1])), "{text}");
     }
-    assert_eq!(parse(Choices, "high; low ;Medium"), Ok(Value::Choices(vec![2, 0, 1])));
-    round_trip(Choices, Value::Choices(vec![2, 2, 0]), "High;High;Low");
+    assert_eq!(parse(Choices, "high; low ;Medium"), Ok(Value::Choices(vec![0, 1, 2])));
+    // An option named twice is kept once.
+    assert_eq!(parse(Choices, "High;High;Low"), Ok(Value::Choices(vec![0, 2])));
+    round_trip(Choices, Value::Choices(vec![0, 2]), "Low;High");
     round_trip(Choices, Value::Choices(vec![1]), "Médium");
     refused(Choices, &["low;", ";low", "low;;high", ";", "Low;Huge", "Low,High", "0", "2"]);
     // A single choice is one label, never a list, and never an index.
@@ -324,6 +329,10 @@ fn junk_is_refused_or_read_but_never_panics() {
             match parse(ty, &text) {
                 Ok(value) => {
                     let _ = format(ty, &value);
+                }
+                // A multiple choice names the label it refused.
+                Err(error) if ty == ColumnType::Choices => {
+                    assert!(text.contains(error.text.as_str()), "{text:?} {error:?}");
                 }
                 Err(error) => assert_eq!((error.expected, &error.text), (ty, &text)),
             }

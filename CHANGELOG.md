@@ -4,6 +4,7 @@
 
 ### Added
 
+- `grid_formats::UNKNOWN_OPTION`. A multiple choice reads each option once in option order and refuses an unknown label by name; cells show it as labels joined by commas, and an index past the options as "Unknown option".
 - `DescribeCell` shows the active cell's whole text in a tooltip at once; a group row's cut label shows its key and count in a tooltip.
 - Borders by style rules: `GridView::set_border_rules` with `BorderRule` (a filter, the columns and the sides), held by row ID.
 - A yes-or-no cell's box takes the pointing hand and a hover wash, and a link's text does too while the command key is held. Fitting a column measures what its painter draws (`Painter::measure`, `ART_FIT_REMS`).

@@ -5,6 +5,9 @@ use grid_core::{ColumnSpec, Decimal, Format, Value};
 
 use crate::format_value;
 
+/// What a choice whose option is gone shows.
+pub const UNKNOWN_OPTION: &str = "Unknown option";
+
 /// The most decimal places a format shows.
 const MAX_DECIMALS: u8 = 28;
 
@@ -129,6 +132,18 @@ pub fn display_value(value: &Value, spec: &ColumnSpec) -> String {
     shown.unwrap_or_else(|| match value {
         // A duration shows on a clock; its plain form is in seconds.
         Value::Duration(micros) => crate::zone::duration_text(*micros),
+        Value::Choice(index) => label(spec, *index),
+        // The labels in option order, as a list is read aloud.
+        Value::Choices(indices) => {
+            indices.iter().map(|index| label(spec, *index)).collect::<Vec<_>>().join(", ")
+        }
         _ => format_value(value, spec),
     })
+}
+
+/// The label a choice shows; an index past the options shows as an
+/// unknown option.
+fn label(spec: &ColumnSpec, index: u32) -> String {
+    let known = usize::try_from(index).ok().and_then(|at| spec.choices.get(at));
+    known.cloned().unwrap_or_else(|| UNKNOWN_OPTION.to_owned())
 }
