@@ -252,7 +252,9 @@ impl TypeRegistry {
                 registry.entries.insert(entry.id.clone(), Arc::new(entry));
             }
         }
-        let link = TypeEntry::new(crate::LINK_TYPE, ColumnType::Text);
+        let link = TypeEntry::new(crate::LINK_TYPE, ColumnType::Text)
+            .display(crate::display_link)
+            .parse(crate::parse_link);
         registry.entries.insert(link.id.clone(), Arc::new(link));
         registry
     }

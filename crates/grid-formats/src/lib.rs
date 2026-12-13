@@ -59,6 +59,7 @@ mod date;
 mod delimited;
 mod display;
 mod export;
+mod idn;
 mod import;
 mod import_with;
 mod infer;
@@ -78,13 +79,14 @@ pub use date::{date_from_days, datetime_from_micros, days_from_date, micros_from
 pub use delimited::{read_delimited, write_delimited};
 pub use display::{UNKNOWN_OPTION, display_value};
 pub use export::{Export, ExportOptions, export_delimited};
+pub use idn::readable_host;
 pub use import::{import_delimited, infer_format, infer_type};
 pub use import_with::{
     BadField, Field, ImportColumn, ImportError, ImportOptions, import_delimited_with,
 };
 pub use infer::{InferOptions, Inferred, has_leading_zeros, infer_column, unique_titles};
 pub use invalid::describe_invalid;
-pub use link::{LINK_TYPE, MAX_LINK_BYTES, link_target};
+pub use link::{LINK_TYPE, MAX_LINK_BYTES, display_link, link_target, parse_link};
 pub use paste::{Pasted, clip_edits, paste_edits};
 pub use picker::{
     MonthGrid, add_months, choice_needle, edited_day, matching_choices, step_date, weekday,
