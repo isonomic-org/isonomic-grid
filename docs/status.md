@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-13: a drag down the row numbers scrolls
+
+- **The view.** A drag down the row numbers held past the top or bottom of the grid scrolls that way, faster the further out, and keeps extending the run of rows, as a drag over the cells does; letting go stops it.
+- **Tests.** `crates/grid-gpui/tests/row_numbers.rs`: held below the grid, it scrolls and the run reaches past the first row drawn, anchored at the row pressed; let go, it scrolls no further.
+
 ## 2026-12-13: starting widths by column type
 
 - **Headless.** `grid_core::type_width` gives each column type a starting width in rems: yes-or-no 5; integers, floats, decimals, dates and durations 8; date-times and lists of choices 12; structured values 14; text and the rest 10. `ColumnSpec::start_width` is the column's own width, else its type's, within its bounds (`ColumnSizing::start_or`).
