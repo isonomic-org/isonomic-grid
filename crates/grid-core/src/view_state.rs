@@ -66,6 +66,11 @@ pub struct GridViewState {
     pub column_filters: Vec<ColumnFilter>,
     /// The filter set as a whole, by the filter builder or the host.
     pub filter_tree: Option<FilterTree>,
+    /// Columns whose two filter sections, a condition and a value list
+    /// in `column_filters`, keep the rows either keeps; on the rest,
+    /// rows both keep.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub column_any: Vec<ColumnId>,
     /// The active cell, if it is kept.
     pub active: Option<CellRef>,
     /// On a grid on a pivot, the active cell's row by its keys, by which

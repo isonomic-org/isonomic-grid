@@ -237,9 +237,16 @@ impl GridView {
         else {
             return;
         };
-        let current = self.state.read(cx).column_filter(&spec.id).cloned();
+        // The draft starts from the column's sections: the condition's
+        // fields and the value list's checks, on the condition's kind
+        // when only it is set.
+        let sections = self.state.read(cx).column_sections(&spec.id);
+        let current = match &sections.values {
+            Some(_) => sections.values.clone(),
+            None => sections.condition.clone(),
+        };
         let (first_text, second_text) =
-            current.as_ref().map(|c| condition_operands(c, &spec)).unwrap_or_default();
+            sections.condition.as_ref().map(|c| condition_operands(c, &spec)).unwrap_or_default();
         let field = |text: String,
                      placeholder: &'static str,
                      window: &mut Window,
@@ -264,11 +271,11 @@ impl GridView {
             first,
             second,
             needle,
-            preset: match current {
+            preset: match sections.condition {
                 Some(Condition::Within(preset)) => preset,
                 _ => DatePreset::Today,
             },
-            checklist: Checklist::from_condition(current.as_ref()),
+            checklist: Checklist::from_condition(sections.values.as_ref()),
             facet: None,
             waiting: false,
             unlisted: None,
@@ -298,13 +305,15 @@ impl GridView {
         cx.notify();
     }
 
-    /// Sets the column's condition from the draft and closes the menu,
-    /// or keeps it open and says why the condition was refused.
+    /// Sets the section of the column's filter the draft is for, the
+    /// value list or the condition, leaving the other, and closes the
+    /// menu; or keeps it open and says why the condition was refused.
     pub(crate) fn apply_filter_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(menu) = &self.filter_menu else { return };
         let id = menu.id.clone();
+        let values = menu.kind == ConditionKind::InSet;
         let applied = menu.condition(cx).and_then(|condition| {
-            self.state.update(cx, |state, cx| state.try_column_filter(&id, condition, cx))
+            self.state.update(cx, |state, cx| state.try_column_section(&id, values, condition, cx))
         });
         match applied {
             Ok(()) => self.close_filter_menu(window, cx),
@@ -317,6 +326,20 @@ impl GridView {
                 cx.notify();
             }
         }
+    }
+
+    /// Clears one section of the open menu's column, the value list or
+    /// the condition, and keeps the menu open.
+    pub(crate) fn clear_filter_section(&mut self, values: bool, cx: &mut Context<Self>) {
+        let Some(menu) = &self.filter_menu else { return };
+        let id = menu.id.clone();
+        let cleared =
+            self.state.update(cx, |state, cx| state.try_column_section(&id, values, None, cx));
+        if cleared.is_ok() && values {
+            self.with_filter_menu(cx, |menu| menu.checklist = Checklist::all());
+        }
+        self.refresh_values(cx);
+        cx.notify();
     }
 
     /// Clears the column's condition and closes the menu.

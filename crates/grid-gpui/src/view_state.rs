@@ -60,6 +60,10 @@ impl GridState {
             query,
             column_filters: self.column_filters.clone(),
             filter_tree: self.builder.clone(),
+            column_any: (self.column_any.iter())
+                .filter(|id| self.column_sections(id).both())
+                .cloned()
+                .collect(),
             active,
             active_pivot_row: self.pivot_row_ref(self.selection.active.row),
             selection,
@@ -192,10 +196,16 @@ impl GridState {
         // The filters, each on its own.
         let context = self.filter_context;
         let mut filters = Vec::new();
+        self.column_any = saved.column_any.clone();
+        let values = |condition: &grid_core::Condition| {
+            matches!(condition, grid_core::Condition::InSet(_) | grid_core::Condition::NotInSet(_))
+        };
         for filter in &saved.column_filters {
-            if filters.iter().any(|kept: &grid_core::ColumnFilter| kept.column == filter.column) {
-                let why = "a column has one filter; the first is kept".to_owned();
-                skipped.push(Skipped::ColumnFilter(filter.column.clone(), why));
+            if filters.iter().any(|kept: &grid_core::ColumnFilter| {
+                kept.column == filter.column && values(&kept.condition) == values(&filter.condition)
+            }) {
+                let why = "a column has one condition and one value list; the first is kept";
+                skipped.push(Skipped::ColumnFilter(filter.column.clone(), why.to_owned()));
                 continue;
             }
             match self.combined(std::slice::from_ref(filter), None, context.as_ref()) {
@@ -266,6 +276,8 @@ impl GridState {
         }
         self.sizing.fitted = None;
         self.column_filters = filters;
+        let any = std::mem::take(&mut self.column_any);
+        self.column_any = any.into_iter().filter(|id| self.column_sections(id).both()).collect();
         self.builder = tree;
         self.query = query;
         // The selection and scroll are found in the rows as they are.

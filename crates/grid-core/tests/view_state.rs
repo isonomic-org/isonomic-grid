@@ -41,6 +41,8 @@ fn full() -> GridViewState {
             compare: Compare::StartsWith,
             value: Value::text("row"),
         })),
+        // Added after 1.0: a view saved then reads with none.
+        column_any: Vec::new(),
         active: Some(CellRef { row: RowId(7), column: ColumnId::new("n") }),
         active_pivot_row: Some(PivotRowRef::Group(vec![Value::text("north"), Value::Null])),
         selection: vec![RangeRef {

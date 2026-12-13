@@ -28,8 +28,11 @@ pub(crate) use crate::event::GridEvent;
 pub struct GridState {
     pub(crate) source: MemorySource,
     pub(crate) query: ViewQuery,
-    /// The conditions set from column menus, one per column at most.
+    /// The conditions set from column menus: per column at most a
+    /// condition and a value list.
     pub(crate) column_filters: Vec<ColumnFilter>,
+    /// Columns whose condition and value list keep rows either keeps.
+    pub(crate) column_any: Vec<grid_core::ColumnId>,
     /// A filter set as a whole, by the filter builder or a host. The
     /// query's filter is this and the column filters together.
     pub(crate) builder: Option<FilterTree>,
@@ -143,6 +146,7 @@ impl GridState {
             source: MemorySource::new(table),
             query: ViewQuery::default(),
             column_filters: Vec::new(),
+            column_any: Vec::new(),
             builder: None,
             filter_context: None,
             selection: Selection::at(Cell::default()),

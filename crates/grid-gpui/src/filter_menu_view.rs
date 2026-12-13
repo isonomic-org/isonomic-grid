@@ -116,6 +116,10 @@ impl GridView {
             place(self.header_bounds(column), window.viewport_size(), spacing.xs, spacing.sm);
         let listed = self.filter_menu.as_ref()?.listed();
         self.reveal_filter_focus(listed.len().min(CHECKLIST_ROWS), window, cx);
+        // The title, the sections when any is set, then the kinds come
+        // before the body's parts.
+        let sections = self.filter_sections(cx);
+        let lead = 2 + usize::from(sections.is_some());
         let menu = self.filter_menu.as_ref()?;
         let theme = cx.theme();
         let kinds = menu.kinds.iter().enumerate().map(|(index, kind)| {
@@ -217,7 +221,7 @@ impl GridView {
                     .overflow_y_scroll()
                     .children(rows);
                 let few = listed.len() <= FEW_ROWS;
-                shrinks = Some((2 + body.len(), few));
+                shrinks = Some((lead + body.len(), few));
                 body.push(shown.into_any_element());
                 if more {
                     body.push(
@@ -279,13 +283,15 @@ impl GridView {
                     }),
                 ),
             ));
-        let parts: Vec<AnyElement> =
-            [div().font_semibold().child(menu.spec.title.clone()).into_any_element()]
-                .into_iter()
-                .chain([div().flex().flex_wrap().gap_1().children(kinds).into_any_element()])
-                .chain(body)
-                .chain([footer.into_any_element()])
-                .collect();
+        let title = div().font_semibold().child(menu.spec.title.clone()).into_any_element();
+        let kinds = div().flex().flex_wrap().gap_1().children(kinds).into_any_element();
+        let parts: Vec<AnyElement> = [title]
+            .into_iter()
+            .chain(sections)
+            .chain([kinds])
+            .chain(body)
+            .chain([footer.into_any_element()])
+            .collect();
         let menu = self.filter_menu.as_mut()?;
         if menu.parts.len() < parts.len() {
             menu.parts.resize_with(parts.len(), || cx.focus_handle());
