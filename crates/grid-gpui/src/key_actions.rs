@@ -92,6 +92,12 @@ impl GridView {
             .on_action(cx.listener(|this, _: &SelectToRowEnd, _, cx| this.go(Move::End, true, cx)))
             .on_action(cx.listener(|this, _: &SelectRow, _, cx| this.select_line(true, cx)))
             .on_action(cx.listener(|this, _: &SelectColumn, _, cx| this.select_line(false, cx)))
+            .on_action(cx.listener(|this, _: &ToggleRowSelected, _, cx| {
+                this.state.update(cx, |state, cx| {
+                    let row = state.selection().active.row;
+                    state.toggle_row_selected(row, false, cx);
+                })
+            }))
             .on_action(cx.listener(|this, _: &NextCell, _, cx| this.go(Move::Next, false, cx)))
             .on_action(
                 cx.listener(|this, _: &PreviousCell, _, cx| this.go(Move::Previous, false, cx)),

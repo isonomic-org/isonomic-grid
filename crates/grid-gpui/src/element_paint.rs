@@ -69,6 +69,8 @@ pub(crate) fn paint(
         for rule in &frame.rules {
             window.paint_quad(fill(*rule, colors.border));
         }
+        let hovered = element.tint.check;
+        crate::gutter::paint(&frame.gutter, hovered, &colors, padding, line_height, window);
         // The active cell's outline goes over the rules around it.
         let focused = element.focus.is_focused(window);
         for cell in cells.iter().filter(|cell| cell.active && cell.editing.is_none()) {

@@ -13,7 +13,7 @@ use grid_layout::{GridLayout, Viewport};
 use grid_query::ViewRow;
 use ui::a11y::{
     A11ySubtreeBuilder, A11ySubtreeExt as _, Node, Rect, Role, SortDirection, SyntheticNode,
-    tree_child_id,
+    Toggled, tree_child_id,
 };
 use ui::{Bounds, Pixels, Point, point, px, size};
 
@@ -30,6 +30,9 @@ pub enum AccessibleRole {
     Cell,
     /// A group's row: its key, its count and whether it is open.
     GroupRow,
+    /// A box in the column of row boxes: a row's, named "Select row"
+    /// and its number, or the header's, "Select all rows".
+    CheckBox,
 }
 
 /// One node the grid gives assistive technology for what is in view.
@@ -67,6 +70,9 @@ pub struct AccessibleNode {
     pub read_only: bool,
     /// Where it is drawn in the window.
     pub bounds: Bounds<Pixels>,
+    /// A box's state: checked, mixed (the header's, when some rows are
+    /// selected) or empty; `None` for other nodes.
+    pub checked: Option<crate::CheckState>,
 }
 
 impl GridState {
@@ -132,6 +138,7 @@ impl GridState {
                 filtered: self.is_filtered(*column),
                 read_only,
                 bounds: at(*x, layout.header - title_height, *width, title_height),
+                checked: None,
             });
         }
         let selection = self.selection.clone();
@@ -152,6 +159,7 @@ impl GridState {
                     filtered: false,
                     read_only: true,
                     bounds: at(x, *y, right - x, *height),
+                    checked: None,
                 });
                 continue;
             }
@@ -180,6 +188,7 @@ impl GridState {
                     filtered: false,
                     read_only: read_only || !self.is_cell_editable(*row, *column),
                     bounds: at(*x, *y, *width, *height),
+                    checked: None,
                 });
             }
         }
@@ -224,6 +233,15 @@ pub(crate) fn give(
             if let Some(open) = node.expanded {
                 row_node.set_expanded(open);
             }
+            if node.role == AccessibleRole::CheckBox {
+                let checked = node.checked == Some(crate::CheckState::Checked);
+                row_node.set_selected(checked);
+                cells.push(SyntheticNode::new(
+                    ("check", index),
+                    check_node(node, rect(node.bounds)),
+                ));
+                continue;
+            }
             cells.push(SyntheticNode::new(node.column, cell_node(node, index, rect(node.bounds))));
             if node.active {
                 active = Some((index, node.column));
@@ -245,12 +263,26 @@ pub(crate) fn give(
     }
 }
 
+/// A row's box or the header's, as assistive technology is given it.
+fn check_node(node: &AccessibleNode, bounds: Rect) -> Node {
+    let mut given = Node::new(Role::CheckBox);
+    given.set_label(node.label.clone());
+    given.set_bounds(bounds);
+    given.set_toggled(match node.checked {
+        Some(crate::CheckState::Checked) => Toggled::True,
+        Some(crate::CheckState::Mixed) => Toggled::Mixed,
+        _ => Toggled::False,
+    });
+    given
+}
+
 /// One title or cell, as assistive technology is given it.
 fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
     let role = match node.role {
         AccessibleRole::ColumnHeader => Role::ColumnHeader,
         AccessibleRole::Cell => Role::GridCell,
         AccessibleRole::GroupRow => Role::RowHeader,
+        AccessibleRole::CheckBox => Role::CheckBox,
     };
     let mut given = Node::new(role);
     given.set_label(node.label.clone());

@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- Rows selected by ID from an optional column of boxes before the cells (`GridState::set_row_checkboxes`), with a header box for every row the view matches, Shift runs, `CheckState`, and `AccessibleRole::CheckBox` with `AccessibleNode::checked`.
 
 ## 1.0.0, 13 December 2026
 

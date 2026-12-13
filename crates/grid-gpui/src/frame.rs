@@ -47,6 +47,8 @@ pub struct Frame {
     pub spans: Vec<(usize, String, Bounds<Pixels>)>,
     /// Where the active cell's outline was drawn.
     pub outline: Option<Bounds<Pixels>>,
+    /// The boxes of the column of row boxes, when it is shown.
+    pub(crate) gutter: Vec<crate::gutter::GutterBox>,
     /// A row's height without a detail band, in pixels.
     pub row_height: f32,
 }
