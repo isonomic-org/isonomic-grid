@@ -32,6 +32,8 @@ pub struct Colors {
     /// Behind a group row, and every second row, when set.
     pub group: Option<Hsla>,
     pub stripe: Option<Hsla>,
+    /// The line under a group row.
+    pub group_line: Hsla,
 }
 
 /// What the pointer rests on or holds, which those cells answer with

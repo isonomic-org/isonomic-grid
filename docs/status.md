@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: lines between rows and columns, and borders on cells
+
+- **The view.** `GridView::set_grid_lines(GridLines::new(horizontal, vertical))` turns the lines under rows (on by default) and at the right of each column (off by default) on and off; a scrolling column's line is kept out from under pinned columns, and there is one per column in view. The header's bottom line, the lines along pinned bands and a group row's line stay; a group row's line takes `GridTheme::group_lines`, the lines' color unless set. A line is a whole number of device pixels, the fewest that is at least one, so one device pixel at a scale of 1.5. `GridView::set_cell_borders(rule)` borders the sides of cells a rule over row ID and column ID names (`CellBorders`), clipped like the cell; `clear_cell_borders` takes them away. Stripes were already by view position; they count every row in view, group rows included.
+- **Not built.** Right-to-left layout (and so mirrored pinned edges); borders by predicate through style rules (the rule is a host closure); a group footer's separator (there are no footers). No screenshots taken; not checked by hand on the Intel Mac.
+- **Tests.** `crates/grid-gpui/tests/grid_lines.rs` (6): a line under each row drawn and none between columns by default, one more for a pinned column; lines off leave the header's line, vertical lines are one per column, a column of no width still has one; an empty table draws the header's line; stripes stay by position through a sort; a border rule draws on its row before and after a sort and clears; group rows' line color defaults to the lines' and can be set. A unit test: a hairline is one device pixel at 1.5, two at 2.5.
+
 ## 2026-12-13: column sizing, and fitting columns to the width
 
 - **Headless.** `grid_core::ColumnSizing` on `ColumnSpec` (builders `width`, `flex`, `fit_content`, `min_width`, `max_width`), in rems. `grid_layout::flex_widths` shares the free width among flexible columns by factor within their bounds, giving what a capped column cannot take to the others; `fit_widths` scales every column to a width keeping proportions. Neither divides by zero nor reads a width that is not a number.
