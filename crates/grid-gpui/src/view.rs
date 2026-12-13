@@ -89,6 +89,7 @@ pub struct GridView {
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
+    _keys: Subscription,
 }
 
 impl GridView {
@@ -127,9 +128,18 @@ impl GridView {
                 this.hide_tip(cx);
             }
         });
+        // Any key in the grid puts the tooltip away before the key's own
+        // action, so a key that shows one (`DescribeCell`) still does.
+        let focus = cx.focus_handle();
+        let (this, inside) = (cx.weak_entity(), focus.clone());
+        let keys = cx.intercept_keystrokes(move |_, window, cx| {
+            if inside.contains_focused(window, cx) {
+                let _ = this.update(cx, |this, cx| this.hide_tip(cx));
+            }
+        });
         Self {
             state,
-            focus: cx.focus_handle(),
+            focus,
             frame: SharedFrame::default(),
             drag: None,
             autoscroll: false,
@@ -159,12 +169,13 @@ impl GridView {
             borders: None,
             border_rules: Default::default(),
             tip: None,
-            cell_tips: false,
+            cell_tips: true,
             tip_rule: None,
             rename: None,
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
+            _keys: keys,
         }
     }
 
@@ -364,6 +375,9 @@ impl Render for GridView {
                     this.describe_column(window, cx)
                 }),
             )
+            .on_action(
+                cx.listener(|this, _: &DescribeCell, window, cx| this.describe_cell(window, cx)),
+            )
             .on_action(cx.listener(|this, _: &RenameColumn, window, cx| {
                 let column = this.menu_target(cx);
                 this.open_rename(column, window, cx)
@@ -372,8 +386,7 @@ impl Render for GridView {
                 let column = this.menu_target(cx);
                 this.fit_column(column, window, cx)
             }))
-            .on_scroll(cx.listener(Self::scroll))
-            .capture_key_down(cx.listener(|this, _: &ui::KeyDownEvent, _, cx| this.hide_tip(cx)));
+            .on_scroll(cx.listener(Self::scroll));
         let bands = self.detail_bands(f32::from(header), window, cx);
         let grid = grid
             .child(element)

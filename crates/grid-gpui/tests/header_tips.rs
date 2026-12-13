@@ -210,13 +210,14 @@ fn the_shadow_title_has_the_description(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn cut_cells_show_their_text_when_asked(cx: &mut TestAppContext) {
+fn cut_cells_show_their_text_unless_turned_off(cx: &mut TestAppContext) {
     let (view, cx) = open_table(cx, table(None));
     let delay = delay(cx);
+    view.update(cx, |view, cx| view.set_cell_tooltips(false, cx));
     let at = cell(&view, cx, 4, 1);
     hover(cx, at);
     wait(cx, delay * 2);
-    assert_eq!(tip(&view, cx), None, "off by default");
+    assert_eq!(tip(&view, cx), None, "turned off");
     view.update(cx, |view, cx| view.set_cell_tooltips(true, cx));
     let at = cell(&view, cx, 4, 0);
     hover(cx, at);

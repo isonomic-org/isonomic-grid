@@ -60,7 +60,7 @@ impl GridView {
     }
 
     /// Whether a cell whose text is cut shows its whole text in a
-    /// tooltip when the pointer rests on it. Off by default.
+    /// tooltip when the pointer rests on it. On by default.
     pub fn set_cell_tooltips(&mut self, on: bool, cx: &mut Context<Self>) {
         self.cell_tips = on;
         if !on && matches!(self.tip.as_ref().map(|tip| tip.target), Some(TipTarget::Cell(..))) {
@@ -103,6 +103,29 @@ impl GridView {
         let column = self.state.read(cx).selection().active.column;
         self.tip = None;
         self.point_tip(Some(TipTarget::Header(column)), true, window, cx);
+    }
+
+    /// Shows the active cell's whole text in a tooltip at once, cut or
+    /// not, as the keyboard's way to read a cell too narrow for its
+    /// text: a group row's key and count, or the host's text for the
+    /// cell. Nothing for an empty cell or one the host's rule turns off.
+    pub(crate) fn describe_cell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let active = self.state.read(cx).selection().active;
+        let target = TipTarget::Cell(active.row, active.column);
+        self.tip = None;
+        let text = match self.ruled(target, cx) {
+            CellTip::Text(text) => Some(cut_text(&text, MAX_PAINTED_CHARS).into_owned()),
+            CellTip::Off => None,
+            _ => self.state.update(cx, |state, _| {
+                let text = (active.row < state.row_count())
+                    .then(|| tip_label(state, active.row, active.column))?;
+                (!text.is_empty()).then_some(text)
+            }),
+        };
+        let Some(text) = text else { return cx.notify() };
+        let view = Tooltip::new(text.clone()).build(window, cx);
+        self.tip = Some(Tip { target, shown: Some((text, view)), _wait: None });
+        cx.notify();
     }
 
     /// Hides the tooltip, if one is showing or waiting.
@@ -172,7 +195,7 @@ impl GridView {
             TipTarget::Cell(row, column) => {
                 let editing = state.editing().is_some_and(|edit| edit.cell.row == row);
                 (row < state.row_count() && !editing)
-                    .then(|| (state.cell_text(row, column), column, None))
+                    .then(|| (tip_label(state, row, column), column, None))
             }
         })?;
         if full.is_some() {
@@ -197,6 +220,17 @@ impl GridView {
     /// tooltip, `Some(Some(text))` for its text, `None` for the grid's
     /// own, which a cell has only with cell tooltips on.
     fn asked_tip(&self, target: TipTarget, cx: &mut Context<Self>) -> Option<Option<String>> {
+        match self.ruled(target, cx) {
+            CellTip::Text(text) => Some(Some(cut_text(&text, MAX_PAINTED_CHARS).into_owned())),
+            CellTip::Off => Some(None),
+            _ if matches!(target, TipTarget::Cell(..)) && !self.cell_tips => Some(None),
+            _ => None,
+        }
+    }
+
+    /// What the host's rule gives a target; [`CellTip::Auto`] with no
+    /// rule.
+    fn ruled(&self, target: TipTarget, cx: &mut Context<Self>) -> CellTip {
         let (row, column) = match target {
             TipTarget::Header(column) => (None, column),
             TipTarget::Cell(row, column) => (Some(row), column),
@@ -205,15 +239,9 @@ impl GridView {
             let id = row.and_then(|row| state.row_id(row));
             (id, state.spec(column).map(|spec| spec.id.clone()))
         });
-        let asked = match (&self.tip_rule, &spec) {
+        match (&self.tip_rule, &spec) {
             (Some(rule), Some(spec)) => rule(id, spec),
             _ => CellTip::Auto,
-        };
-        match asked {
-            CellTip::Text(text) => Some(Some(cut_text(&text, MAX_PAINTED_CHARS).into_owned())),
-            CellTip::Off => Some(None),
-            _ if row.is_some() && !self.cell_tips => Some(None),
-            _ => None,
         }
     }
 
@@ -263,4 +291,17 @@ impl GridView {
         let placement = crate::placement::place(target, window.viewport_size(), gap, gap);
         Some(placement.hang(view.clone()))
     }
+}
+
+/// A cell's text as a tooltip shows it: as drawn, but a group row's
+/// first cell without its indent and arrow, so it reads as the group's
+/// key and count.
+fn tip_label(state: &mut crate::state::GridState, row: usize, column: usize) -> String {
+    let text = state.cell_text(row, column);
+    if !state.is_group(row) {
+        return text;
+    }
+    let bare = text.trim_start();
+    let bare = bare.strip_prefix(['▾', '▸']).map_or(bare, str::trim_start);
+    bare.to_owned()
 }

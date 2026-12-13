@@ -71,6 +71,7 @@ mod list {
             FitAllColumns,
             KeepColumnsFitted,
             DescribeColumn,
+            DescribeCell,
             RenameColumn,
             HideColumn,
             ShowAllColumns,
