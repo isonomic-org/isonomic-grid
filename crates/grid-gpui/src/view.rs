@@ -12,7 +12,7 @@ use ui::prelude::FluentBuilder as _;
 use ui::{
     App, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, Pixels, Point, Render, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Window, div, px,
+    Styled as _, Subscription, TestSupportExt as _, Window, div, px,
 };
 
 use crate::actions::*;
@@ -310,6 +310,9 @@ impl Render for GridView {
             .role(ui::a11y::Role::Group)
             .aria_label(self.accessible_name.clone())
             .when_some(active, |grid, active| grid.aria_value(active))
+            // Found by tests and agents by its ID, role and name; nothing
+            // without the library's test support.
+            .test_support()
             .on_hover(cx.listener(|this, over: &bool, _, cx| {
                 if !*over {
                     this.leave(cx);

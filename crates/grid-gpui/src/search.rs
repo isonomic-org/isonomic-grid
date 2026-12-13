@@ -13,7 +13,8 @@ use ui::component::ActiveTheme as _;
 use ui::component::input::Input;
 use ui::{
     AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement,
-    ParentElement as _, Styled as _, Window, div,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
+    div,
 };
 
 use crate::actions::{Cancel, SEARCH_CONTEXT};
@@ -105,6 +106,10 @@ impl GridView {
         let theme = cx.theme();
         Some(
             div()
+                .id("grid-search")
+                .role(ui::a11y::Role::Search)
+                .aria_label("Search")
+                .test_support()
                 .flex()
                 .items_center()
                 .gap_2()

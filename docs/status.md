@@ -9,6 +9,11 @@ Newest first.
 - **Tests.** `crates/grid-query/tests/edits.rs` (2): the rename, its inverse and undo; an empty, a too-long or an unknown column's rename refuses the whole batch. `crates/grid-gpui/tests/rename.rs` (9): Enter renames and says so; Escape keeps the title; an empty title is refused in the field; the same title; undo and redo; a refusal from the host; off by default; read-only; the field is drawn.
 - **Not built.** A double click on a title does not rename (a click sorts); the menu and the action do. Paged sources do not rename. Not looked at by hand; no screenshots.
 
+## 2026-12-13: the grid found by role and name
+
+- **The view.** The grid's frame, the search bar, the find bar and the status bar's row count and selection figures are observed by the component library's test support (`grid-search`, `grid-find`, `grid-status-rows`, `grid-status-figures`; roles Search and Status, named "Search", "Find", "Rows" and "Selection", the figures as values). With test support off this adds nothing. Tests on any system, and agents, find and press them by ID, role and name, as they already could the menu's entries and the bars' buttons.
+- **Tests.** `selectors.rs` (2): the grid, the search field and the bars found by role and name, the search typed into and its count read back, the find bar's buttons pressed by ID; the selection's sum read from the status bar, and a menu entry found by name and pressed.
+
 ## 2026-12-13: every action driven in a window
 
 - **Tests.** `prop_view.rs`: random sequences of keys, typing, clicks, title clicks, clipboard, fills and row edits in a headless window, undone with the keys, restore the table, and redo replays it (1,900 cases on five bases pass). `keys_select.rs` (4): Shift with arrows, Home and End, and the page keys grow the range; the menu key opens the menu; clearing one column's filter leaves the others. `every_action_is_driven.rs` fails when an action has no test that presses or names it. `docs/qa/gui-coverage.md` maps each feature to its tests.

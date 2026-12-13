@@ -11,7 +11,8 @@ use ui::component::input::Input;
 use ui::component::{ActiveTheme as _, Disableable as _, IconName, Sizable as _};
 use ui::{
     AppContext as _, ClickEvent, Context, Entity, Focusable as _, InteractiveElement as _,
-    IntoElement, ParentElement as _, Styled as _, Window, div,
+    IntoElement, ParentElement as _, StatefulInteractiveElement as _, Styled as _,
+    TestSupportExt as _, Window, div,
 };
 
 use crate::actions::{Cancel, FIND_CONTEXT, FindNext, FindPrevious};
@@ -198,6 +199,10 @@ impl GridView {
         };
         Some(
             div()
+                .id("grid-find")
+                .role(ui::a11y::Role::Search)
+                .aria_label("Find")
+                .test_support()
                 .flex()
                 .items_center()
                 .gap_1()

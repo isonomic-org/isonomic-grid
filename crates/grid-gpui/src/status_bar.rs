@@ -15,7 +15,10 @@ use ui::component::ActiveTheme as _;
 use ui::component::Sizable as _;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::status_bar::StatusBar;
-use ui::{ClickEvent, Context, IntoElement, ParentElement as _, Styled as _, div};
+use ui::{
+    ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, div,
+};
 
 use crate::filters::StatusLine;
 use crate::state::GridState;
@@ -182,7 +185,14 @@ impl GridView {
         let text = self.status_text(cx);
         let failure = self.state.read(cx).active_failure();
         let theme = cx.theme();
-        let mut left = div().flex().items_center().gap_3().child(text.rows);
+        let rows = div()
+            .id("grid-status-rows")
+            .role(ui::a11y::Role::Status)
+            .aria_label("Rows")
+            .aria_value(text.rows.clone())
+            .test_support()
+            .child(text.rows);
+        let mut left = div().flex().items_center().gap_3().child(rows);
         if let Some(computing) = text.computing {
             left = left.child(div().text_color(theme.info).child(computing));
         }
@@ -200,11 +210,18 @@ impl GridView {
                     })),
             );
         }
+        let figures: Vec<String> =
+            text.figures.into_iter().map(|(name, value)| format!("{name}: {value}")).collect();
         let right = div()
+            .id("grid-status-figures")
+            .role(ui::a11y::Role::Status)
+            .aria_label("Selection")
+            .aria_value(figures.join(", "))
+            .test_support()
             .flex()
             .items_center()
             .gap_3()
-            .children(text.figures.into_iter().map(|(name, value)| format!("{name}: {value}")));
+            .children(figures);
         StatusBar::new()
             .left(left)
             .right(right)
