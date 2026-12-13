@@ -96,6 +96,33 @@ pub(crate) fn hairline(scale: f32) -> f32 {
     scale.floor().max(1.0) / scale
 }
 
+/// A line under each row in view, kept out from under pinned rows:
+/// those of data rows when `horizontal`, and those of group rows, apart.
+/// `span` is the top and bottom of the scrolling rows, how far a line
+/// runs, and its thickness.
+pub(crate) fn row_lines(
+    rows: &[(usize, f32, f32, bool)],
+    groups: &[bool],
+    (top, bottom, across, hairline): (f32, f32, f32, f32),
+    horizontal: bool,
+    at: impl Fn(f32, f32, f32, f32) -> Bounds<Pixels>,
+) -> (Vec<Bounds<Pixels>>, Vec<Bounds<Pixels>>) {
+    let (mut lines, mut group_lines) = (Vec::new(), Vec::new());
+    for ((_, y, height, pinned), group) in rows.iter().zip(groups) {
+        let line = y + height - hairline;
+        if !(*pinned || (line >= top && line < bottom)) {
+            continue;
+        }
+        // A group row has its line whatever the lines between rows.
+        match *group {
+            true => group_lines.push(at(0.0, line, across, hairline)),
+            false if horizontal => lines.push(at(0.0, line, across, hairline)),
+            false => {}
+        }
+    }
+    (lines, group_lines)
+}
+
 /// A line at the right of each column in view, one per column: those
 /// of scrolling columns only where they show between the pinned
 /// columns (`span`, from the cells' left).

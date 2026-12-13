@@ -340,18 +340,11 @@ impl Element for GridElement {
             if !row_bands[2].indices.is_empty() {
                 rules.push(at(0.0, bottom - hairline, across, hairline));
             }
-            for ((_, y, height, pinned), group) in rows.iter().zip(&groups) {
-                let line = y + height - hairline;
-                let shown = *pinned || (line >= lead_end && line < tail_start);
-                // A group row has its line whatever the lines between rows.
-                match (shown, *group) {
-                    (true, true) => group_rules.push(at(0.0, line, across, hairline)),
-                    (true, false) if self.lines.horizontal => {
-                        rules.push(at(0.0, line, across, hairline))
-                    }
-                    _ => {}
-                }
-            }
+            let span = (lead_end, tail_start, across, hairline);
+            let (lines, groups) =
+                crate::grid_lines::row_lines(&rows, &groups, span, self.lines.horizontal, at);
+            rules.extend(lines);
+            group_rules = groups;
             if self.lines.vertical {
                 let lines = (hairline, down);
                 rules.extend(crate::grid_lines::vertical(&columns, (left, right), lines, at));
