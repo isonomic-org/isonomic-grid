@@ -127,6 +127,8 @@ mod saving;
 mod scroll;
 mod search;
 mod sizing;
+mod sort_marks;
+mod sorting;
 mod state;
 mod status_bar;
 mod theme;

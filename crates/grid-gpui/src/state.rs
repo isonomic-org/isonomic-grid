@@ -6,8 +6,8 @@ use std::rc::Rc;
 
 use grid_core::limits::MAX_PAINTED_CHARS;
 use grid_core::{
-    Change, ColumnFilter, ColumnId, ColumnSpec, ColumnType, Direction, Expansion, FilterContext,
-    FilterTree, RowId, SortKey, Table, ViewQuery,
+    Change, ColumnFilter, ColumnId, ColumnSpec, ColumnType, Expansion, FilterContext, FilterTree,
+    RowId, Table, ViewQuery,
 };
 use grid_formats::{display_value, format_value};
 use grid_interact::{Cell, CellMarks, EditLog, Move, Selection, Ticket};
@@ -84,6 +84,7 @@ pub struct GridState {
     pub(crate) row_numbers: bool,
     /// Flex factors set over the columns' own, and fitting to the width.
     pub(crate) sizing: crate::sizing::Sizing,
+    pub(crate) sorting: crate::sorting::Sorting,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -148,6 +149,7 @@ impl GridState {
             row_checks: Default::default(),
             row_numbers: false,
             sizing: Default::default(),
+            sorting: Default::default(),
             shown: Rc::new(ViewResult::default()),
         };
         state.hold_selection();
@@ -199,21 +201,6 @@ impl GridState {
 
     pub(crate) fn spec(&self, column: usize) -> Option<&ColumnSpec> {
         self.table().specs().get(*self.columns.get(column)?)
-    }
-
-    /// A column's title, with an arrow when the view sorts by it and a
-    /// dot when the view's filter tests it.
-    pub fn header_text(&self, column: usize) -> String {
-        let Some(spec) = self.spec(column) else { return String::new() };
-        let mut text = match self.sorted(column) {
-            Some(Direction::Ascending) => format!("{} ↑", spec.title),
-            Some(Direction::Descending) => format!("{} ↓", spec.title),
-            None => spec.title.clone(),
-        };
-        if self.is_filtered(column) {
-            text.push_str(" •");
-        }
-        text
     }
 
     /// Whether the view's filter, from a column's menu or the filter
@@ -281,6 +268,7 @@ impl GridState {
         self.row_pins.trailing = self.row_pins.trailing.min(rows - self.row_pins.leading);
         self.restore_selection();
         self.follow_edit();
+        self.note_sort();
         cx.emit(GridEvent::Changed);
         cx.notify();
     }
@@ -290,29 +278,13 @@ impl GridState {
     /// query the data cannot answer, such as one naming a column the
     /// table lacks, is refused and the view keeps its query.
     pub fn set_query(&mut self, mut query: ViewQuery, cx: &mut Context<Self>) {
-        query.sort = self.totals_last(query.sort);
+        query.sort = self.totals_last(crate::sorting::dedup(query.sort));
         if !self.answerable(&query, cx) {
             return;
         }
         self.builder = query.filter.clone().map(FilterTree::Filter);
         self.column_filters.clear();
         self.query = query;
-        self.changed(cx);
-    }
-
-    /// A header click: sort ascending, then descending, then not.
-    pub fn sort_by(&mut self, column: usize, cx: &mut Context<Self>) {
-        let Some(id) = self.spec(column).map(|spec| spec.id.clone()) else { return };
-        let current = self.query.sort.iter().find(|key| key.column == id).map(|key| key.direction);
-        self.query.sort = match current {
-            None => vec![SortKey { column: id, direction: Direction::Ascending }],
-            Some(Direction::Ascending) => {
-                vec![SortKey { column: id, direction: Direction::Descending }]
-            }
-            Some(Direction::Descending) => Vec::new(),
-        };
-        let sort = std::mem::take(&mut self.query.sort);
-        self.query.sort = self.totals_last(sort);
         self.changed(cx);
     }
 

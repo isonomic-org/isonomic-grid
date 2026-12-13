@@ -61,6 +61,8 @@ pub(crate) fn paint(
         for band in cells.chunk_by(|one, next| one.band == next.band) {
             paint_band(band, &mut frame.lines, &brush, bounds, window);
         }
+        frame.sort_marks =
+            crate::sort_marks::paint(cells, &mut frame.lines, &brush, bounds, window, cx);
         frame.lines.end_frame();
         if frame.lines.deferred() > 0 {
             // Some text is still to be shaped: draw again.

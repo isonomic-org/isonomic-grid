@@ -61,6 +61,8 @@ mod list {
             SortAscending,
             SortDescending,
             ClearSort,
+            AddToSort,
+            RemoveFromSort,
             PinThroughColumn,
             UnpinColumns,
             FitColumn,

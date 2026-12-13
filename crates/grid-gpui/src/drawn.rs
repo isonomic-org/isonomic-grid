@@ -70,6 +70,12 @@ impl GridView {
         self.frame.borrow().spans.clone()
     }
 
+    /// The sort marks the last frame drew at the end of sorted titles:
+    /// each one's shown column and where its arrow icon went.
+    pub fn drawn_sort_marks(&self) -> Vec<(usize, Bounds<Pixels>)> {
+        self.frame.borrow().sort_marks.clone()
+    }
+
     /// The rows in the scrolling band of the last frame.
     pub fn visible_rows(&self) -> Range<usize> {
         let frame = self.frame.borrow();
