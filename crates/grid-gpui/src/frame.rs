@@ -66,6 +66,8 @@ pub struct Frame {
     pub(crate) numbers: Vec<crate::row_numbers::NumberSlot>,
     /// A row's height without a detail band, in pixels.
     pub row_height: f32,
+    /// How many rows of the header lie under its titles.
+    pub(crate) below: f32,
 }
 
 pub type SharedFrame = Rc<RefCell<Frame>>;

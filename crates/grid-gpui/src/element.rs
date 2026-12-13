@@ -142,9 +142,11 @@ impl Element for GridElement {
                 ),
                 row_pins: state.row_pins,
                 column_pins: state.column_pins,
-                // A row of titles under a row per level of column groups.
-                header: row_height * (1 + state.header_levels()) as f32,
+                // Titles under a row per level of column groups, over
+                // any filter row.
+                header: row_height * state.header_rows() as f32,
             };
+            let titles_at = layout.header - row_height * (1 + state.filter_rows()) as f32;
             let mut viewport = Viewport {
                 width: f32::from(bounds.size.width),
                 height: f32::from(bounds.size.height),
@@ -206,10 +208,10 @@ impl Element for GridElement {
                     &checked,
                     (top, bottom),
                     (crate::gutter::cells(full, numbers), gutter - numbers),
-                    (layout.header - row_height, row_height),
+                    (titles_at, row_height),
                 );
             }
-            let titles = (layout.header - row_height, row_height);
+            let titles = (titles_at, row_height);
             let span = (top, bottom);
             numbered = crate::row_numbers::lay_out(state, &rows, span, (full, numbers), titles);
             lines.use_data(state.shown_version());
@@ -350,7 +352,7 @@ impl Element for GridElement {
             }
             // Titles: those of scrolling columns first, then pinned ones
             // over them.
-            let titles = layout.header - row_height;
+            let titles = titles_at;
             let mut spans = Vec::new();
             for pinned in [false, true] {
                 for (column, x, width, _) in columns.iter().filter(|slot| slot.3 == pinned) {
@@ -392,6 +394,7 @@ impl Element for GridElement {
         frame.group_rules = group_rules;
         frame.borders = border_lines;
         frame.page = page;
+        frame.below = self.state.read(cx).filter_rows() as f32;
         frame.origin = bounds.origin;
         frame.bounds = full;
         frame.gutter = marks;
