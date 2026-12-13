@@ -64,6 +64,8 @@ mod list {
             PinThroughColumn,
             UnpinColumns,
             FitColumn,
+            FitAllColumns,
+            KeepColumnsFitted,
             HideColumn,
             ShowAllColumns,
             Search,

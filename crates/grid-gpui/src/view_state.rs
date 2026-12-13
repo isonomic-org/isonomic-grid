@@ -12,7 +12,7 @@ use grid_interact::{Cell, CellRange, Selection};
 use grid_layout::Pins;
 use ui::Context;
 
-use crate::state::{COLUMN_REMS, GridEvent, GridState, MAX_COLUMN_REMS, MIN_COLUMN_REMS};
+use crate::state::{GridEvent, GridState};
 
 impl GridState {
     /// The view as it is now, to save: the columns shown with their
@@ -67,6 +67,11 @@ impl GridState {
             pinned_bottom: self.row_pins.trailing,
             scroll_anchor: self.scroll_anchor().filter(|_| !on_pivot),
             density: self.density,
+            flex: (self.sizing.flex.iter())
+                .filter(|(id, _)| self.table().column_index(id).is_some())
+                .map(|(id, flex)| (id.clone(), *flex))
+                .collect(),
+            fit_width: self.sizing.fit_width,
         }
     }
 
@@ -123,17 +128,13 @@ impl GridState {
             }
             if seen.insert(index) {
                 columns.push(index);
-                let width = layout.width;
-                widths.push(if width.is_finite() {
-                    width.clamp(MIN_COLUMN_REMS, MAX_COLUMN_REMS)
-                } else {
-                    COLUMN_REMS
-                });
+                let sizing = specs[index].sizing;
+                widths.push(sizing.clamp(layout.width).unwrap_or_else(|| sizing.start()));
             }
         }
         if columns.is_empty() {
             columns = (0..specs.len()).filter(|index| !self.is_pivot_parent(*index)).collect();
-            widths = vec![COLUMN_REMS; columns.len()];
+            widths = columns.iter().map(|index| specs[*index].sizing.start()).collect();
         }
         let leading = saved.pinned_left.min(columns.len());
         let trailing = saved.pinned_right.min(columns.len() - leading);
@@ -232,6 +233,17 @@ impl GridState {
         self.widths = widths;
         self.column_pins = Pins { leading, trailing };
         self.density = saved.density;
+        self.sizing.flex = (saved.flex.iter())
+            .filter(|(id, flex)| known(id) && flex.is_finite())
+            .map(|(id, flex)| (id.clone(), flex.max(0.0)))
+            .collect();
+        self.sizing.fit_width = saved.fit_width;
+        // A saved width stands for a column's fit to its text.
+        if !saved.columns.is_empty() {
+            let saved_ids = self.columns.iter().filter_map(|index| specs.get(*index));
+            self.sizing.fitted_text.extend(saved_ids.map(|spec| spec.id.clone()));
+        }
+        self.sizing.fitted = None;
         self.column_filters = filters;
         self.builder = tree;
         self.query = query;

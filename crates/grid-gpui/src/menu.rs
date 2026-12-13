@@ -16,8 +16,9 @@ use ui::{App, Context, Entity, MouseDownEvent, Pixels, Window, px};
 
 use crate::actions::{
     BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteRows, DismissFailure,
-    FillDown, FilterColumn, FitColumn, HideColumn, InsertRowAbove, InsertRowBelow, OpenMenu, Paste,
-    PinThroughColumn, ShowAllColumns, SortAscending, SortDescending, UnpinColumns,
+    FillDown, FilterColumn, FitAllColumns, FitColumn, HideColumn, InsertRowAbove, InsertRowBelow,
+    KeepColumnsFitted, OpenMenu, Paste, PinThroughColumn, ShowAllColumns, SortAscending,
+    SortDescending, UnpinColumns,
 };
 use crate::view::GridView;
 
@@ -121,6 +122,12 @@ impl GridView {
             )
             .separator()
             .menu("Fit column to its text", Box::new(FitColumn))
+            .menu("Fit all columns to the width", Box::new(FitAllColumns))
+            .menu_with_check(
+                "Keep columns fitted to the width",
+                state.fits_width(),
+                Box::new(KeepColumnsFitted),
+            )
             .menu_with_disabled("Hide column", Box::new(HideColumn), state.column_count() < 2)
             .menu_with_disabled(
                 if hidden == 1 { "Show the hidden column" } else { "Show hidden columns" },

@@ -247,6 +247,7 @@ impl Focusable for GridView {
 impl Render for GridView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.watch_menu_focus(window, cx);
+        self.fit_declared(window, cx);
         if std::mem::take(&mut self.autoscroll) {
             self.drag_step(cx);
             if self.autoscroll {
@@ -315,6 +316,12 @@ impl Render for GridView {
             .on_action(cx.listener(|this, _: &UnpinColumns, _, cx| this.unpin_columns(cx)))
             .on_action(cx.listener(|this, _: &HideColumn, _, cx| this.hide_menu_column(cx)))
             .on_action(cx.listener(|this, _: &ShowAllColumns, _, cx| this.show_all_columns(cx)))
+            .on_action(cx.listener(|this, _: &FitAllColumns, _, cx| {
+                this.state.update(cx, |state, cx| state.fit_to_width(cx))
+            }))
+            .on_action(cx.listener(|this, _: &KeepColumnsFitted, _, cx| {
+                this.state.update(cx, |state, cx| state.set_fit_width(!state.fits_width(), cx))
+            }))
             .on_action(cx.listener(|this, _: &FitColumn, window, cx| {
                 let column = this.menu_target(cx);
                 this.fit_column(column, window, cx)

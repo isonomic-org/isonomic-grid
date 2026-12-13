@@ -84,6 +84,16 @@ pub struct GridViewState {
     pub scroll_anchor: Option<CellRef>,
     /// How much room the rows give their text.
     pub density: Density,
+    /// Flex factors set over the columns' own, by column ID: a column
+    /// here with a factor above zero shares the free width, one with
+    /// zero is fixed at its saved width. Columns not here follow their
+    /// declarations.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub flex: std::collections::BTreeMap<ColumnId, f32>,
+    /// Whether the columns are fitted to the grid's width each time it
+    /// changes.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub fit_width: bool,
 }
 
 /// How much room a grid's rows give their text, above and below it.
