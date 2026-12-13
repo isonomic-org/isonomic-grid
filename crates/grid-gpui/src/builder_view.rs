@@ -73,7 +73,11 @@ impl GridView {
                 offered.push(ConditionKind::InSet);
             }
             let tests = if offers_text(&spec) { TEXT_TESTS } else { &[] };
-            let label = rule.text.map_or(kind_label(rule.kind), text_label);
+            let named = crate::builder_named::offered(state.table().functions(), spec.ty);
+            let label = match rule.named.as_ref().and_then(|name| self.named_shape(name, cx)) {
+                Some((_, label)) => label,
+                None => rule.text.map_or(kind_label(rule.kind), text_label).to_owned(),
+            };
             small(format!("builder-kind-{at}"), label).dropdown_caret(true).dropdown_menu(
                 move |mut menu, _, _| {
                     for kind in &offered {
@@ -94,12 +98,21 @@ impl GridView {
                             },
                         ));
                     }
+                    for (name, label) in &named {
+                        let (view, path, name) = (view.clone(), path.clone(), name.clone());
+                        menu = menu.item(PopupMenuItem::new(label.clone()).on_click(
+                            move |_, _, cx: &mut App| {
+                                view.update(cx, |this, cx| this.builder_set_named(&path, &name, cx))
+                            },
+                        ));
+                    }
                     menu
                 },
             )
         };
         let mut row = div().flex().flex_wrap().items_center().gap_1().child(columns).child(kinds);
-        match rule.kind {
+        let shape = rule.named.as_ref().and_then(|name| self.named_shape(name, cx));
+        match shape.as_ref().map_or(rule.kind, |_| ConditionKind::Between) {
             ConditionKind::Within => {
                 let (view, path) = (view.clone(), path.clone());
                 row = row.child(
@@ -139,17 +152,18 @@ impl GridView {
                         .debug_selector(move || selector)
                         .child(Input::new(input).xsmall().aria_label("Condition value"))
                 };
-                if operand_count(kind) >= 1 {
+                let count = shape.as_ref().map_or(operand_count(kind), |(count, _)| *count);
+                if count >= 1 {
                     row = row.child(field(&rule.first, "first"));
                 }
-                if operand_count(kind) >= 2 {
+                if count >= 2 {
                     row = row
                         .child(div().text_xs().child("and"))
                         .child(field(&rule.second, "second"));
                 }
             }
         }
-        if can_match_case(rule.kind, rule.text) {
+        if rule.named.is_none() && can_match_case(rule.kind, rule.text) {
             let (exact, path) = (rule.exact, path.clone());
             let selector = format!("builder-case-{at}");
             row = row.child(

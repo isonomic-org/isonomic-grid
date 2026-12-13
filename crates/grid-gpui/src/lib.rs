@@ -75,6 +75,7 @@ mod background;
 mod border_rules;
 mod builder;
 mod builder_focus;
+mod builder_named;
 mod builder_text;
 mod builder_view;
 mod cell_painter;

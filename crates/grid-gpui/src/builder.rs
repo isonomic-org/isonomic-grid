@@ -40,6 +40,8 @@ pub(crate) struct RuleDraft {
     pub(crate) text: Option<TextTest>,
     /// Case and accents count, where the kind allows.
     pub(crate) exact: bool,
+    /// An app's filter registered by this name, in place of `kind`.
+    pub(crate) named: Option<String>,
 }
 
 pub(crate) enum Draft {
@@ -84,14 +86,19 @@ pub(crate) struct Builder {
 
 impl Builder {
     /// The draft as a tree, or why a rule cannot be read.
-    fn tree(&self, specs: &[ColumnSpec], cx: &ui::App) -> Result<FilterTree, String> {
-        fn walk(draft: &Draft, specs: &[ColumnSpec], cx: &ui::App) -> Result<FilterTree, String> {
+    fn tree(&self, table: &grid_core::Table, cx: &ui::App) -> Result<FilterTree, String> {
+        fn walk(
+            draft: &Draft,
+            table: &grid_core::Table,
+            cx: &ui::App,
+        ) -> Result<FilterTree, String> {
+            let specs = table.specs();
             Ok(match draft {
                 Draft::Group { any, parts } => FilterTree::Group {
                     any: *any,
                     parts: parts
                         .iter()
-                        .map(|part| walk(part, specs, cx))
+                        .map(|part| walk(part, table, cx))
                         .collect::<Result<_, _>>()?,
                 },
                 Draft::Kept(tree) => tree.clone(),
@@ -100,6 +107,17 @@ impl Builder {
                     let spec = spec.ok_or_else(|| "a condition's column is gone".to_owned())?;
                     let named = |why: String| format!("{}: {why}", spec.title);
                     let first = rule.first.read(cx).value().to_string();
+                    if let Some(name) = &rule.named {
+                        let second = rule.second.read(cx).value().to_string();
+                        let fields = [first.as_str(), second.as_str()];
+                        let filter = crate::builder_named::named_filter(
+                            table.functions(),
+                            spec,
+                            name,
+                            fields,
+                        )?;
+                        return Ok(FilterTree::Filter(filter));
+                    }
                     if let Some(filter) =
                         text_filter(&rule.column, rule.kind, rule.text, rule.exact, &first)
                     {
@@ -126,7 +144,7 @@ impl Builder {
                 }
             })
         }
-        walk(&self.root, specs, cx)
+        walk(&self.root, table, cx)
     }
 }
 
@@ -180,6 +198,7 @@ impl GridView {
             kept: condition.filter(|c| c.kind() == ConditionKind::InSet).cloned(),
             text: None,
             exact: false,
+            named: None,
         })
     }
 
@@ -203,9 +222,9 @@ impl GridView {
                 Some(draft) => Draft::Rule(draft),
                 None => Draft::Kept(tree.clone()),
             },
-            FilterTree::Filter(filter) => {
-                self.text_draft(filter, window, cx).unwrap_or_else(|| Draft::Kept(tree.clone()))
-            }
+            FilterTree::Filter(filter) => (self.text_draft(filter, window, cx))
+                .or_else(|| self.named_draft(filter, window, cx))
+                .unwrap_or_else(|| Draft::Kept(tree.clone())),
             _ => Draft::Kept(tree.clone()),
         }
     }
@@ -240,7 +259,7 @@ impl GridView {
     /// and says why the tree was refused. An empty draft clears it.
     pub(crate) fn apply_builder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(builder) = &self.builder else { return };
-        let tree = builder.tree(self.state.read(cx).table().specs(), cx);
+        let tree = builder.tree(self.state.read(cx).table(), cx);
         let empty = matches!(&builder.root, Draft::Group { parts, .. } if parts.is_empty());
         let applied = tree.and_then(|tree| {
             let tree = (!empty).then_some(tree);
@@ -326,12 +345,18 @@ impl GridView {
         column: &ColumnId,
         cx: &mut Context<Self>,
     ) {
-        let specs = self.state.read(cx).table().specs();
-        let Some(spec) = specs.iter().find(|spec| spec.id == *column).cloned() else { return };
+        let table = self.state.read(cx).table();
+        let Some(spec) = table.specs().iter().find(|spec| spec.id == *column).cloned() else {
+            return;
+        };
+        let named = crate::builder_named::offered(table.functions(), spec.ty);
         self.with_draft(path, cx, |draft| {
             if let Draft::Rule(rule) = draft {
                 let kinds = rule_kinds(&spec);
                 rule.column = spec.id.clone();
+                if rule.named.as_ref().is_some_and(|name| !named.iter().any(|(n, _)| n == name)) {
+                    rule.named = None;
+                }
                 rule.kept = None;
                 if !offers_text(&spec) {
                     rule.text = None;
@@ -355,6 +380,7 @@ impl GridView {
             if let Draft::Rule(rule) = draft {
                 rule.kind = kind;
                 rule.text = None;
+                rule.named = None;
                 rule.exact &= can_match_case(kind, None);
             }
         });
