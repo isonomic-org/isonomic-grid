@@ -71,8 +71,8 @@ fn rows(count: usize) -> String {
 }
 
 /// A figure in the format of the one column the numbers came from,
-/// else plainly, with a float rounded to six places and a duration in
-/// seconds, as a duration cell shows.
+/// else plainly, with a float rounded to six places and a duration on
+/// a clock, as a duration cell shows.
 fn figure(value: &Value, column: Option<&ColumnSpec>) -> String {
     if let Some(spec) = column.filter(|spec| spec.format != Format::Plain) {
         return display_value(value, spec);
@@ -80,6 +80,7 @@ fn figure(value: &Value, column: Option<&ColumnSpec>) -> String {
     let ty = match value {
         Value::Int(_) => ColumnType::Int,
         Value::Decimal(_) => ColumnType::Decimal,
+        Value::Duration(micros) => return grid_formats::duration_text(*micros),
         Value::Float(_) => {
             let rounded = ColumnSpec::new("", "", ColumnType::Float)
                 .format(Format::Number { decimals: 6, grouped: false });

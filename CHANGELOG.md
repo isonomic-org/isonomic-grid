@@ -4,6 +4,7 @@
 
 ### Added
 
+- Date-times in the view's zone (`grid_formats::format_in`, `display_in`, `parse_in`, `GridState::time_zone_minutes`): shown and typed in the filter context's offset. Durations show on a clock (`duration_text`, `1:02:03.5`) and read that form.
 - A group row's box in the column of row boxes selects every row the group holds, open or closed, and shows mixed when some are (`GridState::group_row_ids`, `group_check_state`, `toggle_group_selected`).
 - A column type registry: `grid_formats::TypeRegistry` and `TypeEntry` give each type, by a stable ID, its text, parsing, filter conditions, aggregates, starting width, alignment and editability; `GridState::set_types` hands one to a grid. A column whose `type_name` is not registered shows as text and is read-only.
 - `grid_formats::painted_cut`: the painted cut of a long cell no longer splits a letter from its accents or an emoji sequence.

@@ -175,7 +175,10 @@ fn durations_round_to_microseconds() {
     assert_eq!(parse(ty, "0.0000004"), Ok(Value::Duration(0)));
     assert_eq!(parse(ty, "-0"), Ok(Value::Duration(0)));
     assert_eq!(parse(ty, "1e3"), Ok(Value::Duration(1_000_000_000)));
-    refused(ty, &["nan", "NaN", "inf", "-inf", "infinity", "1:30", "90s", "1_0", "0x1p3", "1,5"]);
+    refused(
+        ty,
+        &["nan", "NaN", "inf", "-inf", "infinity", "1:3", "1:30:5", "90s", "1_0", "0x1p3", "1,5"],
+    );
     // Every microsecond count a float holds exactly comes back.
     let mut micros: i64 = 1;
     while micros < 1 << 52 {

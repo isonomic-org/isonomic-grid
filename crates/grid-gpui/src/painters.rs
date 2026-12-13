@@ -115,7 +115,8 @@ impl GridState {
     /// painter: "60 percent" for a bar, "checked" or "not checked" for
     /// a box, and the text shown for the rest.
     pub(crate) fn spoken(&mut self, row: usize, column: usize) -> String {
-        let text = self.text_as(row, column, grid_formats::display_value);
+        let write = self.shown_writer(column);
+        let text = self.text_as(row, column, &write);
         let value = self.cell_value(row, column);
         match (self.painter(column), value) {
             (_, None | Some(Value::Null)) => text,

@@ -17,7 +17,7 @@ impl GridState {
         &mut self,
         row: usize,
         column: usize,
-        write: fn(&Value, &ColumnSpec) -> String,
+        write: &dyn Fn(&Value, &ColumnSpec) -> String,
     ) -> String {
         if let Some(group) = self.paged.as_ref().and_then(|paged| paged.rows.group(row)) {
             if column != 0 {
@@ -56,7 +56,7 @@ impl GridState {
         key: Option<&Value>,
         open: bool,
         count: usize,
-        write: fn(&Value, &ColumnSpec) -> String,
+        write: &dyn Fn(&Value, &ColumnSpec) -> String,
     ) -> String {
         let grouped = &self.shown_query().group_by;
         let column = grouped.get(depth).and_then(|id| self.table().column_index(id));

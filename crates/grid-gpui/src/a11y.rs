@@ -372,7 +372,8 @@ pub(crate) fn active_text(state: &mut GridState) -> String {
         return state.cell_text(active.row, 0);
     }
     let title = state.spec(active.column).map(|spec| spec.title.clone()).unwrap_or_default();
-    let text = state.text_as(active.row, active.column, grid_formats::display_value);
+    let write = state.shown_writer(active.column);
+    let text = state.text_as(active.row, active.column, &write);
     let details = match (active.column, state.detail_open(active.row)) {
         (0, Some(true)) => ", details open",
         (0, Some(false)) => ", details closed",

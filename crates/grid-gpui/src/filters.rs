@@ -129,6 +129,17 @@ impl GridState {
         _ = self.refilter(Vec::new(), None, self.filter_context, cx);
     }
 
+    /// The view's time zone, in minutes east of UTC: the filter
+    /// context's offset, once the host has set one, otherwise UTC.
+    /// Date-times show and are typed in it.
+    pub fn time_zone_minutes(&self) -> i32 {
+        self.zone()
+    }
+
+    pub(crate) fn zone(&self) -> i32 {
+        self.filter_context.map_or(0, |context| context.utc_offset_minutes)
+    }
+
     /// Sets the day, zone and week start that relative dates use, and
     /// measures any relative date already set from them. The host
     /// passes them; the grid reads no clock. Until it does, relative
