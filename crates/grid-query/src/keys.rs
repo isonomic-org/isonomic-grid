@@ -49,8 +49,9 @@ pub fn keys(table: &Table, index: usize, rows: &[u32], direction: Direction) -> 
             .collect(),
         Column::Text(text) => {
             // Text is compared by rank alone: the column's dictionary
-            // is folded and ordered once, and reused until it grows.
-            let ranks = text.ranks();
+            // is folded and ordered once, in the column's order, and
+            // reused until it grows.
+            let ranks = text.ranks_in(spec.natural_order);
             let (codes, valid) = (text.codes(), text.validity());
             rows.iter()
                 .map(|row| {

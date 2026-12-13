@@ -9,14 +9,15 @@
 
 use std::cmp::Ordering;
 
-use grid_core::{TextColumn, fold};
+use grid_core::{TextColumn, fold, natural_cmp};
 
 /// For each code of the column's dictionary, how its string orders
-/// against `wanted`, in the order of [`grid_core::compare`]: by
-/// folded form, then by bytes.
-pub(crate) fn orderings(text: &TextColumn, wanted: &str) -> Vec<Ordering> {
-    let ranks = text.ranks();
-    let (below, above) = place(text, &ranks, wanted);
+/// against `wanted`, in the column's sort order: that of
+/// [`grid_core::compare`], by folded form then by bytes, or natural
+/// order ([`grid_core::natural_cmp`]) when `natural`.
+pub(crate) fn orderings(text: &TextColumn, wanted: &str, natural: bool) -> Vec<Ordering> {
+    let ranks = text.ranks_in(natural);
+    let (below, above) = place(text, &ranks, wanted, natural);
     ranks
         .iter()
         .map(|rank| {
@@ -36,7 +37,7 @@ pub(crate) fn orderings(text: &TextColumn, wanted: &str) -> Vec<Ordering> {
 /// its own rank; any other by a binary search over the ranked
 /// strings, which folds a number of them that grows with the
 /// logarithm of the dictionary's size.
-fn place(text: &TextColumn, ranks: &[u32], wanted: &str) -> (u32, u32) {
+fn place(text: &TextColumn, ranks: &[u32], wanted: &str, natural: bool) -> (u32, u32) {
     if let Some(code) = text.code_of(wanted) {
         let rank = ranks[code as usize];
         return (rank, rank + 1);
@@ -50,7 +51,10 @@ fn place(text: &TextColumn, ranks: &[u32], wanted: &str) -> (u32, u32) {
     let below = by_rank.partition_point(|code| {
         let entry = &dictionary[*code as usize];
         probed();
-        (fold(entry).as_str(), &**entry) < (folded.as_str(), wanted)
+        match natural {
+            true => natural_cmp(entry, wanted).is_lt(),
+            false => (fold(entry).as_str(), &**entry) < (folded.as_str(), wanted),
+        }
     });
     (below as u32, below as u32)
 }

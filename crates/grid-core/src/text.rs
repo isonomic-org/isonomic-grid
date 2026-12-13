@@ -21,6 +21,7 @@ pub struct TextColumn {
     dict: Vec<Arc<str>>,
     lookup: HashMap<Arc<str>, u32>,
     ranks: OnceLock<Arc<Vec<u32>>>,
+    natural: OnceLock<Arc<Vec<u32>>>,
 }
 
 impl TextColumn {
@@ -86,6 +87,36 @@ impl TextColumn {
             .clone()
     }
 
+    /// Each code's place in natural order ([`crate::natural_cmp`]):
+    /// digit runs as numbers, the rest as in [`Self::ranks`]. Kept
+    /// apart from the default ranks, each until a new string arrives.
+    pub fn natural_ranks(&self) -> Arc<Vec<u32>> {
+        self.natural
+            .get_or_init(|| {
+                // Each string is folded and keyed once, not at every
+                // comparison.
+                let mut order: Vec<(Vec<u8>, String, &str, u32)> = (self.dict.iter())
+                    .enumerate()
+                    .map(|(code, text)| {
+                        let folded = fold(text);
+                        (crate::natural::natural_key(&folded), folded, &**text, code as u32)
+                    })
+                    .collect();
+                order.sort_unstable();
+                let mut ranks = vec![0; order.len()];
+                for (rank, (.., code)) in order.iter().enumerate() {
+                    ranks[*code as usize] = rank as u32;
+                }
+                Arc::new(ranks)
+            })
+            .clone()
+    }
+
+    /// The ranks of the order a column sorts in: natural or default.
+    pub fn ranks_in(&self, natural: bool) -> Arc<Vec<u32>> {
+        if natural { self.natural_ranks() } else { self.ranks() }
+    }
+
     fn intern(&mut self, text: &Arc<str>) -> u32 {
         if let Some(code) = self.lookup.get(text) {
             return *code;
@@ -94,6 +125,7 @@ impl TextColumn {
         self.dict.push(text.clone());
         self.lookup.insert(text.clone(), code);
         self.ranks = OnceLock::new();
+        self.natural = OnceLock::new();
         code
     }
 
