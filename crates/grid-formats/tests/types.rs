@@ -197,7 +197,11 @@ fn seeded_value(ty: ColumnType, seed: &mut Seeded) -> Value {
         }
         ColumnType::Duration => Value::Duration(seed.range(-1_000_000_000_000, 1_000_000_000_000)),
         ColumnType::Choice => Value::Choice(seed.range(0, 3) as u32),
-        ColumnType::Choices => Value::Choices(vec![seed.range(0, 3) as u32, 2]),
+        // Held as each option once, in option order.
+        ColumnType::Choices => {
+            let first = seed.range(0, 3) as u32;
+            Value::Choices(if first == 2 { vec![2] } else { vec![first, 2] })
+        }
         ColumnType::Ref => Value::Ref(seed.next()),
         ColumnType::Json => Value::Json(Arc::from(format!("{{\"n\":{}}}", seed.next()))),
         ColumnType::Bytes => {

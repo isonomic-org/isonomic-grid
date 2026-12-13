@@ -60,7 +60,10 @@ pub(crate) enum Art {
     Progress(Option<f32>),
     /// Points from 0 (lowest) to 1 (highest), in order.
     Spark(Vec<f32>),
-    Pills,
+    /// Pills behind each choice: the labels of a choice cell in the
+    /// order shown, or `None` for other text, whose parts between
+    /// semicolons are its pills.
+    Pills(Option<Vec<String>>),
     Link,
 }
 
@@ -102,7 +105,7 @@ impl GridState {
     /// painter that draws text alone, or a null cell.
     pub(crate) fn art(&mut self, painter: Painter, row: usize, column: usize) -> Option<Art> {
         match painter {
-            Painter::Pills => Some(Art::Pills),
+            Painter::Pills => Some(Art::Pills(self.choice_labels(row, column))),
             Painter::Link => Some(Art::Link),
             Painter::Progress => match self.cell_value(row, column)? {
                 Value::Null => None,
@@ -112,6 +115,22 @@ impl GridState {
                 Value::Null => None,
                 _ => Some(Art::Spark(spark(&self.plain_text(row, column)))),
             },
+            _ => None,
+        }
+    }
+
+    /// The labels of a cell's choices, in the order shown; `None` for
+    /// a value that is not a choice.
+    fn choice_labels(&mut self, row: usize, column: usize) -> Option<Vec<String>> {
+        let value = self.cell_value(row, column)?;
+        let spec = self.spec(column)?;
+        let label = |index: &u32| {
+            let known = usize::try_from(*index).ok().and_then(|at| spec.choices.get(at));
+            known.cloned().unwrap_or_else(|| grid_formats::UNKNOWN_OPTION.to_owned())
+        };
+        match value {
+            Value::Choice(index) => Some(vec![label(&index)]),
+            Value::Choices(indices) => Some(indices.iter().map(label).collect()),
             _ => None,
         }
     }
@@ -256,6 +275,22 @@ pub(crate) fn pill_spans(text: &str) -> Vec<(usize, usize)> {
     spans
 }
 
+/// Where each pill sits in a pill cell's shown text: each choice's
+/// label, found in order (as far as the text holds them, so a cut
+/// text has fewer), or for other text its parts between semicolons.
+pub(crate) fn spans_in(art: &Art, text: &str) -> Vec<(usize, usize)> {
+    let Art::Pills(Some(labels)) = art else { return pill_spans(text) };
+    let mut spans = Vec::new();
+    let mut at = 0;
+    for label in labels.iter().map(|label| label.trim()).filter(|label| !label.is_empty()) {
+        let Some(start) = text.get(at..).and_then(|rest| rest.find(label)) else { break };
+        let start = at + start;
+        spans.push((start, start + label.len()));
+        at = start + label.len();
+    }
+    spans
+}
+
 /// How many of a line's pills to draw in `room` when the rest are
 /// counted after them: `ends` are where each pill ends, `count` how
 /// wide the count is. Every pill when the last ends inside the room.
@@ -307,6 +342,10 @@ mod tests {
     fn pills_cover_each_label() {
         assert_eq!(pill_spans("red;green; blue"), vec![(0, 3), (4, 9), (11, 15)]);
         assert!(pill_spans("").is_empty());
+        // A choice cell's pills are its labels, commas inside them too.
+        let labels = Art::Pills(Some(vec!["Red, dark".into(), "Blue".into(), "Green".into()]));
+        assert_eq!(spans_in(&labels, "Red, dark, Blue, Gr…"), vec![(0, 9), (11, 15)]);
+        assert_eq!(spans_in(&Art::Pills(None), "a;b"), vec![(0, 1), (2, 3)]);
     }
 
     #[test]

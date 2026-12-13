@@ -127,6 +127,26 @@ fn choice(spec: &ColumnSpec, label: &str) -> Option<u32> {
     spec.choices.iter().position(|known| fold(known) == wanted).map(|index| index as u32)
 }
 
+/// Reads labels separated by semicolons as a multiple choice, each
+/// option once, in option order. A label that is not an option is
+/// refused by name.
+fn choices(spec: &ColumnSpec, text: &str) -> Result<Value, ParseError> {
+    let mut picked = Vec::new();
+    for label in text.split(';') {
+        match choice(spec, label) {
+            Some(index) => picked.push(index),
+            None => {
+                // An empty part names the whole text, as nothing else does.
+                let named = if label.trim().is_empty() { text } else { label.trim() };
+                return Err(ParseError { expected: spec.ty, text: named.to_owned() });
+            }
+        }
+    }
+    picked.sort_unstable();
+    picked.dedup();
+    Ok(Value::Choices(picked))
+}
+
 /// Reads cell text as a value of the column's type. Empty text is
 /// null. A number column also reads its own shown form: under a
 /// currency format "$1,234.50" and "(1,234.50)", under a percent
@@ -169,11 +189,7 @@ pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
                 .map(|seconds| Value::Duration((seconds * 1_000_000.0).round() as i64)),
         },
         ColumnType::Choice => choice(spec, trimmed).map(Value::Choice),
-        ColumnType::Choices => trimmed
-            .split(';')
-            .map(|label| choice(spec, label))
-            .collect::<Option<Vec<u32>>>()
-            .map(Value::Choices),
+        ColumnType::Choices => return choices(spec, trimmed),
         ColumnType::Ref => trimmed.parse().ok().map(Value::Ref),
         ColumnType::Bytes => parse_bytes(trimmed).map(Value::Bytes),
         // A type this version does not know is read as text.
