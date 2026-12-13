@@ -8,6 +8,7 @@
 use grid_core::ConditionKind;
 use grid_formats::operand_count;
 use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::checkbox::Checkbox;
 use ui::component::input::Input;
 use ui::component::menu::DropdownMenu as _;
 use ui::component::menu::PopupMenuItem;
@@ -19,6 +20,7 @@ use ui::{
 
 use crate::actions::{Cancel, FILTER_CONTEXT};
 use crate::builder::{Draft, RuleDraft, rule_kinds};
+use crate::builder_text::{TEXT_TESTS, can_match_case, offers_text, text_label};
 use crate::filter_menu::{PRESETS, kind_label, preset_label};
 use crate::placement::place;
 use crate::view::GridView;
@@ -70,9 +72,10 @@ impl GridView {
             if rule.kept.is_some() {
                 offered.push(ConditionKind::InSet);
             }
-            small(format!("builder-kind-{at}"), kind_label(rule.kind))
-                .dropdown_caret(true)
-                .dropdown_menu(move |mut menu, _, _| {
+            let tests = if offers_text(&spec) { TEXT_TESTS } else { &[] };
+            let label = rule.text.map_or(kind_label(rule.kind), text_label);
+            small(format!("builder-kind-{at}"), label).dropdown_caret(true).dropdown_menu(
+                move |mut menu, _, _| {
                     for kind in &offered {
                         let (view, path, kind) = (view.clone(), path.clone(), *kind);
                         menu = menu.item(PopupMenuItem::new(kind_label(kind)).on_click(
@@ -81,8 +84,19 @@ impl GridView {
                             },
                         ));
                     }
+                    for test in tests {
+                        let (view, path, test) = (view.clone(), path.clone(), *test);
+                        menu = menu.item(PopupMenuItem::new(text_label(test)).on_click(
+                            move |_, _, cx: &mut App| {
+                                view.update(cx, |this, cx| {
+                                    this.builder_set_text_test(&path, test, cx)
+                                })
+                            },
+                        ));
+                    }
                     menu
-                })
+                },
+            )
         };
         let mut row = div().flex().flex_wrap().items_center().gap_1().child(columns).child(kinds);
         match rule.kind {
@@ -134,6 +148,19 @@ impl GridView {
                         .child(field(&rule.second, "second"));
                 }
             }
+        }
+        if can_match_case(rule.kind, rule.text) {
+            let (exact, path) = (rule.exact, path.clone());
+            let selector = format!("builder-case-{at}");
+            row = row.child(
+                Checkbox::new(ui::ElementId::Name(selector.clone().into()))
+                    .debug_selector(move || selector)
+                    .label("Match case")
+                    .checked(exact)
+                    .on_click(cx.listener(move |this, _: &bool, _, cx| {
+                        this.builder_set_match_case(&path, !exact, cx)
+                    })),
+            );
         }
         let selector = format!("builder-remove-{at}");
         row.child(
