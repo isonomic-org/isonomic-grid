@@ -15,10 +15,11 @@ use ui::component::menu::PopupMenu;
 use ui::{App, Context, Entity, MouseDownEvent, Pixels, Window, px};
 
 use crate::actions::{
-    AddToSort, BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteRows,
-    DismissFailure, FillDown, FilterColumn, FitAllColumns, FitColumn, HideColumn, InsertRowAbove,
-    InsertRowBelow, KeepColumnsFitted, OpenMenu, Paste, PinThroughColumn, RemoveFromSort,
-    RenameColumn, ShowAllColumns, SortAscending, SortDescending, UnpinColumns,
+    AddToSort, BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteColumn,
+    DeleteRows, DismissFailure, FillDown, FilterColumn, FitAllColumns, FitColumn, HideColumn,
+    InsertColumn, InsertRowAbove, InsertRowBelow, KeepColumnsFitted, OpenMenu, Paste,
+    PinThroughColumn, RemoveFromSort, RenameColumn, ShowAllColumns, SortAscending, SortDescending,
+    UnpinColumns,
 };
 use crate::view::GridView;
 
@@ -135,6 +136,16 @@ impl GridView {
                 "Rename column…",
                 Box::new(RenameColumn),
                 !state.can_rename_column(column),
+            )
+            .menu_with_disabled(
+                "Insert column right",
+                Box::new(InsertColumn),
+                !state.can_edit_columns(),
+            )
+            .menu_with_disabled(
+                "Delete column",
+                Box::new(DeleteColumn),
+                !state.can_edit_columns() || state.table().specs().len() < 2,
             )
             .menu("Fit column to its text", Box::new(FitColumn))
             .menu("Fit all columns to the width", Box::new(FitAllColumns))

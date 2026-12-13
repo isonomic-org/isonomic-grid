@@ -136,6 +136,7 @@ mod row_drag;
 mod row_numbers;
 mod rows;
 mod saving;
+mod schema_ops;
 mod scroll;
 mod search;
 mod sizing;

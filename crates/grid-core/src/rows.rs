@@ -148,7 +148,7 @@ impl Batch<'_> {
     fn step(&mut self, edit: &Edit) -> Result<Option<Change>, SourceError> {
         Ok(Some(match edit {
             Edit::SetCell { .. } => return Err(SourceError::Unsupported("a cell edit here")),
-            Edit::RenameColumn { .. } => {
+            edit if edit.is_schema() => {
                 return Err(SourceError::Unsupported("a schema edit here"));
             }
             Edit::InsertRow { values, before } => {
@@ -186,6 +186,7 @@ impl Batch<'_> {
                 self.links.link_before(node, anchor);
                 Change::Moved { row: *row, from, to: self.id_of(anchor) }
             }
+            _ => return Err(SourceError::Unsupported("this edit here")),
         }))
     }
 }

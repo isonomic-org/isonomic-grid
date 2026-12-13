@@ -154,6 +154,10 @@ impl MemorySource {
                         vec![Change::Renamed { column: column.clone(), old, new }]
                     })
                 }
+                edit if edit.is_schema() => {
+                    at += 1;
+                    crate::schema_edit::run(Arc::make_mut(&mut self.table), edit)
+                }
                 Edit::InsertRow { values, before: None } => {
                     at += 1;
                     Arc::make_mut(&mut self.table)
@@ -257,6 +261,7 @@ impl DataSource for MemorySource {
             pivot: true,
             tree: true,
             rename_columns: true,
+            edit_columns: true,
         }
     }
 
@@ -376,6 +381,14 @@ impl DataSource for MemorySource {
 
     fn pivot(&mut self, query: &ViewQuery) -> Result<grid_core::PivotResult, SourceError> {
         crate::pivot(&self.table, query)
+    }
+
+    fn preview_retype(
+        &mut self,
+        column: &grid_core::ColumnId,
+        spec: &ColumnSpec,
+    ) -> Result<grid_core::RetypePreview, SourceError> {
+        self.table.retype_preview(column, spec)
     }
 
     fn changes(&mut self) -> Vec<Change> {

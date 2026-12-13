@@ -45,6 +45,10 @@ pub struct Capabilities {
     pub tree: bool,
     /// Takes [`Edit::RenameColumn`]: a column's title changed in place.
     pub rename_columns: bool,
+    /// Takes [`Edit::AddColumn`], [`Edit::MoveColumn`],
+    /// [`Edit::RetypeColumn`] and [`Edit::DeleteColumn`], and answers
+    /// [`DataSource::preview_retype`].
+    pub edit_columns: bool,
 }
 
 /// Which rows of a level a fetch wants.
@@ -242,6 +246,43 @@ pub enum Edit {
         /// Its new title.
         title: String,
     },
+    /// Adds a column before the column named, or at the end: a schema
+    /// operation. Rows named in `values` take those values, the rest
+    /// are empty; undoing a delete puts the values back this way.
+    AddColumn {
+        /// The new column's declaration; its ID must be new.
+        spec: Box<ColumnSpec>,
+        /// The column it goes before; `None` is the end.
+        before: Option<ColumnId>,
+        /// Values by row ID.
+        values: Vec<(RowId, Value)>,
+    },
+    /// Removes a column and its values: a schema operation.
+    DeleteColumn {
+        /// The column.
+        column: ColumnId,
+    },
+    /// Moves a column before another, or to the end: a schema
+    /// operation on the table's own order.
+    MoveColumn {
+        /// The column moved.
+        column: ColumnId,
+        /// The column it goes before; `None` is the end.
+        before: Option<ColumnId>,
+    },
+    /// Gives a column a new declaration, usually a new type, its ID
+    /// and place unchanged: a schema operation. Values convert as
+    /// [`crate::convert_value`] says, and those that do not become
+    /// empty; rows named in `values` take those values instead, which
+    /// is how an undo puts back what was there.
+    RetypeColumn {
+        /// The column.
+        column: ColumnId,
+        /// Its new declaration; its ID is ignored.
+        spec: Box<ColumnSpec>,
+        /// Values by row ID, set in place of converting.
+        values: Vec<(RowId, Value)>,
+    },
 }
 
 impl Edit {
@@ -253,12 +294,28 @@ impl Edit {
     /// Whether the edit adds, removes or moves a row, rather than
     /// changing a cell or the schema.
     pub fn is_structural(&self) -> bool {
-        !matches!(self, Self::SetCell { .. } | Self::RenameColumn { .. })
+        !matches!(self, Self::SetCell { .. }) && !self.is_schema()
     }
 
     /// Whether the edit changes the columns rather than the rows.
     pub fn is_schema(&self) -> bool {
-        matches!(self, Self::RenameColumn { .. })
+        matches!(
+            self,
+            Self::RenameColumn { .. }
+                | Self::AddColumn { .. }
+                | Self::DeleteColumn { .. }
+                | Self::MoveColumn { .. }
+                | Self::RetypeColumn { .. }
+        )
+    }
+
+    /// Retypes a column to `ty`, as [`crate::retyped_spec`] declares it.
+    pub fn retype(spec: &ColumnSpec, ty: crate::ColumnType) -> Self {
+        Self::RetypeColumn {
+            column: spec.id.clone(),
+            spec: Box::new(crate::retyped_spec(spec, ty)),
+            values: Vec::new(),
+        }
     }
 }
 
@@ -311,6 +368,40 @@ pub enum Change {
         /// The title now.
         new: String,
     },
+    /// A column was added, or put back.
+    ColumnAdded {
+        /// The column.
+        column: ColumnId,
+    },
+    /// A column was removed, with what it held, so putting it back
+    /// puts back its values where it was.
+    ColumnDeleted {
+        /// Its declaration.
+        spec: Box<ColumnSpec>,
+        /// The column that followed it; `None` is the end.
+        before: Option<ColumnId>,
+        /// Its non-empty values by row ID.
+        values: Vec<(RowId, Value)>,
+    },
+    /// A column moved: `from` is the column it was before, `to` the
+    /// one it is before now; `None` is the end.
+    ColumnMoved {
+        /// The column.
+        column: ColumnId,
+        /// The column it was before.
+        from: Option<ColumnId>,
+        /// The column it is before now.
+        to: Option<ColumnId>,
+    },
+    /// A column was given a new declaration, usually a new type.
+    Retyped {
+        /// The column.
+        column: ColumnId,
+        /// Its declaration before.
+        old: Box<ColumnSpec>,
+        /// Its non-empty values before, by row ID.
+        values: Vec<(RowId, Value)>,
+    },
     /// Too much changed to list; fetch again.
     Reset,
 }
@@ -330,6 +421,20 @@ impl Change {
             Self::Renamed { column, old, .. } => {
                 Edit::RenameColumn { column: column.clone(), title: old.clone() }
             }
+            Self::ColumnAdded { column } => Edit::DeleteColumn { column: column.clone() },
+            Self::ColumnDeleted { spec, before, values } => Edit::AddColumn {
+                spec: spec.clone(),
+                before: before.clone(),
+                values: values.clone(),
+            },
+            Self::ColumnMoved { column, from, .. } => {
+                Edit::MoveColumn { column: column.clone(), before: from.clone() }
+            }
+            Self::Retyped { column, old, values } => Edit::RetypeColumn {
+                column: column.clone(),
+                spec: old.clone(),
+                values: values.clone(),
+            },
             Self::Reset => return None,
         })
     }
@@ -447,5 +552,15 @@ pub trait DataSource {
     /// source that does not pivot says so, and a view shows no pivot.
     fn pivot(&mut self, _query: &ViewQuery) -> Result<crate::PivotResult, SourceError> {
         Err(SourceError::Unsupported("pivot"))
+    }
+    /// What retyping a column to `spec` would do to its values, counted
+    /// over the whole column by the source, before it runs. A source
+    /// that does not count says so.
+    fn preview_retype(
+        &mut self,
+        _column: &ColumnId,
+        _spec: &ColumnSpec,
+    ) -> Result<crate::RetypePreview, SourceError> {
+        Err(SourceError::Unsupported("retype previews"))
     }
 }

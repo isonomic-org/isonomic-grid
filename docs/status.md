@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-13: adding, moving, retyping and deleting columns
+
+- **Headless** (`grid-core/src/schema.rs`, `grid-query/src/schema_edit.rs`). Four schema edits through the source, all or nothing, each reported as a change whose inverse takes it back: add (a new ID, before a column or at the end, values by row ID), move, retype (a new declaration; values convert by `convert_value`, the rest become empty) and delete (the last column is kept). Deleting keeps the column's declaration, place and values by row ID, so undo after other edits puts back the values of the rows still there. A 2,001st column is refused with `Limit("columns")`. `DataSource::preview_retype` counts converted, lost and empty values at the source; the in-memory source answers it and sets `Capabilities::edit_columns`.
+- **The view** (`grid-gpui/src/schema_ops.rs`). `GridState::set_column_editing` turns on adding, retyping and deleting; the column menu's "Insert column right" adds an empty text column after the current one and makes it active, "Delete column" deletes it. Each is a step of undo with a notice. The view follows by column ID: shown columns keep their places and widths, a deleted column's sort keys, grouping, aggregates, filters and painters go with a notice, and a retyped column's filters go when they no longer apply.
+- **Tests.** `grid-query/tests/schema_ops.rs` (9): a preview over "1", "x", "3" to integers is 2 converted and 1 lost; 300 of 1,000 lost at 30% unparsable; retype, delete, add and move undo exactly, delete after other edits; refused batches change nothing; a 2,001st column is refused; conversions. `grid-gpui/tests/schema_ops.rs` (4): the menu inserts after the current column; deleting the active column drops its sort and filter and undo restores its values; retyping says what was lost and undo restores.
+- **Not built.** The preview dialogs (with their focus trap, labeled buttons, danger confirm and disabled confirm while counting) and a menu entry for retyping; the counts are there for a host's dialog. Dates convert only to dates. Not checked by hand on Linux or the Intel Mac.
+- **Code and specification.** `docs/spec/data.md` (B20) says what is built.
+
 ## 2026-12-13: changes from elsewhere batched per frame
 
 - **Headless.** `grid_interact::coalesce_edits` folds a burst: a cell edit is dropped when a later one sets the same cell; other edits keep their order.

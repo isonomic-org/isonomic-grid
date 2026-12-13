@@ -90,6 +90,7 @@ mod memory;
 mod paged;
 mod pivot;
 mod radix;
+mod schema_edit;
 pub mod semantics;
 mod stages;
 mod summary;
