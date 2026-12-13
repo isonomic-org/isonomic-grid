@@ -161,6 +161,7 @@ impl GridView {
                 && specs.iter().any(|spec| spec.id == rule.column && offers_text(spec))
             {
                 rule.text = Some(test);
+                rule.named = None;
                 rule.kind = kind_for(test);
                 rule.kept = None;
                 rule.exact &= can_match_case(rule.kind, rule.text);
