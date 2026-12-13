@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: a progress line during long background work
+
+- **The view.** When a big table's rows are worked out in the background for longer than `PROGRESS_DELAY` (200 ms, `GridView::set_progress_delay`), a line shows over the top of the body under the header: "Updating rows…" with the component library's indeterminate bar (still under reduced motion), a status for assistive technology. The old rows stay on screen and usable: the line takes no presses. Work done within the delay never shows it; a run started again meanwhile keeps one line; it goes when the work ends. `GridView::progress_shown` says whether it shows.
+- **Tests.** `crates/grid-gpui/tests/progress.rs` (2): not shown right after the work starts; with no delay, shown while it runs, over the body, with the rows kept, and gone when it ends; work that ends before the delay shows nothing.
+- **Not built.** The stage and a fraction done (the executor reports neither), a cancel control that keeps the old result, and placing the line to avoid pinned columns. The delay's timer path is checked only for work that ends first (the test scheduler runs the work as it moves the clock). Not checked by hand on Linux or the Intel Mac.
+
 ## 2026-12-13: a new-row line
 
 - **The view.** `GridView::set_new_row_line(true)` shows a line under the body, above the status bar: a quiet "New row" button as wide as the grid, with the pointing hand and the library's hover and press washes. A press commits an edit in progress, adds an empty row at the end of the table as one step of undo (`GridState::add_row_at_end`), makes it active and scrolls to it, so what is typed next goes in it. On a read-only table the line is disabled and the state refuses with the reason. Off by default. Over a paged source the row is sent and shows once the source confirms it.

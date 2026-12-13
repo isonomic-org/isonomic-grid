@@ -74,6 +74,8 @@ pub struct GridView {
     pub(crate) theme: crate::GridTheme,
     /// What the body says with no rows.
     pub(crate) empty_text: crate::empty_state::EmptyText,
+    /// The progress line over the body during background work.
+    pub(crate) progress: crate::progress::ProgressLine,
     /// Whether the new-row line shows under the body.
     pub(crate) new_row_line: bool,
     /// The lines between cells, and the host's rule for borders.
@@ -167,6 +169,7 @@ impl GridView {
             detail: None,
             theme: Default::default(),
             empty_text: Default::default(),
+            progress: Default::default(),
             new_row_line: false,
             lines: Default::default(),
             borders: None,
@@ -438,6 +441,7 @@ impl Render for GridView {
             .min_h_0()
             .child(grid)
             .children(self.empty_body(cx))
+            .children(self.progress_line(window, cx))
             .children(self.tip_panel(window, cx))
             .children(self.filter_menu_panel(window, cx))
             .children(self.builder_panel(window, cx))

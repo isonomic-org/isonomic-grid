@@ -4,6 +4,7 @@
 
 ### Added
 
+- A progress line over the body when rows are worked out in the background for longer than `PROGRESS_DELAY` (`GridView::progress_shown`, `set_progress_delay`).
 - A new-row line under the body, shown when a host asks (`GridView::set_new_row_line`), adds an empty row at the end and makes it active, so what is typed next goes in it (`GridState::add_row_at_end`); disabled on a read-only table.
 - A cell changed elsewhere fades out over its flash time; with reduced motion it keeps a still mark for as long (`GridState::cell_flash`, `CellMarks::flash_left`).
 - The filter builder offers ends with, equals in any case and is null on text columns, and a match-case box on contains, does not contain, starts with and ends with (`TextTest`, `GridView::builder_set_text_test`, `builder_set_match_case`).
