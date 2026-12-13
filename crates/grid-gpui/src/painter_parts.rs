@@ -6,6 +6,7 @@
 //! a press opens it), take the pointing hand and a hover wash. And
 //! how wide each painter wants its column when the column is fitted.
 
+use grid_core::Value;
 use grid_interact::Cell;
 use grid_layout::Hit;
 use ui::{Bounds, Context, MouseMoveEvent, Pixels, TextRun, Window, point, px, size};
@@ -117,15 +118,24 @@ impl GridView {
         cx: &mut Context<Self>,
     ) {
         let rows = self.visible_rows();
-        let (title, texts, painter) = self.state.update(cx, |state, _| {
-            let texts: Vec<String> = rows.map(|row| state.cell_text(row, column)).collect();
-            (state.header_text(column), texts, state.painter(column))
+        let (title, cells, painter, custom) = self.state.update(cx, |state, _| {
+            let cells: Vec<(String, Option<Value>)> = rows
+                .map(|row| (state.cell_text(row, column), state.cell_value(row, column)))
+                .collect();
+            (state.header_text(column), cells, state.painter(column), state.cell_painter(column))
         });
         let (line, rem) = (window.line_height(), window.rem_size());
         let Some(mut widest) = self.text_width(&title, window) else { return };
-        for text in texts.iter().filter(|text| !text.is_empty()) {
+        for (text, value) in &cells {
             let width = self.text_width(text, window).unwrap_or_default();
-            widest = widest.max(painter.measure(width, line, rem));
+            let wants = match (&custom, value) {
+                (Some(custom), Some(value)) if *value != Value::Null => {
+                    custom.measure(value, width, line, rem)
+                }
+                _ if text.is_empty() => continue,
+                _ => painter.measure(width, line, rem),
+            };
+            widest = widest.max(wants);
         }
         let rems = f32::from(widest) / f32::from(rem) + PADDING_REMS * 2.0 + FIT_SLACK_REMS;
         self.state.update(cx, |state, cx| state.set_width(column, rems, cx));

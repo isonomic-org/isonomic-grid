@@ -65,12 +65,17 @@ pub(crate) enum Art {
     /// semicolons are its pills.
     Pills(Option<Vec<String>>),
     Link,
+    /// A crate's painter, with the cell's value.
+    Custom(crate::cell_painter::Custom, Value),
 }
 
 impl Art {
     /// Whether the cell shows no text, only the art.
     pub(crate) fn hides_text(&self) -> bool {
-        matches!(self, Self::Progress(_) | Self::Spark(_))
+        match self {
+            Self::Custom(custom, _) => custom.0.hides_text(),
+            _ => matches!(self, Self::Progress(_) | Self::Spark(_)),
+        }
     }
 }
 
@@ -104,6 +109,10 @@ impl GridState {
     /// What a cell's painter draws besides its text; `None` for a
     /// painter that draws text alone, or a null cell.
     pub(crate) fn art(&mut self, painter: Painter, row: usize, column: usize) -> Option<Art> {
+        if let Some(custom) = self.cell_painter(column) {
+            let value = self.cell_value(row, column).filter(|value| *value != Value::Null)?;
+            return Some(Art::Custom(crate::cell_painter::Custom(custom), value));
+        }
         match painter {
             Painter::Pills => Some(Art::Pills(self.choice_labels(row, column))),
             Painter::Link => Some(Art::Link),
@@ -142,6 +151,11 @@ impl GridState {
         let write = self.shown_writer(column);
         let text = self.text_as(row, column, &write);
         let value = self.cell_value(row, column);
+        if let (Some(custom), Some(value)) = (self.cell_painter(column), &value)
+            && *value != Value::Null
+        {
+            return custom.spoken(value, &text);
+        }
         match (self.painter(column), value) {
             (_, None | Some(Value::Null)) => text,
             (Painter::Check, Some(Value::Bool(yes))) => {
@@ -214,13 +228,20 @@ pub(crate) fn paint_art(
     art: &Art,
     cell: Bounds<Pixels>,
     (padding, line): (Pixels, Pixels),
-    (track, ink): (Hsla, Hsla),
+    (track, ink, text): (Hsla, Hsla, Hsla),
     window: &mut Window,
 ) {
     let width = (cell.size.width - padding * 2.).max(px(0.));
     let top = cell.origin.y + ((cell.size.height - line) / 2.).max(px(0.));
     let left = cell.origin.x + padding;
     match art {
+        Art::Custom(custom, value) => {
+            let area = Bounds::new(point(left, top), size(width, line));
+            let colors = crate::PainterColors { track, ink, text };
+            window.with_content_mask(Some(ui::ContentMask { bounds: cell }), |window| {
+                custom.0.paint(value, area, colors, window)
+            });
+        }
         Art::Progress(part) => {
             let height = (line / 3.).max(px(1.));
             let y = top + (line - height) / 2.;

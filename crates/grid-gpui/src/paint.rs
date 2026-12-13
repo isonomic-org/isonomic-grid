@@ -155,8 +155,10 @@ pub(crate) fn paint_band(
             window.paint_quad(outline(square, edge, BorderStyle::Solid));
         }
         if let Some(art) = &cell.art {
-            let (sizes, inks) =
-                ((brush.padding, brush.line_height), (colors.pending, colors.caret));
+            let (sizes, inks) = (
+                (brush.padding, brush.line_height),
+                (colors.pending, colors.caret, colors.foreground),
+            );
             crate::painters::paint_art(art, cell.bounds, sizes, inks, window);
         }
     }
