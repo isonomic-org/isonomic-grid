@@ -158,6 +158,7 @@ impl AggregationEntry {
 pub struct Functions {
     filters: BTreeMap<FunctionName, FilterEntry>,
     aggregations: BTreeMap<FunctionName, AggregationEntry>,
+    derived: BTreeMap<FunctionName, crate::DerivedEntry>,
 }
 
 impl Default for Functions {
@@ -243,7 +244,7 @@ impl Functions {
             };
             aggregations.insert(FunctionName::new(name), entry);
         }
-        Self { filters, aggregations }
+        Self { filters, aggregations, derived: BTreeMap::new() }
     }
 
     fn free(&self, name: &str) -> Result<FunctionName, SourceError> {
@@ -254,7 +255,10 @@ impl Functions {
         if key.as_str().is_empty() {
             return Err(SourceError::Limit("function names"));
         }
-        if self.filters.contains_key(&key) || self.aggregations.contains_key(&key) {
+        let taken = self.filters.contains_key(&key)
+            || self.aggregations.contains_key(&key)
+            || self.derived.contains_key(&key);
+        if taken {
             return Err(SourceError::Refused("a function of this name is registered already"));
         }
         Ok(key)
@@ -279,6 +283,23 @@ impl Functions {
         let key = self.free(name)?;
         self.aggregations.insert(key, entry);
         Ok(())
+    }
+
+    /// Registers a derivation for derived columns under `name`,
+    /// refused as [`Functions::register_filter`] refuses.
+    pub fn register_derived(
+        &mut self,
+        name: &str,
+        entry: crate::DerivedEntry,
+    ) -> Result<(), SourceError> {
+        let key = self.free(name)?;
+        self.derived.insert(key, entry);
+        Ok(())
+    }
+
+    /// The derivation registered under `name`.
+    pub fn derived(&self, name: &str) -> Option<&crate::DerivedEntry> {
+        self.derived.get(&FunctionName::new(name))
     }
 
     /// The filter registered under `name`.

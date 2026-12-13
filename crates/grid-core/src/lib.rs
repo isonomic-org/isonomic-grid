@@ -76,6 +76,7 @@
 mod column;
 mod comparator;
 mod condition;
+mod derived;
 mod function_name;
 mod functions;
 mod groups;
@@ -101,6 +102,7 @@ pub use comparator::{Comparator, Comparators};
 pub use condition::{
     ColumnFilter, Condition, ConditionKind, DatePreset, FilterContext, conditions_for, span,
 };
+pub use derived::{DeriveFn, Derived, DerivedEntry};
 pub use function_name::{FunctionName, MAX_FUNCTION_NAME_BYTES, MAX_FUNCTION_NAMES};
 pub use functions::{
     AggregationEntry, AggregationRun, FilterEntry, FilterTest, Functions, ParamType,

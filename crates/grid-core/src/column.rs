@@ -173,6 +173,10 @@ pub struct ColumnSpec {
     /// comparator; it is followed one step, never further.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort_by: Option<ColumnId>,
+    /// The registered derivation the column's cells come from, read
+    /// from other columns of the same row. Such a column is read-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub derived: Option<crate::Derived>,
 }
 
 fn sortable_default() -> bool {
@@ -198,7 +202,16 @@ impl ColumnSpec {
             natural_order: false,
             comparator: None,
             sort_by: None,
+            derived: None,
         }
+    }
+
+    /// Derives the column's cells with the derivation registered as
+    /// `function` from the columns `inputs`, and makes it read-only.
+    pub fn derived(mut self, function: &str, inputs: &[&str]) -> Self {
+        self.derived = Some(crate::Derived::new(function, inputs));
+        self.editable = false;
+        self
     }
 
     /// Sorts the column with the comparator registered under `name`.

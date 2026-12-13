@@ -153,6 +153,11 @@ mod view;
 mod view_actions;
 mod view_state;
 
+/// What a derived cell shows when it could not be derived: its
+/// derivation is not registered, failed, or gave a value of another
+/// type ([`grid_core::Table::derive_failed`]).
+pub const DERIVE_ERROR_TEXT: &str = "#ERROR";
+
 pub use a11y::{AccessibleNode, AccessibleRole};
 pub use actions::*;
 pub use background::{BACKGROUND_ROWS, Computing};

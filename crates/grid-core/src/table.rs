@@ -69,6 +69,7 @@ pub struct Table {
     pub(crate) version: u64,
     pub(crate) comparators: crate::Comparators,
     pub(crate) functions: crate::Functions,
+    pub(crate) derive_errors: crate::derived::DeriveErrors,
 }
 
 /// Renames every column whose ID an earlier column already has.
@@ -138,6 +139,7 @@ impl Table {
             version: 0,
             comparators: crate::Comparators::default(),
             functions: crate::Functions::new(),
+            derive_errors: Default::default(),
         }
     }
 
@@ -154,7 +156,7 @@ impl Table {
 
     /// Whether rows can be sorted by the column `id`: it is there and
     /// sortable, the column it sorts by is there, and the comparator
-    /// that column names is registered.
+    /// and derivation that column names are registered.
     pub fn can_sort_by(&self, id: &ColumnId) -> bool {
         let find = |id: &ColumnId| self.specs.iter().find(|spec| spec.id == *id);
         let Some(spec) = find(id).filter(|spec| spec.sortable) else { return false };
@@ -164,6 +166,8 @@ impl Table {
         };
         read.is_some_and(|read| {
             read.comparator.as_deref().is_none_or(|name| self.comparators.get(name).is_some())
+                && (read.derived.as_ref())
+                    .is_none_or(|derived| self.functions.derived(&derived.function).is_some())
         })
     }
 
@@ -319,12 +323,16 @@ impl Table {
         for (column, data) in self.columns.iter_mut().enumerate() {
             data.put(row, values.get(column).unwrap_or(&Value::Null));
         }
+        let derives = self.specs.iter().any(|spec| spec.derived.is_some());
         if self.ascending && self.ids.last().is_some_and(|last| *last > id) {
             self.set_index(false);
         }
         self.ids.push(id);
         if !self.ascending {
             self.index.insert(id, row);
+        }
+        if derives {
+            self.derive_row(row);
         }
         self.version += 1;
     }
@@ -333,8 +341,12 @@ impl Table {
     pub fn set(&mut self, id: RowId, column: usize, value: &Value) -> Result<Value, SourceError> {
         let row = self.row_of(id).ok_or(SourceError::UnknownRow(id))?;
         self.check(column, value)?;
+        if self.specs[column].derived.is_some() {
+            return Err(SourceError::Refused("a derived column's cells are derived"));
+        }
         let old = self.get(row, column);
         self.columns[column].put(row, value);
+        self.derive_after(row, column);
         self.version += 1;
         Ok(old)
     }
