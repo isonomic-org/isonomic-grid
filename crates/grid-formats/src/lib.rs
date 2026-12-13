@@ -54,6 +54,7 @@
 mod amount;
 mod clip;
 mod condition;
+mod cut;
 mod date;
 mod delimited;
 mod display;
@@ -68,6 +69,7 @@ mod types;
 
 pub use clip::{CLIP_KIND, CLIP_VERSION, Clip, ClipColumn, ClipError, clip_value};
 pub use condition::{condition_operands, operand_count, parse_condition};
+pub use cut::painted_cut;
 pub use date::{date_from_days, datetime_from_micros, days_from_date, micros_from_datetime};
 pub use delimited::{read_delimited, write_delimited};
 pub use display::display_value;

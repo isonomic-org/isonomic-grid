@@ -240,7 +240,7 @@ impl GridState {
         if let Some(figures) = self.group_figures(row, column) {
             text = if text.is_empty() { figures } else { format!("{text}  {figures}") };
         }
-        if let Some((cut, _)) = text.char_indices().nth(MAX_PAINTED_CHARS) {
+        if let Some(cut) = grid_formats::painted_cut(&text, MAX_PAINTED_CHARS) {
             text.truncate(cut);
             text.push('…');
         }
