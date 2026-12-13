@@ -4,6 +4,7 @@
 
 ### Added
 
+- Pages of rows in place of scrolling: `grid_core::Pages`, `MIN_PAGE_SIZE`, `MAX_PAGE_SIZE` and `PAGE_SIZES`; `GridState::set_pagination`, `pages`, `go_to_page`, `next_page`, `previous_page`, `last_page`, `set_page_size`, `page_info`, `page_count`, `paged_total`, `has_next_page` and `has_previous_page`, with first, previous, next and last buttons and the page info in the status bar. A new filter, search, sort or grouping goes back to page 1; Down and Up past a page's ends turn the page.
 - A column panel beside the cells lists every column to show, hide, reorder, pin and group (`ToggleColumnPanel`), and its filter tab every column's filter (`ToggleFilterPanel`).
 - Hidden and trimmed rows: `Filter::Rows` keeps rows by ID; `GridState::hide_rows`, `hide_selected_rows`, `hide_all_rows`, `show_hidden_rows`, `hidden_count`, `hidden_notice`, `hidden_stored`, `is_row_hidden`, `set_trimmed_rows` and `is_row_trimmed`; the actions `HideRows` and `ShowHiddenRows` in the cell menu, a "Show hidden rows" button in the status bar, and `Empty::AllHidden` with the same button in the empty body. Hidden rows leave navigation, copy, search, find and the aggregates and stay in the data.
 - Derived columns: cells a registered function derives from other columns of the row, derived again only for the row whose input changes (`ColumnSpec::derived`, `Table::register_derived`, `DerivedEntry`, `Table::derive_failed`).

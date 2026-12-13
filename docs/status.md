@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-13: pages of rows
+
+- **Headless** (`grid-core/src/pages.rs`). `Pages` (a size and a page): the rows a page holds, the page count from an exact count, the page held to the last there is, whether there is a page before or after (with an unknown count, after while the page is full), and the page info, "Rows 101 to 200 of 1,234". Sizes are held between `MIN_PAGE_SIZE` (1) and `MAX_PAGE_SIZE` (100,000); `PAGE_SIZES` lists the usual choices.
+- **The view** (`grid-gpui/src/pagination.rs`). `GridState::set_pagination(Some(size))` shows one page of the result at a time; `go_to_page`, `next_page`, `previous_page`, `last_page`, `set_page_size`, `page_info`, `page_count`, `has_next_page` and `has_previous_page`. The status bar holds first, previous, next and last buttons (named, disabled at the ends) around the page info, said as a notice on each change. A new filter, search, sort or grouping goes back to page 1; Down from a page's last row goes to the next page and Up from its first to the previous one.
+- **Tests.** Unit tests: page 3 of 100 is rows 200 to 300; sizes from saved state are held; counts, a short last page, past the end, an unknown count. `grid-gpui/tests/pagination.rs` (4): next moves from rows 1 to 100 to rows 101 to 200 and says so; Down from the last row of page 1 lands on page 2's first and Up goes back; a sort and a filter go back to page 1; a size of zero is raised and a size over the result is one page with no next or previous.
+- **Not built.** A page size select in the status bar, pages over a paged source (a page as one fetch, an unknown count), page state in a saved view, and the controls in light and dark at three densities. Not checked by hand on Linux or the Intel Mac.
+- **Code and specification.** `docs/spec/pages.md` (B9, as built), linked from `docs/spec/interaction.md`.
+
 ## 2026-12-13: a filter tab in the side panel
 
 - **The view** (`filter_panel.rs`). `ToggleFilterPanel` (Command+Alt+F) opens the side panel on its filter tab, a region named "Filters"; Command+Alt+C goes to the column tab and the same key again closes it. It lists every column of the table, those with a filter first: each a section named "Team, filtered, hidden" for assistive technology, with its condition in words ("Greater than 9", "2 chosen"), a button that opens the column's own filter menu and one that clears it. A hidden column is listed and marked, its filter applying, with no menu to open. The shared search field finds columns by title; Clear all clears every filter. The panel's left edge drags its width (`GridView::panel_width`), kept between 12 rems and what leaves the cells as much, with the resize cursor and a hover wash. `filter_panel_columns`, `panel_open_filter`, `panel_clear_filter`, `toggle_panel`, `panel_tab`, `PanelTab` and `PanelFilter` drive it in code.
