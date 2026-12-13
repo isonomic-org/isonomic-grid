@@ -143,6 +143,10 @@ pub struct ColumnSpec {
     /// kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub type_name: Option<String>,
+    /// How the column takes its width; the view's saved state
+    /// overrides it.
+    #[serde(default, skip_serializing_if = "crate::ColumnSizing::is_default")]
+    pub sizing: crate::ColumnSizing,
 }
 
 impl ColumnSpec {
@@ -158,7 +162,39 @@ impl ColumnSpec {
             format: Format::Plain,
             rules: Vec::new(),
             type_name: None,
+            sizing: crate::ColumnSizing::default(),
         }
+    }
+
+    /// Sets the column's starting width, in rems.
+    pub fn width(mut self, rems: f32) -> Self {
+        self.sizing.width = Some(rems);
+        self
+    }
+
+    /// Makes the column flexible: it takes this share of the width the
+    /// fixed columns leave.
+    pub fn flex(mut self, factor: f32) -> Self {
+        self.sizing.flex = Some(factor);
+        self
+    }
+
+    /// Fits the column to its text when it is first shown.
+    pub fn fit_content(mut self) -> Self {
+        self.sizing.fit = true;
+        self
+    }
+
+    /// Sets the narrowest the column can be, in rems.
+    pub fn min_width(mut self, rems: f32) -> Self {
+        self.sizing.min = Some(rems);
+        self
+    }
+
+    /// Sets the widest the column can be, in rems.
+    pub fn max_width(mut self, rems: f32) -> Self {
+        self.sizing.max = Some(rems);
+        self
     }
 
     /// Names the registered type a custom column holds.

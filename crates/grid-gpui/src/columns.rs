@@ -93,7 +93,8 @@ impl GridState {
         }
         let at = at.min(self.columns.len());
         self.columns.insert(at, index);
-        self.widths.insert(at, crate::state::COLUMN_REMS);
+        let width = self.start_width(index);
+        self.widths.insert(at, width);
         self.columns_changed(cx);
     }
 

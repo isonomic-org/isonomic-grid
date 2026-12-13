@@ -49,6 +49,9 @@ fn full() -> GridViewState {
         pinned_bottom: 2,
         scroll_anchor: Some(CellRef { row: RowId(3), column: ColumnId::new("name") }),
         density: Density::Compact,
+        // Saved since 1.0 only when set; the 1.0 file has neither.
+        flex: Default::default(),
+        fit_width: false,
     }
 }
 
@@ -110,4 +113,38 @@ fn a_column_reads_without_a_type_name_and_keeps_one() {
     let text = serde_json::to_string(&named).unwrap();
     let read = serde_json::from_str::<ColumnSpec>(&text).unwrap();
     assert_eq!(read.type_name.as_deref(), Some("money"));
+}
+
+#[test]
+fn flex_factors_and_fitting_save_and_read_back() {
+    use grid_core::{ColumnId, GridViewState};
+    let view = GridViewState {
+        flex: [(ColumnId::new("a"), 2.0), (ColumnId::new("b"), 0.0)].into(),
+        fit_width: true,
+        ..GridViewState::default()
+    };
+    let json = serde_json::to_string(&view).unwrap();
+    assert_eq!(serde_json::from_str::<GridViewState>(&json).unwrap(), view);
+    // Left out when unset, so a view saved before reads the same.
+    let plain = serde_json::to_string(&GridViewState::default()).unwrap();
+    assert!(!plain.contains("flex") && !plain.contains("fit_width"), "{plain}");
+    let old: GridViewState = serde_json::from_str(r#"{"columns":[]}"#).unwrap();
+    assert!(old.flex.is_empty() && !old.fit_width);
+}
+
+#[test]
+fn a_column_spec_keeps_its_sizing() {
+    use grid_core::{ColumnSpec, ColumnType};
+    let spec = ColumnSpec::new("a", "A", ColumnType::Text)
+        .width(12.0)
+        .flex(1.5)
+        .min_width(4.0)
+        .max_width(30.0);
+    let json = serde_json::to_string(&spec).unwrap();
+    assert_eq!(serde_json::from_str::<ColumnSpec>(&json).unwrap(), spec);
+    let plain = serde_json::to_string(&ColumnSpec::new("a", "A", ColumnType::Text)).unwrap();
+    assert!(!plain.contains("sizing"), "{plain}");
+    assert_eq!(spec.sizing.start(), 12.0);
+    assert_eq!(spec.sizing.clamp(1e30), Some(30.0));
+    assert_eq!(spec.sizing.clamp(f32::NAN), None);
 }

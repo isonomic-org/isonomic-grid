@@ -128,7 +128,11 @@ impl Element for GridElement {
             }
             let layout = GridLayout {
                 rows: state.row_axis(row_height, rem),
-                columns: Axis::variable(state.widths().iter().map(|rems| rems * rem).collect()),
+                columns: Axis::variable(
+                    (state.laid_widths(f32::from(bounds.size.width) / rem).iter())
+                        .map(|rems| rems * rem)
+                        .collect(),
+                ),
                 row_pins: state.row_pins,
                 column_pins: state.column_pins,
                 // A row of titles under a row per level of column groups.

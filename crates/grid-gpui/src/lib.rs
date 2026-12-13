@@ -122,6 +122,7 @@ mod rows;
 mod saving;
 mod scroll;
 mod search;
+mod sizing;
 mod state;
 mod status_bar;
 mod theme;

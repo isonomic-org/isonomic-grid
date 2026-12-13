@@ -19,11 +19,7 @@ use crate::edit::Editing;
 use crate::held::Held;
 
 /// A column's starting width, in rems.
-pub(crate) const COLUMN_REMS: f32 = 10.0;
-/// The narrowest a column can be dragged, in rems.
-pub(crate) const MIN_COLUMN_REMS: f32 = 2.0;
-/// The widest a column can be set or restored, in rems.
-pub(crate) const MAX_COLUMN_REMS: f32 = 500.0;
+pub(crate) const COLUMN_REMS: f32 = grid_core::DEFAULT_WIDTH_REMS;
 pub(crate) const UNDO_STEPS: usize = 200;
 
 pub(crate) use crate::event::GridEvent;
@@ -84,6 +80,8 @@ pub struct GridState {
     pub(crate) background: crate::background::Background,
     /// Rows selected as rows, and their column of boxes.
     pub(crate) row_checks: crate::row_checks::RowChecks,
+    /// Flex factors set over the columns' own, and fitting to the width.
+    pub(crate) sizing: crate::sizing::Sizing,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -118,7 +116,7 @@ impl GridState {
     pub fn new(table: Table, _cx: &mut Context<Self>) -> Self {
         let columns: Vec<usize> = (0..table.specs().len()).collect();
         let mut state = Self {
-            widths: vec![COLUMN_REMS; columns.len()],
+            widths: table.specs().iter().map(|spec| spec.sizing.start()).collect(),
             columns,
             source: MemorySource::new(table),
             query: ViewQuery::default(),
@@ -146,6 +144,7 @@ impl GridState {
             details: Default::default(),
             background: Default::default(),
             row_checks: Default::default(),
+            sizing: Default::default(),
             shown: Rc::new(ViewResult::default()),
         };
         state.hold_selection();
@@ -397,22 +396,6 @@ impl GridState {
         self.held.all = true;
         cx.emit(GridEvent::SelectionChanged);
         cx.notify();
-    }
-
-    /// Sets a visible column's width in rems, between the narrowest
-    /// and the widest a column can be. Unknown columns and widths that are not numbers are
-    /// ignored.
-    pub fn set_width(&mut self, column: usize, rems: f32, cx: &mut Context<Self>) {
-        let Some(width) = self.widths.get_mut(column) else { return };
-        if !rems.is_finite() {
-            return;
-        }
-        let rems = rems.clamp(MIN_COLUMN_REMS, MAX_COLUMN_REMS);
-        if *width != rems {
-            *width = rems;
-            cx.emit(GridEvent::ColumnsChanged);
-            cx.notify();
-        }
     }
 
     /// Scrolls to an offset in pixels, horizontal then vertical.
