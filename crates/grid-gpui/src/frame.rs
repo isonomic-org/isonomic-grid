@@ -47,6 +47,11 @@ pub struct Frame {
     pub spans: Vec<(usize, String, Bounds<Pixels>)>,
     /// Where the active cell's outline was drawn.
     pub outline: Option<Bounds<Pixels>>,
+    /// The lines under group rows, in their own color.
+    pub(crate) group_rules: Vec<Bounds<Pixels>>,
+    /// The borders a host's rule put on cells, each with the part of
+    /// the grid it shows in.
+    pub(crate) borders: Vec<(Bounds<Pixels>, Bounds<Pixels>)>,
     /// The boxes of the column of row boxes, when it is shown.
     pub(crate) gutter: Vec<crate::gutter::GutterBox>,
     /// A row's height without a detail band, in pixels.

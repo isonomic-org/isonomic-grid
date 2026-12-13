@@ -66,6 +66,9 @@ pub struct GridView {
     pub(crate) detail: Option<crate::detail::DetailFn>,
     /// The grid's own colors over the library's theme.
     pub(crate) theme: crate::GridTheme,
+    /// The lines between cells, and the host's rule for borders.
+    pub(crate) lines: crate::GridLines,
+    pub(crate) borders: Option<crate::grid_lines::BorderFn>,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
@@ -129,6 +132,8 @@ impl GridView {
             menu_focus: None,
             detail: None,
             theme: Default::default(),
+            lines: Default::default(),
+            borders: None,
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
@@ -265,6 +270,8 @@ impl Render for GridView {
             tint: self.tint(),
             colors,
             reveal: false,
+            lines: self.lines,
+            borders: self.borders.clone(),
         };
         // The bars sit beside the cells, not inside them, so that keys
         // typed in them are not also the grid's. An open bar takes a

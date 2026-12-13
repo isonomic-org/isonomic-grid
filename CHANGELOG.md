@@ -4,6 +4,7 @@
 
 ### Added
 
+- `GridView::set_grid_lines(GridLines)` turns lines under rows and between columns on and off; `GridView::set_cell_borders` borders cells by a rule over row and column IDs (`CellBorders`); `GridTheme::group_lines` colors a group row's line. A `GridTheme` written as a literal without `..Default::default()` needs the new field.
 - Rows selected by ID from an optional column of boxes before the cells (`GridState::set_row_checkboxes`), with a header box for every row the view matches, Shift runs, `CheckState`, and `AccessibleRole::CheckBox` with `AccessibleNode::checked`.
 - Column sizing: `ColumnSpec::sizing` (`ColumnSizing`, with the builders `width`, `flex`, `fit_content`, `min_width` and `max_width`) makes a column fixed, flexible (a share of the width fixed columns leave) or fitted to its text, within a minimum and a maximum, in rems. `GridState::flex`, `set_flex`, `width_bounds` and `column_sizing`; `set_width` holds a width to the column's bounds and makes a flexible column fixed. `grid_layout::flex_widths` and `fit_widths` do the arithmetic.
 - Fitting every column to the grid's width: `GridState::fit_to_width`, `set_fit_width` (fit again whenever the width changes) and the actions `FitAllColumns` and `KeepColumnsFitted`, also in the column menu. `GridViewState` saves `flex` (factors set over the columns' own, by column ID) and `fit_width`; both are left out when unset, so views saved before read the same.

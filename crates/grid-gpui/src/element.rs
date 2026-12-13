@@ -40,6 +40,9 @@ pub struct GridElement {
     /// Scroll the active cell into view in this frame's bounds before
     /// drawing, as when a bar above the grid takes room from it.
     pub reveal: bool,
+    /// Which lines to draw between cells, and the host's borders.
+    pub lines: crate::GridLines,
+    pub borders: Option<crate::grid_lines::BorderFn>,
 }
 
 impl IntoElement for GridElement {
@@ -115,6 +118,9 @@ impl Element for GridElement {
         let mut rules = Vec::new();
         let mut boxes = Vec::new();
         let mut washes = Vec::new();
+        let (mut group_rules, mut bordered, mut border_lines) =
+            (Vec::new(), Vec::new(), Vec::new());
+        let scale = window.scale_factor();
         let mut frame = self.frame.borrow_mut();
         let lines = &mut frame.lines;
         let (cells, layout, viewport, page, spans) = self.state.update(cx, |state, _| {
@@ -277,6 +283,10 @@ impl Element for GridElement {
                         if let Some(wash) = wash {
                             washes.push((cell, wash));
                         }
+                        if self.borders.is_some() && !*group {
+                            let within = clip(*column_pinned, *row_pinned);
+                            bordered.push((*row, *column, at(*x, *y, width, *height), within));
+                        }
                         cells.push(Painted {
                             wash,
                             mark,
@@ -311,7 +321,7 @@ impl Element for GridElement {
                 }
             }
             // One line under each row, kept out from under pinned rows.
-            let hairline = f32::from(HAIRLINE);
+            let hairline = crate::grid_lines::hairline(scale);
             let (lead_end, tail_start) = (top, bottom);
             let across = right_edge.min(viewport.width);
             // Under a header of its own color, the line runs as far.
@@ -330,11 +340,17 @@ impl Element for GridElement {
             if !row_bands[2].indices.is_empty() {
                 rules.push(at(0.0, bottom - hairline, across, hairline));
             }
-            for (_, y, height, pinned) in &rows {
-                let line = y + height - hairline;
-                if *pinned || (line >= lead_end && line < tail_start) {
-                    rules.push(at(0.0, line, across, hairline));
-                }
+            let span = (lead_end, tail_start, across, hairline);
+            let (lines, groups) =
+                crate::grid_lines::row_lines(&rows, &groups, span, self.lines.horizontal, at);
+            rules.extend(lines);
+            group_rules = groups;
+            if self.lines.vertical {
+                let lines = (hairline, down);
+                rules.extend(crate::grid_lines::vertical(&columns, (left, right), lines, at));
+            }
+            if let Some(rule) = &self.borders {
+                border_lines = crate::grid_lines::borders(state, rule, &bordered, px(hairline));
             }
             // Titles: those of scrolling columns first, then pinned ones
             // over them.
@@ -381,6 +397,8 @@ impl Element for GridElement {
         frame.checks = boxes;
         frame.washes = washes;
         frame.rules = rules;
+        frame.group_rules = group_rules;
+        frame.borders = border_lines;
         frame.page = page;
         frame.origin = bounds.origin;
         frame.bounds = full;

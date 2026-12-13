@@ -81,6 +81,8 @@ pub struct GridTheme {
     /// second: striped rows. A row's detail band is the host's and is
     /// not striped. None: no stripes.
     pub stripe: Option<Hsla>,
+    /// The line under a group row. None: the lines' color.
+    pub group_lines: Option<Hsla>,
 }
 
 impl GridView {
@@ -126,6 +128,7 @@ impl GridView {
             pending: Some(colors.pending),
             group_background: colors.group,
             stripe: colors.stripe,
+            group_lines: Some(colors.group_line),
         }
     }
 
@@ -170,6 +173,7 @@ impl GridView {
             header_pressed,
             group,
             stripe: set.stripe,
+            group_line: set.group_lines.or(set.lines).unwrap_or(theme.border),
         }
     }
 }
