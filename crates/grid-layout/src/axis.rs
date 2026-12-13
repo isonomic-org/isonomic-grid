@@ -158,9 +158,10 @@ impl Axis {
         Some(index.min(count - 1))
     }
 
-    /// The items that intersect `[from, to)`.
+    /// The items that intersect `[from, to)`; none for a span that
+    /// starts at or past the end.
     pub fn range(&self, from: f64, to: f64) -> Range<usize> {
-        if to <= from {
+        if to <= from || from >= self.total() {
             return 0..0;
         }
         match (self.index_at(from), self.index_at(to)) {

@@ -1,0 +1,44 @@
+# Seeded properties: the `prop_*` tests, 10,000 cases per rule, nightly
+# and by hand. Each night explores new cases (the base seed is the run's
+# number); a failure prints the seed that replays it alone
+# (`docs/qa/properties.md`). Pull requests run the same tests with
+# their small default counts and the fixed base in CI.
+name: Properties
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: Cases per rule.
+        default: "10000"
+      base:
+        description: Base seed (empty for the run's number).
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  properties:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Seeded properties
+        env:
+          GRID_PROP_CASES: ${{ inputs.cases || '10000' }}
+          GRID_PROP_BASE: ${{ inputs.base || github.run_id }}
+        run: |
+          echo "Base seed: $GRID_PROP_BASE, cases per rule: $GRID_PROP_CASES"
+          cargo test --release --locked --no-fail-fast \
+            -p grid-interact --test prop_undo \
+            -p grid-query --test prop_query \
+            -p grid-layout --test prop_layout \
+            -p grid-formats --test prop_save_load
