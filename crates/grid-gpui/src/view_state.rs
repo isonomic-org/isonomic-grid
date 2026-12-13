@@ -153,8 +153,10 @@ impl GridState {
             }
         }
         query.sort.retain(|key| known(&key.column));
-        // A key on a column that can no longer be sorted is dropped.
-        let sortable = |id: &ColumnId| specs.iter().any(|spec| spec.id == *id && spec.sortable);
+        // A key on a column that can no longer be sorted, or names a
+        // comparator the table does not know, is dropped.
+        let table = self.table();
+        let sortable = |id: &ColumnId| table.can_sort_by(id);
         for key in query.sort.iter().filter(|key| !sortable(&key.column)) {
             skipped.push(Skipped::SortKey(key.column.clone()));
         }
