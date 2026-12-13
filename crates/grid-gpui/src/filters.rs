@@ -25,6 +25,40 @@ enum Step {
     Here,
 }
 
+/// A column's filter as its menu shows it: a section for a condition
+/// and one for a value list, each set or not.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ColumnSections {
+    /// The condition, any kind but a checklist.
+    pub condition: Option<Condition>,
+    /// The value list, `InSet` or `NotInSet`.
+    pub values: Option<Condition>,
+}
+
+impl ColumnSections {
+    /// Whether both sections are set.
+    pub fn both(&self) -> bool {
+        self.condition.is_some() && self.values.is_some()
+    }
+}
+
+/// Which section of a column's filter a condition goes in.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Section {
+    Condition,
+    Values,
+}
+
+impl Section {
+    fn of(condition: &Condition) -> Self {
+        match condition {
+            Condition::InSet(_) | Condition::NotInSet(_) => Self::Values,
+            _ => Self::Condition,
+        }
+    }
+}
+
 /// What the status bar shows.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -36,9 +70,87 @@ pub struct StatusLine {
 }
 
 impl GridState {
-    /// The condition a column's menu has set, if any.
+    /// The condition a column's menu has set, if any: with two
+    /// sections set, the one set first.
     pub fn column_filter(&self, column: &ColumnId) -> Option<&Condition> {
         self.column_filters.iter().find(|f| f.column == *column).map(|f| &f.condition)
+    }
+
+    /// A column's two sections: its condition (any kind but a
+    /// checklist) and its value list (`InSet` or `NotInSet`), each if
+    /// set. A column may hold both; they join as
+    /// [`column_matches_any`](Self::column_matches_any) says.
+    pub fn column_sections(&self, column: &ColumnId) -> ColumnSections {
+        let mut sections = ColumnSections::default();
+        for filter in self.column_filters.iter().filter(|f| f.column == *column) {
+            match Section::of(&filter.condition) {
+                Section::Values => sections.values = Some(filter.condition.clone()),
+                Section::Condition => sections.condition = Some(filter.condition.clone()),
+            }
+        }
+        sections
+    }
+
+    /// Sets, replaces or (with `None`) clears one section of a column's
+    /// filter, leaving the other section as it is: the condition, or
+    /// with `values` the value list. A condition of the other section's
+    /// kind is refused, as is one the column's type does not offer.
+    pub fn try_column_section(
+        &mut self,
+        column: &ColumnId,
+        values: bool,
+        condition: Option<Condition>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        let section = if values { Section::Values } else { Section::Condition };
+        if condition.as_ref().is_some_and(|condition| Section::of(condition) != section) {
+            let why = match section {
+                Section::Values => "a value list takes only a checklist",
+                Section::Condition => "a checklist goes in the value list",
+            };
+            cx.emit(GridEvent::Refused(why.to_owned()));
+            return Err(why.to_owned());
+        }
+        let mut filters = self.column_filters.clone();
+        let at = filters
+            .iter()
+            .position(|f| f.column == *column && Section::of(&f.condition) == section);
+        match (at, condition) {
+            (Some(at), Some(condition)) => filters[at].condition = condition,
+            (None, Some(condition)) => {
+                filters.push(ColumnFilter { column: column.clone(), condition })
+            }
+            (Some(at), None) => {
+                filters.remove(at);
+            }
+            (None, None) => return Ok(()),
+        }
+        self.refilter(filters, self.builder.clone(), self.filter_context, cx)
+    }
+
+    /// Whether a column's two sections keep rows either keeps ("Match
+    /// any") rather than rows both keep ("Match all", the default).
+    pub fn column_matches_any(&self, column: &ColumnId) -> bool {
+        self.column_any.contains(column)
+    }
+
+    /// Joins a column's two sections by "any" or by "all". The rows are
+    /// worked out again once, and only when both sections are set and
+    /// the join changes.
+    pub fn set_column_matches_any(&mut self, column: &ColumnId, any: bool, cx: &mut Context<Self>) {
+        if self.column_matches_any(column) == any {
+            return;
+        }
+        let before = self.column_any.clone();
+        if any {
+            self.column_any.push(column.clone());
+        } else {
+            self.column_any.retain(|id| id != column);
+        }
+        let filters = self.column_filters.clone();
+        if self.refilter(filters, self.builder.clone(), self.filter_context, cx).is_err() {
+            self.column_any = before;
+        }
     }
 
     /// Every condition set from column menus, in the order they were
@@ -65,8 +177,8 @@ impl GridState {
         self.builder.as_ref()
     }
 
-    /// Sets, replaces or (with `None`) clears one column's condition.
-    /// A condition the column's type does not offer, or a value of
+    /// Sets, replaces or (with `None`) clears one column's condition,
+    /// both its sections giving way to it. A condition the column's type does not offer, or a value of
     /// another type, is refused: the view is left as it was and a
     /// `GridEvent::Refused` says why. So is a relative date
     /// (`Condition::Within`) until the host has said what day it is
@@ -87,15 +199,18 @@ impl GridState {
         condition: Option<Condition>,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
+        // The column's sections, both, give way to this one condition.
         let mut filters = self.column_filters.clone();
-        match (filters.iter().position(|f| f.column == *column), condition) {
-            (Some(at), Some(condition)) => filters[at].condition = condition,
+        let at = filters.iter().position(|f| f.column == *column);
+        filters.retain(|f| f.column != *column);
+        match (at, condition) {
+            (Some(at), Some(condition)) => {
+                filters.insert(at, ColumnFilter { column: column.clone(), condition })
+            }
             (None, Some(condition)) => {
                 filters.push(ColumnFilter { column: column.clone(), condition })
             }
-            (Some(at), None) => {
-                filters.remove(at);
-            }
+            (Some(_), None) => {}
             (None, None) => return Ok(()),
         }
         self.refilter(filters, self.builder.clone(), self.filter_context, cx)
@@ -168,10 +283,24 @@ impl GridState {
         }
         .into_iter()
         .collect();
+        // One part per column, in the order columns were first set: a
+        // column with two sections is a group of its own.
+        let mut columns: Vec<(&ColumnId, Vec<Filter>)> = Vec::new();
         for filter in filters {
             let made = FilterTree::Rule(filter.clone()).to_filter(specs, context);
             let made = made.map_err(|error| format!("{}: {error}", filter.column.as_str()))?;
-            parts.extend(made);
+            match columns.iter_mut().find(|(id, _)| **id == filter.column) {
+                Some((_, leaves)) => leaves.extend(made),
+                None => columns.push((&filter.column, made.into_iter().collect())),
+            }
+        }
+        for (id, mut leaves) in columns {
+            parts.push(match leaves.len() {
+                0 => continue,
+                1 => leaves.remove(0),
+                _ if self.column_any.contains(id) => Filter::Any(leaves),
+                _ => Filter::All(leaves),
+            });
         }
         // A part naming a function the table does not know goes.
         let functions = self.table().functions();
@@ -209,6 +338,9 @@ impl GridState {
             return refuse(error.to_string(), cx);
         }
         self.column_filters = filters;
+        // A join outlives neither of its two sections.
+        let any = std::mem::take(&mut self.column_any);
+        self.column_any = any.into_iter().filter(|id| self.column_sections(id).both()).collect();
         self.builder = builder;
         self.filter_context = context;
         if !self.query.same_as(&query) {

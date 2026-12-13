@@ -17,5 +17,6 @@ This is the specification the code is built against. When code and specification
 | [Filters and aggregations by name](spec/functions.md) | Part of B6: the function registry, built-in names, checks before running, pushing down and saved views |
 | [Layout and rendering](spec/view.md) | B7. Layout, B8. Rendering, B10. Grouping, aggregation, tree data, pivot, B15. Accessibility and languages, B16. Performance budgets |
 | [Interaction and view state](spec/interaction.md) | B9. Interaction, B11. View state |
+| [Filtering UI, continued](spec/filtering.md) | B9 as built: more of the filtering UI |
 | [Formats, computed columns, agents, testing and integration](spec/integration.md) | B12. Formats, B13. Computed columns, B14. Agents, B17. Testing, B18. Integration, B19. Limits |
 | [Milestones and risks](spec/plan.md) | B22. Milestones, B23. Risks |
