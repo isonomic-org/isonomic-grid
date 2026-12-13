@@ -54,12 +54,15 @@ impl BorderRule {
     }
 }
 
+/// The rows each rule keeps, by row ID.
+type Kept = Rc<Vec<HashSet<RowId>>>;
+
 /// The rules, and the rows each keeps as last worked out, with the
 /// data version they were worked out at.
 #[derive(Default)]
 pub(crate) struct BorderRules {
     rules: Vec<BorderRule>,
-    kept: RefCell<Option<(u64, Rc<Vec<HashSet<RowId>>>)>>,
+    kept: RefCell<Option<(u64, Kept)>>,
 }
 
 impl GridView {
