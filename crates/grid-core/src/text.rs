@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::collections::HashMap;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::rows::Slot;
 use crate::{Value, fold};
@@ -22,7 +22,11 @@ pub struct TextColumn {
     lookup: HashMap<Arc<str>, u32>,
     ranks: OnceLock<Arc<Vec<u32>>>,
     natural: OnceLock<Arc<Vec<u32>>>,
+    compared: Arc<Mutex<Option<ComparedRanks>>>,
 }
+
+/// The dictionary's ranks under one comparator, by its key.
+type ComparedRanks = (usize, Arc<Vec<Option<u64>>>);
 
 impl TextColumn {
     /// The number of rows.
@@ -117,6 +121,28 @@ impl TextColumn {
         if natural { self.natural_ranks() } else { self.ranks() }
     }
 
+    /// The dictionary's ranks under a comparator, as `rank` works them
+    /// out from the strings by code; `None` for a string the comparator
+    /// does not place. They are kept for one comparator, by `key` (such
+    /// as its address), until a new string arrives, so a later sort by
+    /// the same comparator does not compare again.
+    pub fn ranks_by(
+        &self,
+        key: usize,
+        rank: impl FnOnce(&[Arc<str>]) -> Vec<Option<u64>>,
+    ) -> Arc<Vec<Option<u64>>> {
+        let mut kept = self.compared.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some((held, ranks)) = kept.as_ref()
+            && *held == key
+            && ranks.len() == self.dict.len()
+        {
+            return ranks.clone();
+        }
+        let ranks = Arc::new(rank(&self.dict));
+        *kept = Some((key, ranks.clone()));
+        ranks
+    }
+
     fn intern(&mut self, text: &Arc<str>) -> u32 {
         if let Some(code) = self.lookup.get(text) {
             return *code;
@@ -126,6 +152,7 @@ impl TextColumn {
         self.lookup.insert(text.clone(), code);
         self.ranks = OnceLock::new();
         self.natural = OnceLock::new();
+        self.compared = Arc::default();
         code
     }
 

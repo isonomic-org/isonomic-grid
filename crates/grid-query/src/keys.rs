@@ -109,9 +109,12 @@ pub fn compared_keys(
         && spec.ty == ColumnType::Text
         && text.dictionary().len() <= rows.len()
     {
-        // Each distinct text is compared, not each row's.
-        let values: Vec<Value> = text.dictionary().iter().cloned().map(Value::Text).collect();
-        let ranks = ranked(&values, comparator);
+        // Each distinct text is compared, not each row's, and only
+        // once while the dictionary stays as it is.
+        let ranks = text.ranks_by(comparator as usize, |dict| {
+            let values: Vec<Value> = dict.iter().cloned().map(Value::Text).collect();
+            ranked(&values, comparator)
+        });
         let (codes, valid) = (text.codes(), text.validity());
         return rows
             .iter()
@@ -145,7 +148,10 @@ fn ranked(values: &[Value], comparator: Comparator) -> Vec<Option<u64>> {
 /// A stable merge sort that takes any comparison, total order or not,
 /// without panicking. The standard sorts may panic on a comparison
 /// that is not a total order, and a host's comparator is not checked.
-fn merge_sort(items: &mut Vec<usize>, mut order_of: impl FnMut(usize, usize) -> Ordering) {
+pub(crate) fn merge_sort(
+    items: &mut Vec<usize>,
+    mut order_of: impl FnMut(usize, usize) -> Ordering,
+) {
     let len = items.len();
     let mut from = std::mem::take(items);
     let mut to = vec![0usize; len];
