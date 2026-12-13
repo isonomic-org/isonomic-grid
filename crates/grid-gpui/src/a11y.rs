@@ -37,6 +37,9 @@ pub enum AccessibleRole {
     /// A box in the column of row boxes: a row's, named "Select row"
     /// and its number, or the header's, "Select all rows".
     CheckBox,
+    /// A data cell of a link column: its value is the link's text, and
+    /// the open-link key opens it.
+    Link,
 }
 
 /// One node the grid gives assistive technology for what is in view.
@@ -188,11 +191,15 @@ impl GridState {
             for ((column, x, width, _), title) in columns.iter().zip(&titles) {
                 let cell = Cell { row: *row, column: *column };
                 nodes.push(AccessibleNode {
-                    role: AccessibleRole::Cell,
+                    role: if self.is_link(*column) {
+                        AccessibleRole::Link
+                    } else {
+                        AccessibleRole::Cell
+                    },
                     row: Some(*row),
                     column: *column,
                     label: title.clone(),
-                    value: self.text_as(*row, *column, grid_formats::display_value),
+                    value: self.spoken(*row, *column),
                     selected: selection.contains(cell),
                     active: selection.active == cell,
                     // A tree row with rows under it says if it is open;
@@ -313,6 +320,7 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
         AccessibleRole::Cell => Role::GridCell,
         AccessibleRole::GroupRow | AccessibleRole::RowHeader => Role::RowHeader,
         AccessibleRole::CheckBox => Role::CheckBox,
+        AccessibleRole::Link => Role::Link,
     };
     let mut given = Node::new(role);
     given.set_label(node.label.clone());
@@ -323,7 +331,8 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
     // The titles are the first row; data rows follow.
     given.set_row_index(row);
     given.set_column_index(node.column);
-    if matches!(node.role, AccessibleRole::Cell | AccessibleRole::RowHeader) {
+    if matches!(node.role, AccessibleRole::Cell | AccessibleRole::RowHeader | AccessibleRole::Link)
+    {
         given.set_selected(node.selected);
     }
     if let Some(open) = node.expanded {
@@ -372,7 +381,8 @@ pub(crate) fn active_text(state: &mut GridState) -> String {
         return state.cell_text(active.row, 0);
     }
     let title = state.spec(active.column).map(|spec| spec.title.clone()).unwrap_or_default();
-    let text = state.text_as(active.row, active.column, grid_formats::display_value);
+    let write = state.shown_writer(active.column);
+    let text = state.text_as(active.row, active.column, &write);
     let details = match (active.column, state.detail_open(active.row)) {
         (0, Some(true)) => ", details open",
         (0, Some(false)) => ", details closed",

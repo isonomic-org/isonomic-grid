@@ -52,6 +52,17 @@ pub enum Compare {
     Contains,
     /// Text starts with, ignoring case and accents.
     StartsWith,
+    /// Text ends with, ignoring case and accents.
+    EndsWith,
+    /// Text equal, ignoring case and accents: "zurich" is "Zürich".
+    /// `Eq` is the exact test.
+    EqIgnoringCase,
+    /// Text contains, case and accents counting.
+    ContainsExact,
+    /// Text starts with, case and accents counting.
+    StartsWithExact,
+    /// Text ends with, case and accents counting.
+    EndsWithExact,
 }
 
 /// A filter expression. A comparison with a null cell is false;
@@ -86,6 +97,28 @@ pub enum Filter {
     IsNull {
         /// The column tested.
         column: ColumnId,
+    },
+    /// Rows with one of these IDs, whatever their cells: how a view
+    /// leaves out rows it hides (`Not` of the hidden ones) or keeps
+    /// only some (the shown ones, when fewer). IDs not in the table
+    /// are passed over.
+    Rows {
+        /// The rows' IDs.
+        ids: std::sync::Arc<[crate::RowId]>,
+    },
+    /// Rows whose cell passes the filter registered under `name`
+    /// ([`crate::Functions`]) with these parameters. A null cell fails
+    /// an app's filter. A name the table does not know, a column type
+    /// the filter does not test or parameters not of its declared
+    /// types are refused before any row is read.
+    Named {
+        /// The column tested.
+        column: ColumnId,
+        /// The registered filter's name.
+        name: String,
+        /// Its parameters, in the order it declares them.
+        #[serde(default)]
+        params: Vec<Value>,
     },
 }
 
@@ -123,6 +156,10 @@ pub enum AggregateFn {
     Min,
     /// The largest value, in sort order.
     Max,
+    /// The aggregation registered under this name
+    /// ([`crate::Functions`]); a name the table does not know, or one
+    /// that does not work over the column's type, is refused.
+    Named(crate::FunctionName),
 }
 
 /// A figure worked out for every group and for all rows.
@@ -138,6 +175,20 @@ impl Aggregate {
     /// The figure `function` over the column with this ID.
     pub fn new(column: &str, function: AggregateFn) -> Self {
         Self { column: ColumnId::new(column), function }
+    }
+
+    /// The aggregation registered as `name` over the column with this
+    /// ID.
+    pub fn named(column: &str, name: &str) -> Self {
+        Self::new(column, AggregateFn::Named(crate::FunctionName::new(name)))
+    }
+}
+
+impl Filter {
+    /// The filter registered as `name` over the column with this ID,
+    /// with these parameters.
+    pub fn named(column: &str, name: &str, params: Vec<Value>) -> Self {
+        Self::Named { column: ColumnId::new(column), name: name.to_owned(), params }
     }
 }
 

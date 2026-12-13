@@ -74,15 +74,21 @@
 #![warn(missing_docs)]
 
 mod column;
+mod comparator;
 mod condition;
+mod derived;
+mod function_name;
+mod functions;
 mod groups;
 pub mod limits;
 mod lookup;
+mod natural;
 mod paging;
 mod pivot;
 mod query;
 mod rows;
 mod rule;
+mod schema;
 mod sizing;
 mod source;
 mod table;
@@ -92,11 +98,19 @@ mod value;
 mod view_state;
 
 pub use column::{Column, ColumnId, ColumnSpec, ColumnType, Format};
+pub use comparator::{Comparator, Comparators};
 pub use condition::{
     ColumnFilter, Condition, ConditionKind, DatePreset, FilterContext, conditions_for, span,
 };
+pub use derived::{DeriveFn, Derived, DerivedEntry};
+pub use function_name::{FunctionName, MAX_FUNCTION_NAME_BYTES, MAX_FUNCTION_NAMES};
+pub use functions::{
+    AggregationEntry, AggregationRun, FilterEntry, FilterTest, Functions, ParamType,
+    names_in as function_names,
+};
 pub use groups::{OpenGroups, path_hash};
 pub use lookup::{Facet, FacetRequest, FindMatch, FindReply, FindRequest, FindStep};
+pub use natural::natural_cmp;
 pub use paging::{Immediate, PagedSource, RequestId, SourceReply, SourceRequest};
 pub use pivot::{
     HeaderSpan, MAX_PIVOT_CELLS, MAX_PIVOT_COLUMNS, MAX_PIVOT_FIELDS, PivotColumn, PivotField,
@@ -106,7 +120,10 @@ pub use query::{
     Aggregate, AggregateFn, Compare, Direction, Expansion, Filter, SortKey, TreeSpec, ViewQuery,
 };
 pub use rule::{Invalid, Rule, validate, validate_edits};
-pub use sizing::{ColumnSizing, DEFAULT_WIDTH_REMS, MAX_WIDTH_REMS, MIN_WIDTH_REMS, flex_factor};
+pub use schema::{RetypePreview, convert_value, retyped_spec};
+pub use sizing::{
+    ColumnSizing, DEFAULT_WIDTH_REMS, MAX_WIDTH_REMS, MIN_WIDTH_REMS, flex_factor, type_width,
+};
 pub use source::{
     Capabilities, Change, Count, DataSource, Edit, FetchRequest, Page, PageRequest, PageRow,
     SourceError, TreePlace,

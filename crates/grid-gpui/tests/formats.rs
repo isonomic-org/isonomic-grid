@@ -241,9 +241,9 @@ fn a_duration_column_totals_show_as_its_cells_do() {
     let Some(ViewRow::Group { aggregates, .. }) = result.rows.first() else { panic!("no group") };
     let shown: Vec<String> =
         aggregates.iter().map(|value| display_value(value, &specs[1])).collect();
-    // Seconds, as the cells show them; not microseconds.
-    assert_eq!(shown, ["3", "1.5"]);
+    // On a clock, as the cells show them; not microseconds.
+    assert_eq!(shown, ["0:00:03", "0:00:01.5"]);
     let totals: Vec<String> =
         result.totals.iter().map(|value| display_value(value, &specs[1])).collect();
-    assert_eq!(totals, ["3", "1.5"]);
+    assert_eq!(totals, ["0:00:03", "0:00:01.5"]);
 }

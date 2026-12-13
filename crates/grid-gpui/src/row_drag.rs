@@ -29,6 +29,11 @@ impl GridView {
             let shown = state.editing().is_none() && state.column_count() > 0;
             (shown && state.row_id(row).is_some()).then_some(row)
         })?;
+        // With row numbers shown, the handle sits in the active row's
+        // number, at its left edge.
+        if let Some(number) = self.number_shown(row) {
+            return Some(Bounds::new(number.origin - self.bounds().origin, number.size));
+        }
         let cells = self.cell_area()?;
         let bounds = self.cell_bounds(row, 0)?;
         let span = Bounds::new(Point::new(cells.origin.x, bounds.origin.y), bounds.size);

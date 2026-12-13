@@ -129,6 +129,17 @@ impl GridState {
         _ = self.refilter(Vec::new(), None, self.filter_context, cx);
     }
 
+    /// The view's time zone, in minutes east of UTC: the filter
+    /// context's offset, once the host has set one, otherwise UTC.
+    /// Date-times show and are typed in it.
+    pub fn time_zone_minutes(&self) -> i32 {
+        self.zone()
+    }
+
+    pub(crate) fn zone(&self) -> i32 {
+        self.filter_context.map_or(0, |context| context.utc_offset_minutes)
+    }
+
     /// Sets the day, zone and week start that relative dates use, and
     /// measures any relative date already set from them. The host
     /// passes them; the grid reads no clock. Until it does, relative
@@ -162,14 +173,22 @@ impl GridState {
             let made = made.map_err(|error| format!("{}: {error}", filter.column.as_str()))?;
             parts.extend(made);
         }
+        // A part naming a function the table does not know goes.
+        let functions = self.table().functions();
+        if let Some(name) = parts.iter().find_map(|part| functions.first_unknown(part)) {
+            return Err(SourceError::UnknownFunction(name.to_owned()).to_string());
+        }
+        let out = self.hidden_rows.filters();
+        let alone = filters.is_empty() && out.is_empty();
+        parts.extend(out);
         Ok(match parts.len() {
             0 => None,
-            1 if filters.is_empty() => parts.pop(),
+            1 if alone => parts.pop(),
             _ => Some(Filter::All(parts)),
         })
     }
 
-    fn refilter(
+    pub(crate) fn refilter(
         &mut self,
         filters: Vec<ColumnFilter>,
         builder: Option<FilterTree>,

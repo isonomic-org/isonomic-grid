@@ -289,3 +289,37 @@ fn the_lookup_cases_catch_wrong_answers() {
     );
     assert_eq!(refused.len(), lookup_cases().len());
 }
+
+#[test]
+fn a_named_function_goes_to_a_source_only_if_it_runs_it() {
+    struct Runs(DelayedSource<MemorySource>);
+    impl PagedSource for Runs {
+        fn schema(&self) -> &[ColumnSpec] {
+            self.0.schema()
+        }
+        fn capabilities(&self) -> Capabilities {
+            self.0.capabilities()
+        }
+        fn start(&mut self, id: RequestId, request: SourceRequest) {
+            self.0.start(id, request)
+        }
+        fn poll(&mut self) -> Vec<(RequestId, SourceReply)> {
+            self.0.poll()
+        }
+        fn pushes_down(&self, name: &str) -> bool {
+            name == "ge"
+        }
+    }
+    let source = DelayedSource::new(MemorySource::new(table(10)), LATENCY);
+    let paged = PagedRows::new(Box::new(Runs(source.clone())), config(5));
+    let query = |name: &str| ViewQuery {
+        filter: Some(Filter::named("n", name, vec![Value::Int(3)])),
+        ..Default::default()
+    };
+    assert_eq!(paged.check(&query("ge")), Ok(()));
+    assert_eq!(paged.check(&query("le")), Err(SourceError::UnknownFunction("le".into())));
+    let plain = PagedRows::new(Box::new(source), config(5));
+    assert!(plain.check(&query("ge")).is_err());
+    let sum = ViewQuery { aggregates: vec![Aggregate::named("n", "sum")], ..Default::default() };
+    assert_eq!(paged.check(&sum), Err(SourceError::UnknownFunction("sum".into())));
+}

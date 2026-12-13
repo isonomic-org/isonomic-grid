@@ -26,7 +26,10 @@ pub(crate) struct Paged {
     tickets: HashMap<RequestId, Ticket>,
     /// The last failure to load that was reported, so that a source
     /// that stays down is not reported again on every try.
-    told: Option<String>,
+    pub(crate) told: Option<String>,
+    /// How many polls in a row brought failures to load, since rows
+    /// last arrived.
+    pub(crate) attempts: u32,
     /// Why the source's columns were refused, said on the first poll.
     refused: Option<String>,
     /// Undo and redo, by what the source took.
@@ -137,7 +140,8 @@ impl GridState {
         rows.hold_refused(true);
         let log = PagedLog::default();
         let asks = Default::default();
-        let paged = Paged { rows, tickets: HashMap::new(), told: None, refused, log, asks };
+        let paged =
+            Paged { rows, tickets: HashMap::new(), told: None, attempts: 0, refused, log, asks };
         state.paged = Some(Box::new(paged));
         state
     }
@@ -204,6 +208,10 @@ impl GridState {
         }
         if polled.loaded {
             paged.told = None;
+            paged.attempts = 0;
+        }
+        if !polled.errors.is_empty() {
+            paged.attempts = paged.attempts.saturating_add(1);
         }
         let mut refusals = Vec::new();
         for error in &polled.errors {

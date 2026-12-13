@@ -48,6 +48,7 @@
 
 #![warn(missing_docs)]
 
+mod coalesce;
 mod line;
 mod log;
 mod marks;
@@ -55,6 +56,7 @@ mod rows;
 mod selection;
 mod series;
 
+pub use coalesce::coalesce_edits;
 pub use line::LineEdit;
 pub use log::EditLog;
 pub use marks::{CellMarks, FLASH_MS, Mark, Ticket};

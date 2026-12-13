@@ -5,11 +5,11 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 
 use grid_core::{
-    Column, ColumnId, ColumnType, Compare, Filter, SourceError, Table, Value, compare,
-    compare_whole_float, fold,
+    Column, ColumnId, ColumnType, Compare, Filter, FilterTest, Functions, SourceError, Table,
+    Value, compare, compare_whole_float, fold,
 };
 
-use grid_core::limits::MAX_FILTER_DEPTH;
+use grid_core::limits::{MAX_FILTER_DEPTH, MAX_FILTER_TEXT_BYTES};
 
 use crate::Bitmap;
 
@@ -62,7 +62,7 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
     if value.is_null() {
         return Bitmap::new(len, false);
     }
-    let textual = matches!(test, Compare::Contains | Compare::StartsWith);
+    let textual = crate::text_test::is_text_test(test);
     match (column, value) {
         (Column::Int(data, valid), Value::Int(_) | Value::Date(_) | Value::DateTime(_))
         | (Column::Int(data, valid), Value::Duration(_) | Value::Choice(_) | Value::Ref(_))
@@ -97,10 +97,10 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
             if textual && spec.ty == ColumnType::Choice =>
         {
             // A text test on choices tests their labels, as search does.
-            let needle = fold(wanted);
-            let prefix = test == Compare::StartsWith;
-            let hits: Vec<bool> =
-                spec.choices.iter().map(|label| text_matches(label, &needle, prefix)).collect();
+            let Some(tested) = crate::text_test::TextTest::new(test, wanted) else {
+                return Bitmap::new(len, false);
+            };
+            let hits: Vec<bool> = spec.choices.iter().map(|label| tested.hits(label)).collect();
             Bitmap::from_fn(len, |row| {
                 let label = usize::try_from(data[row]).ok().and_then(|at| hits.get(at));
                 valid[row] && label.copied().unwrap_or(false)
@@ -118,13 +118,11 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
         }
         (Column::Text(text), Value::Text(wanted)) if textual => {
             // Match each distinct string once, then look rows up.
-            let needle = fold(wanted);
-            let prefix = test == Compare::StartsWith;
-            let hits: Vec<bool> = text
-                .dictionary()
-                .iter()
-                .map(|entry| text_matches(entry, &needle, prefix))
-                .collect();
+            let Some(tested) = crate::text_test::TextTest::new(test, wanted) else {
+                return Bitmap::new(len, false);
+            };
+            let hits: Vec<bool> =
+                text.dictionary().iter().map(|entry| tested.hits(entry)).collect();
             let (codes, valid) = (text.codes(), text.validity());
             Bitmap::from_fn(len, |row| valid[row] && hits[codes[row] as usize])
         }
@@ -140,7 +138,7 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
         }
         (Column::Text(text), Value::Text(wanted)) => {
             // Order tests: placed among the dictionary's ranks once.
-            let hits: Vec<bool> = crate::text_order::orderings(text, wanted)
+            let hits: Vec<bool> = crate::text_order::orderings(text, wanted, spec.natural_order)
                 .into_iter()
                 .map(|ordering| holds(ordering, test))
                 .collect();
@@ -277,6 +275,12 @@ fn walk(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
             if !known(*compare) {
                 return Err(SourceError::Unsupported("this comparison"));
             }
+            if let Value::Text(needle) = value
+                && crate::text_test::is_text_test(*compare)
+                && needle.len() > MAX_FILTER_TEXT_BYTES
+            {
+                return Err(SourceError::Limit("filter text"));
+            }
             leaf(table, column_of(table, column)?, *compare, value)
         }
         Filter::OneOf { column, values } => one_of(table, column_of(table, column)?, values),
@@ -285,8 +289,57 @@ fn walk(table: &Table, filter: &Filter) -> Result<Bitmap, SourceError> {
             let (_, data) = table.column(index).ok_or(SourceError::UnknownColumn)?;
             Bitmap::from_fn(len, |row| data.is_null(row))
         }
+        Filter::Rows { ids } => {
+            let mut keep = vec![false; len];
+            for id in ids.iter() {
+                if let Some(row) = table.row_of(*id) {
+                    keep[row] = true;
+                }
+            }
+            Bitmap::from_fn(len, |row| keep[row])
+        }
+        Filter::Named { column, name, params } => {
+            let index = column_of(table, column)?;
+            let ty = table.specs()[index].ty;
+            let entry = table.functions().check_filter(name, ty, params)?;
+            match (Functions::expand(entry, column, params), entry.test()) {
+                (Some(inner), _) => walk(table, &inner)?,
+                (None, Some(test)) => named(table, index, name, test, params)?,
+                (None, None) => return Err(SourceError::Unsupported("this filter")),
+            }
+        }
         _ => return Err(SourceError::Unsupported("this filter")),
     })
+}
+
+/// The rows an app's registered filter keeps: each distinct string of
+/// a text column is tested once, every other cell on its own; a null
+/// cell fails. A test that panics is caught where the platform
+/// unwinds, and refuses the query.
+fn named(
+    table: &Table,
+    index: usize,
+    name: &str,
+    test: FilterTest,
+    params: &[Value],
+) -> Result<Bitmap, SourceError> {
+    let len = table.len();
+    let Some((spec, column)) = table.column(index) else { return Err(SourceError::UnknownColumn) };
+    let run = || match column {
+        Column::Text(text) => {
+            let hits: Vec<bool> = (text.dictionary().iter())
+                .map(|entry| test(&Value::Text(entry.clone()), params))
+                .collect();
+            let (codes, valid) = (text.codes(), text.validity());
+            Bitmap::from_fn(len, |row| valid[row] && hits[codes[row] as usize])
+        }
+        _ => Bitmap::from_fn(len, |row| {
+            let cell = column.get(spec.ty, row);
+            !cell.is_null() && test(&cell, params)
+        }),
+    };
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
+        .map_err(|_| SourceError::FunctionMisuse(name.to_owned(), "failed when called"))
 }
 
 /// Whether this version knows how to test a comparison.
@@ -301,6 +354,11 @@ fn known(test: Compare) -> bool {
             | Compare::Ge
             | Compare::Contains
             | Compare::StartsWith
+            | Compare::EndsWith
+            | Compare::EqIgnoringCase
+            | Compare::ContainsExact
+            | Compare::StartsWithExact
+            | Compare::EndsWithExact
     )
 }
 
@@ -347,7 +405,12 @@ mod known_tests {
     #[test]
     fn every_comparison_of_this_version_is_known() {
         use Compare as C;
-        for test in [C::Eq, C::Ne, C::Lt, C::Le, C::Gt, C::Ge, C::Contains, C::StartsWith] {
+        let text = [C::EndsWith, C::EqIgnoringCase, C::ContainsExact, C::StartsWithExact];
+        for test in [C::Eq, C::Ne, C::Lt, C::Le, C::Gt, C::Ge, C::Contains, C::StartsWith]
+            .into_iter()
+            .chain(text)
+            .chain([C::EndsWithExact])
+        {
             assert!(known(test), "{test:?}");
         }
     }

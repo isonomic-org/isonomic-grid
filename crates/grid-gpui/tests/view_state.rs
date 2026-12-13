@@ -182,9 +182,11 @@ fn odd_widths_pins_and_repeats_are_made_sound(cx: &mut TestAppContext) {
     let state = with(&view, cx, |state, _| state.view_state());
     let columns: Vec<_> =
         state.columns.iter().map(|c| (c.column.as_str().to_owned(), c.width)).collect();
+    // A width that is not a number starts the integer column at its
+    // type's width.
     assert_eq!(
         columns,
-        [("n".to_owned(), 10.0), ("name".to_owned(), 2.0), ("team".to_owned(), 10.0)]
+        [("n".to_owned(), 8.0), ("name".to_owned(), 2.0), ("team".to_owned(), 10.0)]
     );
     assert_eq!((state.pinned_left, state.pinned_right), (2, 1));
 

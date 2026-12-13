@@ -156,6 +156,9 @@ pub enum Skipped {
     /// A selected range's corner, or the cell scrolled to, is not
     /// there; that range or that scrolling is left out.
     Selection,
+    /// A part of the query naming a function the table has not
+    /// registered; that part is left out.
+    Function(String),
 }
 
 impl std::fmt::Display for Skipped {
@@ -168,6 +171,7 @@ impl std::fmt::Display for Skipped {
             Self::SortKey(id) => write!(f, "{} cannot be sorted", id.as_str()),
             Self::Active => f.write_str("the active cell is not there"),
             Self::Selection => f.write_str("part of the selection is not there"),
+            Self::Function(name) => write!(f, "no function is registered as {name}"),
         }
     }
 }

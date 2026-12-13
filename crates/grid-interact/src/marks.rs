@@ -296,6 +296,18 @@ impl CellMarks {
         (flashing(self.flashes.get(&key)) || flashing(self.rows.get(&row))).then_some(Mark::Flash)
     }
 
+    /// How much of a cell's flash is left at a time, from 1 when it
+    /// starts down towards 0 when it runs out: what a fading flash is
+    /// drawn with. The cell's own flash or its row's, whichever is
+    /// longer; `None` when neither shows.
+    pub fn flash_left(&self, row: RowId, column: &ColumnId, now: u64) -> Option<f32> {
+        let cell = self.flashes.get(&(row, column.clone())).copied();
+        let until = cell.max(self.rows.get(&row).copied()).filter(|until| *until > now)?;
+        let left = until - now;
+        let span = self.flash_ms.max(left).max(1);
+        Some(left as f32 / span as f32)
+    }
+
     /// Whether no cell or row has a mark.
     pub fn is_empty(&self) -> bool {
         self.flashes.is_empty() && self.rows.is_empty() && self.cells.is_empty()

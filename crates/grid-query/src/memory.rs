@@ -10,7 +10,8 @@ use grid_core::{
     TreePlace, Value, ViewQuery,
 };
 
-use crate::{ViewResult, ViewRow, execute, facet_for, find_step};
+use crate::{StageRuns, ViewResult, ViewRow, execute, facet_for, find_step};
+use grid_core::limits::MAX_BATCH_EDITS;
 
 /// A data source over an in-memory table. It does everything itself.
 ///
@@ -38,17 +39,43 @@ pub struct MemorySource {
     table: Arc<Table>,
     cache: Option<(u64, ViewQuery, Rc<ViewResult>)>,
     pending: Vec<Change>,
+    stages: crate::stages::Stages,
 }
 
 impl MemorySource {
     /// A source over a table.
     pub fn new(table: Table) -> Self {
-        Self { table: Arc::new(table), cache: None, pending: Vec::new() }
+        Self {
+            table: Arc::new(table),
+            cache: None,
+            pending: Vec::new(),
+            stages: crate::stages::Stages::default(),
+        }
     }
 
     /// The table, as edits have left it.
     pub fn table(&self) -> &Table {
         &self.table
+    }
+
+    /// How many times each stage of the pipeline has run for
+    /// [`view`](Self::view). The rows a filter and search keep are
+    /// cached until the filter, the search or a cell they read
+    /// changes, or rows are added, deleted or moved; their order until
+    /// that, the grouping or the sort, or a cell it reads changes; so a
+    /// new sort does not run the filter again, a new expansion runs
+    /// only the last stage, and an edit to a column no stage reads runs
+    /// neither of the first two. Trees run every stage every time.
+    pub fn stage_runs(&self) -> StageRuns {
+        self.stages.runs()
+    }
+
+    /// Drops every cached result and stage, as a
+    /// [`Change::Reset`] asks: the next [`view`](Self::view) runs
+    /// every stage.
+    pub fn clear_caches(&mut self) {
+        self.cache = None;
+        self.stages.clear();
     }
 
     /// The whole result for a query, as shown: closed groups hide
@@ -60,7 +87,12 @@ impl MemorySource {
         {
             return Ok(result.clone());
         }
-        let result = Rc::new(execute(&self.table, query)?);
+        let result = if query.tree.is_some() || query.pivot.is_some() {
+            execute(&self.table, query)?
+        } else {
+            self.stages.run(&self.table, query)?
+        };
+        let result = Rc::new(result);
         self.cache = Some((self.table.version(), query.clone(), result.clone()));
         Ok(result)
     }
@@ -122,6 +154,10 @@ impl MemorySource {
                         vec![Change::Renamed { column: column.clone(), old, new }]
                     })
                 }
+                edit if edit.is_schema() => {
+                    at += 1;
+                    crate::schema_edit::run(Arc::make_mut(&mut self.table), edit)
+                }
                 Edit::InsertRow { values, before: None } => {
                     at += 1;
                     Arc::make_mut(&mut self.table)
@@ -142,7 +178,10 @@ impl MemorySource {
                 }
             };
             match done {
-                Ok(done) => changes.extend(done),
+                Ok(done) => {
+                    self.stages.note(&self.table, &done);
+                    changes.extend(done);
+                }
                 Err(error) => return Err((error, changes)),
             }
         }
@@ -222,6 +261,7 @@ impl DataSource for MemorySource {
             pivot: true,
             tree: true,
             rename_columns: true,
+            edit_columns: true,
         }
     }
 
@@ -308,16 +348,24 @@ impl DataSource for MemorySource {
     }
 
     fn apply(&mut self, edits: &[Edit]) -> Result<Vec<Change>, SourceError> {
+        if edits.len() > MAX_BATCH_EDITS {
+            return Err(SourceError::Limit("edits in one batch"));
+        }
         match self.run(edits) {
             Ok(changes) => {
                 self.pending.extend(changes.iter().cloned());
                 Ok(changes)
             }
             Err((error, done)) => {
-                // Taking back what this batch did cannot fail: every
-                // inverse puts back a state the table was just in.
-                let _ = self.run(&Change::undo_all(&done));
-                Err(error)
+                // Taking back what this batch did puts back states the
+                // table was just in, so it should not fail; if it does,
+                // that is said rather than passed over.
+                match self.run(&Change::undo_all(&done)) {
+                    Ok(_) => Err(error),
+                    Err((undo, _)) => Err(SourceError::Failed(format!(
+                        "{error}; taking back the batch failed too: {undo}"
+                    ))),
+                }
             }
         }
     }
@@ -333,6 +381,14 @@ impl DataSource for MemorySource {
 
     fn pivot(&mut self, query: &ViewQuery) -> Result<grid_core::PivotResult, SourceError> {
         crate::pivot(&self.table, query)
+    }
+
+    fn preview_retype(
+        &mut self,
+        column: &grid_core::ColumnId,
+        spec: &ColumnSpec,
+    ) -> Result<grid_core::RetypePreview, SourceError> {
+        self.table.retype_preview(column, spec)
     }
 
     fn changes(&mut self) -> Vec<Change> {
