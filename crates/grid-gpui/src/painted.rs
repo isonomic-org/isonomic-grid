@@ -97,6 +97,8 @@ pub struct Painted {
     /// 1 flashing, 2 pending, 3 failed: see [`grid_interact::Mark`].
     /// 4 is a row not loaded yet.
     pub(crate) mark: u8,
+    /// How strong a flash is drawn, from 1 down as it fades.
+    pub(crate) fade: f32,
     /// A yes-or-no cell, drawn as a box: whether it is checked.
     pub(crate) check: Option<bool>,
     /// Being edited: where the caret is, what is being composed, and
@@ -135,6 +137,7 @@ impl Painted {
             tint,
             active: false,
             mark: 0,
+            fade: 1.0,
             check: None,
             editing: None,
             wash: None,

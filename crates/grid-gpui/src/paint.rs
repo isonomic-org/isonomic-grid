@@ -119,7 +119,7 @@ pub(crate) fn paint_band(
             _ => {}
         }
         match cell.mark {
-            1 => window.paint_quad(fill(cell.bounds, brush.colors.flash)),
+            1 => window.paint_quad(fill(cell.bounds, brush.colors.flash.opacity(cell.fade))),
             2 => window.paint_quad(fill(cell.bounds, brush.colors.pending)),
             3 => {
                 // A refused edit: the rule a refused editor shows.

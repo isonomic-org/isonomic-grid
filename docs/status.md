@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-13: change flashes fade, and stay still with less motion
+
+- **The view.** A cell changed elsewhere (`GridState::receive`) is washed in the flash color, which now fades from full to nothing over the flash time (`set_flash_ms`, 1,000 ms by default) on the host's clock: each `tick` draws it again. With less motion asked for (the application's reduced-motion flag, which the component library reads from the system), the flash does not fade: the cell keeps a still, whole wash for the same time and is drawn again only when it goes. `GridState::cell_flash(row, column, cx)` says how strongly a cell's flash is drawn now. Flashes stay held by row and column ID, so they follow a row through sorting; a new change restarts one mid-flash; local edits do not flash.
+- **Headless.** `CellMarks::flash_left` gives the fraction of a cell's (or its row's) flash still to run.
+- **Tests.** `grid-interact/tests/marks.rs` (the fraction left, a restart, a row's flash and a cell's, a shorter flash time later); `grid-gpui/tests/live.rs` (a flash fades by the clock; with less motion it stays whole until the same time and then goes).
+- **Not built.** Flashes by direction (up and down colors); the active cell's new value is not announced. No screenshots; not checked by hand on Linux or the Intel Mac.
+
 ## 2026-12-13: text tests in the filter builder
 
 - **The view.** A builder condition on a text or choice column offers, after the menus' kinds, "Ends with", "Equals, any case" and "Is null" (`TextTest`, `GridView::builder_set_text_test`). Contains, does not contain, starts with and ends with show a "Match case" box (`builder_set_match_case`): checked, case and accents count. Such a rule is set as a filter given whole (`FilterTree::Filter`, through the engine's `EndsWith`, `EqIgnoringCase`, `IsNull` and exact comparisons), and the builder reads it back as the rule it was; a menu kind chosen after puts the text test away, and a kind that cannot match case drops the box.

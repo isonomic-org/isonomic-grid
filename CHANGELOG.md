@@ -4,6 +4,7 @@
 
 ### Added
 
+- A cell changed elsewhere fades out over its flash time; with reduced motion it keeps a still mark for as long (`GridState::cell_flash`, `CellMarks::flash_left`).
 - The filter builder offers ends with, equals in any case and is null on text columns, and a match-case box on contains, does not contain, starts with and ends with (`TextTest`, `GridView::builder_set_text_test`, `builder_set_match_case`).
 - `grid_formats::UNKNOWN_OPTION`. A multiple choice reads each option once in option order and refuses an unknown label by name; cells show it as labels joined by commas, and an index past the options as "Unknown option".
 - `DescribeCell` shows the active cell's whole text in a tooltip at once; a group row's cut label shows its key and count in a tooltip.
