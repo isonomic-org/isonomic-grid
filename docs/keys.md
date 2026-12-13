@@ -84,6 +84,8 @@ When a cell being edited changes elsewhere, the editor keeps what was typed. The
 | Shift with Enter, Shift with F3 | Go to the previous match |
 | Escape, in the find bar | Close it; the active cell stays on the match |
 | Alt with Down | Open the active cell's column filter menu |
+| Command with Alt and R | Show or hide the filter row under the titles |
+| Alt with F | Go to the active column's field in the filter row; Tab, Shift+Tab and Escape there |
 | Enter, in a filter menu or the builder | Apply it |
 | Escape, in a filter menu or the builder | Close it and change nothing |
 

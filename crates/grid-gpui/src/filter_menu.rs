@@ -426,6 +426,12 @@ impl GridView {
         .on_action(cx.listener(|this, _: &crate::ToggleFilterPanel, window, cx| {
             this.toggle_panel(crate::PanelTab::Filters, window, cx)
         }))
+        .on_action(
+            cx.listener(|this, _: &crate::ToggleFilterRow, w, cx| this.toggle_filter_row(w, cx)),
+        )
+        .on_action(
+            cx.listener(|this, _: &crate::FocusFilterRow, w, cx| this.focus_filter_row(w, cx)),
+        )
     }
 
     /// The column whose filter menu is open.

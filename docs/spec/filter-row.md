@@ -1,0 +1,11 @@
+# Isonomic Grid: the filter row
+
+Part of the specification; the index is [`docs/spec.md`](../spec.md). The header's regions are in [`view.md`](view.md) (B7) and the filter menus in [`interaction.md`](interaction.md) (B9).
+
+An optional row of the header, under the titles (`GridState::set_filter_row`, `ToggleFilterRow`, Command+Alt+R), holds one filter control per column, chosen by the conditions the column's type offers: a field of what the values contain where the type offers "contains" (text), else a field read as one of the column's values where it offers "equals" (numbers, dates, durations, a choice by its label), a switch through Any, Yes and No for yes-or-no columns, and no control for a type with neither (date-times, multiple choices, bytes, JSON). The field's placeholder names its operator ("Contains…", "Equals…"). Typing sets that column's condition in the view, as its menu would; emptying the field removes it; text that does not read as the column's type leaves the condition as it was. A condition changed elsewhere (the menu, Clear all) empties the field. A field keeps at most `MOST_FILTER_CHARS` (1,000) characters: a longer paste is cut.
+
+The row is part of the header: the cells start under it and it stays as rows scroll. Only the columns in view have a control, placed by the last frame's layout, so it scrolls sideways with them, pinned columns' controls over the ones scrolled beneath (`GridView::filter_row_controls` counts them). A column narrower than two of the extra-large spacing has a button that opens its filter menu in place of a field. A hidden column has no control; its condition stays and applies. Each control is named "Filter" and the column's title for assistive technology; the row is a group named "Filters".
+
+Keys: Alt+F gives the keyboard to the active cell's column's field, showing the row first; Tab and Shift+Tab move along the fields, and Tab past the last (or Shift+Tab before the first) and Escape go back to the cells.
+
+Not built: a date picker and a list of choices as controls (dates and choices are typed), choosing the operator from the control, right-to-left, the row in a saved view, and the row as a separate row of the header group given to assistive technology (its controls are named, but the titles' accessible rows do not count it).

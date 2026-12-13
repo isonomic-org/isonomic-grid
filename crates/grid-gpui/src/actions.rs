@@ -13,6 +13,8 @@ pub const FIND_CONTEXT: &str = "IsonomicGridFind";
 pub const FILTER_CONTEXT: &str = "IsonomicGridFilter";
 /// The key context of the field that renames a column.
 pub const RENAME_CONTEXT: &str = "IsonomicGridRename";
+/// The key context of the filter row under the titles.
+pub const FILTER_ROW_CONTEXT: &str = "IsonomicGridFilterRow";
 /// The key context of the side panel that lists the columns.
 pub const PANEL_CONTEXT: &str = "IsonomicGridPanel";
 /// The key context of that panel's list of columns.
@@ -106,6 +108,8 @@ mod list {
             DismissFailure,
             ToggleColumnPanel,
             ToggleFilterPanel,
+            ToggleFilterRow,
+            FocusFilterRow,
         ]
     );
 }
@@ -192,6 +196,14 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary!("r"), FillRight, context),
         KeyBinding::new(secondary!("alt-c"), ToggleColumnPanel, context),
         KeyBinding::new(secondary!("alt-f"), ToggleFilterPanel, context),
+        KeyBinding::new(secondary!("alt-r"), ToggleFilterRow, context),
+        KeyBinding::new("alt-f", FocusFilterRow, context),
+    ]);
+    let row = Some(FILTER_ROW_CONTEXT);
+    cx.bind_keys([
+        KeyBinding::new("escape", Cancel, row),
+        KeyBinding::new("tab", NextCell, row),
+        KeyBinding::new("shift-tab", PreviousCell, row),
     ]);
     let list = Some(PANEL_LIST_CONTEXT);
     cx.bind_keys([

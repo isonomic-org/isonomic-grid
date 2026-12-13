@@ -92,6 +92,7 @@ pub struct GridView {
     pub(crate) rename: Option<crate::rename::Renaming>,
     /// The column panel, while open.
     pub(crate) tool_panel: Option<crate::tool_panel::ToolPanel>,
+    pub(crate) filter_row: crate::filter_row::FilterRow,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
@@ -181,6 +182,7 @@ impl GridView {
             tip_rule: None,
             rename: None,
             tool_panel: None,
+            filter_row: Default::default(),
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
@@ -435,6 +437,7 @@ impl Render for GridView {
             .flex_1()
             .min_h_0()
             .child(grid)
+            .children(self.filter_row_view(window, cx))
             .children(self.empty_body(cx))
             .children(self.load_banner(cx))
             .children(self.progress_line(window, cx))

@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: a filter row in the header
+
+- **The view** (`filter_row.rs`, `filter_row_view.rs`, `docs/spec/filter-row.md`). `GridState::set_filter_row` or `ToggleFilterRow` (Command+Alt+R) adds a row under the titles with a control per column in view, by the conditions its type offers: a contains field for text, an equals field for numbers, dates, durations and choices, a switch through Any, Yes and No for yes-or-no columns, none otherwise. Typing sets the column's condition; emptying the field removes it; a change elsewhere empties it. The header grows by the row, titles stay above it, the cells start below it; controls are placed from the last frame's layout so they scroll with the columns, pinned ones on top. A narrow column has a button that opens its menu. Alt+F goes to the active column's field; Tab, Shift+Tab and Escape move along the row and back to the cells. A paste is cut at `MOST_FILTER_CHARS` (1,000).
+- **Tests.** `grid-gpui/tests/filter_row.rs` (5): typing "INF" in Team sets a contains condition and narrows to 4 rows, emptying removes it, N's field equals 5 and ignores "5x", Clear all empties the field; Alt+F, Tab to the next field and past the last back to the cells, Escape; the yes-or-no switch; a 3,000-character paste cut to 1,000; 2,000 columns make only the controls in view and a hidden column's filter applies without a control.
+- **Not built.** A date picker and a choice list as controls, choosing the operator, right-to-left, the row in a saved view, the row counted among the header's rows for assistive technology. Not checked by hand on Linux or the Intel Mac.
+
 ## 2026-12-13: the filter builder offers registered filters
 
 - **The view.** The filter builder's kind menu lists, after its own kinds, the filters an app registered by name that apply to the rule's column type and take at most two parameters, under their labels (`GridView::builder_set_named`). Choosing one draws a field per parameter; each is read as its parameter's type (the column's own for a column-typed parameter) with the formats crate's parser, and a field that is empty or does not read is said under the builder and nothing is applied. The rule is set as `Filter::Named` given whole, and opening the builder again reads it back as the rule it was. Moving the rule to a column the filter does not test drops it back to that column's kinds.
