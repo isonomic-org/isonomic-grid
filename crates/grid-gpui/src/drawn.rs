@@ -27,6 +27,23 @@ impl GridView {
         self.frame.borrow().lines.drawn(key).map(str::to_owned)
     }
 
+    /// How many choices the last frame left out of a data cell too
+    /// narrow for them, counted after its last whole pill. `None` when
+    /// every choice was drawn, or the cell was not.
+    #[doc(hidden)]
+    pub fn drawn_pill_count(
+        &self,
+        row: usize,
+        column: usize,
+        cx: &mut Context<Self>,
+    ) -> Option<usize> {
+        let key = self
+            .state
+            .update(cx, |state, _| Some((state.row_id(row)?, *state.columns.get(column)?)))?;
+        let frame = self.frame.borrow();
+        frame.pill_counts.iter().find(|(at, _)| *at == key).map(|(_, count)| *count)
+    }
+
     /// Whether the last frame drew a data cell as a yes-or-no box, and
     /// if so whether it was checked. `None` for a cell not drawn, or
     /// not drawn as a box.

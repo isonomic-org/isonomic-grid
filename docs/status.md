@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: choices past the edge end in a count
+
+- **The view.** A cell of choices too narrow for its pills draws the pills that fit whole, cuts the text after the last, and adds a pill in the muted color counting the rest ("+6"). The room kept for the count is that of the widest count, so the pills drawn do not move with the count's own width. When not even one pill fits beside the count, the text is cut at the cell's edge as before. Assistive technology still hears every choice.
+- **Not built.** The count is not a button (no list of the rest on a press or hover). No screenshots taken; not checked on the Intel Mac.
+- **Tests.** `crates/grid-gpui/tests/painters.rs`: nine choices in a narrow cell end in a count of 1 to 8; two that fit and a cell wide enough have none; a narrower cell counts at least as many. Unit test: which pills fit with a count after them.
+
 ## 2026-12-13: a group row's box selects the rows it holds
 
 - **The view.** In the column of row boxes, a group row has a box that stands for every data row the group holds, open or closed: a press selects them all, or clears them when all are, and the box shows checked, mixed or empty (`GridState::group_row_ids`, `group_check_state`, `toggle_group_selected`). The rows of a closed group are found by running the query once with every group open, kept until the view changes. Rows selected in closed groups now count toward the header's box.

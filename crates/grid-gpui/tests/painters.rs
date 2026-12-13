@@ -138,3 +138,26 @@ fn painters_speak_their_values(cx: &mut TestAppContext) {
         assert_eq!(value(1, column), "", "a null cell says nothing");
     }
 }
+
+#[ui::test]
+fn choices_past_the_edge_end_in_a_count(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    settle(cx);
+    let count = |cx: &mut VisualTestContext, row| {
+        view.update(cx, |view, cx| view.drawn_pill_count(row, 3, cx))
+    };
+    // Nine choices in a narrow cell: some pills, then a count of the rest.
+    let left_out = count(cx, 2).expect("a count after the pills");
+    assert!((1..9).contains(&left_out), "{left_out} of 9 left out");
+    // Two that fit have no count.
+    assert_eq!(count(cx, 0), None);
+    // Wide enough for all of them, none is counted.
+    view.update(cx, |view, cx| view.state().update(cx, |state, cx| state.set_width(3, 60.0, cx)));
+    settle(cx);
+    assert_eq!(count(cx, 2), None);
+    // Narrower, more are counted.
+    view.update(cx, |view, cx| view.state().update(cx, |state, cx| state.set_width(3, 6.0, cx)));
+    settle(cx);
+    let narrow = count(cx, 2).expect("a count in a narrow cell");
+    assert!(narrow >= left_out, "{narrow} left out at 6 rem, {left_out} before");
+}

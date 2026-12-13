@@ -31,6 +31,9 @@ pub struct Frame {
     /// The cells drawn on a color of their row's, by view position:
     /// a group row's or a stripe.
     pub washes: Vec<(Cell, ui::Hsla)>,
+    /// Cells of choices cut after their last whole pill, and how many
+    /// choices the count after it says were left out.
+    pub(crate) pill_counts: Vec<(crate::lines::CellKey, usize)>,
     /// Shaped cell text, kept between frames.
     pub lines: LineCache,
     /// The lines under rows, one per row.

@@ -250,6 +250,16 @@ pub(crate) fn pill_spans(text: &str) -> Vec<(usize, usize)> {
     spans
 }
 
+/// How many of a line's pills to draw in `room` when the rest are
+/// counted after them: `ends` are where each pill ends, `count` how
+/// wide the count is. Every pill when the last ends inside the room.
+pub(crate) fn pills_that_fit(ends: &[f32], room: f32, count: f32) -> usize {
+    if ends.last().is_none_or(|&end| end <= room) {
+        return ends.len();
+    }
+    ends.iter().take_while(|&&end| end + count <= room).count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,5 +301,15 @@ mod tests {
     fn pills_cover_each_label() {
         assert_eq!(pill_spans("red;green; blue"), vec![(0, 3), (4, 9), (11, 15)]);
         assert!(pill_spans("").is_empty());
+    }
+
+    #[test]
+    fn pills_past_the_edge_are_counted() {
+        let ends = [30.0, 70.0, 110.0, 150.0];
+        assert_eq!(pills_that_fit(&ends, 200.0, 20.0), 4);
+        assert_eq!(pills_that_fit(&ends, 150.0, 20.0), 4);
+        assert_eq!(pills_that_fit(&ends, 120.0, 20.0), 2);
+        assert_eq!(pills_that_fit(&ends, 40.0, 20.0), 0);
+        assert_eq!(pills_that_fit(&[], 10.0, 20.0), 0);
     }
 }

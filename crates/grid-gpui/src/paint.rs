@@ -16,8 +16,8 @@ use ui::{
 
 use crate::checkbox::check_box;
 use crate::element::{CARET, Colors, HAIRLINE, Painted};
-use crate::lines::{Line, LineCache};
-use crate::painters::{Art, pill_spans};
+use crate::lines::{CellKey, Line, LineCache};
+use crate::painters::{Art, pill_spans, pills_that_fit};
 
 /// What a painter puts under a cell's text: a pill behind each choice,
 /// or a link's underline. Cut at the cell's edge.
@@ -26,13 +26,14 @@ fn art_under_text(
     line: &ShapedLine,
     origin: Point<Pixels>,
     brush: &Brush,
+    shown: usize,
     window: &mut Window,
 ) {
     let mask = Some(ContentMask { bounds: cell.bounds });
     window.with_content_mask(mask, |window| match cell.art {
         Some(Art::Pills) => {
             let pad = brush.padding / 2.;
-            for (start, end) in pill_spans(&line.text) {
+            for (start, end) in pill_spans(&line.text).into_iter().take(shown) {
                 let (from, to) = (line.x_for_index(start), line.x_for_index(end));
                 let at = Bounds::new(
                     origin + point(from - pad, px(0.)),
@@ -82,7 +83,9 @@ pub(crate) fn paint_band(
     brush: &Brush,
     bounds: Bounds<Pixels>,
     window: &mut Window,
-) {
+) -> Vec<(CellKey, usize)> {
+    // The cells of choices ended with a count, and the count.
+    let mut counts = Vec::new();
     for cell in cells {
         let colors = &brush.colors;
         if cell.opaque {
@@ -166,14 +169,45 @@ pub(crate) fn paint_band(
                 (false, Some(Art::Link)) => brush.colors.link,
                 _ => brush.colors.foreground,
             };
+            // Choices wider than the cell end at the last whole pill,
+            // and a count of the rest follows.
+            let counted = match (&cell.art, cell.editing.is_none()) {
+                (Some(Art::Pills), true) if line.width > inner => {
+                    pill_count(&line, inner, lines, brush, window)
+                }
+                _ => None,
+            };
             if cell.art.is_some() {
-                art_under_text(cell, &line, origin, brush, window);
+                let shown = counted.as_ref().map_or(usize::MAX, |(shown, ..)| *shown);
+                art_under_text(cell, &line, origin, brush, shown, window);
+            }
+            if let (Some((shown, ..)), Some(key)) = (&counted, cell.key) {
+                counts.push((key, pill_spans(&line.text).len() - shown));
+            }
+            if let Some((_, end, count)) = &counted {
+                let pad = brush.padding / 2.;
+                let at = origin + point(*end + brush.padding / 4. + pad, px(0.));
+                let behind = Bounds::new(
+                    at - point(pad, px(0.)),
+                    size(count.width + pad * 2., brush.line_height),
+                );
+                window.with_content_mask(Some(ContentMask { bounds: cell.bounds }), |window| {
+                    let round = brush.line_height / 2.;
+                    let clear = ui::transparent_black();
+                    let solid = BorderStyle::Solid;
+                    let pill = ui::quad(behind, round, brush.colors.pill, px(0.), clear, solid);
+                    window.paint_quad(pill);
+                    paint_glyphs(count, at, brush.line_height, brush.colors.muted, window);
+                });
             }
             if line.width > inner || cell.editing.is_some() {
                 // Text wider than its cell is cut at the cell's edge,
-                // or before a title's sort mark.
+                // or before a title's sort mark, or after the last pill.
                 let mut cut = cell.bounds;
                 cut.size.width = (cut.size.width - mark).max(px(0.));
+                if let Some((_, end, _)) = &counted {
+                    cut.size.width = cut.size.width.min(origin.x + *end - cut.origin.x);
+                }
                 let mask = Some(ContentMask { bounds: cut });
                 window.with_content_mask(mask, |window| {
                     paint_glyphs(&line, origin, brush.line_height, color, window);
@@ -209,6 +243,49 @@ pub(crate) fn paint_band(
         let color = if edit.refused { brush.colors.error } else { brush.colors.caret };
         window.paint_quad(fill(mark, color));
     }
+    counts
+}
+
+/// How many pills of a line too wide for its cell are drawn, where the
+/// last of them ends from the line's start, and the count of the rest.
+/// None when every pill fits, or not even the first with a count.
+fn pill_count(
+    line: &ShapedLine,
+    inner: Pixels,
+    lines: &mut LineCache,
+    brush: &Brush,
+    window: &mut Window,
+) -> Option<(usize, Pixels, Line)> {
+    let spans = pill_spans(&line.text);
+    let pad = brush.padding / 2.;
+    let ends: Vec<f32> =
+        spans.iter().map(|&(_, end)| f32::from(line.x_for_index(end) + pad)).collect();
+    // The widest the count can be, so the pills drawn do not depend on
+    // the count's own width.
+    let widest = shaped(&format!("+{}", spans.len()), lines, brush, window)?;
+    let room = widest.width + pad * 2. + brush.padding / 4.;
+    let shown = pills_that_fit(&ends, f32::from(inner), f32::from(room));
+    if shown == 0 || shown >= spans.len() {
+        return None;
+    }
+    let count = shaped(&format!("+{}", spans.len() - shown), lines, brush, window)?;
+    Some((shown, px(ends[shown - 1]), count))
+}
+
+/// A body line of text shaped in the grid's font, or the one shaped
+/// before for the same text.
+fn shaped(text: &str, lines: &mut LineCache, brush: &Brush, window: &mut Window) -> Option<Line> {
+    lines.line(text, false, |text| {
+        let run = TextRun {
+            len: text.len(),
+            font: brush.font.clone(),
+            color: brush.colors.foreground,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        window.text_system().shape_line(text, brush.font_size, &[run], None)
+    })
 }
 
 /// A cell's shaped text: the line it was last drawn with, or one found
