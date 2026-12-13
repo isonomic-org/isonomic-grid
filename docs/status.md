@@ -4,9 +4,9 @@ Newest first.
 
 ## 2026-12-13: painters' boxes and links under the pointer, and fitting by painter
 
-- **The view.** A yes-or-no cell's box and a link's text take the pointing hand under the pointer, the box with the hover wash and a stronger edge, the link with the hover wash behind its text and a heavier underline. A press on a link's text selects the cell and sends `GridEvent::OpenLink` (row ID, column ID, the link's plain text) for the host to open. Fitting a column measures what its painter draws (`Painter::measure`): a box its box, a bar or a sparkline `ART_FIT_REMS` rems whatever their text, pills their text and the room around them. Fitting moved out of the pointer's code into `painter_parts.rs`.
-- **Tests.** `crates/grid-gpui/tests/painter_parts.rs` (4): the pointing hand over a box and a link's text and the arrow beside them, over an empty link and over plain text; a press on a link sends one `OpenLink` and selects the cell, a Shift press none; bars and sparklines fit to the same width, a box narrower, text by its text; each painter's measure.
-- **Not built.** The `CellPainter` trait and painters registered by other crates. No screenshots taken; not checked on the Intel Mac.
+- **The view.** A yes-or-no cell's box takes the pointing hand under the pointer, with the hover wash and a stronger edge; a link's text in a column of links does too while the command key is held, when a press opens it, with the hover wash behind its text and a heavier underline. Fitting a column measures what its painter draws (`Painter::measure`): a box its box, a bar or a sparkline `ART_FIT_REMS` rems whatever their text, pills their text and the room around them. Fitting moved out of the pointer's code into `painter_parts.rs`.
+- **Tests.** `crates/grid-gpui/tests/painter_parts.rs` (3): the pointing hand over a box and the arrow beside it; over a link's text the arrow, and the pointing hand with the command key held; the arrow over an empty link and plain text; bars and sparklines fit to the same width, a box narrower, text by its text; each painter's measure.
+- **Not built.** The `CellPainter` trait and painters registered by other crates; the pointing hand on a link when the command key is pressed without the pointer moving. No screenshots taken; not checked on the Intel Mac.
 
 ## 2026-12-13: rows that cannot be selected, and the row box's press and focus
 

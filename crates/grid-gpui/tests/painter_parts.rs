@@ -2,21 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The parts of painted cells the pointer acts on, and how wide each
-//! painter wants its column when it is fitted: a yes-or-no box and a
-//! link's text take the pointing hand, a press on a link asks the host
-//! to open it, and bars, lines of numbers and boxes fit by what they
-//! draw rather than by their text.
+//! painter wants its column when it is fitted: a yes-or-no box takes
+//! the pointing hand, a link's text too while the command key is held,
+//! and bars, lines of numbers and boxes fit by what they draw rather
+//! than by their text.
 
 extern crate ui as gpui;
 
 mod common;
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use common::{open_table, settle};
 use grid_core::{ColumnId, ColumnSpec, ColumnType, Table, Value};
-use grid_gpui::{ART_FIT_REMS, FitColumn, GridEvent, GridView, Painter};
+use grid_gpui::{ART_FIT_REMS, FitColumn, GridView, LINK_TYPE, Painter};
 use grid_interact::Cell;
 use ui::{
     CursorStyle, Entity, Modifiers, MouseMoveEvent, Pixels, Point, TestAppContext,
@@ -27,7 +24,7 @@ fn table() -> Table {
     let specs = vec![
         ColumnSpec::new("name", "Name", ColumnType::Text),
         ColumnSpec::new("done", "Done", ColumnType::Bool),
-        ColumnSpec::new("site", "Site", ColumnType::Text),
+        ColumnSpec::new("site", "Site", ColumnType::Text).type_name(LINK_TYPE),
         ColumnSpec::new("part", "P", ColumnType::Float),
         ColumnSpec::new("trend", "T", ColumnType::Text),
     ];
@@ -49,7 +46,6 @@ fn open(cx: &mut TestAppContext) -> (Entity<GridView>, &mut VisualTestContext) {
     let (view, cx) = open_table(cx, table());
     view.update(cx, |view, cx| {
         view.state().update(cx, |state, cx| {
-            state.set_column_painter(ColumnId::new("site"), Some(Painter::Link), cx);
             state.set_column_painter(ColumnId::new("part"), Some(Painter::Progress), cx);
             state.set_column_painter(ColumnId::new("trend"), Some(Painter::Sparkline), cx);
         })
@@ -60,6 +56,14 @@ fn open(cx: &mut TestAppContext) -> (Entity<GridView>, &mut VisualTestContext) {
 
 fn hover(cx: &mut VisualTestContext, at: Point<Pixels>) {
     cx.simulate_event(MouseMoveEvent { position: at, ..Default::default() });
+    settle(cx);
+}
+
+/// Moves the pointer with the command key held.
+fn hover_command(cx: &mut VisualTestContext, at: Point<Pixels>) {
+    let modifiers =
+        if cfg!(target_os = "macos") { Modifiers::command() } else { Modifiers::control() };
+    cx.simulate_event(MouseMoveEvent { position: at, modifiers, ..Default::default() });
     settle(cx);
 }
 
@@ -80,7 +84,7 @@ fn inside(
 }
 
 #[ui::test]
-fn a_box_and_a_links_text_take_the_pointing_hand(cx: &mut TestAppContext) {
+fn a_box_and_a_links_text_with_the_command_key_take_the_pointing_hand(cx: &mut TestAppContext) {
     let (view, cx) = open(cx);
     // The box sits at the cell's padding.
     let at = inside(&view, cx, 0, 1, 12.);
@@ -92,46 +96,15 @@ fn a_box_and_a_links_text_take_the_pointing_hand(cx: &mut TestAppContext) {
 
     let at = inside(&view, cx, 0, 2, 14.);
     hover(cx, at);
-    assert_eq!(cursor(&view, cx), CursorStyle::PointingHand, "a link's text opens it");
+    assert_eq!(cursor(&view, cx), CursorStyle::Arrow, "a plain press on a link selects");
+    hover_command(cx, at);
+    assert_eq!(cursor(&view, cx), CursorStyle::PointingHand, "a command press opens it");
     let at = inside(&view, cx, 1, 2, 14.);
-    hover(cx, at);
+    hover_command(cx, at);
     assert_eq!(cursor(&view, cx), CursorStyle::Arrow, "an empty link is no link");
     let at = inside(&view, cx, 0, 0, 14.);
-    hover(cx, at);
+    hover_command(cx, at);
     assert_eq!(cursor(&view, cx), CursorStyle::Arrow, "plain text selects");
-}
-
-#[ui::test]
-fn a_press_on_a_links_text_asks_the_host_to_open_it(cx: &mut TestAppContext) {
-    let (view, cx) = open(cx);
-    let seen = Rc::new(RefCell::new(Vec::new()));
-    let events = seen.clone();
-    let state = view.read_with(cx, |view, _| view.state().clone());
-    cx.update(|_, cx| {
-        cx.subscribe(&state, move |_, event: &GridEvent, _| events.borrow_mut().push(event.clone()))
-            .detach()
-    });
-    let at = inside(&view, cx, 0, 2, 14.);
-    hover(cx, at);
-    cx.simulate_click(at, Modifiers::none());
-    settle(cx);
-    let id = state.update(cx, |state, _| state.row_id(0)).unwrap();
-    let opened: Vec<_> = (seen.borrow().iter())
-        .filter_map(|event| match event {
-            GridEvent::OpenLink { row, column, text } => Some((*row, column.clone(), text.clone())),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(opened, vec![(id, ColumnId::new("site"), "example.org/one".to_owned())]);
-    // The press still selects the cell.
-    let active = state.read_with(cx, |state, _| state.selection().active);
-    assert_eq!(active, Cell { row: 0, column: 2 });
-
-    // With Shift held, a press only extends the selection.
-    cx.simulate_click(at, Modifiers::shift());
-    settle(cx);
-    let count = seen.borrow().iter().filter(|e| matches!(e, GridEvent::OpenLink { .. })).count();
-    assert_eq!(count, 1);
 }
 
 #[ui::test]
