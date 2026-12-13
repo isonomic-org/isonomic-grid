@@ -264,4 +264,26 @@ impl GridView {
     ) -> E {
         grid.on_action(cx.listener(|this, _: &OpenMenu, window, cx| this.open_key_menu(window, cx)))
     }
+
+    /// Answers the actions on columns: pin, hide, show, fit, insert,
+    /// delete, and the column panel.
+    pub(crate) fn column_actions<E: ui::InteractiveElement>(
+        &self,
+        grid: E,
+        cx: &mut Context<Self>,
+    ) -> E {
+        grid.on_action(cx.listener(|this, _: &PinThroughColumn, _, cx| this.pin_through_column(cx)))
+            .on_action(cx.listener(|this, _: &UnpinColumns, _, cx| this.unpin_columns(cx)))
+            .on_action(cx.listener(|this, _: &HideColumn, _, cx| this.hide_menu_column(cx)))
+            .on_action(cx.listener(|this, _: &ShowAllColumns, _, cx| this.show_all_columns(cx)))
+            .on_action(cx.listener(|this, _: &FitAllColumns, _, cx| {
+                this.state.update(cx, |state, cx| state.fit_to_width(cx))
+            }))
+            .on_action(cx.listener(|this, _: &KeepColumnsFitted, _, cx| {
+                this.state.update(cx, |state, cx| state.set_fit_width(!state.fits_width(), cx))
+            }))
+            .on_action(cx.listener(|this, _: &crate::ToggleColumnPanel, window, cx| {
+                this.toggle_column_panel(window, cx)
+            }))
+    }
 }

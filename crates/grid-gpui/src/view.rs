@@ -90,6 +90,8 @@ pub struct GridView {
     pub(crate) tip_rule: Option<crate::header_tip::TipFn>,
     /// The field over a title being renamed.
     pub(crate) rename: Option<crate::rename::Renaming>,
+    /// The column panel, while open.
+    pub(crate) tool_panel: Option<crate::tool_panel::ToolPanel>,
     scroll: GridScrollHandle,
     _observe: Subscription,
     _events: Subscription,
@@ -178,6 +180,7 @@ impl GridView {
             cell_tips: true,
             tip_rule: None,
             rename: None,
+            tool_panel: None,
             scroll: GridScrollHandle::default(),
             _observe: observe,
             _events: events,
@@ -351,7 +354,7 @@ impl Render for GridView {
             .relative()
             .size_full();
         let grid = self
-            .cell_actions(self.move_actions(grid, cx), cx)
+            .column_actions(self.cell_actions(self.move_actions(grid, cx), cx), cx)
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::secondary_press))
             .on_action(cx.listener(|this, _: &Search, window, cx| this.open_search(window, cx)))
@@ -367,16 +370,6 @@ impl Render for GridView {
             .on_action(cx.listener(|this, _: &ClearSort, _, cx| this.sort_column(None, cx)))
             .on_action(cx.listener(|this, _: &AddToSort, _, cx| this.sort_key(true, cx)))
             .on_action(cx.listener(|this, _: &RemoveFromSort, _, cx| this.sort_key(false, cx)))
-            .on_action(cx.listener(|this, _: &PinThroughColumn, _, cx| this.pin_through_column(cx)))
-            .on_action(cx.listener(|this, _: &UnpinColumns, _, cx| this.unpin_columns(cx)))
-            .on_action(cx.listener(|this, _: &HideColumn, _, cx| this.hide_menu_column(cx)))
-            .on_action(cx.listener(|this, _: &ShowAllColumns, _, cx| this.show_all_columns(cx)))
-            .on_action(cx.listener(|this, _: &FitAllColumns, _, cx| {
-                this.state.update(cx, |state, cx| state.fit_to_width(cx))
-            }))
-            .on_action(cx.listener(|this, _: &KeepColumnsFitted, _, cx| {
-                this.state.update(cx, |state, cx| state.set_fit_width(!state.fits_width(), cx))
-            }))
             .on_action(
                 cx.listener(|this, _: &DescribeColumn, window, cx| {
                     this.describe_column(window, cx)
@@ -459,7 +452,15 @@ impl Render for GridView {
             .flex_col()
             .size_full()
             .children(bars)
-            .child(body)
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(body.min_w_0())
+                    .children(self.tool_panel_view(window, cx)),
+            )
             .children(self.new_row_bar(cx))
             .child(self.status_bar(cx))
     }

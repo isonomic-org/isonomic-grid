@@ -13,6 +13,10 @@ pub const FIND_CONTEXT: &str = "IsonomicGridFind";
 pub const FILTER_CONTEXT: &str = "IsonomicGridFilter";
 /// The key context of the field that renames a column.
 pub const RENAME_CONTEXT: &str = "IsonomicGridRename";
+/// The key context of the side panel that lists the columns.
+pub const PANEL_CONTEXT: &str = "IsonomicGridPanel";
+/// The key context of that panel's list of columns.
+pub const PANEL_LIST_CONTEXT: &str = "IsonomicGridPanelList";
 
 // The grid's actions, one per command, in the `grid` namespace. Each
 // is named for what it does; `docs/keys.md` lists the keys bound to
@@ -100,6 +104,7 @@ mod list {
             FillDown,
             FillRight,
             DismissFailure,
+            ToggleColumnPanel,
         ]
     );
 }
@@ -184,6 +189,18 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary!("alt-down"), MoveRowsDown, context),
         KeyBinding::new(secondary!("d"), FillDown, context),
         KeyBinding::new(secondary!("r"), FillRight, context),
+        KeyBinding::new(secondary!("alt-c"), ToggleColumnPanel, context),
+    ]);
+    let list = Some(PANEL_LIST_CONTEXT);
+    cx.bind_keys([
+        KeyBinding::new("escape", Cancel, Some(PANEL_CONTEXT)),
+        KeyBinding::new(secondary!("alt-c"), ToggleColumnPanel, Some(PANEL_CONTEXT)),
+        KeyBinding::new("up", MoveUp, list),
+        KeyBinding::new("down", MoveDown, list),
+        KeyBinding::new("alt-up", MoveRowsUp, list),
+        KeyBinding::new("alt-down", MoveRowsDown, list),
+        KeyBinding::new("space", Confirm, list),
+        KeyBinding::new("enter", Confirm, list),
     ]);
     let find = Some(FIND_CONTEXT);
     cx.bind_keys([
