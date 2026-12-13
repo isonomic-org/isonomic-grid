@@ -173,6 +173,8 @@ impl GridView {
             header_pressed,
             group,
             stripe: set.stripe,
+            link: theme.link,
+            pill: theme.secondary,
             group_line: set.group_lines.or(set.lines).unwrap_or(theme.border),
         }
     }
