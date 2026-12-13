@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: a filter tab in the side panel
+
+- **The view** (`filter_panel.rs`). `ToggleFilterPanel` (Command+Alt+F) opens the side panel on its filter tab, a region named "Filters"; Command+Alt+C goes to the column tab and the same key again closes it. It lists every column of the table, those with a filter first: each a section named "Team, filtered, hidden" for assistive technology, with its condition in words ("Greater than 9", "2 chosen"), a button that opens the column's own filter menu and one that clears it. A hidden column is listed and marked, its filter applying, with no menu to open. The shared search field finds columns by title; Clear all clears every filter. The panel's left edge drags its width (`GridView::panel_width`), kept between 12 rems and what leaves the cells as much, with the resize cursor and a hover wash. `filter_panel_columns`, `panel_open_filter`, `panel_clear_filter`, `toggle_panel`, `panel_tab`, `PanelTab` and `PanelFilter` drive it in code.
+- **Tests.** `grid-gpui/tests/filter_panel.rs` (4): every column listed with filtered ones first, a hidden one marked, a press opening the column's menu, one clear and clear all, the keys switching tabs and closing; searching "ea" finds Team; dragging the edge widens the panel; 2,000 columns make only the rows in view.
+- **Not built.** The filter menu drawn inside the panel (it opens under the column's title), Clear all as a step of undo (filter changes are not on the undo stack), right-to-left. Not checked by hand on Linux or the Intel Mac.
+
 ## 2026-12-13: a column panel
 
 - **The view** (`tool_panel.rs`, `tool_panel_view.rs`). `ToggleColumnPanel` (Command+Alt+C) opens a panel beside the cells, a region named "Columns", that lists every column of the table: a box to show or hide it, a handle to drag it onto another column's row, leading and trailing pin buttons and a Group button, with a search field, Select all, Clear all and a grouping area that takes a dropped handle. A hidden column keeps its place in the list and comes back there; the last shown column cannot be hidden and the panel says so. The list is a uniform list: only the rows in view are made. The list's keys move between columns, move a column (saying "N moved to 2 of 3") and show or hide it; Escape closes the panel. `GridView::column_panel_columns`, `column_panel_listed`, `panel_set_shown`, `panel_set_all_shown`, `panel_move`, `panel_pin`, `panel_group` and `PinSide` drive it in code.

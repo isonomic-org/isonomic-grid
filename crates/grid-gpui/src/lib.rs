@@ -95,6 +95,7 @@ mod event;
 mod fill_handle;
 mod filter_menu;
 mod filter_menu_view;
+mod filter_panel;
 mod filters;
 mod find_bar;
 mod frame;
@@ -172,6 +173,7 @@ pub use edit::Editing;
 pub use editors::{EditorKind, MOST_LISTED};
 pub use empty_state::Empty;
 pub use event::GridEvent;
+pub use filter_panel::PanelFilter;
 pub use filters::StatusLine;
 pub use grid_interact::Ticket;
 pub use grid_lines::{CellBorders, GridLines};
@@ -192,7 +194,7 @@ pub use saving::Outgoing;
 pub use state::GridState;
 pub use status_bar::StatusText;
 pub use theme::GridTheme;
-pub use tool_panel::{PanelColumn, PinSide};
+pub use tool_panel::{PanelColumn, PanelTab, PinSide};
 pub use view::GridView;
 
 /// Registers the grid's key bindings. Call once at start-up.

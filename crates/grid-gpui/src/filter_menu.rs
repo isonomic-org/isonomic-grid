@@ -423,6 +423,9 @@ impl GridView {
             this.state.update(cx, |state, cx| state.clear_filters(cx))
         }))
         .on_action(cx.listener(|this, _: &BuildFilter, window, cx| this.open_builder(window, cx)))
+        .on_action(cx.listener(|this, _: &crate::ToggleFilterPanel, window, cx| {
+            this.toggle_panel(crate::PanelTab::Filters, window, cx)
+        }))
     }
 
     /// The column whose filter menu is open.
