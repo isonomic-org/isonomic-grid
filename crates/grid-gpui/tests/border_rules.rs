@@ -28,7 +28,7 @@ fn small() -> BorderRule {
 /// The view rows whose N cell has a border at its left edge.
 fn bordered(view: &Entity<GridView>, cx: &mut VisualTestContext) -> Vec<usize> {
     let all = lines(view, cx);
-    let count = view.read_with(cx, |view, cx| view.state().read(cx).row_count());
+    let count = view.update(cx, |view, cx| view.state().update(cx, |state, _| state.row_count()));
     (0..count)
         .filter(|row| {
             let Some(cell) = view.read_with(cx, |view, _| view.cell_bounds(*row, 2)) else {
