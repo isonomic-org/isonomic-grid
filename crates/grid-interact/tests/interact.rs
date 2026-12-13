@@ -74,6 +74,19 @@ fn selecting_all_rows_does_not_list_them() {
 }
 
 #[test]
+fn toggling_a_row_twice_puts_it_back() {
+    for start in [RowSelection::default(), RowSelection::AllExcept([RowId(2)].into())] {
+        for id in [RowId(1), RowId(2)] {
+            let mut rows = start.clone();
+            rows.toggle(id);
+            assert_ne!(rows, start);
+            rows.toggle(id);
+            assert_eq!(rows, start);
+        }
+    }
+}
+
+#[test]
 fn the_edit_log_undoes_and_redoes_against_a_source() {
     let specs = vec![
         ColumnSpec::new("name", "Name", ColumnType::Text),

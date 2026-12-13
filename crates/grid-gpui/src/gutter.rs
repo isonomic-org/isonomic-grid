@@ -1,0 +1,203 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The column of row boxes before the cells: where it is laid out,
+//! how it is painted, and what a press on it does.
+
+use ui::{
+    BorderStyle, Bounds, ContentMask, Context, Pixels, Point, Window, fill, outline, point, px,
+    size,
+};
+
+use crate::a11y::{AccessibleNode, AccessibleRole};
+use crate::checkbox::check_box;
+use crate::element::PADDING_REMS;
+use crate::painted::Colors;
+use crate::row_checks::CheckState;
+use crate::state::GridState;
+use crate::view::GridView;
+
+/// One box drawn in the column: the header's (`row` `None`) or a row's.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct GutterBox {
+    pub(crate) row: Option<usize>,
+    /// The slot the box sits in, as wide as the column and as tall as
+    /// its row, in the window.
+    pub(crate) slot: Bounds<Pixels>,
+    /// What part of the slot shows: a scrolling row's is cut where the
+    /// pinned rows and the header start.
+    pub(crate) within: Bounds<Pixels>,
+    pub(crate) state: CheckState,
+}
+
+/// The column's width: a box as tall as a line, with the cells'
+/// padding either side. None while it is not shown.
+pub(crate) fn width(shown: bool, line: Pixels, rem: Pixels) -> Pixels {
+    match shown {
+        true => line + rem * PADDING_REMS * 2.0,
+        false => Pixels::ZERO,
+    }
+}
+
+/// The cells' bounds: the grid's less the column.
+pub(crate) fn cells(bounds: Bounds<Pixels>, width: Pixels) -> Bounds<Pixels> {
+    let width = width.min(bounds.size.width);
+    Bounds::new(
+        bounds.origin + point(width, px(0.)),
+        size(bounds.size.width - width, bounds.size.height),
+    )
+}
+
+/// Lays out the header's box, on the titles' row, and a box for each
+/// data row drawn; `rows` are the rows' slots as the cells take them,
+/// `checked` whether each is selected, and `span` the top and bottom
+/// of the scrolling rows, all from the cells' top.
+pub(crate) fn lay_out(
+    state: &mut GridState,
+    rows: &[(usize, f32, f32, bool)],
+    checked: &[bool],
+    span: (f32, f32),
+    (full, width): (Bounds<Pixels>, Pixels),
+    (titles, height): (f32, f32),
+) -> Vec<GutterBox> {
+    let at = |y: f32, h: f32| {
+        Bounds::new(full.origin + point(px(0.), px(y)), size(width, px(h.max(0.))))
+    };
+    let mut boxes = Vec::with_capacity(rows.len() + 1);
+    let header = at(titles, height);
+    boxes.push(GutterBox {
+        row: None,
+        slot: header,
+        within: header,
+        state: state.all_rows_state(),
+    });
+    for ((row, y, h, pinned), checked) in rows.iter().zip(checked) {
+        if state.row_id(*row).is_none() {
+            continue;
+        }
+        let within = match pinned {
+            true => at(0.0, f32::from(full.size.height)),
+            false => at(span.0, span.1 - span.0),
+        };
+        // A row taller by its detail band keeps its box by its cells.
+        let slot = at(*y, h.min(height));
+        let state = if *checked { CheckState::Checked } else { CheckState::Empty };
+        boxes.push(GutterBox { row: Some(*row), slot, within, state });
+    }
+    boxes
+}
+
+/// Paints the column's boxes over its slots, a selected row's slot on
+/// the selection's color and the box under the pointer on the hover
+/// wash.
+pub(crate) fn paint(
+    boxes: &[GutterBox],
+    hovered: Option<Option<usize>>,
+    colors: &Colors,
+    padding: Pixels,
+    line: Pixels,
+    window: &mut Window,
+) {
+    for at in boxes {
+        let mask = Some(ContentMask { bounds: at.within });
+        window.with_content_mask(mask, |window| {
+            if at.row.is_some() && at.state == CheckState::Checked {
+                window.paint_quad(fill(at.slot, colors.selection));
+            }
+            let square = check_box(at.slot, padding, line);
+            if hovered == Some(at.row) {
+                window.paint_quad(fill(square, colors.hover));
+            }
+            window.paint_quad(outline(square, colors.muted, BorderStyle::Solid));
+            // The mark inside: a filled square for checked, a bar for
+            // some of the rows, nothing for none.
+            let inset = (line / 4.).max(px(1.));
+            let inner = Bounds::new(
+                square.origin + point(inset, inset),
+                size(square.size.width - inset * 2., square.size.height - inset * 2.),
+            );
+            match at.state {
+                CheckState::Checked => window.paint_quad(fill(inner, colors.caret)),
+                CheckState::Mixed => {
+                    let bar = Bounds::new(
+                        inner.origin + point(px(0.), inner.size.height / 2. - inset / 2.),
+                        size(inner.size.width, inset),
+                    );
+                    window.paint_quad(fill(bar, colors.caret));
+                }
+                _ => {}
+            }
+        });
+    }
+}
+
+/// Puts a node for each box among the nodes for assistive technology,
+/// each before its row's first cell: the header's before the titles.
+pub(crate) fn describe(nodes: &mut Vec<AccessibleNode>, boxes: &[GutterBox]) {
+    for at in boxes {
+        let label = match at.row {
+            None => "Select all rows".to_owned(),
+            Some(row) => format!("Select row {}", row.saturating_add(1)),
+        };
+        let node = AccessibleNode {
+            role: AccessibleRole::CheckBox,
+            row: at.row,
+            column: 0,
+            label,
+            value: String::new(),
+            selected: at.state == CheckState::Checked,
+            active: false,
+            expanded: None,
+            details: None,
+            sorted: None,
+            filtered: false,
+            read_only: false,
+            bounds: at.slot,
+            checked: Some(at.state),
+        };
+        let first = nodes.iter().position(|node| node.row == at.row).unwrap_or(nodes.len());
+        nodes.insert(first, node);
+    }
+}
+
+impl GridView {
+    /// The box under a point, as last drawn: `Some(None)` for the
+    /// header's, `Some(Some(row))` for a row's.
+    pub(crate) fn gutter_at(&self, at: Point<Pixels>) -> Option<Option<usize>> {
+        let frame = self.frame.borrow();
+        let found =
+            frame.gutter.iter().find(|slot| slot.within.intersect(&slot.slot).contains(&at));
+        found.map(|slot| slot.row)
+    }
+
+    /// Where a row's box was last drawn in the window: `None` for the
+    /// header's; `None` when it was not drawn.
+    pub fn row_checkbox_bounds(&self, row: Option<usize>) -> Option<Bounds<Pixels>> {
+        let frame = self.frame.borrow();
+        frame.gutter.iter().find(|slot| slot.row == row).map(|slot| slot.slot)
+    }
+
+    /// What the last frame drew in a row's box, or the header's for
+    /// `None`; `None` when it was not drawn.
+    pub fn drawn_row_check(&self, row: Option<usize>) -> Option<CheckState> {
+        let frame = self.frame.borrow();
+        frame.gutter.iter().find(|slot| slot.row == row).map(|slot| slot.state)
+    }
+
+    /// A press on the column of boxes: the header's ticks or clears
+    /// every row; a row's ticks it, or with Shift the run from the row
+    /// last ticked. Whether the press was on the column.
+    pub(crate) fn gutter_press(
+        &mut self,
+        at: Point<Pixels>,
+        shift: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(row) = self.gutter_at(at) else { return false };
+        self.state.update(cx, |state: &mut GridState, cx| match row {
+            None => state.toggle_all_rows(cx),
+            Some(row) => state.toggle_row_selected(row, shift, cx),
+        });
+        true
+    }
+}

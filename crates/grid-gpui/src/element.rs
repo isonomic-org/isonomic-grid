@@ -101,6 +101,13 @@ impl Element for GridElement {
         let rem = f32::from(window.rem_size());
         let padding = self.state.read(cx).row_padding_rems();
         let row_height = f32::from(window.line_height()) + 2.0 * padding * rem;
+        // The column of row boxes, when shown, takes the left of the
+        // grid; the cells are laid out in the rest.
+        let full = bounds;
+        let shown = self.state.read(cx).row_checkboxes();
+        let gutter = crate::gutter::width(shown, window.line_height(), window.rem_size());
+        let bounds = crate::gutter::cells(full, gutter);
+        let mut marks = Vec::new();
         let at = |x: f32, y: f32, w: f32, h: f32| {
             Bounds::new(bounds.origin + point(px(x), px(y)), size(px(w), px(h)))
         };
@@ -186,11 +193,24 @@ impl Element for GridElement {
                 })
                 .collect();
             let ids: Vec<_> = rows.iter().map(|(row, ..)| state.row_id(*row)).collect();
+            let checked: Vec<bool> = (ids.iter())
+                .map(|id| id.is_some_and(|id| state.row_selection().contains(id)))
+                .collect();
+            if shown {
+                marks = crate::gutter::lay_out(
+                    state,
+                    &rows,
+                    &checked,
+                    (top, bottom),
+                    (full, gutter),
+                    (layout.header - row_height, row_height),
+                );
+            }
             lines.use_data(state.shown_version());
             state.show_rows(row_bands[1].indices.clone());
             for layer in 0..=2 {
-                for ((((row, y, height, row_pinned), group), id), figured) in
-                    rows.iter().zip(&groups).zip(&ids).zip(&figured)
+                for (((((row, y, height, row_pinned), group), id), figured), checked) in
+                    rows.iter().zip(&groups).zip(&ids).zip(&figured).zip(&checked)
                 {
                     let first = figured.iter().skip(1).position(|has| *has);
                     let edge = first.map_or(right_edge, |at| columns[at + 1].1);
@@ -275,7 +295,7 @@ impl Element for GridElement {
                             header: false,
                             opaque: *row_pinned || *column_pinned,
                             within: clip(*column_pinned, *row_pinned),
-                            selected: !*group && selection.contains(cell),
+                            selected: !*group && (*checked || selection.contains(cell)),
                             tint: u8::from(*group && self.tint.group == Some(*row)),
                             // A group row shows focus on its whole row.
                             active: match *group {
@@ -297,7 +317,7 @@ impl Element for GridElement {
             // A line along each pinned band's inner edge, where the rest
             // scrolls under it.
             let down = viewport.height.min(layout.header + layout.rows.total() as f32);
-            if !column_bands[0].indices.is_empty() {
+            if !column_bands[0].indices.is_empty() || shown {
                 rules.push(at(left - hairline, 0.0, hairline, down));
             }
             if !column_bands[2].indices.is_empty() {
@@ -359,12 +379,15 @@ impl Element for GridElement {
         frame.rules = rules;
         frame.page = page;
         frame.origin = bounds.origin;
-        frame.bounds = bounds;
+        frame.bounds = full;
+        frame.gutter = marks;
         frame.nodes.clear();
         if window.is_a11y_active() || frame.describe {
             frame.nodes = self
                 .state
                 .update(cx, |state, _| state.accessible_nodes(&layout, &viewport, bounds.origin));
+            let frame = &mut *frame;
+            crate::gutter::describe(&mut frame.nodes, &frame.gutter);
             frame.counts =
                 self.state.update(cx, |state, _| (state.row_count(), state.column_count()));
         }
@@ -372,7 +395,7 @@ impl Element for GridElement {
         frame.layout = Some(layout);
         frame.viewport = Some(viewport);
         frame.row_height = row_height;
-        (cells, window.insert_hitbox(bounds, HitboxBehavior::Normal))
+        (cells, window.insert_hitbox(full, HitboxBehavior::Normal))
     }
 
     fn paint(

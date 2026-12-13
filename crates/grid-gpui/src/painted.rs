@@ -41,6 +41,8 @@ pub struct Tint {
     pub header: Option<usize>,
     pub pressed: bool,
     pub group: Option<usize>,
+    /// The row box under the pointer: `Some(None)` for the header's.
+    pub check: Option<Option<usize>>,
 }
 
 pub struct Painted {

@@ -22,7 +22,12 @@ pub(crate) const READ_ONLY: &str = "the table is read-only";
 
 impl GridState {
     /// The data rows the selection touches, in view order, by ID.
+    /// The rows selected as rows come first: when any is, they are
+    /// the rows taken.
     pub fn selected_rows(&mut self) -> Vec<RowId> {
+        if let Some(rows) = self.checked_rows() {
+            return rows;
+        }
         let result = self.result();
         let mut seen = HashSet::new();
         let mut rows = Vec::new();

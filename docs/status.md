@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: rows selected with a column of boxes
+
+- **The view.** `GridState::set_row_checkboxes(true)` draws a column of boxes before the cells, pinned at the start; the cells are laid out in the rest. A press on a row's box ticks it, Shift runs from the row last ticked, Command with Shift and Space ticks the active row, and the box on the titles' row selects every row the view matches or clears them all. The rows are a `RowSelection` by ID (`row_selection`, `set_row_selection`, `toggle_row_selected`, `select_all_rows`, `clear_row_selection`, `row_selection_count`, `all_rows_state` giving a `CheckState`), apart from the cell selection; selecting all lists no row. Ticked rows take the selection's wash; delete and move rows act on them when any is ticked; rows deleted leave an explicit set. A read-only grid ticks rows too. The pointer is the pointing hand over a box, which takes the hover wash. Assistive technology hears each box as a checkbox, "Select row N" or "Select all rows", mixed when some rows are, and a ticked row as selected.
+- **Not built.** Boxes on group rows, rows a rule makes unselectable (the disabled box), the box's press and focus states, and an explicit set's count under closed groups. Not checked by hand on the Intel Mac; no screenshots taken.
+- **Tests.** `crates/grid-gpui/tests/row_checks.rs` (7): the column moves the cells and draws a box per row; a press ticks, Shift runs from the last (rows 2 to 5); the header's box selects all as "all but none", then mixed after one is unticked (9 of 10), then all, then none; rows stay selected by ID through a sort and are counted under a search; deleting takes the ticked rows and forgets them; a read-only grid ticks rows, and the key ticks the active row; boxes are named checkboxes, the header's mixed. `grid-interact`: toggling a row twice puts it back.
+
 ## 2026-12-13: 1.0.0
 
 - **The release.** The workspace is at version `1.0.0`, the code of 1.0.0-rc.15 unchanged. `CHANGELOG.md` has its entry; `docs/release-notes-1.0.0.md` says what 1.0 holds, promises and leaves for later. `INTEGRATION.md` pins the crates to the tag `v1.0.0`, and `README.md` (Stability) points at the notes.

@@ -98,6 +98,11 @@ impl GridView {
                     Hit::Cell { row, .. } => self.state.update(cx, |state, _| state.is_group(row)),
                     _ => false,
                 };
+                let check = self.gutter_at(event.position);
+                if check != self.over_check {
+                    self.over_check = check;
+                    cx.notify();
+                }
                 if over != self.over_edge || hovered != self.hovered || group != self.over_group {
                     self.over_edge = over;
                     self.hovered = hovered;
@@ -211,6 +216,9 @@ impl GridView {
 
     /// The pointer left the grid: nothing in it is hovered.
     pub(crate) fn leave(&mut self, cx: &mut Context<Self>) {
+        if self.drag.is_none() && self.over_check.take().is_some() {
+            cx.notify();
+        }
         if self.drag.is_none() && (self.over_edge || self.hovered != Hit::Outside) {
             self.over_edge = false;
             self.over_group = false;
@@ -236,6 +244,9 @@ impl GridView {
         if self.over_edge {
             return CursorStyle::ResizeColumn;
         }
+        if self.over_check.is_some() {
+            return CursorStyle::PointingHand;
+        }
         match self.hovered {
             Hit::Header { .. } => CursorStyle::PointingHand,
             Hit::Cell { .. } if self.over_group => CursorStyle::PointingHand,
@@ -258,10 +269,13 @@ impl GridView {
         if let Some(Drag::Column { column, moved, .. }) = self.drag {
             // A held header reads pressed until it moves; then it rides
             // along with the pointer, still tinted.
-            return Tint { header: Some(column), pressed: !moved, group: None };
+            return Tint { header: Some(column), pressed: !moved, ..Tint::default() };
         }
         if self.drag.is_some() || self.over_edge {
             return Tint::default();
+        }
+        if self.over_check.is_some() {
+            return Tint { check: self.over_check, ..Tint::default() };
         }
         match self.hovered {
             Hit::Header { column } => Tint { header: Some(column), ..Tint::default() },
@@ -324,6 +338,9 @@ impl GridView {
     ) {
         window.focus(&self.focus, cx);
         if !self.state.update(cx, |state, cx| state.commit_edit(cx)) {
+            return;
+        }
+        if self.gutter_press(event.position, event.modifiers.shift, cx) {
             return;
         }
         if let Some(column) = self.edge_at(event.position, window) {

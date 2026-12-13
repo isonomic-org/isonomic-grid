@@ -82,6 +82,8 @@ pub struct GridState {
     pub(crate) details: crate::detail::Details,
     /// Queries of a big table worked out in the background.
     pub(crate) background: crate::background::Background,
+    /// Rows selected as rows, and their column of boxes.
+    pub(crate) row_checks: crate::row_checks::RowChecks,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -143,6 +145,7 @@ impl GridState {
             density: grid_core::Density::Normal,
             details: Default::default(),
             background: Default::default(),
+            row_checks: Default::default(),
             shown: Rc::new(ViewResult::default()),
         };
         state.hold_selection();
@@ -270,6 +273,7 @@ impl GridState {
         self.start_background(cx);
         self.sync_paged(cx);
         self.flush_changes();
+        self.forget_gone_rows();
         let rows = self.row_count();
         self.row_pins.leading = self.row_pins.leading.min(rows);
         self.row_pins.trailing = self.row_pins.trailing.min(rows - self.row_pins.leading);
