@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-13: borders by style rules
+
+- **The view.** `GridView::set_border_rules` takes style rules that border cells: `BorderRule::new(filter, sides)`, optionally for some columns (`columns`). The rows a rule's filter keeps are worked out once per change of the data and held by row ID, so a border follows its row through a sort or a filter of the view and changes with an edit. A cell takes the sides of every rule its row passes, added to the host's rule from `set_cell_borders`; a rule whose filter cannot run borders nothing. Over a paged source the rules border nothing.
+- **Tests.** `crates/grid-gpui/tests/border_rules.rs` (2): rows that pass the filter are bordered on one column, the same rows after a sort, one more after an edit, none once the rules are taken away; rules add to the host's borders and a filter on a missing column borders nothing.
+- **Not built.** Rules over a paged source; other style rules by predicate (colors, text styles); lines are still painted over the selection's wash. The grid is not laid out right to left.
+
 ## 2026-12-13: an import preview and columns generated from records
 
 - **Headless** (`grid-formats`, `infer.rs`, `preview.rs`). `InferOptions` (a sample of 1,000 rows by default, leading zeros kept as text, choices off) and `infer_column`: the narrowest type over the sample, as `infer_type` picks it, except that a number written with leading zeros ("007", "-01") keeps its column text, and, when asked, text of at most so many distinct values (ignoring case and accents, and at most half its filled fields) becomes a choice column with sorted labels. A column of "1" and "0" only is an integer, since integers are tried before yes-or-no. `unique_titles` titles a blank header `Column n` and suffixes a repeated title (`Name 2`). `preview_delimited` gives the columns that would be made (IDs `c0`, `c1`, …, distinct titles, inferred types), the rows sampled and the header fields dropped past the column limit; `ImportPreview::set_type` changes a type before load; `ImportPreview::load` checks every field, loads a column whose inferred type a later field does not fit as text, keeps a chosen type and empties such fields, and reports each with a count (`Downgrade`). `table_from_records` generates columns from keyed records built in code: one per key in the order first seen, titled by the key, typed by the values (one shared type; integers with floats as floats; integers with decimals as decimals; else text).

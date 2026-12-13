@@ -77,6 +77,8 @@ pub struct GridView {
     /// The lines between cells, and the host's rule for borders.
     pub(crate) lines: crate::GridLines,
     pub(crate) borders: Option<crate::grid_lines::BorderFn>,
+    /// Style rules that border cells.
+    pub(crate) border_rules: crate::border_rules::BorderRules,
     /// The tooltip over a title or cell, waiting or shown, and whether
     /// cells whose text is cut have one.
     pub(crate) tip: Option<crate::header_tip::Tip>,
@@ -155,6 +157,7 @@ impl GridView {
             empty_text: Default::default(),
             lines: Default::default(),
             borders: None,
+            border_rules: Default::default(),
             tip: None,
             cell_tips: false,
             tip_rule: None,
@@ -296,7 +299,7 @@ impl Render for GridView {
             colors,
             reveal: false,
             lines: self.lines,
-            borders: self.borders.clone(),
+            borders: self.borders_now(cx),
         };
         // The bars sit beside the cells, not inside them, so that keys
         // typed in them are not also the grid's. An open bar takes a
