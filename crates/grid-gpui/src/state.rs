@@ -121,7 +121,7 @@ impl GridState {
     pub fn new(table: Table, _cx: &mut Context<Self>) -> Self {
         let columns: Vec<usize> = (0..table.specs().len()).collect();
         let mut state = Self {
-            widths: table.specs().iter().map(|spec| spec.sizing.start()).collect(),
+            widths: table.specs().iter().map(grid_core::ColumnSpec::start_width).collect(),
             columns,
             source: MemorySource::new(table),
             query: ViewQuery::default(),

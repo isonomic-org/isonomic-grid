@@ -106,7 +106,9 @@ pub use query::{
     Aggregate, AggregateFn, Compare, Direction, Expansion, Filter, SortKey, TreeSpec, ViewQuery,
 };
 pub use rule::{Invalid, Rule, validate, validate_edits};
-pub use sizing::{ColumnSizing, DEFAULT_WIDTH_REMS, MAX_WIDTH_REMS, MIN_WIDTH_REMS, flex_factor};
+pub use sizing::{
+    ColumnSizing, DEFAULT_WIDTH_REMS, MAX_WIDTH_REMS, MIN_WIDTH_REMS, flex_factor, type_width,
+};
 pub use source::{
     Capabilities, Change, Count, DataSource, Edit, FetchRequest, Page, PageRequest, PageRow,
     SourceError, TreePlace,

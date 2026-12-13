@@ -194,6 +194,12 @@ impl ColumnSpec {
         self
     }
 
+    /// The width, in rems, the column starts at: its own, else its
+    /// type's ([`crate::type_width`]), within its bounds.
+    pub fn start_width(&self) -> f32 {
+        self.sizing.start_or(crate::type_width(&self.ty))
+    }
+
     /// Sets the column's starting width, in rems.
     pub fn width(mut self, rems: f32) -> Self {
         self.sizing.width = Some(rems);
