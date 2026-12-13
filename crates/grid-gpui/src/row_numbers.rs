@@ -304,17 +304,29 @@ impl GridView {
             Some(row) => state.select_rows(row, extend, add, cx),
         });
         if row.is_some() {
-            self.drag = Some(crate::pointer::Drag::Numbers);
+            self.drag = Some(crate::pointer::Drag::Numbers { at });
         }
         true
     }
 
     /// A drag down the numbers: the last range runs to the row level
-    /// with the pointer.
+    /// with the pointer. Held past the top or bottom, it scrolls that
+    /// way and keeps scrolling, as a drag over the cells does.
     pub(crate) fn number_drag(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        if let Some(row) = self.number_row_level(at) {
-            self.state.update(cx, |state, cx| state.select_rows(row, true, false, cx));
-        }
+        self.drag = Some(crate::pointer::Drag::Numbers { at });
+        let Some(held) = self.held_at(at, false, true) else { return };
+        let row = self.number_row_level(at).or(match held.hit {
+            grid_layout::Hit::Cell { row, .. } => Some(row),
+            _ => None,
+        });
+        self.state.update(cx, |state, cx| {
+            state.scroll_to(held.scroll.0, held.scroll.1, cx);
+            if let Some(row) = row.filter(|row| !state.is_group(*row)) {
+                state.select_rows(row, true, false, cx);
+            }
+        });
+        // The change redraws the grid, and drawing it takes the next step.
+        self.autoscroll = held.moved;
     }
 }
 

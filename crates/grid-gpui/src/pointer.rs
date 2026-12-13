@@ -51,8 +51,9 @@ pub(crate) enum Drag {
     /// `over.1`: the rows would go just below it, or else just above.
     /// `None` is nowhere they would move to.
     Rows { at: Point<Pixels>, over: Option<(usize, bool)> },
-    /// Dragging down the row numbers, selecting a run of rows.
-    Numbers,
+    /// Dragging down the row numbers, selecting a run of rows; held
+    /// past the top or bottom, it scrolls.
+    Numbers { at: Point<Pixels> },
 }
 
 /// Where a drag held at a point lands: see [`GridView::held_at`].
@@ -125,7 +126,7 @@ impl GridView {
                 self.drag_select(cx);
             }
             Some(Drag::Fill { .. }) => self.fill_drag(event.position, cx),
-            Some(Drag::Numbers) => self.number_drag(event.position, cx),
+            Some(Drag::Numbers { .. }) => self.number_drag(event.position, cx),
             Some(Drag::Rows { over, .. }) => {
                 self.drag = Some(Drag::Rows { at: event.position, over });
                 self.row_drag(cx);
@@ -167,6 +168,7 @@ impl GridView {
         match self.drag {
             Some(Drag::Select { .. }) => self.drag_select(cx),
             Some(Drag::Rows { .. }) => self.row_drag(cx),
+            Some(Drag::Numbers { at }) => self.number_drag(at, cx),
             _ => {}
         }
     }
@@ -250,7 +252,7 @@ impl GridView {
             Some(Drag::Select { .. }) => return CursorStyle::Arrow,
             Some(Drag::Fill { .. }) => return CursorStyle::Crosshair,
             Some(Drag::Rows { .. }) => return CursorStyle::ClosedHand,
-            Some(Drag::Numbers) => return CursorStyle::PointingHand,
+            Some(Drag::Numbers { .. }) => return CursorStyle::PointingHand,
             None => {}
         }
         if self.over_edge {
@@ -288,7 +290,7 @@ impl GridView {
             let pressed = !moved && self.state.read(cx).can_sort(column);
             return Tint { header: Some(column), pressed, ..Tint::default() };
         }
-        if let Some(Drag::Numbers) = self.drag {
+        if let Some(Drag::Numbers { .. }) = self.drag {
             return Tint { number: self.over_number, number_held: true, ..Tint::default() };
         }
         if self.drag.is_some() || self.over_edge {
