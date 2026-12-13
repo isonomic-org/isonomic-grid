@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-13: seeded properties
+
+- **Tests.** Five seeded rules run over random cases (`docs/qa/properties.md`): undo restores and redo replays (`grid-interact`), save then load keeps every value (`grid-formats`), sort and filter match a plain model of the shared semantics (`grid-query`), and an axis matches prefix sums through resizes (`grid-layout`). A shared harness (`qa/props/harness.rs`) gives each case its own seed and prints the line that replays a failure. `cargo test` runs a few hundred cases per rule on a fixed seed; the new Properties workflow runs 10,000 per rule nightly from a new base each night.
+- **Fixed.** An axis gave its last item for a span starting past its end (`Axis::range`); found by the layout rule, kept as a plain test.
 ## 2026-12-13: the body says when there are no rows
 
 - **The view.** With no rows to show, the body under the header says "No rows", or "No rows match the filter" with a "Clear filters" button when the filter or search keeps none (`GridState::clear_filters_and_search`). `GridView::set_empty_text(no_rows, no_matches, add_row)` replaces the text and, with `add_row`, offers an "Add row" button on a table that is not read-only. The message is centered in the muted color, wraps, and is a status region named by its text. `GridState::empty()` gives `Empty::NoRows` or `Empty::NoMatches`, and `None` while rows are worked out in the background, while a paged source has not said its end is reached, and in a grouped view with every group closed. `GridView::empty_message` gives the text shown.

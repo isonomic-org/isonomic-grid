@@ -196,3 +196,16 @@ fn a_cell_is_revealed_by_its_own_height_in_a_taller_row() {
     let pinned = GridLayout { row_pins: Pins { leading: 6, trailing: 0 }, ..layout.clone() };
     assert_eq!(pinned.reveal_cell(&view, (5, 0), 20.0).1, 0.0);
 }
+
+/// Found by the `layout_matches_model` property (seed
+/// 0x30bcff6d7301db5a): a span past the end held the last item.
+#[test]
+fn a_span_past_the_end_holds_no_items() {
+    let axis = Axis::variable(vec![10.0, 20.0]);
+    assert_eq!(axis.range(30.0, 50.0), 0..0);
+    assert_eq!(axis.range(95.0, 399.0), 0..0);
+    assert_eq!(axis.range(29.0, 50.0), 1..2);
+    let uniform = Axis::uniform(4, 10.0);
+    assert_eq!(uniform.range(40.0, 41.0), 0..0);
+    assert_eq!(uniform.range(39.5, 41.0), 3..4);
+}
