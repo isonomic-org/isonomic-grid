@@ -62,6 +62,7 @@ pub struct Table {
     pub(crate) next_id: u64,
     pub(crate) limits: Limits,
     pub(crate) version: u64,
+    pub(crate) comparators: crate::Comparators,
 }
 
 /// Renames every column whose ID an earlier column already has.
@@ -128,7 +129,39 @@ impl Table {
             next_id: 1,
             limits,
             version: 0,
+            comparators: crate::Comparators::default(),
         }
+    }
+
+    /// The comparators the table's columns may sort by.
+    pub fn comparators(&self) -> &crate::Comparators {
+        &self.comparators
+    }
+
+    /// Registers `comparator` under `name` for the table's columns to
+    /// sort by, replacing one of the same name.
+    pub fn register_comparator(&mut self, name: &str, comparator: crate::Comparator) {
+        self.comparators.register(name, comparator);
+    }
+
+    /// Whether rows can be sorted by the column `id`: it is there and
+    /// sortable, the column it sorts by is there, and the comparator
+    /// that column names is registered.
+    pub fn can_sort_by(&self, id: &ColumnId) -> bool {
+        let find = |id: &ColumnId| self.specs.iter().find(|spec| spec.id == *id);
+        let Some(spec) = find(id).filter(|spec| spec.sortable) else { return false };
+        let read = match &spec.sort_by {
+            Some(other) => find(other),
+            None => Some(spec),
+        };
+        read.is_some_and(|read| {
+            read.comparator.as_deref().is_none_or(|name| self.comparators.get(name).is_some())
+        })
+    }
+
+    /// Replaces the table's comparators.
+    pub fn set_comparators(&mut self, comparators: crate::Comparators) {
+        self.comparators = comparators;
     }
 
     /// The columns' declarations, in order.

@@ -74,6 +74,7 @@
 #![warn(missing_docs)]
 
 mod column;
+mod comparator;
 mod condition;
 mod groups;
 pub mod limits;
@@ -93,6 +94,7 @@ mod value;
 mod view_state;
 
 pub use column::{Column, ColumnId, ColumnSpec, ColumnType, Format};
+pub use comparator::{Comparator, Comparators};
 pub use condition::{
     ColumnFilter, Condition, ConditionKind, DatePreset, FilterContext, conditions_for, span,
 };

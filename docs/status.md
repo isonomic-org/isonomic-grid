@@ -8,6 +8,13 @@ Newest first.
 - **Not built.** The count is not a button (no list of the rest on a press or hover). No screenshots taken; not checked on the Intel Mac.
 - **Tests.** `crates/grid-gpui/tests/painters.rs`: nine choices in a narrow cell end in a count of 1 to 8; two that fit and a cell wide enough have none; a narrower cell counts at least as many. Unit test: which pills fit with a count after them.
 
+## 2026-12-13: comparators and sorting by another value
+
+- **Engine.** A table registers comparators by name (`Table::register_comparator`, `Comparators`); a column sorts with one (`ColumnSpec::comparator`) or by another column's values (`ColumnSpec::sort_by`, one step), such as a status by a hidden weight. The executor compares the distinct texts (or each value, for other types) once with a stable merge sort that never panics, numbers them, and sorts rows by those numbers; nulls, not-a-number and row ID ties are as for every sort. An unknown comparator, or a `sort_by` column that is not there, is refused; `check` keeps the table's comparators. `Table::can_sort_by` says whether a column's sort can run; the view uses it for header clicks, the menu and saved views, which drop such a key with `Skipped::SortKey`.
+- **Tests.** `crates/grid-query/tests/comparators.rs` (by length, nulls and not-a-number last both ways, all-equal ties by ID, a comparator with no order gives one order, unknown names, sort by another column, 3,000 rows against a plain sort under two keys in four direction pairs); `crates/grid-gpui/tests/sort_by_value.rs` (status sorted by its hidden weight from header clicks, a comparator from a header click, a saved key on an unknown comparator dropped).
+- **Measured** (`cargo run --release -p grid-query --example bench`, Linux, 1,000,000 rows): sort with a comparator over 950,000 distinct texts 1.23 s, against 0.56 s for the column's own first text sort and 149 ms for two keys; other lines unchanged (integer 108 ms).
+- **Not built.** Comparators a paged source runs itself (it runs none, so those columns do not sort there); a check that reports an inconsistent comparator; progress while a large comparison sort runs, and the comparison sort is not cached between queries.
+
 ## 2026-12-13: a group row's box selects the rows it holds
 
 - **The view.** In the column of row boxes, a group row has a box that stands for every data row the group holds, open or closed: a press selects them all, or clears them when all are, and the box shows checked, mixed or empty (`GridState::group_row_ids`, `group_check_state`, `toggle_group_selected`). The rows of a closed group are found by running the query once with every group open, kept until the view changes. Rows selected in closed groups now count toward the header's box.

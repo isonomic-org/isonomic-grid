@@ -1,9 +1,11 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use grid_core::{Direction, Filter, OpenGroups, RowId, SourceError, Table, Value, ViewQuery};
+use grid_core::{
+    Comparator, Direction, Filter, OpenGroups, RowId, SourceError, Table, Value, ViewQuery,
+};
 
-use crate::keys::{Key, keys};
+use crate::keys::{Key, compared_keys, keys};
 use crate::{Bitmap, aggregate, matching, search};
 
 /// One row of a flattened result.
@@ -215,10 +217,14 @@ fn run(
         if table.specs().get(index).is_some_and(|spec| !spec.sortable) {
             return Err(SourceError::Unsupported("sorting by a column that cannot be sorted"));
         }
+        let index = sorted_by(table, index)?;
         if stopped() {
             return Ok(None);
         }
-        all_keys.push(keys(table, index, &rows, sort.direction));
+        all_keys.push(match comparator_of(table, index)? {
+            Some(comparator) => compared_keys(table, index, &rows, sort.direction, comparator),
+            None => keys(table, index, &rows, sort.direction),
+        });
     }
     let ids = table.row_ids();
     // Ties break by row ID. Sorting is stable and runs from the
@@ -269,4 +275,27 @@ fn run(
     plan.emit(0, 0, plan.rows.len(), &mut Vec::new(), &mut out);
     let (matched, totals) = (plan.rows.len(), plan.totals(&plan.rows));
     Ok(Some(ViewResult { matched, totals, rows: out, tree: Vec::new() }))
+}
+
+/// The column a sort on the column at `index` reads: the column its
+/// spec sorts by, followed one step, or itself.
+fn sorted_by(table: &Table, index: usize) -> Result<usize, SourceError> {
+    match table.specs().get(index).and_then(|spec| spec.sort_by.as_ref()) {
+        Some(other) => table.column_index(other).ok_or(SourceError::UnknownColumn),
+        None => Ok(index),
+    }
+}
+
+/// The registered comparator the column at `index` sorts by, if it
+/// names one, or `SourceError::Unsupported` when the table does not
+/// know the name.
+fn comparator_of(table: &Table, index: usize) -> Result<Option<Comparator>, SourceError> {
+    match table.specs().get(index).and_then(|spec| spec.comparator.as_deref()) {
+        Some(name) => {
+            table.comparators().get(name).map(Some).ok_or(SourceError::Unsupported(
+                "sorting with a comparator the table does not know",
+            ))
+        }
+        None => Ok(None),
+    }
 }

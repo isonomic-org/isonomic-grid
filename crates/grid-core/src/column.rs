@@ -163,6 +163,16 @@ pub struct ColumnSpec {
     /// it. Off by default and left out of the JSON when off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub natural_order: bool,
+    /// The registered [`Comparator`](crate::Comparator) the column
+    /// sorts by, in place of its type's order. A name the table does
+    /// not know makes a sort on the column fail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparator: Option<String>,
+    /// Another column whose values this one sorts by, such as a hidden
+    /// weight for a status. Sorting follows that column's type and
+    /// comparator; it is followed one step, never further.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_by: Option<ColumnId>,
 }
 
 fn sortable_default() -> bool {
@@ -186,7 +196,21 @@ impl ColumnSpec {
             description: None,
             sortable: true,
             natural_order: false,
+            comparator: None,
+            sort_by: None,
         }
+    }
+
+    /// Sorts the column with the comparator registered under `name`.
+    pub fn comparator(mut self, name: &str) -> Self {
+        self.comparator = Some(name.to_owned());
+        self
+    }
+
+    /// Sorts the column by the values of the column `id`.
+    pub fn sort_by(mut self, id: &str) -> Self {
+        self.sort_by = Some(ColumnId::new(id));
+        self
     }
 
     /// Whether rows may be sorted by the column.

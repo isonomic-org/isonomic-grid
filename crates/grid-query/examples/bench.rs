@@ -18,6 +18,7 @@ fn main() {
         ColumnSpec::new("amount", "Amount", ColumnType::Float),
         ColumnSpec::new("name", "Name", ColumnType::Text),
         ColumnSpec::new("city", "City", ColumnType::Text),
+        ColumnSpec::new("code", "Code", ColumnType::Text).comparator("backwards"),
     ];
     let cities = ["Rabat", "Tanger", "Toronto", "Miami", "Buffalo", "Lisbon", "Zürich", "Århus"];
     let mut state = 0x9E37_79B9_7F4A_7C15u64;
@@ -29,6 +30,12 @@ fn main() {
     };
     let started = Instant::now();
     let mut table = Table::new(specs);
+    // A comparator the keys cannot see through: text compared from its
+    // last character back, so the rows are sorted by comparison.
+    table.register_comparator("backwards", |a, b| {
+        let (a, b) = (a.as_str().unwrap_or(""), b.as_str().unwrap_or(""));
+        a.chars().rev().cmp(b.chars().rev())
+    });
     for _ in 0..rows {
         let n = next();
         let row = [
@@ -36,6 +43,7 @@ fn main() {
             Value::Float((n >> 20) as f64 / 1e6),
             Value::text(&format!("Customer {:07}", n % 5_000_000)),
             Value::text(cities[(n >> 40) as usize % cities.len()]),
+            Value::text(&format!("{:07}", n % 3_000_000)),
         ];
         table.push(&row).expect("push");
     }
@@ -54,6 +62,10 @@ fn main() {
         (
             "sort by text, mostly distinct",
             ViewQuery { sort: vec![sort("name")], ..Default::default() },
+        ),
+        (
+            "sort with a comparator, mostly distinct",
+            ViewQuery { sort: vec![sort("code")], ..Default::default() },
         ),
         (
             "numeric filter",
