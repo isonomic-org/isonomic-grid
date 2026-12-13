@@ -271,6 +271,11 @@ pub(crate) fn order(
             return Err(SourceError::Unsupported("sorting by a column that cannot be sorted"));
         }
         let index = sorted_by(table, index)?;
+        if !table.derivation_known(index) {
+            return Err(SourceError::Unsupported(
+                "sorting by a column whose derivation the table does not know",
+            ));
+        }
         if stopped() {
             return Ok(None);
         }

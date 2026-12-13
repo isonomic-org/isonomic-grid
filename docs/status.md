@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-13: derived columns
+
+- **Headless** (`grid-core/src/derived.rs`). A derivation is registered by name (`Table::register_derived`, `DerivedEntry`: label, result type, a pure function of values), in the registry and namespace of the named filters and aggregations. A column names one and its inputs (`ColumnSpec::derived("app.full", &["first", "last"])`, `Derived`) and is read-only: setting its cells is refused. Cells are derived when a row is added, alone or in a batch, and for one row when one of its inputs there is set; registering a derivation derives the columns naming it. Derived cells are stored, so sort, filter, search, grouping and export read them; the memory source's caches count an edit to an input as an edit to what is derived from it. A column can show its own values and sort by a hidden derived one (`sort_by`). A derivation not registered, panicking, or giving a value of another type leaves the cell null and failed (`Table::derive_failed`); a sort on a column whose derivation is not registered is refused, and `can_sort_by` says so.
+- **The view.** A failed derived cell shows `DERIVE_ERROR_TEXT` (`#ERROR`); editing an input shows the new derived value on the next frame; a saved sort on a column whose derivation is missing is dropped (`Skipped::SortKey`).
+- **Tests.** `grid-query/tests/derived.rs` (8): "Ada" and "Lovelace" derive "Ada Lovelace"; text from a float derivation is a failed cell, not a panic; a name shown as stored and sorted by a derived surname, in the order a stored column of the same values gives; an edit derives only its row and only for an input (counted calls); an unregistered derivation fails its cells and refuses a sort until registered; rows added in a batch are derived; a cached sort on a derived column sees an edit to its input; a derived column added later derives the rows there, and deleting an input derives from what is left. `grid-gpui/tests/derived.rs` (2): editing the first name updates the derived cell, which takes no typing; an unregistered derivation shows the error text and its saved sort is dropped.
+- **Not built.** Deriving only the rows in view (each row is derived when written, on the writing thread; a sort of 1,000,000 rows still runs off the window's thread as any big query does), a setter, choosing per column what filter, search and export read beyond `sort_by`, and derived columns over a paged source. Not checked by hand on Linux or the Intel Mac.
+- **Code and specification.** `docs/spec/integration.md` (B13).
+
 ## 2026-12-13: hidden and trimmed rows
 
 - **Headless.** `Filter::Rows` keeps rows by ID, whatever their cells; IDs not in the table are passed over. It tests no column, so a column's menu never takes it out.
@@ -9,7 +17,6 @@ Newest first.
 - **Tests.** `grid-query/tests/row_ids_filter.rs` (3): rows 2 and 4 hidden return the others; aggregates with hidden rows equal those of a table of the rows left; the filter tests no column. `grid-gpui/tests/hidden_rows.rs` (5): hiding the active row moves to the next and says "1 row hidden", search passes over it, show all restores; hiding every row shows the empty state; hidden rows with a search and a deleted hidden row; trimmed rows stay out; 990 of 1,000 hidden are stored as the 10 shown.
 - **Not built.** A notice row in the body (the status bar carries the count and the button); a paged source is sent the filter like any other and may refuse it. A million rows hidden was not measured; the all-except form keeps the stored IDs to the smaller side. Not checked by hand on Linux or the Intel Mac.
 - **Code and specification.** `docs/spec/view.md` (B7).
-
 ## 2026-12-13: adding, moving, retyping and deleting columns
 
 - **Headless** (`grid-core/src/schema.rs`, `grid-query/src/schema_edit.rs`). Four schema edits through the source, all or nothing, each reported as a change whose inverse takes it back: add (a new ID, before a column or at the end, values by row ID), move, retype (a new declaration; values convert by `convert_value`, the rest become empty) and delete (the last column is kept). Deleting keeps the column's declaration, place and values by row ID, so undo after other edits puts back the values of the rows still there. A 2,001st column is refused with `Limit("columns")`. `DataSource::preview_retype` counts converted, lost and empty values at the source; the in-memory source answers it and sets `Capabilities::edit_columns`.

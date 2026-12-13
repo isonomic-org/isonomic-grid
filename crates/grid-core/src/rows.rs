@@ -245,6 +245,13 @@ impl Table {
         let ascending = ids.windows(2).all(|pair| pair[0] < pair[1]);
         self.ids = ids;
         self.set_index(ascending);
+        // Rows added here are derived where they now sit.
+        if self.specs.iter().any(|spec| spec.derived.is_some()) {
+            let added = order.iter().enumerate().filter(|(_, slot)| matches!(slot, Slot::New(_)));
+            for row in added.map(|(at, _)| at).collect::<Vec<_>>() {
+                self.derive_row(row);
+            }
+        }
         self.next_id = next_id;
         self.version += 1;
         Ok(changes)

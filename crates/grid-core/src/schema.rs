@@ -197,6 +197,7 @@ impl Table {
         let at = before.and_then(|id| self.column_index(id)).unwrap_or(self.specs.len());
         self.specs.insert(at, spec);
         self.columns.insert(at, column);
+        self.derive_all();
         self.version += 1;
         Ok(at)
     }
@@ -236,6 +237,7 @@ impl Table {
         let spec = self.specs.remove(at);
         self.columns.remove(at);
         let before = self.specs.get(at).map(|spec| spec.id.clone());
+        self.derive_all();
         self.version += 1;
         Ok((spec, before, values))
     }
@@ -326,6 +328,7 @@ impl Table {
         let before = self.values_of(at);
         self.specs[at] = spec;
         self.columns[at] = column;
+        self.derive_all();
         self.version += 1;
         Ok((old, before))
     }

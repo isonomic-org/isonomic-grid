@@ -78,6 +78,12 @@ impl Stages {
                 Change::Cell { column, .. } => match table.column_index(column) {
                     Some(index) => {
                         self.touched.insert(index, version);
+                        // The derived columns reading it changed too.
+                        for (at, spec) in table.specs().iter().enumerate() {
+                            if spec.derived.as_ref().is_some_and(|d| d.inputs.contains(column)) {
+                                self.touched.insert(at, version);
+                            }
+                        }
                     }
                     None => self.structure = version,
                 },

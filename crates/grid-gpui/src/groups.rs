@@ -37,6 +37,10 @@ impl GridState {
             Some(ViewRow::Data { row, id, .. }) => {
                 let Some(schema) = self.columns.get(column).copied() else { return String::new() };
                 let Some(at) = self.position_of(*row, *id) else { return String::new() };
+                // A derived cell that could not be derived says so.
+                if self.table().derive_failed(at, schema) {
+                    return crate::DERIVE_ERROR_TEXT.to_owned();
+                }
                 let value = self.table().get(at, schema);
                 self.spec(column).map(|spec| write(&value, spec)).unwrap_or_default()
             }
