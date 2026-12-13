@@ -80,7 +80,7 @@ fn a_column_of_an_unknown_type_shows_text_and_is_read_only() {
         assert_eq!(state.cell_text(0, 1), "x");
         assert!(!state.is_cell_editable(0, 1));
         assert!(state.set_cell_text(0, 1, "y", cx).is_err());
-        assert_eq!(state.types().len(), 15);
+        assert_eq!(state.types().len(), 16);
     });
 }
 

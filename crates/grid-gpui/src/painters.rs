@@ -87,10 +87,15 @@ impl GridState {
         cx.notify();
     }
 
-    /// How a shown column's cells are painted.
+    /// How a shown column's cells are painted: as the host set, else
+    /// as a link for a column of links, else by its type.
     pub fn painter(&self, column: usize) -> Painter {
         let Some(spec) = self.spec(column) else { return Painter::Text };
-        (self.painters.get(&spec.id).copied()).unwrap_or_else(|| Painter::for_type(spec.ty))
+        match self.painters.get(&spec.id) {
+            Some(painter) => *painter,
+            None if self.is_link(column) => Painter::Link,
+            None => Painter::for_type(spec.ty),
+        }
     }
 
     /// What a cell's painter draws besides its text; `None` for a

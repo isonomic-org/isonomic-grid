@@ -62,6 +62,7 @@ mod export;
 mod import;
 mod import_with;
 mod invalid;
+mod link;
 mod paste;
 mod picker;
 mod text;
@@ -80,6 +81,7 @@ pub use import_with::{
     BadField, Field, ImportColumn, ImportError, ImportOptions, import_delimited_with,
 };
 pub use invalid::describe_invalid;
+pub use link::{LINK_TYPE, MAX_LINK_BYTES, link_target};
 pub use paste::{Pasted, clip_edits, paste_edits};
 pub use picker::{
     MonthGrid, add_months, choice_needle, edited_day, matching_choices, step_date, weekday,

@@ -40,4 +40,9 @@ pub enum GridEvent {
     /// Work on the rows of a big table started, finished or was
     /// cancelled in the background ([`GridState::is_computing`](crate::GridState::is_computing)).
     Computing(crate::Computing),
+    /// The user asked to open a link cell's link, by a press with the
+    /// platform's command key or the open-link key: what to open, an
+    /// `http`, `https` or `mailto` link. The host opens it, or not;
+    /// the grid does nothing more.
+    OpenLink(String),
 }

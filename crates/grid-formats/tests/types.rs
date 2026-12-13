@@ -72,6 +72,11 @@ fn every_builtin_type_is_registered_and_found_by_its_column() {
         assert_eq!(Some(entry.id.as_ref()), builtin_id(ty));
         assert!(entry.editable && registry.knows(&spec));
     }
+    // Links are a built-in type held as text, and take edits.
+    let link = ColumnSpec::new("l", "L", ColumnType::Text).type_name(grid_formats::LINK_TYPE);
+    let entry = registry.resolve(&link);
+    assert_eq!((entry.id.as_ref(), entry.base), ("link", ColumnType::Text));
+    assert!(entry.editable && registry.knows(&link));
     let numbers = registry.resolve(&ColumnSpec::new("n", "N", ColumnType::Float));
     assert_eq!(numbers.align, Align::End);
     let words = registry.resolve(&ColumnSpec::new("t", "T", ColumnType::Text));
@@ -122,7 +127,7 @@ fn two_thousand_distinct_types_each_resolve_to_their_own() {
             ColumnSpec::new(&format!("c{n}"), "C", ColumnType::Custom).type_name(&id)
         })
         .collect();
-    assert_eq!(registry.len(), 2_000 + 14);
+    assert_eq!(registry.len(), 2_000 + 15);
     for (n, spec) in specs.iter().enumerate() {
         assert_eq!(registry.resolve(spec).id.as_ref(), format!("kind-{n}"));
     }
