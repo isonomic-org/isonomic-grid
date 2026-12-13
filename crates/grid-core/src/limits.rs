@@ -48,3 +48,14 @@ pub fn cut_text(text: &str, most: usize) -> std::borrow::Cow<'_, str> {
 
 /// The most characters a column's title may have when it is renamed.
 pub const MAX_TITLE_CHARS: usize = 256;
+
+/// Words of a search that are looked for; the rest are ignored.
+pub const MAX_SEARCH_WORDS: usize = 64;
+
+/// Characters of a search's regular expression. A longer one is
+/// refused when it is compiled.
+pub const MAX_PATTERN_CHARS: usize = 1_000;
+
+/// Steps of a compiled regular expression, counted after repetitions
+/// such as `a{3}` are spelled out. A larger one is refused.
+pub const MAX_PATTERN_STEPS: usize = 10_000;

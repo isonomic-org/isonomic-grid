@@ -107,6 +107,30 @@ fn main() {
         ),
         ("search all columns", ViewQuery { search: "zurich".into(), ..Default::default() }),
         (
+            "search two words",
+            ViewQuery {
+                search: "zurich 4".into(),
+                search_options: SearchOptions::default().words(true),
+                ..Default::default()
+            },
+        ),
+        (
+            "search whole words, exact case",
+            ViewQuery {
+                search: "Zurich".into(),
+                search_options: SearchOptions::default().whole_words(true).exact_case(true),
+                ..Default::default()
+            },
+        ),
+        (
+            "search a regular expression",
+            ViewQuery {
+                search: "^zu.*h$".into(),
+                search_options: SearchOptions::default().regex(true),
+                ..Default::default()
+            },
+        ),
+        (
             "group by city, sum and average, collapsed",
             ViewQuery {
                 group_by: vec![col("city")],

@@ -262,8 +262,14 @@ pub struct ViewQuery {
     pub columns: Vec<ColumnId>,
     /// Which rows to keep. `None` keeps every row.
     pub filter: Option<Filter>,
-    /// Text every returned row must contain in some text column.
+    /// Text every returned row must contain in some text column: each
+    /// word, in any order, unless [`ViewQuery::search_options`] say
+    /// otherwise.
     pub search: String,
+    /// How [`ViewQuery::search`] is read. Left out of the saved form
+    /// while they are the default.
+    #[serde(skip_serializing_if = "crate::SearchOptions::is_default")]
+    pub search_options: crate::SearchOptions,
     /// The order of rows, first key first. Empty keeps the source's
     /// order.
     pub sort: Vec<SortKey>,

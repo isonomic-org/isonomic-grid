@@ -204,13 +204,13 @@ fn an_answer_to_an_old_query_is_dropped() {
 
 #[test]
 fn what_the_source_cannot_run_is_refused() {
-    struct Plain(Vec<ColumnSpec>);
+    struct Plain(Vec<ColumnSpec>, bool);
     impl PagedSource for Plain {
         fn schema(&self) -> &[ColumnSpec] {
             &self.0
         }
         fn capabilities(&self) -> Capabilities {
-            Capabilities::default()
+            Capabilities { search: self.1, ..Capabilities::default() }
         }
         fn start(&mut self, _: RequestId, _: SourceRequest) {}
         fn poll(&mut self) -> Vec<(RequestId, SourceReply)> {
@@ -218,7 +218,7 @@ fn what_the_source_cannot_run_is_refused() {
         }
     }
     let mut paged =
-        PagedRows::new(Box::new(Plain(table(0).specs().to_vec())), PagedConfig::default());
+        PagedRows::new(Box::new(Plain(table(0).specs().to_vec(), false)), PagedConfig::default());
     let column = ColumnId::new("n");
     let sort = vec![SortKey { column: column.clone(), direction: Direction::Ascending }];
     let filter = Some(Filter::IsNull { column: column.clone() });
@@ -232,6 +232,14 @@ fn what_the_source_cannot_run_is_refused() {
     }
     assert_eq!(paged.query(), &ViewQuery::default());
     assert_eq!(paged.send(&[Edit::insert(Vec::new())]), Err(SourceError::Unsupported("edits")));
+    // A source that searches only plainly refuses search options.
+    let mut paged =
+        PagedRows::new(Box::new(Plain(table(0).specs().to_vec(), true)), PagedConfig::default());
+    let plain = ViewQuery { search: "x".into(), ..Default::default() };
+    assert_eq!(paged.set_query(plain.clone()), Ok(()));
+    let options = SearchOptions::default().regex(true);
+    let query = ViewQuery { search_options: options, ..plain };
+    assert_eq!(paged.set_query(query), Err(SourceError::Unsupported("search options")));
 }
 
 #[test]

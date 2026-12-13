@@ -14,8 +14,12 @@ use crate::{
 pub struct Capabilities {
     /// Runs [`ViewQuery::filter`].
     pub filter: bool,
-    /// Runs [`ViewQuery::search`].
+    /// Runs [`ViewQuery::search`] with the default options.
     pub search: bool,
+    /// Runs [`ViewQuery::search`] with any
+    /// [`ViewQuery::search_options`]: whole words, exact case and
+    /// regular expressions.
+    pub search_options: bool,
     /// Runs [`ViewQuery::sort`].
     pub sort: bool,
     /// Runs [`ViewQuery::group_by`].

@@ -88,9 +88,11 @@ mod find;
 mod keys;
 mod memory;
 mod paged;
+pub mod pattern;
 mod pivot;
 mod radix;
 mod schema_edit;
+mod search;
 pub mod semantics;
 mod stages;
 mod summary;
@@ -104,7 +106,7 @@ pub use cancel::{Cancel, check};
 pub use comparator_check::{ComparatorFault, column_comparator_faults, comparator_faults};
 pub use exec::{ViewResult, ViewRow, execute, execute_until};
 pub use facet::{facet, facet_for, facet_over};
-pub use filter::{matching, search};
+pub use filter::matching;
 pub use find::{Found, find, find_step, value_holds};
 pub use grid_core::{Facet, FindMatch};
 pub use grid_core::{HeaderSpan, PivotResult, PivotRow};
@@ -113,6 +115,7 @@ pub use paged::{
     Answer, DelayedSource, PagedConfig, PagedGroup, PagedRow, PagedRows, Polled, Settled,
 };
 pub use pivot::pivot;
+pub use search::{search, search_problem, search_with, search_words};
 pub use stages::StageRuns;
 pub use summary::{Block, RowStatus, Summary, row_status, summarize};
 pub use tree::TreeNode;

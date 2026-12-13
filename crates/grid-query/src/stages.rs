@@ -32,6 +32,7 @@ struct KeptCache {
     version: u64,
     filter: Option<Filter>,
     search: String,
+    search_options: grid_core::SearchOptions,
     columns: Vec<ColumnId>,
     rows: Rc<Vec<u32>>,
     generation: u64,
@@ -134,6 +135,7 @@ impl Stages {
             (all || columns.is_some())
                 && cache.filter == query.filter
                 && cache.search == query.search
+                && cache.search_options == query.search_options
                 && (!searching || cache.columns == query.columns)
                 && self.fresh(cache.version, columns.as_deref())
         });
@@ -146,6 +148,7 @@ impl Stages {
                 version: table.version(),
                 filter: query.filter.clone(),
                 search: query.search.clone(),
+                search_options: query.search_options,
                 columns: query.columns.clone(),
                 rows: Rc::new(rows),
                 generation: self.generation,

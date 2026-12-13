@@ -222,6 +222,12 @@ impl PagedRows {
         if !query.search.trim().is_empty() && !can.search {
             return refuse("search");
         }
+        if !query.search.trim().is_empty()
+            && !query.search_options.is_default()
+            && !can.search_options
+        {
+            return refuse("search options");
+        }
         if !query.sort.is_empty() && !can.sort {
             return refuse("sorting");
         }
