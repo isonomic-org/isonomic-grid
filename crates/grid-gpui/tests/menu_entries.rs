@@ -9,14 +9,10 @@ extern crate ui as gpui;
 
 mod common;
 
-use common::{click, next_frames, open, settle, text};
+use common::{click, open, press_entry, text};
 use grid_core::{ColumnId, Condition, Direction, Value};
 use grid_gpui::{GridState, GridView};
-use ui::test::TestQueryExt as _;
-use ui::{
-    Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Role, TestAppContext,
-    VisualTestContext,
-};
+use ui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 
 fn with<R>(
     view: &Entity<GridView>,
@@ -24,37 +20,6 @@ fn with<R>(
     f: impl FnOnce(&mut GridState, &mut ui::Context<GridState>) -> R,
 ) -> R {
     view.update(cx, |view, cx| view.state().update(cx, f))
-}
-
-/// Opens the menu over a cell with a secondary click and presses the
-/// entry with the label given.
-fn press_entry(
-    view: &Entity<GridView>,
-    cx: &mut VisualTestContext,
-    cell: (usize, usize),
-    label: &str,
-) {
-    let at = view.read_with(cx, |view, _| view.cell_bounds(cell.0, cell.1)).unwrap().center();
-    cx.simulate_event(MouseDownEvent {
-        position: at,
-        button: MouseButton::Right,
-        click_count: 1,
-        ..Default::default()
-    });
-    cx.simulate_event(MouseUpEvent {
-        position: at,
-        button: MouseButton::Right,
-        ..Default::default()
-    });
-    settle(cx);
-    next_frames(cx);
-    let entry = cx.update(|window, _| {
-        let items = window.find_all_by_role(Role::MenuItem);
-        let found = items.iter().find(|item| item.label() == Some(label));
-        found.map(|item| item.bounds().center())
-    });
-    cx.simulate_click(entry.unwrap_or_else(|| panic!("the menu has {label}")), Modifiers::none());
-    settle(cx);
 }
 
 #[ui::test]

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Every action the grid declares is driven by some test in a window:
-//! pressed by one of its keys, or named. A new action without a test of
+//! pressed by one of its keys, or by its menu entry. A new action without a test of
 //! it fails here.
 
 use std::fs;
@@ -29,15 +29,6 @@ fn read_all(dir: &Path, out: &mut String) {
             }
         }
     }
-}
-
-fn is_word(text: &str, word: &str) -> bool {
-    text.match_indices(word).any(|(at, _)| {
-        let before = text[..at].chars().next_back();
-        let after = text[at + word.len()..].chars().next();
-        !before.is_some_and(|c| c.is_alphanumeric() || c == '_')
-            && !after.is_some_and(|c| c.is_alphanumeric() || c == '_')
-    })
 }
 
 #[test]
@@ -120,8 +111,8 @@ fn every_action_has_a_test_that_drives_it() {
             let by_menu = entries
                 .iter()
                 .any(|(label, bound)| bound == action && labels.contains(&label.as_str()));
-            !by_key && !by_menu && !is_word(&tests, action)
+            !by_key && !by_menu
         })
         .collect();
-    assert!(undriven.is_empty(), "actions no test presses or names: {undriven:?}");
+    assert!(undriven.is_empty(), "actions no test presses by key or menu entry: {undriven:?}");
 }

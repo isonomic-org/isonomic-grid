@@ -73,11 +73,20 @@ fn the_find_bar_closes_with_its_button(cx: &mut TestAppContext) {
 #[ui::test]
 fn the_builder_closes_with_cancel_and_keeps_the_filter(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 6);
-    cx.dispatch_action(grid_gpui::BuildFilter);
+    let core = Condition::Equals(Value::text("core"));
+    with(&view, cx, |state, cx| {
+        assert!(state.set_column_filter(&ColumnId::new("team"), Some(core), cx))
+    });
     settle(cx);
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 4, "the filter is set");
+    common::press_entry(&view, cx, (0, 1), "Filter builder…");
     assert!(view.read_with(cx, |view, _| view.builder_open()));
     let cancel = cx.debug_bounds("builder-cancel").expect("a Cancel button");
     click_at(cx, cancel.center());
     assert!(!view.read_with(cx, |view, _| view.builder_open()), "Cancel closes the builder");
-    assert!(with(&view, cx, |state, _| state.filter_tree().is_none()), "nothing was applied");
+    assert_eq!(
+        with(&view, cx, |state, _| state.filter_tree().cloned()),
+        kept,
+        "the filter survives"
+    );
 }

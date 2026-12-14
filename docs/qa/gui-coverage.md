@@ -4,7 +4,7 @@ Each built feature of the view has at least one `#[ui::test]` in
 `crates/grid-gpui/tests` that opens the grid in a headless window and
 works it with keys, typing and the pointer, deciding by the grid's
 state. `every_action_is_driven.rs` fails when an action has no test that
-presses one of its keys or names it.
+presses one of its keys or its menu entry.
 
 | Feature | Tests |
 |---|---|
