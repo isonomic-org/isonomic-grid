@@ -59,6 +59,10 @@ Newest first.
 - **Not built.** Deriving only the rows in view (each row is derived when written, on the writing thread; a sort of 1,000,000 rows still runs off the window's thread as any big query does), a setter, choosing per column what filter, search and export read beyond `sort_by`, and derived columns over a paged source. Not checked by hand on Linux or the Intel Mac.
 - **Code and specification.** `docs/spec/integration.md` (B13).
 
+## 2026-12-13: every action driven in a window
+
+- **Tests.** `prop_view.rs`: random sequences of keys, typing, clicks, title clicks, clipboard, fills and row edits in a headless window, undone with the keys, restore the table, and redo replays it (1,900 cases on five bases pass). `keys_select.rs` (4): Shift with arrows, Home and End, and the page keys grow the range; the menu key opens the menu; clearing one column's filter leaves the others. `every_action_is_driven.rs` fails when an action has no test that presses or names it. `docs/qa/gui-coverage.md` maps each feature to its tests.
+
 ## 2026-12-13: hidden and trimmed rows
 
 - **Headless.** `Filter::Rows` keeps rows by ID, whatever their cells; IDs not in the table are passed over. It tests no column, so a column's menu never takes it out.

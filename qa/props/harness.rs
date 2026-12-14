@@ -84,7 +84,7 @@ const BASE: u64 = 0x6772_6964_5eed;
 /// Runs `rule` over its cases: `default_cases` unless the environment
 /// says otherwise, or the one case `GRID_PROP_SEED` names. A failing
 /// case panics with the line that replays it.
-pub fn check(rule: &str, default_cases: usize, case: impl Fn(&mut Rng)) {
+pub fn check(rule: &str, default_cases: usize, mut case: impl FnMut(&mut Rng)) {
     let seeds: Vec<u64> = match env_u64("GRID_PROP_SEED") {
         Some(seed) => vec![seed],
         None => {
