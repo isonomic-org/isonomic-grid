@@ -13,6 +13,9 @@ on:
       cases:
         description: Cases per rule.
         default: "10000"
+      view_cases:
+        description: Cases for the rule through the view.
+        default: "300"
       base:
         description: Base seed (empty for the run's number).
         default: ""
@@ -26,11 +29,16 @@ env:
 jobs:
   properties:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: Window libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libvulkan-dev libfontconfig-dev libxcb1-dev libx11-xcb-dev
       - name: Seeded properties
         env:
           GRID_PROP_CASES: ${{ inputs.cases || '10000' }}
@@ -42,3 +50,9 @@ jobs:
             -p grid-query --test prop_query \
             -p grid-layout --test prop_layout \
             -p grid-formats --test prop_save_load
+      - name: Seeded properties through the view
+        # Each case opens a window and runs real frames: fewer cases.
+        env:
+          GRID_PROP_CASES: ${{ inputs.view_cases || '300' }}
+          GRID_PROP_BASE: ${{ inputs.base || github.run_id }}
+        run: cargo test --release --locked -p grid-gpui --test prop_view
