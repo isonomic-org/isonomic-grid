@@ -13,6 +13,9 @@ on:
       cases:
         description: Cases per rule.
         default: "10000"
+      view_cases:
+        description: Cases for the rule through the view.
+        default: "300"
       base:
         description: Base seed (empty for the run's number).
         default: ""
@@ -46,5 +49,10 @@ jobs:
             -p grid-interact --test prop_undo \
             -p grid-query --test prop_query \
             -p grid-layout --test prop_layout \
-            -p grid-formats --test prop_save_load \
-            -p grid-gpui --test prop_view
+            -p grid-formats --test prop_save_load
+      - name: Seeded properties through the view
+        # Each case opens a window and runs real frames: fewer cases.
+        env:
+          GRID_PROP_CASES: ${{ inputs.view_cases || '300' }}
+          GRID_PROP_BASE: ${{ inputs.base || github.run_id }}
+        run: cargo test --release --locked -p grid-gpui --test prop_view

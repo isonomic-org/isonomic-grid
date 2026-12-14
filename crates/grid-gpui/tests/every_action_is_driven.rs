@@ -16,7 +16,17 @@ fn read_all(dir: &Path, out: &mut String) {
         } else if path.extension().is_some_and(|ext| ext == "rs")
             && path.file_name().is_some_and(|name| name != "every_action_is_driven.rs")
         {
-            out.push_str(&fs::read_to_string(&path).unwrap());
+            // Comments and `use` lines name things without driving them.
+            for line in fs::read_to_string(&path).unwrap().lines() {
+                let line = line.trim_start();
+                if !line.starts_with("//")
+                    && !line.starts_with("use ")
+                    && !line.starts_with("pub use ")
+                {
+                    out.push_str(line);
+                    out.push('\n');
+                }
+            }
         }
     }
 }
@@ -38,10 +48,6 @@ fn every_action_has_a_test_that_drives_it() {
     read_all(&root.join("tests"), &mut tests);
     read_all(&root.join("examples/e2e"), &mut tests);
 
-    // The quoted keystrokes the tests press.
-    let pressed: Vec<&str> =
-        tests.split('"').skip(1).step_by(2).flat_map(|text| text.split_whitespace()).collect();
-
     // `KeyBinding::new("keys", Action` or `KeyBinding::new(secondary!("keys"), Action`.
     let mut bindings = Vec::new();
     for line in actions.lines() {
@@ -57,6 +63,40 @@ fn every_action_has_a_test_that_drives_it() {
         bindings.push((keys, action));
     }
     assert!(bindings.len() > 50, "the bindings were read: {}", bindings.len());
+
+    // The quoted keystrokes the tests press: a quoted string counts only
+    // when every word of it is a key some binding uses, so a message such
+    // as "back up to the anchor" is not a press of "up".
+    let vocabulary: std::collections::HashSet<&str> = bindings
+        .iter()
+        .flat_map(|(keys, _)| keys.split(['-', ' ']))
+        .chain(["secondary", "ctrl", "cmd"])
+        .collect();
+    let pressed: Vec<&str> = tests
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|text| {
+            text.split_whitespace()
+                .filter(|word| *word != "\\")
+                .all(|word| word.split('-').all(|k| vocabulary.contains(k)))
+        })
+        .flat_map(|text| text.split_whitespace())
+        .collect();
+
+    // Entries of the menus: an action with no key is driven by pressing
+    // its entry, found by its quoted label.
+    let menus = fs::read_to_string(root.join("src/menu.rs")).unwrap();
+    let entries: Vec<(String, String)> = menus
+        .lines()
+        .filter_map(|line| {
+            let (label, rest) = line.split_once('"')?.1.split_once('"')?;
+            let action = rest.split("Box::new(").nth(1)?;
+            let action: String = action.chars().take_while(|c| c.is_alphanumeric()).collect();
+            Some((label.to_owned(), action))
+        })
+        .collect();
+    let labels: Vec<&str> = tests.split('"').skip(1).step_by(2).collect();
 
     // The actions declared in `actions!`.
     let start = actions.find("actions!(").expect("the action list");
@@ -77,7 +117,10 @@ fn every_action_has_a_test_that_drives_it() {
                         || pressed.contains(&keys.replace("secondary", "ctrl").as_str())
                         || pressed.contains(&keys.replace("secondary", "cmd").as_str()))
             });
-            !by_key && !is_word(&tests, action)
+            let by_menu = entries
+                .iter()
+                .any(|(label, bound)| bound == action && labels.contains(&label.as_str()));
+            !by_key && !by_menu && !is_word(&tests, action)
         })
         .collect();
     assert!(undriven.is_empty(), "actions no test presses or names: {undriven:?}");

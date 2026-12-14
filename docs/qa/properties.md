@@ -20,7 +20,8 @@ by path.
   base seed, so CI is hermetic.
 - `GRID_PROP_CASES=10000` raises the count; `GRID_PROP_BASE=<n>` moves
   to other cases. The Properties workflow runs 10,000 cases per rule
-  nightly with the run's number as the base.
+  nightly with the run's number as the base, and 300 for the rule
+  through the view (each case opens a window and closes it).
 - A failure prints `replay it alone with GRID_PROP_SEED=0x…`. Run the
   same test with that variable set to get the one case.
 

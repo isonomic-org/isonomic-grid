@@ -166,5 +166,7 @@ fn undo_restores_through_the_view(cx: &mut TestAppContext) {
             keys(cx, "secondary-shift-z");
         }
         assert_eq!(snapshot(&view, cx), end, "redo to the end replays, after {done:?}");
+        // Each case opens a window: close it, so many cases stay cheap.
+        cx.update(|window, _| window.remove_window());
     });
 }
