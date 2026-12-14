@@ -29,6 +29,17 @@ presses one of its keys or names it.
 | Read-only tables | `read_only.rs`, `read_only_paste.rs` |
 | Column filter menus, checklists, dates, the filtered mark | `filter_menus.rs`, `filter_dates.rs`, `filter_mark.rs`, `filter_placement.rs` |
 | Clearing one column's filter | `keys_select.rs` |
+| Cell and column menu entries: sort, filter, pin, fit, hide, rows, clipboard | `menu_entries.rs`, `columns.rs`, `read_only.rs` |
+| Filter row, filter tab, filter sections | `filter_row.rs`, `filter_panel.rs`, `filter_sections.rs` |
+| Column panel | `column_panel.rs` |
+| Search options, find bar closing, status bar buttons, builder Cancel | `search_options.rs`, `bar_buttons.rs` |
+| Pages of rows and their buttons | `pagination.rs`, `pager_buttons.rs` |
+| Hidden and trimmed rows | `hidden_rows.rs` |
+| Empty states, new-row line, load errors and retry | `empty_state.rs`, `new_row.rs`, `load_errors.rs` |
+| Links, cell tips, header tips, painters | `links.rs`, `cell_tips.rs`, `header_tips.rs`, `cell_painters.rs` |
+| Multi-sort, fixed sort, sort by value | `multi_sort.rs`, `fixed_sort.rs`, `sort_by_value.rs` |
+| Derived columns, named functions | `derived.rs`, `named_functions.rs` |
+| Renaming, adding, retyping and deleting columns | `rename.rs`, `schema_ops.rs`, `types.rs` |
 | The filter builder | `builder.rs` |
 | Search bar, find bar, status bar | `keys.rs`, `bars.rs`, `filter_find.rs` |
 | Grouping and group rows | `view.rs`, `paged_groups.rs` |

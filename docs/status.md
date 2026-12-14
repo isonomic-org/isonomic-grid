@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-14: window tests for the menu entries, the page buttons and the bars' buttons
+
+- **Tests.** `menu_entries.rs` (4): Add to sort and Clear sort; Filter column…, Filter builder… and Clear all filters; Pin columns up to here, Fit column to its text, Fit all columns to the width and Hide column; Hide rows, Copy and Cut. `pager_buttons.rs` (1): First, Previous, Next and Last move between pages and switch off at either end. `bar_buttons.rs` (3): the status bar's Clear filters and Show hidden rows, the find bar's Close and the builder's Cancel. `every_action_is_driven.rs` now counts only keys pressed and menu entries pressed, not words in comments, `use` lines or messages; `keys_select.rs` clears a column's filter through its menu entry; `prop_view.rs` closes each case's window, and the nightly run gives it 300 cases (`docs/qa/properties.md`). `docs/qa/gui-coverage.md` lists the rest of the features and their tests.
+- **Not covered.** The name the grid gives assistive technology (`set_accessible_name`) is only in the accessibility tree while a screen reader is connected, which a headless window cannot do; "Put back the saved value" in the menu is driven by its action in `saving.rs`.
+
 ## 2026-12-13: a condition and a value list on one column
 
 - **The view.** A column's filter holds two sections at once: a condition (contains, between and the rest) and a value list (the checklist). Applying the menu sets the section of the draft's kind and keeps the other; `GridState::try_column_section` sets or clears one, `column_sections` reads both (`ColumnSections`). Joined by all by default, or by any (`column_matches_any`, `set_column_matches_any`; the rows are worked out again once, and only when the join changes). In the query the column's two leaves are a group inside the top-level `All`. The menu shows each set section under its heading ("Condition", "Values") with a summary and its own "Clear", the "Match all" and "Match any" toggles (pressed state) when both are set, and "No rows meet both sections." when together they keep none. The header's mark shows while either is set. `set_column_filter` keeps its meaning: one condition in place of both. Saved views keep both sections and the join (`GridViewState::column_any`, left out while empty); a third condition on a column is skipped with a notice.
