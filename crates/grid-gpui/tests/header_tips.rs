@@ -10,13 +10,13 @@ mod common;
 
 use std::time::Duration;
 
-use common::{open_table, settle};
+use common::{keys, open_table, settle};
 use grid_core::{ColumnSpec, ColumnType, Table, Value};
-use grid_gpui::{AccessibleRole, DescribeColumn, GridView};
+use grid_gpui::{AccessibleRole, CONTEXT, DescribeColumn, GridView};
 use ui::base::TooltipDefaults;
 use ui::{
-    Entity, Focusable as _, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    Point, TestAppContext, VisualTestContext, point, px,
+    Entity, KeyBinding, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
+    TestAppContext, VisualTestContext, point, px,
 };
 
 const LONG: &str = "A title far too long to fit in a column of its starting width";
@@ -159,12 +159,9 @@ fn dragging_a_title_shows_no_tooltip(cx: &mut TestAppContext) {
 #[ui::test]
 fn the_keyboard_shows_the_active_column_s_description_at_once(cx: &mut TestAppContext) {
     let (view, cx) = open_table(cx, table(Some("Where the office is.")));
-    cx.update(|window, cx| {
-        let focus = view.read(cx).focus_handle(cx);
-        window.focus(&focus, cx);
-        window.dispatch_action(Box::new(DescribeColumn), cx);
-    });
-    settle(cx);
+    // The action has no key of its own: a host binds one.
+    cx.update(|_, cx| cx.bind_keys([KeyBinding::new("shift-f1", DescribeColumn, Some(CONTEXT))]));
+    keys(cx, "shift-f1");
     assert_eq!(tip(&view, cx).as_deref(), Some("City\nWhere the office is."));
     // A press puts it away.
     let at = cell(&view, cx, 1, 1);

@@ -11,6 +11,7 @@ by path.
 | `save_then_load` | `grid-formats/tests/prop_save_load.rs` | A table of eight plain types written as delimited text and read back into the same columns holds the same values: awkward text, range ends, not-a-number, infinities, decimals of any scale. Empty text reads back as null. |
 | `sort_matches_model` | `grid-query/tests/prop_query.rs` | Sorts by up to three keys, under a filter, give the order a plain model of the shared semantics gives. |
 | `filter_matches_model` | `grid-query/tests/prop_query.rs` | Nested all, any and not groups of comparisons (across number types), value lists and null tests keep exactly the rows the model keeps, in table order. |
+| `view_undo_restores` | `grid-gpui/tests/prop_view.rs` | In a headless window, random keys, typing (accepted and refused), clicks, title clicks, copy, cut, paste, fills and row edits, undone with the keys until nothing is left, restore the first table; redone as many steps, the table reached. |
 | `layout_matches_model` | `grid-layout/tests/prop_layout.rs` | An axis, uniform or variable, through runs of resizes, agrees with plain prefix sums on offsets, sizes, the item at an offset and the items in a span. |
 
 ## Running
@@ -19,7 +20,8 @@ by path.
   base seed, so CI is hermetic.
 - `GRID_PROP_CASES=10000` raises the count; `GRID_PROP_BASE=<n>` moves
   to other cases. The Properties workflow runs 10,000 cases per rule
-  nightly with the run's number as the base.
+  nightly with the run's number as the base, and 300 for the rule
+  through the view (each case opens a window and closes it).
 - A failure prints `replay it alone with GRID_PROP_SEED=0x…`. Run the
   same test with that variable set to get the one case.
 

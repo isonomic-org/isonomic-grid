@@ -11,9 +11,9 @@ mod common;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use common::{open, settle, text};
+use common::{open, press_entry, settle, text};
 use grid_core::{Change, ColumnId, Edit, Value};
-use grid_gpui::{DismissFailure, GridEvent, GridState, GridView};
+use grid_gpui::{GridEvent, GridState, GridView};
 use grid_interact::Cell;
 use ui::{Entity, TestAppContext, VisualTestContext};
 
@@ -96,14 +96,13 @@ fn a_refused_edit_keeps_its_value_until_dismissed(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn the_dismiss_action_acts_on_the_active_cell(cx: &mut TestAppContext) {
+fn the_menu_puts_back_the_saved_value_of_the_active_cell(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 3);
     with(&view, cx, |state, cx| state.set_cell_text(2, 0, "renamed", cx)).unwrap();
     let sent = with(&view, cx, |state, cx| state.send_changes(cx)).unwrap();
     with(&view, cx, |state, cx| state.settle_changes(sent.ticket, Err("no".into()), cx));
     with(&view, cx, |state, cx| state.click(Cell { row: 2, column: 0 }, false, false, cx));
-    cx.dispatch_action(DismissFailure);
-    settle(cx);
+    press_entry(&view, cx, (2, 0), "Put back the saved value");
     assert_eq!(text(&view, cx, 2, 0), "row 000002");
     assert_eq!(mark(&view, cx, 2, 0), "None");
 }

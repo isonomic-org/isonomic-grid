@@ -60,6 +60,10 @@
 
 - Cell tooltips are on by default: a cut cell shows its whole text when the pointer rests on it (`GridView::set_cell_tooltips(false)` turns them off).
 
+### Fixed
+
+- A tooltip asked for with a key (`DescribeCell`, `DescribeColumn`) stays when the pointer rests in the grid; it went at once after the pointer had been used.
+
 ## 1.0.0, 13 December 2026
 
 The first stable release. Its code is that of 1.0.0-rc.15; from here the crates follow semantic versioning as `README.md` (Stability) says, and saved views written by 1.0.0 read in every later 1.x. Take it by the tag `v1.0.0`. `docs/release-notes-1.0.0.md` says what 1.0 holds, what it promises and what it leaves for later.

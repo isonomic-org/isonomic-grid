@@ -222,7 +222,7 @@ impl GridView {
     }
 
     /// The pointer left the grid: nothing in it is hovered.
-    pub(crate) fn leave(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn leave(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.drag.is_none() && (self.over_check.take(), self.over_number.take()) != (None, None)
         {
             cx.notify();
@@ -230,7 +230,11 @@ impl GridView {
         if self.over_part.take().is_some() {
             cx.notify();
         }
-        self.hide_tip(cx);
+        // A key ends the hover too, with the pointer still inside: the
+        // tooltip that key asked for (`DescribeCell`) stays.
+        if !window.last_input_was_keyboard() {
+            self.hide_tip(cx);
+        }
         if self.drag.is_none() && (self.over_edge || self.hovered != Hit::Outside) {
             self.over_edge = false;
             self.over_group = false;
