@@ -35,6 +35,22 @@ fn the_sort_entries_add_a_key_and_clear_them_all(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn the_sort_entries_sort_each_way_and_take_a_key_out(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 12);
+    // N counts down from 12, so ascending puts the last row first.
+    press_entry(&view, cx, (0, 2), "Sort ascending");
+    assert_eq!(with(&view, cx, |state, _| state.sorted(2)), Some(Direction::Ascending));
+    assert_eq!(text(&view, cx, 0, 2), "1");
+    press_entry(&view, cx, (0, 2), "Sort descending");
+    assert_eq!(with(&view, cx, |state, _| state.sorted(2)), Some(Direction::Descending));
+    assert_eq!(text(&view, cx, 0, 2), "12");
+    press_entry(&view, cx, (0, 1), "Add to sort");
+    press_entry(&view, cx, (0, 2), "Remove from sort");
+    let left = with(&view, cx, |state, _| (state.sorted(1), state.sorted(2)));
+    assert_eq!(left, (Some(Direction::Ascending), None), "only Team is left");
+}
+
+#[ui::test]
 fn the_filter_entries_open_the_menus_and_clear_every_filter(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 12);
     press_entry(&view, cx, (0, 1), "Filter column…");
@@ -86,12 +102,66 @@ fn the_column_entries_pin_fit_and_hide(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn hide_rows_and_the_clipboard_entries_act_on_the_selection(cx: &mut TestAppContext) {
+fn the_column_entries_unpin_show_and_keep_fitted(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 12);
+    with(&view, cx, |state, cx| state.pin_columns(1, 1, cx));
+    press_entry(&view, cx, (0, 1), "Unpin columns");
+    let pins = with(&view, cx, |state, _| state.pins().0);
+    assert_eq!((pins.leading, pins.trailing), (0, 0), "both ends");
+
+    with(&view, cx, |state, cx| state.hide_column(2, cx));
+    press_entry(&view, cx, (0, 0), "Show the hidden column");
+    assert!(with(&view, cx, |state, _| state.hidden_columns().is_empty()));
+    with(&view, cx, |state, cx| {
+        state.hide_column(2, cx);
+        state.hide_column(1, cx);
+    });
+    press_entry(&view, cx, (0, 0), "Show hidden columns");
+    assert!(with(&view, cx, |state, _| state.hidden_columns().is_empty()));
+    assert_eq!(with(&view, cx, |state, _| state.column_count()), 3);
+
+    press_entry(&view, cx, (0, 0), "Keep columns fitted to the width");
+    assert!(with(&view, cx, |state, _| state.fits_width()));
+    press_entry(&view, cx, (0, 0), "Keep columns fitted to the width");
+    assert!(!with(&view, cx, |state, _| state.fits_width()), "pressed again, it is off");
+}
+
+#[ui::test]
+fn the_column_entries_rename_insert_and_delete(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 6);
+    with(&view, cx, |state, cx| {
+        state.set_column_renaming(true, cx);
+        state.set_column_editing(true, cx);
+    });
+    let titles = |view: &Entity<GridView>, cx: &mut VisualTestContext| {
+        with(view, cx, |state, _| {
+            let specs = state.table().specs();
+            let title = |id: &ColumnId| specs.iter().find(|spec| spec.id == *id).unwrap();
+            state.shown_columns().iter().map(|id| title(id).title.clone()).collect::<Vec<_>>()
+        })
+    };
+    press_entry(&view, cx, (0, 1), "Rename column…");
+    let field = view.read_with(cx, |view, cx| view.renaming_text(cx));
+    assert_eq!(field.as_deref(), Some("Team"), "the field holds the title");
+    cx.simulate_input("Squad");
+    common::keys(cx, "enter");
+    assert_eq!(titles(&view, cx), ["Name", "Squad", "N"]);
+    press_entry(&view, cx, (0, 1), "Insert column right");
+    assert_eq!(titles(&view, cx), ["Name", "Squad", "Column 4", "N"]);
+    press_entry(&view, cx, (0, 1), "Delete column");
+    assert_eq!(titles(&view, cx), ["Name", "Column 4", "N"]);
+}
+
+#[ui::test]
+fn the_row_and_clipboard_entries_act_on_the_selection(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 6);
     click(&view, cx, 1, 0, Modifiers::none());
     press_entry(&view, cx, (1, 0), "Hide rows");
     assert_eq!(with(&view, cx, |state, _| state.hidden_count()), 1);
     assert_eq!(with(&view, cx, |state, _| state.row_count()), 5);
+    press_entry(&view, cx, (0, 0), "Show hidden rows");
+    assert_eq!(with(&view, cx, |state, _| state.hidden_count()), 0);
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 6, "the row is back");
 
     click(&view, cx, 0, 0, Modifiers::none());
     press_entry(&view, cx, (0, 0), "Copy");

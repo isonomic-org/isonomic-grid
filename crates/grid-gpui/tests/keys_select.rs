@@ -9,15 +9,11 @@ extern crate ui as gpui;
 
 mod common;
 
-use common::{active, click, keys, next_frames, open, settle};
+use common::{active, click, keys, open, press_entry, settle};
 use grid_core::{ColumnId, Condition, Value};
 use grid_gpui::GridView;
 use grid_interact::Cell;
-use ui::test::TestQueryExt as _;
-use ui::{
-    Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Role, TestAppContext,
-    VisualTestContext,
-};
+use ui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 
 fn range(view: &Entity<GridView>, cx: &mut VisualTestContext) -> ((usize, usize), (usize, usize)) {
     let selection = view.read_with(cx, |view, cx| view.state().read(cx).selection().clone());
@@ -95,27 +91,7 @@ fn clearing_a_columns_filter_leaves_the_others(cx: &mut TestAppContext) {
 
     // The menu's entry acts on the active cell's column: Team.
     click(&view, cx, 0, 1, Modifiers::none());
-    let at = view.read_with(cx, |view, _| view.cell_bounds(0, 1)).unwrap().center();
-    cx.simulate_event(MouseDownEvent {
-        position: at,
-        button: MouseButton::Right,
-        click_count: 1,
-        ..Default::default()
-    });
-    cx.simulate_event(MouseUpEvent {
-        position: at,
-        button: MouseButton::Right,
-        ..Default::default()
-    });
-    settle(cx);
-    next_frames(cx);
-    let entry = cx.update(|window, _| {
-        let items = window.find_all_by_role(Role::MenuItem);
-        let found = items.iter().find(|item| item.label() == Some("Clear column filter"));
-        found.map(|item| item.bounds().center())
-    });
-    cx.simulate_click(entry.expect("the menu has Clear column filter"), Modifiers::none());
-    settle(cx);
+    press_entry(&view, cx, (0, 1), "Clear column filter");
     let filtered = |view: &Entity<GridView>, cx: &mut VisualTestContext, column: &str| {
         view.read_with(cx, |view, cx| {
             view.state().read(cx).column_filter(&ColumnId::new(column)).is_some()

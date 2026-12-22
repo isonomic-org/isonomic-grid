@@ -9,7 +9,7 @@ extern crate ui as gpui;
 mod common;
 
 use common::{keys, open, settle};
-use grid_core::{ColumnId, Condition, Value};
+use grid_core::{ColumnFilter, ColumnId, Condition, FilterTree, Value};
 use grid_gpui::{GridState, GridView};
 use ui::test::TestQueryExt as _;
 use ui::{Entity, Modifiers, Role, TestAppContext, VisualTestContext};
@@ -73,20 +73,24 @@ fn the_find_bar_closes_with_its_button(cx: &mut TestAppContext) {
 #[ui::test]
 fn the_builder_closes_with_cancel_and_keeps_the_filter(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, 6);
-    let core = Condition::Equals(Value::text("core"));
-    with(&view, cx, |state, cx| {
-        assert!(state.set_column_filter(&ColumnId::new("team"), Some(core), cx))
-    });
+    let core = ColumnFilter::new("team", Condition::Equals(Value::text("core")));
+    let kept = FilterTree::Group { any: false, parts: vec![FilterTree::Rule(core)] };
+    with(&view, cx, |state, cx| assert!(state.set_filter_tree(Some(kept.clone()), cx)));
     settle(cx);
-    assert_eq!(with(&view, cx, |state, _| state.row_count()), 4, "the filter is set");
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 2, "the filter is set");
     common::press_entry(&view, cx, (0, 1), "Filter builder…");
     assert!(view.read_with(cx, |view, _| view.builder_open()));
+    // The draft loses its only rule, which Cancel must not apply.
+    let remove = cx.debug_bounds("builder-remove-0").expect("the rule's Remove button");
+    click_at(cx, remove.center());
+    assert!(cx.debug_bounds("builder-remove-0").is_none(), "the draft is empty");
     let cancel = cx.debug_bounds("builder-cancel").expect("a Cancel button");
     click_at(cx, cancel.center());
     assert!(!view.read_with(cx, |view, _| view.builder_open()), "Cancel closes the builder");
     assert_eq!(
         with(&view, cx, |state, _| state.filter_tree().cloned()),
-        kept,
+        Some(kept),
         "the filter survives"
     );
+    assert_eq!(with(&view, cx, |state, _| state.row_count()), 2);
 }

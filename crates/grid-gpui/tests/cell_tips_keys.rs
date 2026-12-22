@@ -14,8 +14,8 @@ use std::time::Duration;
 
 use common::{keys, open_table, settle};
 use grid_core::{ColumnId, ColumnSpec, ColumnType, Expansion, Table, Value, ViewQuery};
-use grid_gpui::{CellTip, DescribeCell, GridView};
-use ui::{Entity, Focusable as _, Modifiers, TestAppContext, VisualTestContext};
+use grid_gpui::{CONTEXT, CellTip, DescribeCell, GridView};
+use ui::{Entity, KeyBinding, Modifiers, TestAppContext, VisualTestContext};
 
 const KEY: &str = "a team with a name much too long for its narrow column";
 
@@ -34,6 +34,8 @@ fn table() -> Table {
 
 fn open(cx: &mut TestAppContext) -> (Entity<GridView>, &mut VisualTestContext) {
     let (view, cx) = open_table(cx, table());
+    // The action has no key of its own: a host binds one.
+    cx.update(|_, cx| cx.bind_keys([KeyBinding::new("f1", DescribeCell, Some(CONTEXT))]));
     view.update(cx, |view, cx| {
         view.state().update(cx, |state, cx| {
             state.set_width(0, 8.0, cx);
@@ -55,13 +57,9 @@ fn tip(view: &Entity<GridView>, cx: &mut VisualTestContext) -> Option<String> {
     view.read_with(cx, |view, _| view.tooltip_text())
 }
 
-fn describe(view: &Entity<GridView>, cx: &mut VisualTestContext) {
-    cx.update(|window, cx| {
-        let focus = view.read(cx).focus_handle(cx);
-        window.focus(&focus, cx);
-        window.dispatch_action(Box::new(DescribeCell), cx);
-    });
-    settle(cx);
+/// Presses the key [`open`] bound to `DescribeCell`.
+fn describe(cx: &mut VisualTestContext) {
+    keys(cx, "f1");
 }
 
 #[ui::test]
@@ -99,7 +97,7 @@ fn describe_cell_shows_the_active_cells_whole_text_at_once(cx: &mut TestAppConte
     let (view, cx) = open(cx);
     // A cut cell, from the keyboard, with no wait.
     keys(cx, "right");
-    describe(&view, cx);
+    describe(cx);
     assert_eq!(
         tip(&view, cx).map(|text| text.trim_end().to_owned()),
         Some("word ".repeat(40).trim_end().to_owned())
@@ -109,16 +107,16 @@ fn describe_cell_shows_the_active_cells_whole_text_at_once(cx: &mut TestAppConte
     let active = view.read_with(cx, |view, cx| view.state().read(cx).selection().active);
     assert_eq!((active.row, active.column), (1, 1), "the key moved down");
     assert_eq!(tip(&view, cx), None);
-    describe(&view, cx);
+    describe(cx);
     assert_eq!(tip(&view, cx), Some("abc".to_owned()));
     // An empty cell shows none.
     keys(cx, "down");
-    describe(&view, cx);
+    describe(cx);
     assert_eq!(tip(&view, cx), None);
     // With cell tooltips off it still answers the keyboard.
     view.update(cx, |view, cx| view.set_cell_tooltips(false, cx));
     keys(cx, "up");
-    describe(&view, cx);
+    describe(cx);
     assert_eq!(tip(&view, cx), Some("abc".to_owned()));
 }
 
@@ -135,9 +133,9 @@ fn describe_cell_follows_the_hosts_rule(cx: &mut TestAppContext) {
             cx,
         )
     });
-    describe(&view, cx);
+    describe(cx);
     assert_eq!(tip(&view, cx), Some("their own".to_owned()));
     keys(cx, "right");
-    describe(&view, cx);
+    describe(cx);
     assert_eq!(tip(&view, cx), None, "the rule turns it off");
 }

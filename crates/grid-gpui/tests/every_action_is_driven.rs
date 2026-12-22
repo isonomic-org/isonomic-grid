@@ -8,6 +8,18 @@
 use std::fs;
 use std::path::Path;
 
+/// Adds the lines of a file that do something: comments and `use` lines
+/// name things without driving them.
+fn read_code(path: &Path, out: &mut String) {
+    for line in fs::read_to_string(path).unwrap().lines() {
+        let line = line.trim_start();
+        if !line.starts_with("//") && !line.starts_with("use ") && !line.starts_with("pub use ") {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+}
+
 fn read_all(dir: &Path, out: &mut String) {
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -16,44 +28,74 @@ fn read_all(dir: &Path, out: &mut String) {
         } else if path.extension().is_some_and(|ext| ext == "rs")
             && path.file_name().is_some_and(|name| name != "every_action_is_driven.rs")
         {
-            // Comments and `use` lines name things without driving them.
-            for line in fs::read_to_string(&path).unwrap().lines() {
-                let line = line.trim_start();
-                if !line.starts_with("//")
-                    && !line.starts_with("use ")
-                    && !line.starts_with("pub use ")
-                {
-                    out.push_str(line);
-                    out.push('\n');
-                }
-            }
+            read_code(&path, out);
         }
     }
+}
+
+/// The name at the start of some code.
+fn name(code: &str) -> String {
+    code.chars().take_while(|c| c.is_alphanumeric()).collect()
+}
+
+/// Reads each `KeyBinding::new("keys", Action` and
+/// `KeyBinding::new(secondary!("keys"), Action` as its keys and action,
+/// and gives back the code without them: binding a key does not press it.
+fn take_bindings(code: &str, bindings: &mut Vec<(String, String)>) -> String {
+    let mut chunks = code.split("KeyBinding::new(");
+    let mut rest = chunks.next().unwrap_or_default().to_owned();
+    for chunk in chunks {
+        let secondary = chunk.trim_start().starts_with("secondary!(");
+        let mut parts = chunk.splitn(3, '"');
+        let (Some(_), Some(keys), Some(tail)) = (parts.next(), parts.next(), parts.next()) else {
+            rest.push_str(chunk);
+            continue;
+        };
+        let action = name(tail.trim_start_matches([')', ',', ' ', '\n']));
+        let keys = if secondary { format!("secondary-{keys}") } else { keys.to_owned() };
+        bindings.push((keys, action));
+        rest.push_str(tail);
+    }
+    rest
+}
+
+/// Each entry of the menus as its label and action. A label is written
+/// before its action, on its line or some lines above; an entry with a
+/// label for one and another for many has both.
+fn menu_entries(code: &str) -> Vec<(String, String)> {
+    let mut entries = Vec::new();
+    let mut chunks = code.split("Box::new(");
+    let mut before = chunks.next().unwrap_or_default();
+    for chunk in chunks {
+        for label in before.split('"').skip(1).step_by(2) {
+            entries.push((label.to_owned(), name(chunk)));
+        }
+        before = chunk;
+    }
+    entries
+}
+
+/// The labels given to `press_entry`, which presses an entry of the
+/// menu. The same words elsewhere, as on a button, press no entry.
+fn pressed_entries(tests: &str) -> Vec<&str> {
+    let calls = tests.split("press_entry(").skip(1);
+    calls.filter_map(|call| call.split(';').next()?.split('"').nth(1)).collect()
 }
 
 #[test]
 fn every_action_has_a_test_that_drives_it() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let actions = fs::read_to_string(root.join("src/actions.rs")).unwrap();
+    let mut actions = String::new();
+    read_code(&root.join("src/actions.rs"), &mut actions);
     let mut tests = String::new();
     read_all(&root.join("tests"), &mut tests);
     read_all(&root.join("examples/e2e"), &mut tests);
 
-    // `KeyBinding::new("keys", Action` or `KeyBinding::new(secondary!("keys"), Action`.
+    // The grid's own keys, and those a test binds as a host would.
     let mut bindings = Vec::new();
-    for line in actions.lines() {
-        let Some(rest) = line.trim().strip_prefix("KeyBinding::new(") else { continue };
-        let secondary = rest.starts_with("secondary!(");
-        let mut parts = rest.split('"');
-        let (Some(_), Some(keys), Some(tail)) = (parts.next(), parts.next(), parts.next()) else {
-            continue;
-        };
-        let action = tail.trim_start_matches(')').trim_start_matches(',').trim();
-        let action: String = action.chars().take_while(|c| c.is_alphanumeric()).collect();
-        let keys = if secondary { format!("secondary-{keys}") } else { keys.to_owned() };
-        bindings.push((keys, action));
-    }
+    take_bindings(&actions, &mut bindings);
     assert!(bindings.len() > 50, "the bindings were read: {}", bindings.len());
+    let tests = take_bindings(&tests, &mut bindings);
 
     // The quoted keystrokes the tests press: a quoted string counts only
     // when every word of it is a key some binding uses, so a message such
@@ -75,19 +117,11 @@ fn every_action_has_a_test_that_drives_it() {
         .flat_map(|text| text.split_whitespace())
         .collect();
 
-    // Entries of the menus: an action with no key is driven by pressing
-    // its entry, found by its quoted label.
-    let menus = fs::read_to_string(root.join("src/menu.rs")).unwrap();
-    let entries: Vec<(String, String)> = menus
-        .lines()
-        .filter_map(|line| {
-            let (label, rest) = line.split_once('"')?.1.split_once('"')?;
-            let action = rest.split("Box::new(").nth(1)?;
-            let action: String = action.chars().take_while(|c| c.is_alphanumeric()).collect();
-            Some((label.to_owned(), action))
-        })
-        .collect();
-    let labels: Vec<&str> = tests.split('"').skip(1).step_by(2).collect();
+    let mut menus = String::new();
+    read_code(&root.join("src/menu.rs"), &mut menus);
+    let entries = menu_entries(&menus);
+    assert!(entries.len() > 25, "the menu was read: {}", entries.len());
+    let labels = pressed_entries(&tests);
 
     // The actions declared in `actions!`.
     let start = actions.find("actions!(").expect("the action list");

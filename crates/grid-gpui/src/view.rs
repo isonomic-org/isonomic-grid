@@ -346,9 +346,9 @@ impl Render for GridView {
             .role(ui::a11y::Role::Group)
             .aria_label(self.accessible_name.clone())
             .when_some(active, |grid, active| grid.aria_value(active))
-            .on_hover(cx.listener(|this, over: &bool, _, cx| {
+            .on_hover(cx.listener(|this, over: &bool, window, cx| {
                 if !*over {
-                    this.leave(cx);
+                    this.leave(window, cx);
                 }
             }))
             .key_context(CONTEXT)

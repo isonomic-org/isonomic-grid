@@ -4,7 +4,8 @@ Each built feature of the view has at least one `#[ui::test]` in
 `crates/grid-gpui/tests` that opens the grid in a headless window and
 works it with keys, typing and the pointer, deciding by the grid's
 state. `every_action_is_driven.rs` fails when an action has no test that
-presses one of its keys or its menu entry.
+presses one of its keys or its menu entry; for an action with neither,
+the test binds a key as a host would and presses it.
 
 | Feature | Tests |
 |---|---|
@@ -29,14 +30,14 @@ presses one of its keys or its menu entry.
 | Read-only tables | `read_only.rs`, `read_only_paste.rs` |
 | Column filter menus, checklists, dates, the filtered mark | `filter_menus.rs`, `filter_dates.rs`, `filter_mark.rs`, `filter_placement.rs` |
 | Clearing one column's filter | `keys_select.rs` |
-| Cell and column menu entries: sort, filter, pin, fit, hide, rows, clipboard | `menu_entries.rs`, `columns.rs`, `read_only.rs` |
+| Cell and column menu entries: sort, filter, pin, fit, hide, show, rename, insert, delete, rows, clipboard, the saved value put back | `menu_entries.rs`, `columns.rs`, `read_only.rs`, `saving.rs` |
 | Filter row, filter tab, filter sections | `filter_row.rs`, `filter_panel.rs`, `filter_sections.rs` |
 | Column panel | `column_panel.rs` |
 | Search options, find bar closing, status bar buttons, builder Cancel | `search_options.rs`, `bar_buttons.rs` |
 | Pages of rows and their buttons | `pagination.rs`, `pager_buttons.rs` |
 | Hidden and trimmed rows | `hidden_rows.rs` |
 | Empty states, new-row line, load errors and retry | `empty_state.rs`, `new_row.rs`, `load_errors.rs` |
-| Links, cell tips, header tips, painters | `links.rs`, `cell_tips.rs`, `header_tips.rs`, `cell_painters.rs` |
+| Links, cell tips, header tips, painters | `links.rs`, `cell_tips.rs`, `cell_tips_keys.rs`, `header_tips.rs`, `cell_painters.rs` |
 | Multi-sort, fixed sort, sort by value | `multi_sort.rs`, `fixed_sort.rs`, `sort_by_value.rs` |
 | Derived columns, named functions | `derived.rs`, `named_functions.rs` |
 | Renaming, adding, retyping and deleting columns | `rename.rs`, `schema_ops.rs`, `types.rs` |
