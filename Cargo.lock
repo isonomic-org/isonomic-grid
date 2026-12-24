@@ -2500,8 +2500,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre"
 version = "0.3.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29db89613527079737f53752eab27fb65c9a7dd94979256c65a0e590c9fd34d8"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=f086d9a4e549935f85af8c29bd0048d379f34638#f086d9a4e549935f85af8c29bd0048d379f34638"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2558,6 +2557,7 @@ dependencies = [
  "taffy",
  "thiserror 2.0.21",
  "ttf-parser",
+ "unicode-bidi",
  "unicode-segmentation",
  "url",
  "usvg 0.46.0",
@@ -2772,8 +2772,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre-macros"
 version = "0.3.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c7f67904eced61ed42ae3320a9b4b388aed893f8547fffe9161ec425ad162eb"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=f086d9a4e549935f85af8c29bd0048d379f34638#f086d9a4e549935f85af8c29bd0048d379f34638"
 dependencies = [
  "heck 0.5.0",
  "proc-macro-crate",
@@ -3025,7 +3024,7 @@ dependencies = [
 
 [[package]]
 name = "grid-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3033,7 +3032,7 @@ dependencies = [
 
 [[package]]
 name = "grid-formats"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "grid-core",
  "grid-layout",
@@ -3044,7 +3043,7 @@ dependencies = [
 
 [[package]]
 name = "grid-gpui"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "grid-core",
  "grid-formats",
@@ -3056,7 +3055,7 @@ dependencies = [
 
 [[package]]
 name = "grid-interact"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "grid-core",
  "grid-query",
@@ -3064,11 +3063,11 @@ dependencies = [
 
 [[package]]
 name = "grid-layout"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "grid-query"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "grid-core",
  "serde_json",
@@ -3668,7 +3667,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=94ece24f560f088555b84388d7b6386fc4060cd0#94ece24f560f088555b84388d7b6386fc4060cd0"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=f086d9a4e549935f85af8c29bd0048d379f34638#f086d9a4e549935f85af8c29bd0048d379f34638"
 dependencies = [
  "gpui-fast",
  "gpui-fast-platform",
@@ -3685,7 +3684,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-assets"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=94ece24f560f088555b84388d7b6386fc4060cd0#94ece24f560f088555b84388d7b6386fc4060cd0"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=f086d9a4e549935f85af8c29bd0048d379f34638#f086d9a4e549935f85af8c29bd0048d379f34638"
 dependencies = [
  "anyhow",
  "gpui-fast",
@@ -3700,7 +3699,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-base"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=94ece24f560f088555b84388d7b6386fc4060cd0#94ece24f560f088555b84388d7b6386fc4060cd0"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=f086d9a4e549935f85af8c29bd0048d379f34638#f086d9a4e549935f85af8c29bd0048d379f34638"
 dependencies = [
  "aho-corasick",
  "anyhow",
@@ -3734,6 +3733,7 @@ dependencies = [
  "smol",
  "sys-locale",
  "tracing",
+ "unicode-bidi",
  "unicode-linebreak",
  "unicode-segmentation",
  "web-time",
@@ -3743,7 +3743,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-component"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=94ece24f560f088555b84388d7b6386fc4060cd0#94ece24f560f088555b84388d7b6386fc4060cd0"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=f086d9a4e549935f85af8c29bd0048d379f34638#f086d9a4e549935f85af8c29bd0048d379f34638"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3790,7 +3790,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-macros"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=94ece24f560f088555b84388d7b6386fc4060cd0#94ece24f560f088555b84388d7b6386fc4060cd0"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=f086d9a4e549935f85af8c29bd0048d379f34638#f086d9a4e549935f85af8c29bd0048d379f34638"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -7344,7 +7344,7 @@ dependencies = [
 
 [[package]]
 name = "ui"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "isonomic-ui",
 ]
@@ -8787,7 +8787,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde_json",
 ]

@@ -13,7 +13,11 @@ publish = false
 [dependencies]
 grid-gpui = { path = "../../crates/grid-gpui" }
 older = { path = "older" }
-isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "94ece24f560f088555b84388d7b6386fc4060cd0" }
+isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "f086d9a4e549935f85af8c29bd0048d379f34638" }
 
 [patch."https://github.com/isonomic-org/isonomic-ui"]
-isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "94ece24f560f088555b84388d7b6386fc4060cd0" }
+isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "f086d9a4e549935f85af8c29bd0048d379f34638" }
+
+[patch.crates-io]
+gpui-pre-macros = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "f086d9a4e549935f85af8c29bd0048d379f34638" }
+gpui-pre = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "f086d9a4e549935f85af8c29bd0048d379f34638" }

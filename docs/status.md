@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-24: version 1.1.0
+
+- **The component library** is at f086d9a, with its `gpui-pre` and `gpui-pre-macros` patches in the workspace, in `qa/host` and in `INTEGRATION.md`.
+- **Release.** The workspace is 1.1.0: what `CHANGELOG.md` listed as unreleased since 1.0.0, and this move. No code changed for it.
+
 ## 2026-12-14: window tests for the menu entries, the page buttons and the bars' buttons
 
 - **Tests.** `menu_entries.rs` (7): Sort ascending, Sort descending, Add to sort, Remove from sort and Clear sort; Filter column…, Filter builder… and Clear all filters; Pin columns up to here, Fit column to its text, Fit all columns to the width, Keep columns fitted to the width, Hide column, Show hidden columns and Unpin columns; Rename column…, Insert column right and Delete column; Hide rows, Show hidden rows, Copy and Cut. `saving.rs` puts back a saved value from the menu, and `cell_tips_keys.rs` and `header_tips.rs` press keys bound to `DescribeCell` and `DescribeColumn`, which have none of their own. `pager_buttons.rs` (1): First, Previous, Next and Last move between pages and switch off at either end. `bar_buttons.rs` (3): the status bar's Clear filters and Show hidden rows, the find bar's Close and the builder's Cancel. `every_action_is_driven.rs` now counts only keys pressed and menu entries pressed, not words in comments, `use` lines or messages, nor a button with an entry's label; `keys_select.rs` clears a column's filter through its menu entry; `prop_view.rs` closes each case's window, and the nightly run gives it 300 cases (`docs/qa/properties.md`). `docs/qa/gui-coverage.md` lists the rest of the features and their tests.
