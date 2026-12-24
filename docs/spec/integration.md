@@ -2,7 +2,7 @@
 
 ## B12. Formats
 
-CSV and TSV import with type inference and a preview; CSV, TSV and JSON export of the current view or selection, with or without headers and formatting. XLSX import and export behind a feature at M6. Print and PDF are left to the host.
+CSV and TSV import with type inference and a preview; CSV, TSV and JSON export of the current view or selection, with or without headers and formatting. XLSX import and export behind a feature, later. Print and PDF are left to the host.
 
 - **Import into declared columns (as built).** `import_delimited_with` takes `ImportOptions`: the delimiter, whether there is a header line, the limits, what a field that does not parse does (refuse, the default, or leave the cell empty), and the columns to make. Each `ImportColumn` is a full `ColumnSpec` (ID, type, format, choices, rules, editable; an empty title takes the header's text, or with none is titled by its position, unique among the titles) and where its fields come from: a position, or a header matched with spaces trimmed and ignoring case and accents. A column may ask for its type to be inferred. Columns not named are left out; short lines are padded with nulls; a position is found when any line, the header line too, has a field there. Errors name the problem: no such header, a header that appears twice, no header line, no field at a position (counting from 0), a repeated or empty ID, more columns than the limit, a field that does not parse (with its data row and column), or a row the table refused. Column rules are not checked on import; they hold users' edits. With no columns given it imports as `import_delimited` does.
 - **Inference and the preview (as built).** `preview_delimited` infers each column's type from a sample (1,000 rows by default, `InferOptions`): the narrowest of integer, float, yes-or-no, date and date-time every filled field fits, else text; an all-empty column is text; a column of "1" and "0" only is an integer, since integers are tried first; a number written with leading zeros ("007") keeps the column text unless the rule is turned off; text of few distinct values becomes a choice column only when asked. A blank header is titled `Column n` and a repeated one gets a suffix (`Name 2`); IDs are `c0`, `c1`, …. The user may change any type before load; load checks every field, loads an inferred column that a later field does not fit as text and empties such fields of a chosen type, with a count of each. `table_from_records` generates columns from keyed records built in code. `import_delimited` keeps its earlier rules (every row scanned, no leading-zero rule, repeated titles kept). Not built: the preview in the view, and reading only a sample of a very large file.
@@ -17,7 +17,7 @@ A computed column holds an expression and a result type. The grid calls an `Expr
 
 ## B14. Agents
 
-The headless crates are the agent's grid. Tools through the harness at M5:
+The headless crates are the agent's grid. Planned tools:
 
 - `table.describe`: schema, row count, facets.
 - `table.query`: run a `ViewQuery`, return rows or aggregates with a row limit.
@@ -48,10 +48,8 @@ Every call passes the identity library's check function. Agent edits join the un
 | Edge auto-scroll, charts | Drag selection; charts from a range |
 | **Not reused:** the virtual list and the existing data table's state | They need every size up front, work in 32-bit pixels and build an element per cell |
 
-- **Requests** (text measuring for fit-to-content, overlay positioning over a custom viewport, an HTML clipboard flavor) are filed in `isonomic-ui-kit/docs/requests.md`.
 - **Dependency directions.** The engines never depend on one another: Isonomic Views, Isonomic Editor and Isonomic Grid each depend on Isonomic UI only. Adapters that join two engines (view-backed cell widgets, the grid block in a document, a grid component for views) live where both are already linked.
-- **Pin parity.** This repository's Isonomic UI pin must equal the SDK's. `cargo xtask pins` compares them and CI fails on a difference.
-- **SDK.** The SDK app crate reserves modules for the editor and the node graph, not for the grid. At M0 an empty `grid` module is reserved behind a `grid` feature, so filling it at M5 breaks no app. The SDK and the engines are all GPL-3.0-or-later since 28 Nov 2026, so the licence no longer decides this; the recommendation is still to keep adapters in the window repository or a GPL crate of their own. These are shared-contract changes, requested in the SDK repository rather than made from here. A SQL data source adapter over the SDK's `sql` interface lives with the Tables app, not here.
+- **SDK.** The SDK app crate reserves a `grid` module behind a `grid` feature, so filling it breaks no app. The SDK and the engines are all GPL-3.0-or-later. A SQL data source adapter over the SDK's `sql` interface lives with the Tables app, not here.
 - **Isonomic Editor.** A grid block embeds a grid in a document.
 - **Isonomic Views.** A grid component gives artifacts a real table over inline or bound data. Views also render third-party column widgets.
 - **Charts.** A selected range can be handed to Isonomic UI's charts.

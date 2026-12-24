@@ -98,18 +98,3 @@ The workflow runs every scenario, nightly at 03:00 UTC and by hand. It does
 not start on pull requests; to test a branch before it merges, run the
 workflow by hand on that branch. `ISONOMIC_QA_SCENARIOS="sort edit"` limits
 a run of `qa/ci/run.sh` on your own machine.
-
-## Where it runs
-
-The repository variable `ISONOMIC_QA_MACHINES` lists the machines, as JSON:
-
-```json
-[{"name": "example", "os": "linux", "labels": ["self-hosted", "example"]}]
-```
-
-`os` is `linux`, `macos` or `windows`; `labels` are the labels a job asks
-for. The workflow no longer reads it; `qa/ci/plan.sh` and the machines list
-remain for running `qa/ci/run.sh` on machines of one's own.
-
-The machines must be registered for this repository (or for a group of
-runners it may use).

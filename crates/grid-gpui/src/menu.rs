@@ -64,7 +64,7 @@ impl GridView {
     /// and scrolls, so that every entry can be reached. A scrolling menu
     /// opens with its checked entry at the top: on a sorted column in a
     /// window shorter than the menu, the entries above the sort
-    /// direction start scrolled out (`docs/requests.md`, G5).
+    /// direction start scrolled out.
     pub(crate) fn build_menu(
         view: &Entity<Self>,
         menu: PopupMenu,

@@ -25,7 +25,7 @@ The frames above are the real renderer, run offscreen: `cargo run -p grid-gpui -
 | `grid-gpui` | The view: state, one element painting the visible cells, pointer, keyboard, in-cell editing, the clipboard, scrolling and scrollbars, columns that move, hide, pin and fit. |
 | `xtask` | Repository checks. |
 
-The view crates need the component library's system dependencies to build; the headless crates do not. See `docs/status.md` for where things stand.
+The view crates need the component library's system dependencies to build; the headless crates do not.
 
 ## Use
 
@@ -80,9 +80,9 @@ cargo xtask deps      # headless crates stay headless
 cargo xtask sizes     # every file under 20 KB
 ```
 
-The end-to-end run drives every feature of the demo and the playground through the window's input, offscreen, and records a video of each failure under `runs/grid/`: `cargo run -p grid-gpui --example e2e`, or `qa/ci/run.sh` for the tests and the run together. The Grid QA workflow runs it nightly and by hand on GitHub's Linux and Windows machines, and on macOS for a release's pull request or by hand; `qa/ci/README.md` has the details. Bugs it finds are in `QA_FINDINGS.md`.
+The end-to-end run drives every feature of the demo and the playground through the window's input, offscreen, and records a video of each failure under `runs/grid/`: `cargo run -p grid-gpui --example e2e`, or `qa/ci/run.sh` for the tests and the run together. The Grid QA workflow runs it nightly and by hand on GitHub's Linux and Windows machines, and on macOS for a release's pull request or by hand; `qa/ci/README.md` has the details.
 
-The specification is in `docs/spec.md`. Working rules are in `CLAUDE.md`. Current state is in `docs/status.md`.
+The specification is in `docs/spec.md`. `CONTRIBUTING.md` says how to build and check a change.
 
 ## Licence
 

@@ -19,4 +19,3 @@ This is the specification the code is built against. When code and specification
 | [Interaction and view state](spec/interaction.md) | B9. Interaction, B11. View state |
 | [Filtering UI, continued](spec/filtering.md) | B9 as built: more of the filtering UI |
 | [Formats, computed columns, agents, testing and integration](spec/integration.md) | B12. Formats, B13. Computed columns, B14. Agents, B17. Testing, B18. Integration, B19. Limits |
-| [Milestones and risks](spec/plan.md) | B22. Milestones, B23. Risks |
