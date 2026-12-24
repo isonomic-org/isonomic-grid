@@ -361,9 +361,8 @@ fn entry(cx: &mut VisualTestContext, label: &str) -> (Bounds<Pixels>, Option<boo
     })
 }
 
-/// A scrolling menu opens with its checked entry at the top (see
-/// `docs/requests.md`, G5): on a column sorted descending in a short
-/// window, "Sort descending" shows, checked, and the menu scrolls back
+/// A scrolling menu opens with its checked entry at the top: on a
+/// column sorted descending in a short window, "Sort descending" shows, checked, and the menu scrolls back
 /// to "Sort ascending".
 #[ui::test]
 fn a_short_menu_on_a_sorted_column_opens_at_the_checked_entry(cx: &mut TestAppContext) {

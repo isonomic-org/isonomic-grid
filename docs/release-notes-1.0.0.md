@@ -36,6 +36,6 @@ From 1.0.0 the crates follow semantic versioning. `README.md` (Stability) has th
 ## Known limits
 
 - **Frame time.** The mean frame while scrolling a million rows is about 4 ms on the baseline machine, but the 99th percentile frame is 8 to 10 ms when a screen of new text comes in, over the 6 ms budget (`docs/perf-baseline.md`).
-- **Accessibility in tests.** Test windows do not build the accessibility tree, so the tests read the grid's own description of the nodes it gives (`docs/requests.md`, G9).
+- **Accessibility in tests.** Test windows do not build the accessibility tree, so the tests read the grid's own description of the nodes it gives.
 - **Styling.** Row and cell styles by rule (`docs/spec/view.md`) are not built yet; the library parts the grid opens (menus, bars, pickers, the status bar) keep the component library's theme.
 - **Later in 1.x.** Named filters and aggregates and a registry of custom column types (`ColumnSpec::type_name` is kept for it) can come as new variants and fields, without a break.

@@ -62,7 +62,7 @@ Over a table of 100,000 rows or more, every query and pivot runs off the window'
 
 | Measure | Budget | Measured in isolation |
 |---|---|---|
-| Frame time while scrolling, about 2,500 visible cells | under 6 ms; 60 fps held | **Met on the Intel Mac for scrolling:** 5.4 to 5.8 ms at 2,496 cells on the default backend, 5.2 ms on the faster one, for the grid's share before the renderer and without the semantic shadow, which is not built. A scrollbar drag that shows a new screen every frame is 7.0 to 7.2 ms on the default backend. On the 8-core Linux machine, at 2,880 cells and 100,000 or 1,000,000 rows, 4.0 to 4.3 ms mean scrolling and 5.1 to 5.4 ms a screen a frame, 99th percentile 8.3 to 10.3 ms when new text comes in, so 60 fps is not held throughout. See `docs/status.md` |
+| Frame time while scrolling, about 2,500 visible cells | under 6 ms; 60 fps held | **Met on the Intel Mac for scrolling:** 5.4 to 5.8 ms at 2,496 cells on the default backend, 5.2 ms on the faster one, for the grid's share before the renderer and without the semantic shadow, which is not built. A scrollbar drag that shows a new screen every frame is 7.0 to 7.2 ms on the default backend. On the 8-core Linux machine, at 2,880 cells and 100,000 or 1,000,000 rows, 4.0 to 4.3 ms mean scrolling and 5.1 to 5.4 ms a screen a frame, 99th percentile 8.3 to 10.3 ms when new text comes in, so 60 fps is not held throughout. |
 | Open 1 million rows by 50 columns (memory) to first frame | under 100 ms after load | n/a |
 | Sort by one numeric key | under 150 ms, off the main thread | 65 to 66 ms |
 | Sort by two keys | under 200 ms | 68 ms |
@@ -77,4 +77,4 @@ Over a table of 100,000 rows or more, every query and pivot runs off the window'
 | Windowed source, 100 million rows | scroll and jump stay exact (rule 7) | n/a |
 | Memory, 1 million rows by 20 mixed columns | under 400 MB | n/a |
 
-CI enforces deterministic counters (cells painted per frame, text shapes per frame, shadow elements per frame, pipeline stages re-run per change), not timings. Timings come from `cargo xtask perf` (scroll, sort and edit at 100,000 and 1,000,000 rows, as ratios to a reference pass measured in the same run), the `frames` example and the `bench` example, and go in `docs/status.md`. The baseline for 1.0, and where each budget stands against it, is [`docs/perf-baseline.md`](../perf-baseline.md).
+CI enforces deterministic counters (cells painted per frame, text shapes per frame, shadow elements per frame, pipeline stages re-run per change), not timings. Timings come from `cargo xtask perf` (scroll, sort and edit at 100,000 and 1,000,000 rows, as ratios to a reference pass measured in the same run), the `frames` example and the `bench` example. The baseline for 1.0, and where each budget stands against it, is [`docs/perf-baseline.md`](../perf-baseline.md).

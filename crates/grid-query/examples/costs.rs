@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Timings for three costs logged in `QA_FINDINGS.md` that no test
+//! Timings for three costs that no test
 //! can check without reading the clock: a large checklist filter
 //! (QA-004), many open groups (QA-005) and a text order test against
 //! an equality test (QA-017). Run with

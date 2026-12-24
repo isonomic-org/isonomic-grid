@@ -18,11 +18,10 @@
 8. **Tokens only.** No raw colors, sizes or durations.
 9. **Hermetic tests.** No network, no real timers.
 10. **Small files.** Every file under 20 KB.
-11. **Names.** No other product, repository or account name anywhere except `THIRD_PARTY_NOTICES.md`.
-12. **Third-party code never runs natively.** A third-party column type is data plus a view.
-13. **Every limit in B19 is enforced** on load, import, paste and live update.
-14. **Rows are never compared with the collator.** Text sorts through its dictionary and a cached rank.
-15. **One meaning everywhere.** The semantics in B21 hold for the memory executor and for every source; a parity test suite enforces it.
+11. **Third-party code never runs natively.** A third-party column type is data plus a view.
+12. **Every limit in B19 is enforced** on load, import, paste and live update.
+13. **Rows are never compared with the collator.** Text sorts through its dictionary and a cached rank.
+14. **One meaning everywhere.** The semantics in B21 hold for the memory executor and for every source; a parity test suite enforces it.
 
 ## B3. Repository layout
 
