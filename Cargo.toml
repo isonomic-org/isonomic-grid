@@ -11,7 +11,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 # Taken from git, never from a registry: the view's component library
 # is a git dependency too.
@@ -27,11 +27,11 @@ categories = ["gui", "data-structures"]
 [workspace.dependencies]
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
-grid-core = { path = "crates/grid-core", version = "1.0.0" }
-grid-query = { path = "crates/grid-query", version = "1.0.0" }
-grid-layout = { path = "crates/grid-layout", version = "1.0.0" }
-grid-interact = { path = "crates/grid-interact", version = "1.0.0" }
-grid-formats = { path = "crates/grid-formats", version = "1.0.0" }
+grid-core = { path = "crates/grid-core", version = "1.1.0" }
+grid-query = { path = "crates/grid-query", version = "1.1.0" }
+grid-layout = { path = "crates/grid-layout", version = "1.1.0" }
+grid-interact = { path = "crates/grid-interact", version = "1.1.0" }
+grid-formats = { path = "crates/grid-formats", version = "1.1.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -45,3 +45,10 @@ debug = 0
 
 [profile.dev.package."*"]
 opt-level = 1
+
+# The component library keeps its own copies of two GPUI crates, so its
+# macros find it and right-to-left paragraphs wrap in reading order. A
+# patch counts only in the workspace being built, so hosts carry it too.
+[patch.crates-io]
+gpui-pre-macros = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "f086d9a4e549935f85af8c29bd0048d379f34638" }
+gpui-pre = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "f086d9a4e549935f85af8c29bd0048d379f34638" }

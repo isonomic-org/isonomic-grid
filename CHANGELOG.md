@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.1.0, 24 December 2026
+
+Take it by the tag `v1.1.0`. Hosts move the component library's revision and add the two `[patch.crates-io]` lines that `INTEGRATION.md` gives.
+
 ### Added
 
 - A filter row under the titles with a control per column by type (`ToggleFilterRow`, `FocusFilterRow`, `GridState::set_filter_row`, `MOST_FILTER_CHARS`).
@@ -58,6 +62,7 @@
 
 ### Changed
 
+- The component library is at f086d9a, which measures right-to-left glyphs in the order they are drawn whichever way the platform's text shaper lists them. The workspace patches the library's copies of `gpui-pre` and `gpui-pre-macros` in, so right-to-left paragraphs also wrap in reading order.
 - Cell tooltips are on by default: a cut cell shows its whole text when the pointer rests on it (`GridView::set_cell_tooltips(false)` turns them off).
 
 ### Fixed

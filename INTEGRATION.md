@@ -8,8 +8,8 @@ Take the crates from git, pinned to a release tag (or to a commit of `main`):
 
 ```toml
 [dependencies]
-grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0" }
-grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.0.0" }
+grid-core = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
+grid-gpui = { git = "https://github.com/isonomic-org/isonomic-grid", tag = "v1.1.0" }
 # As needed: grid-formats (delimited text, parsing), grid-query (headless queries),
 # grid-interact (selection types), grid-layout (geometry).
 ```
@@ -40,6 +40,14 @@ isonomic-ui = { path = "../isonomic-ui-kit/crates/ui" }
 
 [patch."https://github.com/isonomic-org/isonomic-ui"]
 isonomic-ui = { path = "../isonomic-ui-kit/crates/ui" }
+```
+
+The library also keeps its own copies of two GPUI crates: its macros find the library through one, and the other wraps right-to-left paragraphs in reading order. A patch counts only in the workspace being built, so the app names both, at the same revision:
+
+```toml
+[patch.crates-io]
+gpui-pre-macros = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "<the grid's ui revision>" }
+gpui-pre = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "<the grid's ui revision>" }
 ```
 
 `cargo tree -e normal --prefix none --no-dedupe | grep '^isonomic-ui v' | sort -u` then shows one line. `qa/host/` is such a host, with a dependency that still names the earlier address; `qa/host/check.sh` checks it builds one copy, and CI runs it.
