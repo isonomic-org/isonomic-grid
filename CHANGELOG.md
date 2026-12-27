@@ -8,6 +8,10 @@
 - The progress line says the query's stage and how much is done, "Sorting, 40%", over a bar filled to that share (`GridView::progress_text`, `GridState::computing_progress`); the executor reports both through its `Cancel` (`Cancel::progress`, `grid_query::Progress`, `grid_query::Stage`). A pivot still shows "Updating rows…".
 - A change from elsewhere that reaches the active cell is said politely to assistive technology, "N is now 43" (`GridState::change_announcement`).
 
+### Changed
+
+- The new-row line is drawn as the row after the last one while the rows fit in the body; once they fill it, it stays under the body.
+
 ## 1.1.0, 24 December 2026
 
 Take it by the tag `v1.1.0`. Hosts move the component library's revision and add the two `[patch.crates-io]` lines that `INTEGRATION.md` gives.

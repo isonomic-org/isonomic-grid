@@ -45,6 +45,9 @@ pub struct Frame {
     pub counts: (usize, usize),
     /// The last change of the sort to say, with its count.
     pub said: Option<(u64, String)>,
+    /// Where the view last put the new-row line: `Some(None)` under
+    /// the body, `Some(Some(top))` after the last row; `None` hidden.
+    pub(crate) new_row: Option<Option<f32>>,
     /// Keep `nodes` with no assistive technology connected.
     pub describe: bool,
     pub scale: f32,

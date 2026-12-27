@@ -405,6 +405,7 @@ impl Element for GridElement {
         frame.layout = Some(layout);
         frame.viewport = Some(viewport);
         frame.row_height = row_height;
+        crate::new_row::follow(&frame, window);
         (cells, window.insert_hitbox(full, HitboxBehavior::Normal))
     }
 
