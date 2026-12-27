@@ -19,7 +19,7 @@ use crate::state::{GridEvent, GridState};
 /// A cell whose declared type's view is drawn as its live widget.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct LiveWidget {
+pub struct DeclaredWidget {
     /// The row.
     pub row: RowId,
     /// The column.
@@ -129,19 +129,19 @@ impl GridState {
 
     /// The live cells, in the order asked for, with what their views
     /// read. A cell whose row or column is gone is left out.
-    pub fn live_widgets(&self) -> Vec<LiveWidget> {
+    pub fn live_widgets(&self) -> Vec<DeclaredWidget> {
         let live = &self.declarations.live;
         live.iter().filter_map(|(row, column)| self.live_widget(*row, column)).collect()
     }
 
-    fn live_widget(&self, row: RowId, column: &ColumnId) -> Option<LiveWidget> {
+    fn live_widget(&self, row: RowId, column: &ColumnId) -> Option<DeclaredWidget> {
         let table = self.table();
         let index = table.column_index(column)?;
         let (spec, _) = table.column(index)?;
         let widget = self.declared_of(spec)?.declaration.widget.clone()?;
         let value = table.get(table.row_of(row)?, index);
         let label = (self.types.resolve(spec).display)(&value, spec);
-        Some(LiveWidget { row, column: column.clone(), widget, value, label })
+        Some(DeclaredWidget { row, column: column.clone(), widget, value, label })
     }
 
     /// The one action a live widget's view calls to write its cell: an

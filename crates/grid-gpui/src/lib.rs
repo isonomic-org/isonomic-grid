@@ -130,6 +130,7 @@ mod lines;
 mod link;
 mod link_parts;
 mod live;
+mod live_cells;
 mod live_order;
 mod live_queue;
 mod load_banner;
@@ -204,7 +205,7 @@ pub use builder::BUILDER_DEPTH;
 pub use builder_text::TextTest;
 pub use cell_painter::{CellPainter, PainterColors};
 pub use clipboard::Copied;
-pub use declared::LiveWidget;
+pub use declared::DeclaredWidget;
 pub use edit::Editing;
 pub use editors::{EditorKind, MOST_LISTED};
 pub use empty_state::Empty;
@@ -222,6 +223,7 @@ pub use import_preview::{
     IMPORT_TYPES, ImportEvent, ImportPreviewView, PREVIEW_ROWS, import_type_label,
 };
 pub use link::LINK_TYPE;
+pub use live_cells::{LiveCell, LiveWhen, LiveWidget, MOST_LIVE_ELEMENTS, MOST_LIVE_VIEWS};
 pub use live_queue::MOST_QUEUED;
 pub use load_banner::SHOWN_REASON_CHARS;
 pub use merge::CellSpan;
