@@ -4,6 +4,7 @@
 use grid_core::{ColumnSpec, Decimal, Format, Value};
 
 use crate::format_value;
+use crate::number_style::{self, NumberStyle, Parts, number_format};
 
 /// What a choice whose option is gone shows.
 pub const UNKNOWN_OPTION: &str = "Unknown option";
@@ -89,46 +90,37 @@ fn fixed(value: &Value, decimals: u8, shift: u8) -> Option<Fixed> {
     }
 }
 
-fn grouped(whole: &str) -> String {
-    let mut out = String::with_capacity(whole.len() + whole.len() / 3);
-    for (index, digit) in whole.chars().enumerate() {
-        if index > 0 && (whole.len() - index).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
-}
-
-fn join(sign: bool, before: &str, whole: &str, fraction: &str, after: &str) -> String {
-    let sign = if sign { "-" } else { "" };
-    let point = if fraction.is_empty() { "" } else { "." };
-    format!("{sign}{before}{whole}{point}{fraction}{after}")
-}
-
 /// The text a cell shows: the column's format applied to its number.
 /// Integers and decimals are rounded exactly, half away from zero.
 /// A float is rounded from its binary value, and an exact tie goes to
 /// the even digit: 0.125 at two places shows "0.12", and 2.675, held
 /// as a little less, shows "2.67". A column that needs decimal
 /// rounding holds decimals.
+/// A column's type parameters set its separators, negative style and
+/// currency naming ([`NumberStyle`]), and a currency or percent type
+/// its format ([`number_format`]).
 /// A duration shows on a clock (`1:02:03.5`), JSON on one line and
 /// bytes as a short hex prefix and their size (`0a1b…, 4 KB`). Another value the format
 /// does not cover (text, a date, not-a-number, an infinity) shows its
 /// plain form, and null shows nothing.
 pub fn display_value(value: &Value, spec: &ColumnSpec) -> String {
-    let shown = match &spec.format {
+    let format = number_format(spec);
+    let style = NumberStyle::of(spec);
+    let write = |(sign, whole, fraction): Fixed, grouped, symbol, percent| {
+        let (whole, fraction) = (whole.as_str(), fraction.as_str());
+        number_style::write(Parts { sign, whole, fraction, grouped, symbol, percent }, &style)
+    };
+    let shown = match &*format {
         Format::Plain => None,
-        Format::Number { decimals, grouped: group } => {
-            fixed(value, *decimals, 0).map(|(sign, whole, fraction)| {
-                let whole = if *group { grouped(&whole) } else { whole };
-                join(sign, "", &whole, &fraction, "")
-            })
+        Format::Number { decimals, grouped } => {
+            fixed(value, *decimals, 0).map(|parts| write(parts, *grouped, None, false))
         }
-        Format::Currency { symbol, decimals } => fixed(value, *decimals, 0)
-            .map(|(sign, whole, fraction)| join(sign, symbol, &grouped(&whole), &fraction, "")),
-        Format::Percent { decimals } => fixed(value, *decimals, 2)
-            .map(|(sign, whole, fraction)| join(sign, "", &grouped(&whole), &fraction, "%")),
+        Format::Currency { symbol, decimals } => {
+            fixed(value, *decimals, 0).map(|parts| write(parts, true, Some(symbol), false))
+        }
+        Format::Percent { decimals } => {
+            fixed(value, *decimals, 2).map(|parts| write(parts, true, None, true))
+        }
     };
     shown.unwrap_or_else(|| match value {
         // A duration shows on a clock; its plain form is in seconds.

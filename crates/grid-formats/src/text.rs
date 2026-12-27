@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use grid_core::{ColumnSpec, ColumnType, Decimal, Value, fold};
 
-use crate::amount::plain_number;
+use crate::amount::shown_number;
 use crate::date::{date_from_days, datetime_from_micros, days_from_any_date, micros_from_datetime};
 
 /// Cell text that is not a value of the column's type.
@@ -151,11 +151,15 @@ fn choices(spec: &ColumnSpec, text: &str) -> Result<Value, ParseError> {
 /// null. A number column also reads its own shown form: under a
 /// currency format "$1,234.50" and "(1,234.50)", under a percent
 /// format "25%" as 0.25, and thousands separators under any format but
-/// the plain one. Another currency's symbol is refused.
+/// the plain one. Another currency's symbol is refused. The column's
+/// type parameters set the separators read and the currency's other
+/// names ([`crate::NumberStyle`]); the plain form reads first, so
+/// "1.234" under `separators=dot-comma` is 1.234, and "1.234,00" or
+/// "1234" is a thousand and more.
 pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
     let trimmed = text.trim();
     // The text as the column's format shows numbers, read as plain.
-    let shown = |spec: &ColumnSpec| plain_number(trimmed, &spec.format);
+    let shown = |spec: &ColumnSpec| shown_number(trimmed, spec);
     if trimmed.is_empty() && spec.ty != ColumnType::Text {
         return Ok(Value::Null);
     }
@@ -172,7 +176,13 @@ pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
             _ => None,
         },
         ColumnType::Int => {
-            trimmed.parse().ok().or_else(|| shown(spec)?.parse().ok()).map(Value::Int)
+            // A shown whole number may carry zero decimal places: "$5.00".
+            let whole = |text: String| match text.split_once('.') {
+                Some((whole, zeros)) if zeros.bytes().all(|b| b == b'0') => whole.parse().ok(),
+                Some(_) => None,
+                None => text.parse().ok(),
+            };
+            trimmed.parse().ok().or_else(|| whole(shown(spec)?)).map(Value::Int)
         }
         ColumnType::Float => {
             trimmed.parse().ok().or_else(|| shown(spec)?.parse().ok()).map(Value::Float)

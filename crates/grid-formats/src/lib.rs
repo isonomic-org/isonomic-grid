@@ -65,7 +65,9 @@ mod import_with;
 mod infer;
 mod invalid;
 mod link;
+mod number_style;
 mod opaque;
+mod params;
 mod paste;
 mod picker;
 mod preview;
@@ -90,7 +92,12 @@ pub use import_with::{
 pub use infer::{InferOptions, Inferred, has_leading_zeros, infer_column, unique_titles};
 pub use invalid::describe_invalid;
 pub use link::{LINK_TYPE, MAX_LINK_BYTES, display_link, link_target, parse_link};
+pub use number_style::{
+    CURRENCY_TYPE, CurrencyShow, Negative, NumberStyle, PERCENT_TYPE, check_number_style,
+    currency_names, number_format,
+};
 pub use opaque::{MAX_JSON_DEPTH, SHOWN_BYTES, byte_size, compact_json, display_bytes, is_json};
+pub use params::{MAX_TYPE_NAME_BYTES, type_flag, type_id, type_param, type_params};
 pub use paste::{Pasted, clip_edits, paste_edits};
 pub use picker::{
     MonthGrid, add_months, choice_needle, edited_day, matching_choices, step_date, weekday,

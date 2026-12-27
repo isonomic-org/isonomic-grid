@@ -74,6 +74,9 @@ pub struct TypeEntry {
     pub align: Align,
     /// Whether its cells take edits (a column may still be read-only).
     pub editable: bool,
+    /// Other stored types a column of the type may hold, beside
+    /// `base`: a currency is held as an integer, a number or a decimal.
+    pub also: Vec<ColumnType>,
 }
 
 const COUNTS: [AggregateFn; 3] =
@@ -109,7 +112,20 @@ impl TypeEntry {
             width_rems: grid_core::type_width(&base),
             align,
             editable: true,
+            also: Vec::new(),
         }
+    }
+
+    /// Lets columns of the type hold these stored types as well as its
+    /// base.
+    pub fn also_stored(mut self, types: &[ColumnType]) -> Self {
+        self.also = types.to_vec();
+        self
+    }
+
+    /// Whether a column of the type may hold a stored type.
+    pub fn holds(&self, ty: ColumnType) -> bool {
+        self.base == ty || self.also.contains(&ty)
     }
 
     /// Sets how values are written as plain text.
@@ -244,7 +260,9 @@ impl Default for TypeRegistry {
 impl TypeRegistry {
     /// A registry of the built-in types: one for each stored type,
     /// links ([`crate::LINK_TYPE`]), held as text, and times of day
-    /// ([`crate::TIME_OF_DAY_TYPE`]), held as durations since midnight.
+    /// ([`crate::TIME_OF_DAY_TYPE`]), held as durations since midnight,
+    /// and currencies and percentages ([`crate::CURRENCY_TYPE`],
+    /// [`crate::PERCENT_TYPE`]), held as any number.
     pub fn new() -> Self {
         let mut registry = Self::empty();
         for ty in BUILTINS {
@@ -267,6 +285,13 @@ impl TypeRegistry {
             .parse(crate::parse_time_of_day)
             .aggregates(&aggregates);
         registry.entries.insert(time.id.clone(), Arc::new(time));
+        // Money and shares are numbers, however they are stored.
+        let currency = TypeEntry::new(crate::CURRENCY_TYPE, ColumnType::Decimal)
+            .also_stored(&[ColumnType::Int, ColumnType::Float]);
+        registry.entries.insert(currency.id.clone(), Arc::new(currency));
+        let percent = TypeEntry::new(crate::PERCENT_TYPE, ColumnType::Float)
+            .also_stored(&[ColumnType::Int, ColumnType::Decimal]);
+        registry.entries.insert(percent.id.clone(), Arc::new(percent));
         registry
     }
 
@@ -279,7 +304,8 @@ impl TypeRegistry {
     /// Registers a type. An ID already taken is refused and the type
     /// registered first stays.
     pub fn register(&mut self, entry: TypeEntry) -> Result<(), TypeError> {
-        if entry.id.is_empty() || entry.id.len() > MAX_TYPE_ID_BYTES {
+        let bad = entry.id.contains(['(', ')', ',', '=']) || entry.id.trim() != &*entry.id;
+        if bad || entry.id.is_empty() || entry.id.len() > MAX_TYPE_ID_BYTES {
             return Err(TypeError::BadId(entry.id.chars().take(80).collect()));
         }
         if self.entries.contains_key(&entry.id) {
@@ -307,11 +333,11 @@ impl TypeRegistry {
     /// The type a column holds, or the fallback (text, read-only).
     pub fn resolve(&self, spec: &ColumnSpec) -> &TypeEntry {
         let id = match &spec.type_name {
-            Some(name) => Some(name.as_str()),
+            Some(name) => Some(crate::type_id(name)),
             None => builtin_id(spec.ty),
         };
         match id.and_then(|id| self.get(id)) {
-            Some(entry) if entry.base == spec.ty => entry,
+            Some(entry) if entry.holds(spec.ty) => entry,
             _ => &self.fallback,
         }
     }
@@ -353,8 +379,9 @@ impl TypeRegistry {
     }
 
     /// Checks a column's configuration, as a schema is loaded: its
-    /// currency symbol and its choice labels are bounded, and no two
-    /// choice labels are the same.
+    /// currency symbol and its choice labels are bounded, no two
+    /// choice labels are the same, and its type parameters are closed
+    /// and name a number style that exists.
     pub fn check(&self, spec: &ColumnSpec) -> Result<(), TypeError> {
         let bad = |why: String| Err(TypeError::BadConfig(spec.id.as_str().to_owned(), why));
         if let Format::Currency { symbol, .. } = &spec.format
@@ -362,10 +389,18 @@ impl TypeRegistry {
         {
             return bad(format!("a currency symbol is at most {MAX_SYMBOL_BYTES} bytes"));
         }
-        if let Some(name) = &spec.type_name
-            && name.len() > MAX_TYPE_ID_BYTES
-        {
-            return bad(format!("a type name is at most {MAX_TYPE_ID_BYTES} bytes"));
+        if let Some(name) = &spec.type_name {
+            if crate::type_id(name).len() > MAX_TYPE_ID_BYTES {
+                return bad(format!("a type ID is at most {MAX_TYPE_ID_BYTES} bytes"));
+            }
+            if name.len() > crate::MAX_TYPE_NAME_BYTES {
+                let most = crate::MAX_TYPE_NAME_BYTES;
+                return bad(format!("a type name is at most {most} bytes, with its parameters"));
+            }
+            if crate::type_params(name).is_none() {
+                return bad("the type parameters are not closed".to_owned());
+            }
+            crate::check_number_style(spec).or_else(bad)?;
         }
         let mut seen = std::collections::HashSet::new();
         for label in &spec.choices {
