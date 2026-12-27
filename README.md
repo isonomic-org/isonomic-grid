@@ -22,6 +22,7 @@ The frames above are the real renderer, run offscreen: `cargo run -p grid-gpui -
 | `grid-interact` | Active cell and ranges, keyboard navigation, row selection, the edit log, the line being edited in a cell. |
 | `grid-formats` | Delimited text in and out, typed parsing and formatting, import with type inference, paste. |
 | `grid-derive` | `#[derive(GridRow)]`: a Rust row type as a grid's schema and rows. |
+| `grid-arrow` | Optional: standard columnar record batches as a table. The only crate that names the interchange library; no default build includes it. |
 | `ui` | The component library, re-exported at one pinned revision. |
 | `grid-gpui` | The view: state, one element painting the visible cells, pointer, keyboard, in-cell editing, the clipboard, scrolling and scrollbars, columns that move, hide, pin and fit. |
 | `xtask` | Repository checks. |

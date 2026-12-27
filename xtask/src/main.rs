@@ -21,11 +21,12 @@ mod qa_plan;
 /// crates of this workspace.
 const SHARED: &[&str] = &["serde", "serde_json"];
 
-/// Dependencies only one crate may name.
-const ONLY: &[(&str, &str)] = &[];
+/// Dependencies only one crate may name: the columnar interchange
+/// library, in its adapter crate, which no default build includes.
+const ONLY: &[(&str, &str)] = &[("grid-arrow", "arrow-array"), ("grid-arrow", "arrow-schema")];
 
 const HEADLESS: &[&str] =
-    &["grid-core", "grid-query", "grid-layout", "grid-interact", "grid-formats"];
+    &["grid-core", "grid-query", "grid-layout", "grid-interact", "grid-formats", "grid-arrow"];
 
 const MAX_BYTES: u64 = 20 * 1024;
 const CHECKED: &[&str] = &["rs", "md", "toml", "yml", "json"];
