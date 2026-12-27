@@ -44,6 +44,7 @@ impl GridState {
         {
             cx.emit(GridEvent::Notice("a newer value arrived in the cell being edited".into()));
         }
+        self.follow_relations(&changes, cx);
         self.changed(cx);
         if self.editing.is_none() && !self.say_active_change(&changes) {
             self.say_batch(&changes);

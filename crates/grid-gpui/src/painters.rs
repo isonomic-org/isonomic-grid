@@ -145,12 +145,14 @@ impl GridState {
     /// How a shown column's cells are painted: as the host set for the
     /// column, else as it set for the column's type
     /// ([`GridState::set_type_painter`]), else as a link for a column
-    /// of links, else by its stored type.
+    /// of links, else as pills for a relation column, else by its
+    /// stored type.
     pub fn painter(&self, column: usize) -> Painter {
         let Some(spec) = self.spec(column) else { return Painter::Text };
         match self.painters.get(&spec.id).copied().or_else(|| self.type_painter(spec)) {
             Some(painter) => painter,
             None if self.is_link(column) => Painter::Link,
+            None if crate::relations::is_relation(spec) => Painter::Pills,
             None => {
                 let entry = self.types.resolve(spec);
                 let rich = self.types.knows(spec).then(|| Painter::for_type_id(&entry.id));
@@ -168,6 +170,11 @@ impl GridState {
         }
         match painter {
             Painter::Link => Some(Art::Link(self.link_opens(row, column))),
+            Painter::Pills if let Some(other) = self.other_of(column) => {
+                let value = self.cell_value(row, column)?;
+                let (labels, inks) = crate::relations::names(&other, &value);
+                Some(Art::Pills(Some(labels), inks))
+            }
             Painter::Pills => Some(match self.choice_labels(row, column) {
                 Some((labels, inks)) => Art::Pills(Some(labels), inks),
                 None => Art::Pills(None, Vec::new()),

@@ -7,6 +7,8 @@ This is the specification the code is built against. When code and specification
 | [Scope, rules and layout](spec/foundations.md) | B1. Scope, B2. Rules, B3. Repository layout |
 | [Data model and the view query](spec/data.md) | B4. Data model, B6. The view query |
 | [Data sources](spec/sources.md) | B5. Data sources |
+| [Data model, sources and the view query](spec/data.md) | B4. Data model, B5. Data sources, B6. The view query |
+| [Relations and rollups](spec/relations.md) | Part of B4 as built: columns that refer to another table's rows, and their rollups |
 | [Edits against a source](spec/edits.md) | B20. Edits against a source, and schema operations |
 | [Pages of rows](spec/pages.md) | B9 as built: a view shown a page at a time |
 | [Rows selected as rows](spec/row-selection.md) | B9 as built: the checkbox column, group boxes and rows that cannot be selected |

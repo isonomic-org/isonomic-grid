@@ -246,6 +246,27 @@ pub fn aggregate(table: &Table, index: usize, function: AggregateFn, rows: &[u32
     }
 }
 
+/// A rollup: `function` over column `index` of the rows of `table`
+/// with these IDs, by the same rules as [`aggregate`]. An ID the
+/// table does not hold is passed over, so a deleted or never-made row
+/// counts for nothing; a row named twice counts once. Over no rows,
+/// a count is 0 and the rest are null.
+pub fn rollup(
+    table: &Table,
+    index: usize,
+    function: AggregateFn,
+    ids: &[grid_core::RowId],
+) -> Value {
+    let mut rows: Vec<u32> = ids
+        .iter()
+        .filter_map(|id| table.row_of(*id))
+        .filter_map(|at| u32::try_from(at).ok())
+        .collect();
+    rows.sort_unstable();
+    rows.dedup();
+    aggregate(table, index, function, &rows)
+}
+
 #[cfg(test)]
 mod known_tests {
     use super::*;

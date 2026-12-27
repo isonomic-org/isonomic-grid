@@ -101,7 +101,7 @@ mod text_order;
 mod text_test;
 mod tree;
 
-pub use aggregate::aggregate;
+pub use aggregate::{aggregate, rollup};
 pub use bitmap::Bitmap;
 pub use cancel::{Cancel, Progress, Stage, check};
 pub use comparator_check::{ComparatorFault, column_comparator_faults, comparator_faults};

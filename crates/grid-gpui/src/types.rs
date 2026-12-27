@@ -71,15 +71,18 @@ impl GridState {
     }
 
     /// The text a shown column's cells show: its type's, with
-    /// date-times in the view's zone.
+    /// date-times in the view's zone and a relation's rows by name
+    /// once the view holds its other table.
     pub(crate) fn shown_writer(
         &self,
         column: usize,
     ) -> impl Fn(&Value, &ColumnSpec) -> String + use<> {
         let (display, zone) = (self.type_of(column).display, self.zone_of(column));
-        move |value, spec| match zone {
-            Some(zone) => grid_formats::display_in(value, spec, zone),
-            None => display(value, spec),
+        let other = self.other_of(column);
+        move |value, spec| match (&other, zone) {
+            (Some(other), _) => crate::relations::written(other, value),
+            (None, Some(zone)) => grid_formats::display_in(value, spec, zone),
+            (None, None) => display(value, spec),
         }
     }
 
