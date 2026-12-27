@@ -103,6 +103,9 @@ pub struct AccessibleNode {
     /// value (the text shown); `None` for other nodes, and for a link
     /// that would not open.
     pub url: Option<String>,
+    /// A merged cell's spans, rows then columns, on its top-left cell;
+    /// the cells it covers are left out.
+    pub span: Option<(usize, usize)>,
 }
 
 impl GridState {
@@ -178,6 +181,7 @@ impl GridState {
                 bounds: at(*x, titles_at, *width, title_height),
                 checked: None,
                 url: None,
+                span: None,
             });
         }
         // The filter row's controls, a row of the header under the
@@ -211,6 +215,7 @@ impl GridState {
                     bounds: at(*x, titles_at + title_height, *width, title_height),
                     checked: None,
                     url: None,
+                    span: None,
                 });
             }
         }
@@ -237,6 +242,7 @@ impl GridState {
                     bounds: at(x, *y, right - x, *height),
                     checked: None,
                     url: None,
+                    span: None,
                 });
                 continue;
             }
@@ -281,6 +287,7 @@ impl GridState {
                     bounds: at(*x, *y, *width, *height),
                     checked: None,
                     url,
+                    span: None,
                 });
             }
         }
@@ -417,6 +424,10 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
     {
         given.set_selected(node.selected);
     }
+    if let Some((rows, columns)) = node.span {
+        given.set_row_span(rows);
+        given.set_column_span(columns);
+    }
     if let Some(open) = node.expanded {
         given.set_expanded(open);
     }
@@ -449,27 +460,4 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
         given.set_read_only();
     }
     given
-}
-
-/// How the focused grid names its active cell, for assistive
-/// technology that reads the focused node's value: the column's
-/// title, the text, and the row.
-pub(crate) fn active_text(state: &mut GridState) -> String {
-    let active = state.selection.active;
-    if state.row_count() == 0 {
-        return "No rows".to_owned();
-    }
-    if state.group_open(active.row).is_some() {
-        return state.cell_text(active.row, 0);
-    }
-    let title = state.spec(active.column).map(|spec| spec.title.clone()).unwrap_or_default();
-    let write = state.shown_writer(active.column);
-    let text = state.text_as(active.row, active.column, &write);
-    let details = match (active.column, state.detail_open(active.row)) {
-        (0, Some(true)) => ", details open",
-        (0, Some(false)) => ", details closed",
-        _ => "",
-    };
-    let rows = state.rows_selected_text().map_or_else(String::new, |rows| format!(", {rows}"));
-    format!("{title}: {text}, row {}{details}{rows}", active.row.saturating_add(1))
 }

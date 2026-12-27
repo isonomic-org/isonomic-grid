@@ -124,7 +124,7 @@ impl Element for GridElement {
         let mut frame = self.frame.borrow_mut();
         let lines = &mut frame.lines;
         let still = cx.reduce_motion();
-        let (cells, layout, viewport, page, spans) = self.state.update(cx, |state, _| {
+        let (cells, layout, viewport, page, spans, merges) = self.state.update(cx, |state, _| {
             // A scrollbar that was dragged since the last frame says
             // where to be; the layout below clamps what it asked for.
             if let Some(x) = moved.0 {
@@ -215,6 +215,7 @@ impl Element for GridElement {
             numbered = crate::row_numbers::lay_out(state, &rows, span, (full, numbers), titles);
             lines.use_data(state.shown_version());
             state.show_rows(row_bands[1].indices.clone());
+            let merged = crate::merge::Merged::new(state, (&layout, &viewport), &rows, &columns);
             for layer in 0..=2 {
                 for (((((row, y, height, row_pinned), group), id), figured), checked) in
                     rows.iter().zip(&groups).zip(&ids).zip(&figured).zip(&checked)
@@ -234,6 +235,12 @@ impl Element for GridElement {
                         let width =
                             if *group && position == 0 { (edge - x).max(*width) } else { *width };
                         let cell = Cell { row: *row, column: *column };
+                        let Some((x, y, width, height)) =
+                            merged.place(cell, (*x, *y, width, *height))
+                        else {
+                            continue;
+                        };
+                        let stand = merged.stand(cell);
                         let editing = editing
                             .as_ref()
                             .filter(|editing| editing.cell == cell && editing.is_shown());
@@ -253,7 +260,7 @@ impl Element for GridElement {
                         let strong = styled.is_some_and(|styled| styled.strong);
                         let key = match (editing, id, state.columns.get(*column)) {
                             (None, Some(id), Some(schema))
-                                if check.is_none() && !bare && !strong =>
+                                if check.is_none() && !bare && !strong && stand == cell =>
                             {
                                 Some((*id, *schema))
                             }
@@ -265,7 +272,7 @@ impl Element for GridElement {
                             _ if bare => String::new(),
                             (Some(editing), _) => editing.text().to_owned(),
                             (None, Some(_)) => String::new(),
-                            (None, None) => state.cell_text(*row, *column),
+                            (None, None) => state.cell_text(stand.row, stand.column),
                         };
                         if text.contains(['\n', '\r']) {
                             text = text.replace(['\n', '\r'], " ");
@@ -287,7 +294,7 @@ impl Element for GridElement {
                         }
                         if self.borders.is_some() && !*group {
                             let within = clip(*column_pinned, *row_pinned);
-                            bordered.push((*row, *column, at(*x, *y, width, *height), within));
+                            bordered.push((*row, *column, at(x, y, width, height), within));
                         }
                         cells.push(Painted {
                             art,
@@ -300,7 +307,7 @@ impl Element for GridElement {
                                 marked: editing.line.marked(),
                                 refused: editing.error.is_some(),
                             }),
-                            bounds: at(*x, *y, width, *height),
+                            bounds: at(x, y, width, height),
                             sort: None,
                             text,
                             line,
@@ -316,12 +323,12 @@ impl Element for GridElement {
                             header: false,
                             opaque: *row_pinned || *column_pinned,
                             within: clip(*column_pinned, *row_pinned),
-                            selected: !*group && (*checked || selection.contains(cell)),
+                            selected: !*group && (*checked || selection.contains(stand)),
                             tint: self.tint.cell(*group, cell),
                             // A group row shows focus on its whole row.
                             active: match *group {
                                 true => position == 0 && selection.active.row == *row,
-                                false => selection.active == cell,
+                                false => selection.active == stand,
                             },
                         });
                     }
@@ -365,7 +372,8 @@ impl Element for GridElement {
                 (titles_at, row_height, self.tint),
                 (&at, &clip),
             );
-            (cells, layout, viewport, page, spans)
+            rules = merged.cut(std::mem::take(&mut rules), &at);
+            (cells, layout, viewport, page, spans, merged.merges())
         });
         crate::detail::follow(&self.state, &self.view, cx);
         let body = Bounds::new(
@@ -375,6 +383,7 @@ impl Element for GridElement {
         self.scroll.record(body, &layout, &viewport);
         frame.painted = cells.len();
         frame.spans = spans;
+        frame.merges = merges;
         frame.outline =
             cells.iter().find(|cell| cell.active && cell.editing.is_none()).map(|cell| cell.bounds);
         frame.checks = boxes;

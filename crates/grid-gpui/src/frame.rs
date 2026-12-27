@@ -18,6 +18,8 @@ use crate::lines::LineCache;
 pub struct Frame {
     pub layout: Option<GridLayout>,
     pub viewport: Option<Viewport>,
+    /// The merged areas the frame drew.
+    pub merges: std::rc::Rc<grid_layout::Merges>,
     pub origin: Point<Pixels>,
     /// Where the grid was drawn in the window, header included.
     pub bounds: Bounds<Pixels>,

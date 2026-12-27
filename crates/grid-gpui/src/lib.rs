@@ -69,6 +69,7 @@
 extern crate ui as gpui;
 
 mod a11y;
+mod a11y_active;
 mod actions;
 mod anchor;
 mod background;
@@ -135,6 +136,7 @@ mod load_banner;
 mod menu;
 mod menu_named;
 mod menu_text;
+mod merge;
 mod new_row;
 mod paged;
 mod paged_asks;
@@ -211,6 +213,7 @@ pub use filter_panel::PanelFilter;
 pub use filter_row::MOST_FILTER_CHARS;
 pub use filters::{ColumnSections, StatusLine};
 pub use grid_interact::Ticket;
+pub use grid_layout::{MOST_MERGED, MOST_MERGES, MergeRefusal};
 pub use grid_lines::{CellBorders, GridLines};
 pub use header_groups::ColumnGroup;
 pub use header_tip::CellTip;
@@ -221,6 +224,7 @@ pub use import_preview::{
 pub use link::LINK_TYPE;
 pub use live_queue::MOST_QUEUED;
 pub use load_banner::SHOWN_REASON_CHARS;
+pub use merge::CellSpan;
 pub use paged_asks::Lookup;
 pub use painter_parts::ART_FIT_REMS;
 pub use painters::{MOST_SPARK_POINTS, Painter};

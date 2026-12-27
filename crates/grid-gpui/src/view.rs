@@ -249,7 +249,7 @@ impl GridView {
         match (&frame.layout, &frame.viewport) {
             (Some(layout), Some(viewport)) => {
                 let local = at - frame.origin;
-                layout.hit(viewport, f32::from(local.x), f32::from(local.y))
+                frame.merges.hit(layout.hit(viewport, f32::from(local.x), f32::from(local.y)))
             }
             _ => Hit::Outside,
         }
@@ -350,7 +350,7 @@ impl Render for GridView {
         // The focused node is the grid's frame: named, and saying the
         // active cell as its value, so that moving reads it out.
         let active = (window.is_a11y_active() || self.frame.borrow().describe)
-            .then(|| self.state.update(cx, |state, _| crate::a11y::active_text(state)));
+            .then(|| self.state.update(cx, |state, _| crate::a11y_active::active_text(state)));
         let grid = div()
             .id(("isonomic-grid", cx.entity_id()))
             .role(ui::a11y::Role::Group)

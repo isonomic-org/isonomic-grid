@@ -194,6 +194,7 @@ pub(crate) fn describe(nodes: &mut Vec<AccessibleNode>, boxes: &[GutterBox]) {
             bounds: at.slot,
             checked: Some(at.state),
             url: None,
+            span: None,
         };
         let first = nodes.iter().position(|node| node.row == at.row).unwrap_or(nodes.len());
         nodes.insert(first, node);
