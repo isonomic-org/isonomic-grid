@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- A change from elsewhere that reaches the active cell is said politely to assistive technology, "N is now 43" (`GridState::change_announcement`).
+
 ## 1.1.0, 24 December 2026
 
 Take it by the tag `v1.1.0`. Hosts move the component library's revision and add the two `[patch.crates-io]` lines that `INTEGRATION.md` gives.

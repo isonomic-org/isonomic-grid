@@ -371,5 +371,5 @@ pub(crate) fn describe_frame(
     crate::gutter::describe(&mut frame.nodes, &frame.gutter);
     describe(&mut frame.nodes, &frame.numbers);
     frame.counts = state.update(cx, |state, _| (state.row_count(), state.column_count()));
-    frame.said = state.read(cx).sort_said();
+    frame.said = state.read(cx).last_said();
 }
