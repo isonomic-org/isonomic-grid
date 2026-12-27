@@ -136,8 +136,9 @@ impl GridView {
         let layout = frame.layout.as_ref()?;
         let mut rect = layout.cell_rect(frame.viewport.as_ref()?, row, column)?;
         // A row taller by its detail band keeps its cells' height.
-        if frame.row_height > 0.0 {
-            rect.height = rect.height.min(frame.row_height);
+        let cells = frame.cells.1.get(&row).copied().unwrap_or(frame.cells.0);
+        if cells > 0.0 {
+            rect.height = rect.height.min(cells);
         }
         Some(Bounds::new(
             frame.origin + point(px(rect.x), px(rect.y)),

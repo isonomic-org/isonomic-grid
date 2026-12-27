@@ -54,6 +54,8 @@ pub struct GridView {
     pub(crate) held_check: bool,
     /// The row number under the pointer: `Some(None)` for the corner.
     pub(crate) over_number: Option<Option<usize>>,
+    /// The row whose edge the pointer rests on, in the row numbers.
+    pub(crate) over_row_edge: Option<usize>,
     /// The yes-or-no box or link text under the pointer, by cell.
     pub(crate) over_part: Option<grid_interact::Cell>,
     pub(crate) over_link: Option<(grid_interact::Cell, bool, bool)>,
@@ -168,6 +170,7 @@ impl GridView {
             over_link: None,
             over_star: None,
             over_number: None,
+            over_row_edge: None,
             strip: false,
             reveal_active: false,
             accessible_name: "Table".into(),
@@ -457,6 +460,7 @@ impl Render for GridView {
             .children(self.fill_preview(cx))
             .children(self.fill_handle(cx))
             .children(self.row_drop(cx))
+            .children(self.row_edge_mark(cx))
             .children(self.row_handle(cx));
         div()
             .flex()

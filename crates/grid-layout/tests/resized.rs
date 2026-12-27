@@ -162,3 +162,17 @@ fn resizes_at_the_far_end_of_a_trillion_rows() {
     assert_eq!(axis.index_at(axis.offset(rows - 1) + 99.0), Some(rows - 1));
     assert_eq!(axis.index_at(axis.offset(rows - 2) + 1.0), Some(rows - 2));
 }
+
+#[test]
+fn ten_rows_resized_among_a_hundred_million_keep_ten_entries() {
+    let count = 100_000_000;
+    let mut axis = Axis::uniform(count, 24.0);
+    for at in 0..10 {
+        axis.set_size(at * 9_999_999, 48.0);
+    }
+    let Axis::Uniform { resized, .. } = &axis else { panic!("still uniform") };
+    assert_eq!(resized.len(), 10);
+    assert_eq!(axis.total(), count as f64 * 24.0 + 10.0 * 24.0);
+    // Past the tenth, offsets are exact in 64 bits.
+    assert_eq!(axis.offset(count - 1), (count - 1) as f64 * 24.0 + 240.0);
+}

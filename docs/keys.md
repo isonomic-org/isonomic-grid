@@ -57,6 +57,7 @@ A cell of a choice column, or of a column of several choices, lists the column's
 | Command with Enter | Add an empty row below the active row and go to it |
 | Command with Shift and Enter | Add an empty row above the active row |
 | Command with Backspace | Delete the rows the selection touches |
+| Alt with Shift and Down or Up | Make the active row, or every row selected with it, half a rem taller or shorter, no shorter than the density's height; says how tall (`TallerRow`, `ShorterRow`) |
 | Command with Alt and Up or Down | Move the selected rows up or down one row; refused while the view is sorted or grouped, on a read-only table, and next to a row of a paged source not loaded yet |
 | Command with D | Fill down: copy the selection's top row into the rest, or, with one row selected, copy the row above |
 | Command with R | Fill right: the same from the first column, or the column before |
@@ -119,6 +120,8 @@ When a cell being edited changes elsewhere, the editor keeps what was typed. The
 | Drag a column title | Move the column |
 | Drag a column's right edge | Resize it |
 | Double click a column's right edge | Fit it to the text it shows |
+| Drag a row number's bottom edge | Resize the row, or every row selected with it; Escape puts the heights back |
+| Double click a row number's bottom edge | Fit the row to its line again |
 | Wheel, scrollbars | Scroll |
 | Secondary click on a column title or a cell | Open the menu: sort ascending or descending, clear the sort, filter the column, clear its filter, open the filter builder, clear all filters, pin the columns up to this one, unpin, fit the column, hide it, show hidden columns, cut, copy, paste, insert a row above or below, delete rows, fill down, and, on a cell whose change was not saved, put back the saved value. A cell outside the selection becomes the selection first |
 | In a filter menu | Choose a condition, check or uncheck values (each with the rows it keeps), Select all, Clear, Apply. A press outside closes it |

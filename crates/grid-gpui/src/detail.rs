@@ -135,11 +135,14 @@ impl GridState {
         true
     }
 
-    /// The rows' axis: every row `row_height` tall, and a row with its
-    /// detail open taller by the band.
+    /// The rows' axis: every row `row_height` tall but those given a
+    /// height ([`crate::row_heights`]), and a row with its detail open
+    /// taller by the band.
     pub(crate) fn row_axis(&mut self, row_height: f32, rem: f32) -> Axis {
         self.details.row_height = row_height;
-        let mut axis = Axis::uniform(self.row_count(), row_height);
+        let base = self.lay_out_heights(row_height, rem);
+        let mut axis = Axis::uniform(self.row_count(), base);
+        self.apply_heights(&mut axis);
         let Some(rems) = self.details.rems.filter(|_| !self.details.open.is_empty()) else {
             // Nothing open: no result is held for it.
             self.details.places = None;
@@ -165,7 +168,7 @@ impl GridState {
         let lead = self.row_pins.leading.min(count);
         let tail = count - self.row_pins.trailing.min(count - lead);
         for at in self.open_positions().into_iter().filter(|at| (lead..tail).contains(at)) {
-            axis.set_size(at, row_height + rems * rem);
+            axis.set_size(at, self.cell_height(at, base) + rems * rem);
         }
         axis
     }
@@ -199,8 +202,9 @@ impl GridState {
         places
     }
 
-    /// The rows a frame draws, each with its cells `row_height` tall,
-    /// and notes where each open band goes, below the header.
+    /// The rows a frame draws, each with its cells as tall as the row
+    /// without its band, and notes where each open band goes, below the
+    /// header.
     pub(crate) fn row_slots(
         &mut self,
         bands: &[Band; 3],
@@ -208,14 +212,16 @@ impl GridState {
         (row_height, header): (f32, f32),
     ) -> Vec<(usize, f32, f32, bool)> {
         let rows: Vec<_> = bands.iter().flat_map(|band| slots(band, axis)).collect();
+        let base = self.base_height(row_height);
         let mut drawn = Vec::new();
         if self.details.rems.is_some() {
             for (row, y, height, pinned) in &rows {
-                if *height > row_height
+                let cells = self.cell_height(*row, base);
+                if *height > cells
                     && !*pinned
                     && let Some(id) = self.row_id(*row)
                 {
-                    drawn.push((id, y + row_height - header, height - row_height));
+                    drawn.push((id, y + cells - header, height - cells));
                 }
             }
         }
@@ -224,7 +230,9 @@ impl GridState {
             self.details.moved = true;
         }
         rows.into_iter()
-            .map(|(row, y, height, pinned)| (row, y, height.min(row_height), pinned))
+            .map(|(row, y, height, pinned)| {
+                (row, y, height.min(self.cell_height(row, base)), pinned)
+            })
             .collect()
     }
 }
@@ -268,11 +276,15 @@ impl GridView {
             let layout = GridLayout { rows, row_pins: state.row_pins, ..layout };
             let view = grid_layout::Viewport { scroll_y: state.scroll.1, ..view };
             let shown = layout.visible_rows(&view);
+            let base = state.base_height(row_height);
             let drawn: Vec<_> = (slots(&shown[1], &layout.rows).into_iter())
-                .filter(|(_, _, height, _)| *height > row_height)
                 .filter_map(|(row, y, height, _)| {
+                    let cells = state.cell_height(row, base);
+                    if height <= cells {
+                        return None;
+                    }
                     let label = state.detail_label(row);
-                    Some((state.row_id(row)?, y + row_height - header, height - row_height, label))
+                    Some((state.row_id(row)?, y + cells - header, height - cells, label))
                 })
                 .collect();
             (layout, drawn)

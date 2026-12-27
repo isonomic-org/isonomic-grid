@@ -69,6 +69,10 @@ pub struct Frame {
     pub(crate) numbers: Vec<crate::row_numbers::NumberSlot>,
     /// A row's height without a detail band, in pixels.
     pub row_height: f32,
+    /// The height of the rows' cells, without a detail band, in
+    /// pixels: of most rows, and of each row of a height of its own, by
+    /// view position.
+    pub(crate) cells: (f32, std::collections::HashMap<usize, f32>),
     /// How many rows of the header lie under its titles.
     pub(crate) below: f32,
 }

@@ -109,6 +109,14 @@ pub struct GridViewState {
     /// JSON when it does not.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub filter_row: bool,
+    /// Rows given heights of their own, by ID, each in rems; a row not
+    /// here is as tall as the rest.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub row_heights: Vec<(RowId, f32)>,
+    /// The height, in rems, of every row not in `row_heights`, when one
+    /// was set; `None` keeps the density's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub row_rems: Option<f32>,
 }
 
 /// How much room a grid's rows give their text, above and below it.

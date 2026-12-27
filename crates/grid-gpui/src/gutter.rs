@@ -91,8 +91,9 @@ pub(crate) fn lay_out(
             true => at(0.0, f32::from(full.size.height)),
             false => at(span.0, span.1 - span.0),
         };
-        // A row taller by its detail band keeps its box by its cells.
-        let slot = at(*y, h.min(height));
+        // A row taller by its detail band keeps its box by its cells,
+        // which `rows` already gives.
+        let slot = at(*y, *h);
         let state = match group {
             Some(group) => group,
             None if *checked => CheckState::Checked,

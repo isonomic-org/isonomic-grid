@@ -1,0 +1,7 @@
+# Row heights as built
+
+Part of the specification; the index is [`docs/spec.md`](../spec.md). Row heights in general are in [`view.md`](view.md) (B7).
+
+## Resized rows
+
+Dragging the bottom edge of a row's number sets the row's height (the edge takes the row resize cursor and a line in the hover wash, the press wash while held; a group row or a row not loaded has no number and no edge). The height is held by row ID in rems (`GridState::set_row_height`, `row_height`, `row_heights`, `clear_row_heights`), so it follows its row through a sort or filter, and only rows given one have an entry: they are exceptions on the uniform axis, which stays arithmetic for the rest. A row is never shorter than the density's height nor taller than `MOST_ROW_REMS` (40 rems); a height that is not a finite number above zero changes nothing. Dragging one of several selected rows resizes them all; with every row selected, one height is kept for every row (`set_every_row_height`), not one per row. Escape during the drag puts the heights back; a double click on the edge takes the rows' heights away, fitting them to their one line again. `TallerRow` and `ShorterRow` (Alt+Shift+Down and Up) make the active row, or the rows selected with it, half a rem taller or shorter, said as a notice ("Row 4 is 40 pixels tall"). Pinned rows resize too. A row's cells, number and box take its height, its text centered in it; a detail band sits under that. Saved with the view (`GridViewState::row_heights`, `row_rems`).

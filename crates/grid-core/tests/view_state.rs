@@ -61,6 +61,9 @@ fn full() -> GridViewState {
         // Added after 1.1: saved only when the row shows; the 1.0 file
         // has none.
         filter_row: false,
+        // Saved since 1.1 only when set.
+        row_heights: Vec::new(),
+        row_rems: None,
     }
 }
 
@@ -205,4 +208,18 @@ fn a_column_starts_at_its_types_width_unless_it_sets_one() {
     assert_eq!(ColumnSpec::new("a", "A", ColumnType::Json).max_width(11.0).start_width(), 11.0);
     let spec = ColumnSpec::new("a", "A", ColumnType::Int);
     assert_eq!(spec.sizing.start_or(f32::NAN), DEFAULT_WIDTH_REMS);
+}
+
+#[test]
+fn row_heights_save_by_row_id_and_read_back() {
+    use grid_core::{GridViewState, RowId};
+    let view = GridViewState {
+        row_heights: vec![(RowId(3), 2.5), (RowId(90), 4.0)],
+        row_rems: Some(2.0),
+        ..GridViewState::default()
+    };
+    let json = serde_json::to_string(&view).unwrap();
+    assert_eq!(serde_json::from_str::<GridViewState>(&json).unwrap(), view);
+    let plain = serde_json::to_string(&GridViewState::default()).unwrap();
+    assert!(!plain.contains("row_heights") && !plain.contains("row_rems"), "{plain}");
 }

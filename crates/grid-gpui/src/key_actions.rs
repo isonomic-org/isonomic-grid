@@ -132,7 +132,7 @@ impl GridView {
             this.state.update(cx, |state, cx| state.begin_edit(None, cx));
         }))
         .on_action(cx.listener(|this, _: &Cancel, _, cx| {
-            if this.cancel_drag(cx) {
+            if this.cancel_drag(cx) || this.cancel_row_edge(cx) {
                 return;
             }
             this.state.update(cx, |state, cx| state.cancel_edit(cx));
@@ -157,6 +157,12 @@ impl GridView {
         }))
         .on_action(cx.listener(|this, _: &crate::actions::OpenLink, _, cx| {
             this.state.update(cx, |state, cx| state.open_active_link(cx));
+        }))
+        .on_action(cx.listener(|this, _: &crate::actions::TallerRow, window, cx| {
+            this.step_row_height(true, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &crate::actions::ShorterRow, window, cx| {
+            this.step_row_height(false, window, cx);
         }))
         .on_action(cx.listener(|this, _: &crate::actions::ToggleDetail, _, cx| {
             this.toggle_active_detail(cx)
