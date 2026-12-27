@@ -103,7 +103,7 @@ fn a_registered_painter_is_heard_as_it_says(cx: &mut TestAppContext) {
     };
     assert_eq!(value(0), "level 3");
     assert_eq!(value(2), "level 123456789");
-    assert_eq!(value(1), "", "a null cell says what it shows");
+    assert_eq!(value(1), "empty", "a null cell is heard as empty");
 }
 
 #[ui::test]

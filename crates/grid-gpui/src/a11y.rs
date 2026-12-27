@@ -237,7 +237,7 @@ impl GridState {
                     row: Some(*row),
                     column: *column,
                     label: title.clone(),
-                    value: self.spoken(*row, *column),
+                    value: self.heard(*row, *column),
                     selected: selection.contains(cell),
                     active: selection.active == cell,
                     // A tree row with rows under it says if it is open;

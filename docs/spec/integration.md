@@ -63,6 +63,7 @@ Data can come from other people and other programs. Each limit is enforced on lo
 |---|---|
 | Columns | 2,000 |
 | Text painted per cell | 2,000 characters; the rest is reachable in the editor and by copy |
+| A cell's value given to assistive technology | 4,000 characters (`MAX_SPOKEN_CHARS`), cut after a whole character with an ellipsis; a null cell is heard as "empty" |
 | Cell value size | 1 MiB |
 | Import file size | 2 GiB, streamed |
 | Paste size | 64 MiB, the text and the typed payload each |
