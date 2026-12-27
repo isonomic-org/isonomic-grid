@@ -187,7 +187,9 @@ fn conversions_between_types() {
     assert_eq!(to(Value::text("Blue"), Text, Choice), Some(Value::Choice(1)));
     assert_eq!(to(Value::text("Red, Blue"), Text, Choices), Some(Value::Choices(vec![0, 1])));
     assert_eq!(to(Value::Choice(0), Choice, Text), Some(Value::text("Red")));
-    assert_eq!(to(Value::Date(3), Date, Text), None);
+    // Dates write ISO text; durations still convert only to their own type.
+    assert_eq!(to(Value::Date(3), Date, Text), Some(Value::text("1970-01-04")));
+    assert_eq!(to(Value::Duration(3), Duration, Text), None);
     assert_eq!(to(Value::Null, Date, Text), Some(Value::Null));
     assert_eq!(to(Value::text(""), Text, Int), None);
 }
