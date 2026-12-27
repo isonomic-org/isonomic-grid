@@ -4,6 +4,7 @@
 
 ### Added
 
+- The progress line says the query's stage and how much is done, "Sorting, 40%", over a bar filled to that share (`GridView::progress_text`, `GridState::computing_progress`); the executor reports both through its `Cancel` (`Cancel::progress`, `grid_query::Progress`, `grid_query::Stage`). A pivot still shows "Updating rows…".
 - A change from elsewhere that reaches the active cell is said politely to assistive technology, "N is now 43" (`GridState::change_announcement`).
 
 ## 1.1.0, 24 December 2026
