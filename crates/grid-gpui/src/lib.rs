@@ -161,6 +161,7 @@ mod relations;
 mod rename;
 mod responsive;
 mod rich_art;
+mod retype_dialog;
 mod row_actions;
 mod row_checks;
 mod row_drag;

@@ -6,7 +6,7 @@
 
 use ui::{Context, InteractiveElement};
 
-use crate::actions::{DeleteColumn, HideRows, InsertColumn, ShowHiddenRows};
+use crate::actions::{ChangeColumnType, DeleteColumn, HideRows, InsertColumn, ShowHiddenRows};
 use crate::view::GridView;
 
 impl GridView {
@@ -32,6 +32,9 @@ impl GridView {
                 }
             })
         }))
+        .on_action(
+            cx.listener(|this, _: &ChangeColumnType, window, cx| this.open_retype(window, cx)),
+        )
         .on_action(cx.listener(|this, _: &HideRows, _, cx| {
             this.state.update(cx, |state, cx| state.hide_selected_rows(cx))
         }))
