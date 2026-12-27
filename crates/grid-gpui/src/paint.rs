@@ -17,7 +17,7 @@ use ui::{
 use crate::checkbox::check_box;
 use crate::element::{CARET, Colors, HAIRLINE, Painted};
 use crate::lines::{CellKey, Line, LineCache};
-use crate::painters::{Art, pills_that_fit, spans_in};
+use crate::painters::{Art, Ink, pills_that_fit, spans_in};
 
 /// What a painter puts under a cell's text: a pill behind each choice.
 /// Cut at the cell's edge.
@@ -31,23 +31,24 @@ fn art_under_text(
 ) {
     let mask = Some(ContentMask { bounds: cell.bounds });
     window.with_content_mask(mask, |window| {
-        if let Some(ref art @ Art::Pills(_)) = cell.art {
+        if let Some(ref art @ Art::Pills(_, ref inks)) = cell.art {
             let pad = brush.padding / 2.;
-            for (start, end) in spans_in(art, &line.text).into_iter().take(shown) {
+            for (at, (start, end)) in spans_in(art, &line.text).into_iter().take(shown).enumerate()
+            {
                 let (from, to) = (line.x_for_index(start), line.x_for_index(end));
-                let at = Bounds::new(
+                let bounds = Bounds::new(
                     origin + point(from - pad, px(0.)),
                     size(to - from + pad * 2., brush.line_height),
                 );
                 let clear = ui::transparent_black();
-                let pill = ui::quad(
-                    at,
-                    brush.line_height / 2.,
-                    brush.colors.pill,
-                    px(0.),
-                    clear,
-                    BorderStyle::Solid,
-                );
+                let (fill, edge) = match inks.get(at).copied().unwrap_or(Ink::Plain) {
+                    Ink::Plain => (brush.colors.pill, clear),
+                    Ink::Token(color) => (brush.colors.option(color), clear),
+                    Ink::Unknown => (clear, brush.colors.muted),
+                };
+                let width = if edge == clear { px(0.) } else { HAIRLINE };
+                let pill =
+                    ui::quad(bounds, brush.line_height / 2., fill, width, edge, BorderStyle::Solid);
                 window.paint_quad(pill);
             }
         }
@@ -178,7 +179,7 @@ pub(crate) fn paint_band(
             // Choices wider than the cell end at the last whole pill,
             // and a count of the rest follows.
             let counted = match (&cell.art, cell.editing.is_none()) {
-                (Some(art @ Art::Pills(_)), true) if line.width > inner => {
+                (Some(art @ Art::Pills(..)), true) if line.width > inner => {
                     pill_count(&spans_in(art, &line.text), &line, inner, lines, brush, window)
                 }
                 _ => None,

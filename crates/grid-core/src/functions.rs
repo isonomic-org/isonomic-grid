@@ -168,6 +168,26 @@ impl Default for Functions {
 }
 
 const ONE: &[ParamType] = &[ParamType::Column];
+
+/// The choices a cell and a parameter hold, both kept in option order.
+fn both<'a>(cell: &'a Value, params: &'a [Value]) -> Option<(&'a [u32], &'a [u32])> {
+    match (cell, params.first()?) {
+        (Value::Choices(cell), Value::Choices(wanted)) => Some((cell, wanted)),
+        _ => None,
+    }
+}
+
+fn has_all_of(cell: &Value, params: &[Value]) -> bool {
+    both(cell, params).is_some_and(|(cell, wanted)| wanted.iter().all(|w| cell.contains(w)))
+}
+
+fn has_any_of(cell: &Value, params: &[Value]) -> bool {
+    both(cell, params).is_some_and(|(cell, wanted)| wanted.iter().any(|w| cell.contains(w)))
+}
+
+fn has_none_of(cell: &Value, params: &[Value]) -> bool {
+    both(cell, params).is_some_and(|(cell, wanted)| !wanted.iter().any(|w| cell.contains(w)))
+}
 const TEXT: &[ParamType] = &[ParamType::Text];
 
 impl Functions {
@@ -191,6 +211,13 @@ impl Functions {
         "between",
         "is_null",
     ];
+
+    /// The built-in filters on a column of several choices, each given
+    /// the choices to look for as one value of the column's type:
+    /// `has_all_of` keeps a cell holding every one, `has_any_of` a cell
+    /// holding at least one, and `has_none_of` a cell holding none (a
+    /// null cell fails each, as it fails any app's filter).
+    pub const CHOICE_FILTERS: [&'static str; 3] = ["has_all_of", "has_any_of", "has_none_of"];
 
     /// The built-in aggregations' names, each the [`AggregateFn`] of
     /// the same meaning.
@@ -226,6 +253,15 @@ impl Functions {
             FunctionName::new("is_null"),
             FilterEntry::builtin("Is null", &[], FilterKind::IsNull),
         );
+        let choices: [(&str, &str, FilterTest); 3] = [
+            ("has_all_of", "Has all of", has_all_of),
+            ("has_any_of", "Has any of", has_any_of),
+            ("has_none_of", "Has none of", has_none_of),
+        ];
+        for (name, label, test) in choices {
+            let entry = FilterEntry::new(label, &[ColumnType::Choices], ONE, test);
+            filters.insert(FunctionName::new(name), entry);
+        }
         let mut aggregations = BTreeMap::new();
         let builtins = [
             ("count", "Count", AggregateFn::Count),

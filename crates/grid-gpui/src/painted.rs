@@ -35,6 +35,9 @@ pub struct Colors {
     /// A link's text and underline, and the pills behind choices.
     pub link: Hsla,
     pub pill: Hsla,
+    /// The fills of options' pills, by color token, in
+    /// [`grid_formats::OPTION_COLORS`] order.
+    pub options: [Hsla; 7],
     /// The line under a group row.
     pub group_line: Hsla,
 }
@@ -58,6 +61,14 @@ pub struct Tint {
     pub part: Option<grid_interact::Cell>,
     /// A link under the pointer, and whether it is its open icon.
     pub link: Option<(grid_interact::Cell, bool)>,
+}
+
+impl Colors {
+    /// The fill of an option's pill of this color.
+    pub(crate) fn option(&self, color: grid_formats::OptionColor) -> Hsla {
+        let at = grid_formats::OPTION_COLORS.iter().position(|(_, known)| *known == color);
+        at.and_then(|at| self.options.get(at).copied()).unwrap_or(self.pill)
+    }
 }
 
 impl Tint {

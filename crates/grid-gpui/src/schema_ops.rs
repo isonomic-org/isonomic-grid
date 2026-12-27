@@ -35,7 +35,7 @@ impl GridState {
             && self.pivot.is_none()
     }
 
-    fn schema_edit(&mut self, edit: Edit, cx: &mut Context<Self>) -> Result<(), String> {
+    pub(crate) fn schema_edit(&mut self, edit: Edit, cx: &mut Context<Self>) -> Result<(), String> {
         if !self.can_edit_columns() {
             return Err("columns cannot be changed here".to_owned());
         }

@@ -401,6 +401,7 @@ impl TypeRegistry {
                 return bad("the type parameters are not closed".to_owned());
             }
             crate::check_number_style(spec).or_else(bad)?;
+            crate::check_option_colors(spec).or_else(bad)?;
         }
         let mut seen = std::collections::HashSet::new();
         for label in &spec.choices {

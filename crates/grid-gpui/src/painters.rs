@@ -54,6 +54,17 @@ impl Painter {
     }
 }
 
+/// How a choice's pill is filled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Ink {
+    /// In the plain pill color.
+    Plain,
+    /// In its option's color.
+    Token(grid_formats::OptionColor),
+    /// An option that is gone: an outline only, muted.
+    Unknown,
+}
+
 /// What a painter draws beside, or instead of, a cell's text.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Art {
@@ -63,8 +74,9 @@ pub(crate) enum Art {
     Spark(Vec<f32>),
     /// Pills behind each choice: the labels of a choice cell in the
     /// order shown, or `None` for other text, whose parts between
-    /// semicolons are its pills.
-    Pills(Option<Vec<String>>),
+    /// semicolons are its pills; and how each pill with a label is
+    /// filled, in order (empty: all plain).
+    Pills(Option<Vec<String>>, Vec<Ink>),
     /// A link: whether it would open.
     Link(bool),
     /// A crate's painter, with the cell's value.
@@ -118,8 +130,11 @@ impl GridState {
             return Some(Art::Custom(crate::cell_painter::Custom(custom), value));
         }
         match painter {
-            Painter::Pills => Some(Art::Pills(self.choice_labels(row, column))),
             Painter::Link => Some(Art::Link(self.link_opens(row, column))),
+            Painter::Pills => Some(match self.choice_labels(row, column) {
+                Some((labels, inks)) => Art::Pills(Some(labels), inks),
+                None => Art::Pills(None, Vec::new()),
+            }),
             Painter::Progress => match self.cell_value(row, column)? {
                 Value::Null => None,
                 value => Some(Art::Progress(fraction(&value))),
@@ -132,20 +147,33 @@ impl GridState {
         }
     }
 
-    /// The labels of a cell's choices, in the order shown; `None` for
-    /// a value that is not a choice.
-    fn choice_labels(&mut self, row: usize, column: usize) -> Option<Vec<String>> {
+    /// The labels of a cell's choices, in the order shown, and how
+    /// each pill with a label is filled; `None` for a value that is
+    /// not a choice.
+    fn choice_labels(&mut self, row: usize, column: usize) -> Option<(Vec<String>, Vec<Ink>)> {
         let value = self.cell_value(row, column)?;
         let spec = self.spec(column)?;
-        let label = |index: &u32| {
-            let known = usize::try_from(*index).ok().and_then(|at| spec.choices.get(at));
-            known.cloned().unwrap_or_else(|| grid_formats::UNKNOWN_OPTION.to_owned())
+        let colors = grid_formats::option_colors(spec);
+        let indices = match value {
+            Value::Choice(index) => vec![index],
+            Value::Choices(indices) => indices,
+            _ => return None,
         };
-        match value {
-            Value::Choice(index) => Some(vec![label(&index)]),
-            Value::Choices(indices) => Some(indices.iter().map(label).collect()),
-            _ => None,
+        let (mut labels, mut inks) = (Vec::new(), Vec::new());
+        for index in indices {
+            let at = usize::try_from(index).ok();
+            let Some(label) = at.and_then(|at| spec.choices.get(at)) else {
+                labels.push(grid_formats::UNKNOWN_OPTION.to_owned());
+                inks.push(Ink::Unknown);
+                continue;
+            };
+            if !label.trim().is_empty() {
+                let color = at.and_then(|at| colors.get(at).copied().flatten());
+                inks.push(color.map_or(Ink::Plain, Ink::Token));
+            }
+            labels.push(label.clone());
         }
+        Some((labels, inks))
     }
 
     /// What assistive technology is told a cell holds, from its
@@ -333,7 +361,7 @@ pub(crate) fn pill_spans(text: &str) -> Vec<(usize, usize)> {
 /// label, found in order (as far as the text holds them, so a cut
 /// text has fewer), or for other text its parts between semicolons.
 pub(crate) fn spans_in(art: &Art, text: &str) -> Vec<(usize, usize)> {
-    let Art::Pills(Some(labels)) = art else { return pill_spans(text) };
+    let Art::Pills(Some(labels), _) = art else { return pill_spans(text) };
     let mut spans = Vec::new();
     let mut at = 0;
     for label in labels.iter().map(|label| label.trim()).filter(|label| !label.is_empty()) {
@@ -358,6 +386,26 @@ pub(crate) fn pills_that_fit(ends: &[f32], room: f32, count: f32) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pill_takes_its_options_color_and_a_gone_option_is_muted() {
+        use grid_core::{ColumnSpec, Table};
+        use ui::AppContext as _;
+        let spec = ColumnSpec::new("s", "S", ColumnType::Choices)
+            .choices(&["a", "b", ""])
+            .type_name("choices(colors=red|-)");
+        let mut table = Table::new(vec![spec]);
+        table.push(&[Value::Choices(vec![0, 1, 2, 7])]).unwrap();
+        let mut cx = ui::TestAppContext::single();
+        let state = cx.new(|cx| GridState::new(table, cx));
+        state.update(&mut cx, |state, _| {
+            let art = state.art(Painter::Pills, 0, 0);
+            let Some(Art::Pills(Some(labels), inks)) = art else { panic!("pills: {art:?}") };
+            assert_eq!(labels, ["a", "b", "", grid_formats::UNKNOWN_OPTION]);
+            let red = Ink::Token(grid_formats::OptionColor::Red);
+            assert_eq!(inks, [red, Ink::Plain, Ink::Unknown], "an empty label has no pill");
+        });
+    }
 
     #[test]
     fn a_type_picks_its_painter() {
@@ -397,9 +445,10 @@ mod tests {
         assert_eq!(pill_spans("red;green; blue"), vec![(0, 3), (4, 9), (11, 15)]);
         assert!(pill_spans("").is_empty());
         // A choice cell's pills are its labels, commas inside them too.
-        let labels = Art::Pills(Some(vec!["Red, dark".into(), "Blue".into(), "Green".into()]));
+        let labels =
+            Art::Pills(Some(vec!["Red, dark".into(), "Blue".into(), "Green".into()]), Vec::new());
         assert_eq!(spans_in(&labels, "Red, dark, Blue, Gr…"), vec![(0, 9), (11, 15)]);
-        assert_eq!(spans_in(&Art::Pills(None), "a;b"), vec![(0, 1), (2, 3)]);
+        assert_eq!(spans_in(&Art::Pills(None, Vec::new()), "a;b"), vec![(0, 1), (2, 3)]);
     }
 
     #[test]
