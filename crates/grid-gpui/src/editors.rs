@@ -85,7 +85,7 @@ impl GridState {
 
     /// The kind of editor open, if a cell is being edited.
     pub fn editor_kind(&self) -> Option<EditorKind> {
-        self.editing_spec().map(|(_, spec)| EditorKind::of(spec.ty))
+        self.editing_spec().map(|(_, spec)| self.editor_of(spec))
     }
 
     /// The choices the open choice editor lists, best first, as each
@@ -93,7 +93,7 @@ impl GridState {
     /// other editor.
     pub fn editor_choices(&self) -> Vec<(u32, String)> {
         let Some((editing, spec)) = self.editing_spec() else { return Vec::new() };
-        if EditorKind::of(spec.ty) != EditorKind::Choice {
+        if self.editor_of(spec) != EditorKind::Choice {
             return Vec::new();
         }
         matching_choices(spec, editing.text())
@@ -166,7 +166,7 @@ impl GridState {
         let editing = self.editing.as_ref()?;
         let text = editing.text();
         let Some(spec) = self.spec(editing.cell.column) else { return Some(text.to_owned()) };
-        if EditorKind::of(spec.ty) != EditorKind::Choice {
+        if self.editor_of(spec) != EditorKind::Choice {
             return Some(text.to_owned());
         }
         let listed = self.editor_choices();
@@ -204,7 +204,7 @@ impl GridState {
     /// any. The week starts on the host's first day of the week.
     pub fn editor_month(&self) -> Option<(MonthGrid, Option<i32>)> {
         let (editing, spec) = self.editing_spec()?;
-        if EditorKind::of(spec.ty) != EditorKind::Date {
+        if self.editor_of(spec) != EditorKind::Date {
             return None;
         }
         let day = edited_day(spec, editing.text());

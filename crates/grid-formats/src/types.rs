@@ -335,6 +335,23 @@ impl TypeRegistry {
         filter.to_filter(spec, context)
     }
 
+    /// Refuses a filter that tests a column whose type offers no filter
+    /// conditions, however the filter was made: by the filter menu, a
+    /// filter builder or the host by hand. Columns not in `specs` are
+    /// left to the query, which refuses them on its own.
+    pub fn check_filter(&self, filter: &Filter, specs: &[ColumnSpec]) -> Result<(), SourceError> {
+        let mut columns = Vec::new();
+        filter.columns(&mut columns);
+        for id in columns {
+            if let Some(spec) = specs.iter().find(|spec| spec.id == id)
+                && self.resolve(spec).conditions.is_empty()
+            {
+                return Err(SourceError::WrongType(id));
+            }
+        }
+        Ok(())
+    }
+
     /// Checks a column's configuration, as a schema is loaded: its
     /// currency symbol and its choice labels are bounded, and no two
     /// choice labels are the same.
