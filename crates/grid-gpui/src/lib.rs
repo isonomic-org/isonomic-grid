@@ -185,6 +185,7 @@ mod style_rules;
 mod theme;
 mod tool_panel;
 mod tool_panel_view;
+mod touch;
 mod tree_view;
 mod types;
 mod view;

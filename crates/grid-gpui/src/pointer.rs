@@ -225,6 +225,9 @@ impl GridView {
     /// What the header and group rows tint: the header under the pointer
     /// or held by it, and the group row under the pointer.
     pub(crate) fn tint(&self, cx: &App) -> Tint {
+        if let Some(cell) = self.touched() {
+            return Tint { touched: Some(cell), ..Tint::default() };
+        }
         if let Some(Drag::Column { column, moved, .. }) = self.drag {
             // A held header reads pressed until it moves, if a click
             // sorts it; then it rides along with the pointer, tinted.
@@ -371,7 +374,7 @@ impl GridView {
         cx: &mut Context<Self>,
     ) {
         self.hide_tip(cx);
-        let delta = event.delta.pixel_delta(window.line_height());
+        let Some(delta) = self.scroll_delta(event, window) else { return };
         let limits = {
             let frame = self.frame.borrow();
             match (&frame.layout, &frame.viewport) {

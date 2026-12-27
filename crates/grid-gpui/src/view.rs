@@ -75,6 +75,7 @@ pub struct GridView {
     /// Draws the rows' detail bands.
     pub(crate) detail: Option<crate::detail::DetailFn>,
     pub(crate) live: crate::live_cells::Live,
+    pub(crate) touch: crate::touch::Touch,
     /// The grid's own colors over the library's theme.
     pub(crate) theme: crate::GridTheme,
     /// What the body says with no rows.
@@ -179,6 +180,7 @@ impl GridView {
             menu_focus: None,
             detail: None,
             live: Default::default(),
+            touch: Default::default(),
             theme: Default::default(),
             empty_text: Default::default(),
             progress: Default::default(),
