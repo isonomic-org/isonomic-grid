@@ -2,6 +2,10 @@
 
 The rest of the filtering UI is in [`interaction.md`](interaction.md).
 
+## Filter changes undone
+
+Every change of the view's filters, the column conditions and value lists, the built filter and a column's join, is a step of its own to undo and redo (`GridState::undo_filters`, `redo_filters`, `can_undo_filters`, `can_redo_filters`), apart from the edits' undo, which changes data: Command+Z still undoes edits only. Clearing every filter at once is one step, so one undo brings every part back. The filter panel's Undo and Redo buttons, beside its Clear all, take these steps and are disabled when there is none. A new filter change clears what could be redone; at most 200 steps are kept. A step the table can no longer run, as when a column it names was deleted, is dropped and said.
+
 ## A condition and a value list on one column
 
 A column's filter has two sections, a condition and a value list (a checklist), set apart from its menu and each cleared alone (`GridState::try_column_section`, `column_sections`); applying the menu's draft sets the section its kind is for and leaves the other. With both set, the menu shows each under a heading with its own "Clear", and a "Match all" / "Match any" toggle that joins them (`set_column_matches_any`); in the query the two are a group of their own inside the top-level `All`, and the join saves with the view (`GridViewState::column_any`). When they keep no row together the menu says so. `set_column_filter` still sets one condition in place of both; the filter row ([`filter-row.md`](filter-row.md)) sets only the condition. The checklist's counts leave out every condition on its own column.
