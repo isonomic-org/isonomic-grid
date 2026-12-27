@@ -4,6 +4,7 @@
 
 ### Added
 
+- A text or choice column's filter menu offers "Ends with", "Equals, any case" and "Is null", and a "Match case" box on contains, does not contain, starts with and ends with, set as a part of the built filter in place of the column's condition (`GridState::column_text_filter`).
 - The progress line says the query's stage and how much is done, "Sorting, 40%", over a bar filled to that share (`GridView::progress_text`, `GridState::computing_progress`); the executor reports both through its `Cancel` (`Cancel::progress`, `grid_query::Progress`, `grid_query::Stage`). A pivot still shows "Updating rows…".
 - A change from elsewhere that reaches the active cell is said politely to assistive technology, "N is now 43" (`GridState::change_announcement`).
 
