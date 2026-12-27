@@ -22,10 +22,7 @@ struct City {
     code: String,
 }
 
-fn open(
-    cx: &mut TestAppContext,
-    rows: Vec<City>,
-) -> (Entity<GridView>, &mut VisualTestContext) {
+fn open(cx: &mut TestAppContext, rows: Vec<City>) -> (Entity<GridView>, &mut VisualTestContext) {
     cx.update(|cx| {
         ui::init(cx);
         grid_gpui::init(cx);
