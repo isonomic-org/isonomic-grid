@@ -13,6 +13,12 @@ use crate::{ColumnId, ColumnType, RowId, Table, Value};
 /// declares them. It must be pure and deterministic.
 pub type DeriveFn = fn(&[Value]) -> Value;
 
+/// A derivation's setter: from a value given to a derived cell and
+/// the current values of its inputs, in the order the column declares
+/// them, the inputs' new values, one for each; `None` refuses the
+/// value. It must be pure and deterministic.
+pub type DeriveSetFn = fn(&Value, &[Value]) -> Option<Vec<Value>>;
+
 /// A derivation registered by name.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -22,17 +28,62 @@ pub struct DerivedEntry {
     /// The type of value it gives; a value of another type is an error.
     pub result: ColumnType,
     pub(crate) run: DeriveFn,
+    pub(crate) set: Option<DeriveSetFn>,
 }
 
 impl DerivedEntry {
     /// A derivation giving values of type `result`.
     pub fn new(label: &str, result: ColumnType, run: DeriveFn) -> Self {
-        Self { label: label.to_owned(), result, run }
+        Self { label: label.to_owned(), result, run, set: None }
+    }
+
+    /// The same derivation with a setter, so that a derived column
+    /// made editable ([`crate::ColumnSpec::read_only`] with `false`)
+    /// takes edits: a value set on a derived cell sets its inputs to
+    /// what the setter gives, and the cell is derived from them again.
+    ///
+    /// ```
+    /// use grid_core::*;
+    ///
+    /// fn full(inputs: &[Value]) -> Value {
+    ///     match (&inputs[0], &inputs[1]) {
+    ///         (Value::Text(first), Value::Text(last)) => Value::text(&format!("{first} {last}")),
+    ///         _ => Value::Null,
+    ///     }
+    /// }
+    /// fn split(value: &Value, _: &[Value]) -> Option<Vec<Value>> {
+    ///     let Value::Text(text) = value else { return None };
+    ///     let (first, last) = text.split_once(' ')?;
+    ///     Some(vec![Value::text(first), Value::text(last)])
+    /// }
+    /// let mut table = Table::new(vec![
+    ///     ColumnSpec::new("first", "First", ColumnType::Text),
+    ///     ColumnSpec::new("last", "Last", ColumnType::Text),
+    ///     ColumnSpec::new("full", "Name", ColumnType::Text)
+    ///         .derived("full", &["first", "last"])
+    ///         .read_only(false),
+    /// ]);
+    /// let entry = DerivedEntry::new("Full name", ColumnType::Text, full).with_setter(split);
+    /// table.register_derived("full", entry)?;
+    /// let ada = table.push(&[Value::text("Ada"), Value::text("Byron")])?;
+    /// table.set(ada, 2, &Value::text("Ada Lovelace"))?;
+    /// assert_eq!(table.get(0, 1), Value::text("Lovelace"));
+    /// assert_eq!(table.get(0, 2), Value::text("Ada Lovelace"));
+    /// # Ok::<(), SourceError>(())
+    /// ```
+    pub fn with_setter(mut self, set: DeriveSetFn) -> Self {
+        self.set = Some(set);
+        self
     }
 
     /// The function.
     pub fn run(&self) -> DeriveFn {
         self.run
+    }
+
+    /// The setter, if it has one.
+    pub fn setter(&self) -> Option<DeriveSetFn> {
+        self.set
     }
 }
 
@@ -99,6 +150,50 @@ impl Table {
             Some(derived) => self.functions.derived(&derived.function).is_some(),
             None => true,
         }
+    }
+
+    /// What setting a derived cell sets: each input's place, the value
+    /// it holds and the value the derivation's setter gives it, for the
+    /// inputs it changes. Refused, changing nothing, when the column is
+    /// read-only, has no registered setter, the setter refuses or
+    /// panics, gives a count of values other than the inputs', or a
+    /// value an input does not take.
+    pub fn derived_inputs(
+        &self,
+        id: RowId,
+        column: usize,
+        value: &Value,
+    ) -> Result<Vec<(usize, Value, Value)>, crate::SourceError> {
+        use crate::SourceError::Refused;
+        let row = self.row_of(id).ok_or(crate::SourceError::UnknownRow(id))?;
+        let spec = self.specs.get(column).ok_or(crate::SourceError::UnknownColumn)?;
+        let derived = spec.derived.as_ref().ok_or(Refused("the column is not derived"))?;
+        let entry = self.functions.derived(&derived.function);
+        let set = match entry.and_then(DerivedEntry::setter) {
+            Some(set) if spec.editable => set,
+            _ => return Err(Refused("a derived column's cells are derived")),
+        };
+        self.check(column, value)?;
+        let places = (derived.inputs.iter())
+            .map(|input| self.column_index(input).ok_or(crate::SourceError::UnknownColumn))
+            .collect::<Result<Vec<usize>, _>>()?;
+        let olds: Vec<Value> = places.iter().map(|at| self.get(row, *at)).collect();
+        let news = std::panic::catch_unwind(|| set(value, &olds))
+            .ok()
+            .flatten()
+            .filter(|news| news.len() == olds.len())
+            .ok_or(Refused("the derivation's setter refused the value"))?;
+        let mut sets = Vec::new();
+        for ((at, old), new) in places.into_iter().zip(olds).zip(news) {
+            if self.specs[at].derived.is_some() {
+                return Err(Refused("a derived column's inputs are derived"));
+            }
+            self.check(at, &new)?;
+            if old != new {
+                sets.push((at, old, new));
+            }
+        }
+        Ok(sets)
     }
 
     /// Derives every derived cell of every row, after the columns

@@ -337,12 +337,19 @@ impl Table {
         self.version += 1;
     }
 
-    /// Sets one cell and returns the value it replaced.
+    /// Sets one cell and returns the value it replaced. A derived
+    /// cell is set through its derivation's setter, when the column is
+    /// editable and has one ([`Table::derived_inputs`]): its inputs
+    /// take what the setter gives, all or none, and it is derived again.
     pub fn set(&mut self, id: RowId, column: usize, value: &Value) -> Result<Value, SourceError> {
         let row = self.row_of(id).ok_or(SourceError::UnknownRow(id))?;
         self.check(column, value)?;
         if self.specs[column].derived.is_some() {
-            return Err(SourceError::Refused("a derived column's cells are derived"));
+            let old = self.get(row, column);
+            for (at, _, new) in self.derived_inputs(id, column, value)? {
+                self.set(id, at, &new)?;
+            }
+            return Ok(old);
         }
         let old = self.get(row, column);
         self.columns[column].put(row, value);
