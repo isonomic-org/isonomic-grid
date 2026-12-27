@@ -7,7 +7,7 @@ extern crate ui as gpui;
 
 mod common;
 
-use common::{active, keys, open, open_table, settle, text};
+use common::{active, keys, next_frames, open, open_table, settle, text};
 use grid_core::{ColumnSpec, ColumnType, Table};
 use grid_gpui::{GridEvent, GridView};
 use ui::{Entity, Modifiers, TestAppContext, VisualTestContext};
@@ -82,4 +82,39 @@ fn a_read_only_table_does_not_add_from_the_line(cx: &mut TestAppContext) {
     settle(cx);
     assert!(seen.borrow().iter().any(|event| matches!(event, GridEvent::Refused(_))));
     assert_eq!(rows(&view, cx), 1);
+}
+
+#[ui::test]
+fn the_line_is_the_row_after_the_last_while_the_rows_fit(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 3);
+    view.update(cx, |view, cx| view.set_new_row_line(true, cx));
+    settle(cx);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    settle(cx);
+    let line = cx.debug_bounds("grid-new-row").expect("the new-row line");
+    let last = view.read_with(cx, |view, _| view.cell_bounds(2, 0)).unwrap();
+    assert!((line.top() - last.bottom()).abs() < ui::px(1.0), "{line:?} under {last:?}");
+    press_line(cx);
+    assert_eq!(rows(&view, cx), 4);
+    next_frames(cx);
+    // It moves down with the new last row.
+    let line = cx.debug_bounds("grid-new-row").unwrap();
+    let last = view.read_with(cx, |view, _| view.cell_bounds(3, 0)).unwrap();
+    assert!((line.top() - last.bottom()).abs() < ui::px(1.0), "{line:?} under {last:?}");
+}
+
+#[ui::test]
+fn once_the_rows_fill_the_body_the_line_stays_under_it(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 500);
+    view.update(cx, |view, cx| view.set_new_row_line(true, cx));
+    settle(cx);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    settle(cx);
+    let line = cx.debug_bounds("grid-new-row").expect("the new-row line");
+    let first = view.read_with(cx, |view, _| view.cell_bounds(0, 0)).unwrap();
+    let last = view.read_with(cx, |view, _| view.cell_bounds(499, 0)).unwrap();
+    assert!(line.top() > first.bottom() && line.top() < last.top(), "{line:?}");
+    press_line(cx);
+    assert_eq!(rows(&view, cx), 501);
+    assert_eq!(active(&view, cx).row, 500);
 }
