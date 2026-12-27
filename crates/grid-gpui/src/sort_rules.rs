@@ -22,8 +22,30 @@ impl GridState {
 
     pub(crate) fn sortable_id(&self, column: usize) -> Option<ColumnId> {
         let spec = self.spec(column)?;
-        let sortable = self.table().can_sort_by(&spec.id);
+        let sortable = self.can_sort_by_id(&spec.id);
         (!self.sorting.off && sortable && !self.is_fixed(&spec.id)).then(|| spec.id.clone())
+    }
+
+    /// Whether rows can be sorted by the column `id` here: as the table
+    /// says ([`Table::can_sort_by`](grid_core::Table::can_sort_by)), or,
+    /// over a paged source, where the comparator the column sorts by is
+    /// one the source says it sorts by, registered here or not.
+    pub(crate) fn can_sort_by_id(&self, id: &ColumnId) -> bool {
+        let table = self.table();
+        if table.can_sort_by(id) {
+            return true;
+        }
+        let Some(paged) = &self.paged else { return false };
+        let find = |id: &ColumnId| table.specs().iter().find(|spec| spec.id == *id);
+        let Some(spec) = find(id).filter(|spec| spec.sortable) else { return false };
+        let read = match &spec.sort_by {
+            Some(other) => find(other),
+            None => Some(spec),
+        };
+        read.is_some_and(|read| {
+            read.derived.is_none()
+                && read.comparator.as_deref().is_some_and(|name| paged.rows.sorts_by(name))
+        })
     }
 
     pub(crate) fn is_fixed(&self, id: &ColumnId) -> bool {

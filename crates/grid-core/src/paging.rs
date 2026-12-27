@@ -165,6 +165,15 @@ pub trait PagedSource {
     fn pushes_down(&self, _name: &str) -> bool {
         false
     }
+    /// Whether the source sorts by the named comparator
+    /// ([`crate::Comparators`]) itself, for a sort by a column that
+    /// names one ([`crate::ColumnSpec::comparator`], followed through
+    /// [`crate::ColumnSpec::sort_by`]). None by default: a sort by
+    /// such a column is refused for this source with
+    /// [`SourceError::UnknownFunction`], and the view does not offer it.
+    fn sorts_by(&self, _comparator: &str) -> bool {
+        false
+    }
 }
 
 /// Any [`DataSource`] as a [`PagedSource`]: each request is answered

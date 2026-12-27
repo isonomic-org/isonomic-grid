@@ -207,6 +207,12 @@ impl PagedRows {
         self.source.capabilities()
     }
 
+    /// Whether the source sorts by the named comparator itself
+    /// ([`PagedSource::sorts_by`]).
+    pub fn sorts_by(&self, comparator: &str) -> bool {
+        self.source.sorts_by(comparator)
+    }
+
     /// The query the rows answer.
     pub fn query(&self) -> &ViewQuery {
         &self.query
