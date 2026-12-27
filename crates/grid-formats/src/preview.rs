@@ -37,6 +37,10 @@ pub struct ImportPreview {
     pub rows: usize,
     /// Header fields past the column limit, left out.
     pub dropped: usize,
+    /// Whether `rows` counts every row of the text: false for a
+    /// preview of the head of a longer text
+    /// ([`preview_delimited_head`]), where it counts the head's.
+    pub rows_known: bool,
 }
 
 /// A column whose inferred type a later field did not fit.
@@ -92,7 +96,89 @@ pub fn preview_delimited(
             PreviewColumn { spec, inferred: inferred.ty, chosen: false }
         })
         .collect();
-    ImportPreview { columns, sampled, rows: rows.len(), dropped: width - kept }
+    ImportPreview { columns, sampled, rows: rows.len(), dropped: width - kept, rows_known: true }
+}
+
+/// Previews delimited text from its head alone, as a host reads the
+/// first bytes of a big file and no more: with `complete` false, the
+/// head is cut after its last whole record (a line break outside
+/// quotes, [`whole_records`]) and the preview's `rows` counts the
+/// rows of that head (`rows_known` is false). With `complete`, as
+/// [`preview_delimited`]. The text is then loaded whole with
+/// [`ImportPreview::load`].
+///
+/// ```
+/// use grid_core::{ColumnType, Limits};
+/// use grid_formats::{InferOptions, preview_delimited_head};
+///
+/// // The first bytes of a longer file, cut inside a record.
+/// let head = "n,name\n1,ada\n2,\"grace\nhopper\"\n3,al";
+/// let preview = preview_delimited_head(head, false, ',', &InferOptions::new(), Limits::default());
+/// assert_eq!(preview.columns[0].spec.ty, ColumnType::Int);
+/// assert_eq!((preview.rows, preview.rows_known), (2, false));
+/// ```
+pub fn preview_delimited_head(
+    head: &str,
+    complete: bool,
+    delimiter: char,
+    options: &InferOptions,
+    limits: Limits,
+) -> ImportPreview {
+    let text = if complete { head } else { whole_records(head) };
+    let mut preview = preview_delimited(text, delimiter, options, limits);
+    preview.rows_known = complete;
+    preview
+}
+
+/// The fields of the first `most` data rows of delimited text with a
+/// header line, as written, for a preview to show. Only as much of
+/// the text is read as those rows take.
+///
+/// ```
+/// let rows = grid_formats::preview_rows("n,name\n1,ada\n2,\"grace\nhopper\"\n3,alan\n", ',', 2);
+/// assert_eq!(rows, vec![vec!["1", "ada"], vec!["2", "grace\nhopper"]]);
+/// ```
+pub fn preview_rows(text: &str, delimiter: char, most: usize) -> Vec<Vec<String>> {
+    // The header, the rows, and a margin for blank lines.
+    let wanted = most.saturating_mul(2).saturating_add(2);
+    let (mut quoted, mut records, mut end) = (false, 0, text.len());
+    for (at, byte) in text.bytes().enumerate() {
+        match byte {
+            b'"' => quoted = !quoted,
+            b'\n' if !quoted => {
+                records += 1;
+                if records >= wanted {
+                    end = at + 1;
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let (_, mut rows, _) = read_import(&text[..end], delimiter, true);
+    rows.truncate(most);
+    rows
+}
+
+/// The longest start of `text` that ends after a whole record: after
+/// its last line break outside double quotes, or all of it when it
+/// ends in one. Empty when no record ends in it.
+///
+/// ```
+/// assert_eq!(grid_formats::whole_records("a,b\n1,\"x\ny\"\n2,"), "a,b\n1,\"x\ny\"\n");
+/// assert_eq!(grid_formats::whole_records("no line break"), "");
+/// ```
+pub fn whole_records(text: &str) -> &str {
+    let mut quoted = false;
+    let mut end = 0;
+    for (at, byte) in text.bytes().enumerate() {
+        match byte {
+            b'"' => quoted = !quoted,
+            b'\n' if !quoted => end = at + 1,
+            _ => {}
+        }
+    }
+    &text[..end]
 }
 
 impl ImportPreview {
