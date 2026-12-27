@@ -64,6 +64,8 @@ Two requests answer over the whole result, loaded or not, and are asked only of 
 
 The shared cases in `grid_query::semantics::lookup_cases` state both; `check_lookups` runs a source's answers through them.
 
+**Bound rows (as built).** `BoundRows` (grid-core) holds rows the app owns and changes: `push`, `set`, `remove`, `replace` and `set_schema`. Each change is noted as an edit; the grid holds only a weak `Binding`, so it never reads rows the app has dropped. `GridState::bind_rows` takes the rows whole, then follows them: the app's changes wake the grid, and all the changes made before the app yields are coalesced into one batch, taken like changes from elsewhere (they flash, are not steps of undo, and an open editor keeps its text). Before its own edits the grid takes what waits, so rows the app added are known. The grid's own changes, undo and redo included, are written back to the app's rows and not handed back. A `replace` keeps the IDs it is given, so the selection stays on rows that survive; a `replace` or `set_schema` is taken whole, the shown columns found again by ID and new ones shown after them, the undo history cleared. Changes naming a row the grid lacks (or adding one it has) are passed over and counted (`bound_skipped`); the rows count their own (`skipped`). When the app drops the rows, the grid keeps what it last had and stops following. Not over a paged source.
+
 **Paged rows (as built)** are in [`paged.md`](paged.md): the window over a `PagedSource`, its cache, counts, groups, edits, lookups and paging by key.
 
 | Mode | Who runs the query | Use |

@@ -79,6 +79,8 @@ impl GridState {
         if edits.is_empty() {
             return Ok(());
         }
+        // The app's changes first, so the rows it added are known.
+        self.sync_bound(cx);
         self.check_edits(edits)?;
         let (sent, version) = (self.send_paged(edits), self.table().version());
         let done = sent.unwrap_or_else(|| self.log.apply(&mut self.source, edits).map(drop));

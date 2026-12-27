@@ -73,6 +73,7 @@
 
 #![warn(missing_docs)]
 
+mod bound;
 mod column;
 mod comparator;
 mod condition;
@@ -99,6 +100,7 @@ mod tree;
 mod value;
 mod view_state;
 
+pub use bound::{Binding, BoundRows, BoundUpdate};
 pub use column::{Column, ColumnId, ColumnSpec, ColumnType, Format};
 pub use comparator::{Comparator, Comparators};
 pub use condition::{
