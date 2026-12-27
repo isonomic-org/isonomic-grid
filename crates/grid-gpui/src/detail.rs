@@ -73,6 +73,18 @@ impl GridState {
         self.details.rems
     }
 
+    /// Whether rows have a band to open: the host's detail, or the
+    /// columns folded away on a narrow grid.
+    pub(crate) fn has_bands(&self) -> bool {
+        self.details.rems.is_some() || self.folded_rems(1.0).is_some()
+    }
+
+    /// How tall an open band is, in rems, for rows `line` rems tall:
+    /// the host's height, or a line per folded column.
+    fn band_rems(&self, line: f32) -> Option<f32> {
+        self.details.rems.or_else(|| self.folded_rems(line))
+    }
+
     /// Opens or closes the detail band of the row with this ID. Held by
     /// the ID, so it stays with the row through sorting and filtering.
     pub fn set_detail_open(&mut self, id: RowId, open: bool, cx: &mut Context<Self>) {
@@ -142,7 +154,8 @@ impl GridState {
         self.details.row_height = row_height;
         let mut axis = self.heights_axis(row_height, rem);
         let base = self.base_height(row_height);
-        let Some(rems) = self.details.rems.filter(|_| !self.details.open.is_empty()) else {
+        let band = self.band_rems(row_height / rem.max(1.0));
+        let Some(rems) = band.filter(|_| !self.details.open.is_empty()) else {
             // Nothing open: no result is held for it.
             self.details.places = None;
             return axis;
@@ -213,7 +226,7 @@ impl GridState {
         let rows: Vec<_> = bands.iter().flat_map(|band| slots(band, axis)).collect();
         let base = self.base_height(row_height);
         let mut drawn = Vec::new();
-        if self.details.rems.is_some() {
+        if self.has_bands() {
             for (row, y, height, pinned) in &rows {
                 let cells = self.cell_height(*row, base);
                 if *height > cells
@@ -255,7 +268,7 @@ impl GridView {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<AnyElement> {
-        let render = self.detail.clone()?;
+        let render = self.detail.clone().or_else(|| self.folded_detail(cx))?;
         if self.state.read(cx).details.drawn.is_empty() {
             return None;
         }

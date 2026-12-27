@@ -33,7 +33,7 @@ impl GridState {
         let specs = self.table().specs();
         (0..specs.len())
             .filter(|index| !self.columns.contains(index) && !self.is_pivot_parent(*index))
-            .filter(|index| !self.held_by_group(*index))
+            .filter(|index| !self.held_by_group(*index) && !self.is_folded(*index))
             .map(|index| specs[index].id.clone())
             .collect()
     }

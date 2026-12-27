@@ -25,10 +25,11 @@ impl GridState {
     /// by its keys too (`active_pivot_row`).
     pub fn view_state(&mut self) -> GridViewState {
         let specs = self.table().specs();
-        let columns = self
-            .columns
+        // Columns folded on a narrow grid are saved where they were.
+        let (shown, widths) = self.unfolded();
+        let columns = shown
             .iter()
-            .zip(&self.widths)
+            .zip(&widths)
             .filter_map(|(index, width)| {
                 Some(ColumnLayout { column: specs.get(*index)?.id.clone(), width: *width })
             })
