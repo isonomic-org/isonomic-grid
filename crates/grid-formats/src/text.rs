@@ -162,7 +162,9 @@ pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
     let value = match spec.ty {
         ColumnType::Text if text.is_empty() => Some(Value::Null),
         ColumnType::Text => Some(Value::text(text)),
-        ColumnType::Json => Some(Value::Json(Arc::from(trimmed))),
+        ColumnType::Json => {
+            crate::opaque::is_json(trimmed).then(|| Value::Json(Arc::from(trimmed)))
+        }
         ColumnType::Custom => Some(Value::Custom(Arc::from(trimmed))),
         ColumnType::Bool => match fold(trimmed).as_str() {
             "true" | "yes" | "1" => Some(Value::Bool(true)),
