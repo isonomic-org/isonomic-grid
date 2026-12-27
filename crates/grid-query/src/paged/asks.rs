@@ -15,6 +15,7 @@ use grid_core::{
 };
 
 use super::cache::{PagedRow, row_bytes};
+use super::groups::PagedGroup;
 use super::{PagedRows, Polled};
 
 /// A source's answer to something asked with [`PagedRows::ask_facet`],
@@ -44,6 +45,9 @@ enum Lookup {
 /// Rows being gathered: the pages asked for and those in.
 struct Gathering {
     span: Range<usize>,
+    /// For a group's rows, the query cut to the group's level and the
+    /// group's path; `None` gathers the view's own rows.
+    group: Option<(ViewQuery, Vec<Value>)>,
     /// Pages in, by their first row.
     pages: BTreeMap<usize, Vec<PagedRow>>,
     /// Pages asked for and not in: their first row and how many.
@@ -142,10 +146,41 @@ impl PagedRows {
             let why = "rows not loaded cannot be fetched while a paged view is grouped";
             return Err(SourceError::Refused(why));
         }
+        self.start_gather(span, None)
+    }
+
+    /// Asks the source for every data row a group holds, open or
+    /// closed, in the view's order, as [`gather`](Self::gather) asks
+    /// for a span: the query cut to the group's level, so a group
+    /// whose rows are groups gives the data rows under them all. The
+    /// answer is [`Answer::Rows`]. Refused at once when the view is
+    /// not grouped, the group's path is empty or deeper than the
+    /// grouping, or the group holds more rows than
+    /// [`PagedConfig::max_gather_rows`](super::PagedConfig::max_gather_rows).
+    pub fn gather_group(&mut self, group: &PagedGroup) -> Result<RequestId, SourceError> {
+        let path = group.path.clone();
+        if self.groups.is_none() || path.is_empty() || path.len() > self.query.group_by.len() {
+            return Err(SourceError::Refused("no such group in the view"));
+        }
+        if group.count > self.config.max_gather_rows {
+            return Err(SourceError::Limit("rows gathered at once"));
+        }
+        let mut query = self.query.clone();
+        query.group_by.truncate(path.len());
+        query.expanded = grid_core::Expansion::All;
+        self.start_gather(0..group.count, Some((query, path)))
+    }
+
+    fn start_gather(
+        &mut self,
+        span: Range<usize>,
+        group: Option<(ViewQuery, Vec<Value>)>,
+    ) -> Result<RequestId, SourceError> {
         let id = self.id();
         let gathering = Gathering {
             next: span.start,
             span,
+            group,
             pages: BTreeMap::new(),
             waiting: HashMap::new(),
             again: Vec::new(),
@@ -326,6 +361,7 @@ impl PagedRows {
             // A page asked before a find said rows are there cannot end
             // the rows short of them; one asked after says what holds now.
             if let Some((end, asked)) = gathering.end
+                && gathering.group.is_none()
                 && self.groups.is_none()
                 && !matches!(self.count, Count::Exact(_))
             {
@@ -379,19 +415,18 @@ impl PagedRows {
                 }
                 None => return,
             };
+            let (query, path) = match &gathering.group {
+                Some((query, path)) => (query.clone(), path.clone()),
+                None => (self.query.clone(), Vec::new()),
+            };
             let page = self.id();
             if let Some(gathering) = self.asks.gathers.get_mut(&id) {
                 gathering.waiting.insert(page, (next, asked));
             }
             self.asks.pages.insert(page, id);
-            self.source.start(
-                page,
-                SourceRequest::Fetch(Box::new(FetchRequest::new(
-                    self.query.clone(),
-                    Vec::new(),
-                    PageRequest::Range(next..next + asked),
-                ))),
-            );
+            let range = PageRequest::Range(next..next + asked);
+            let fetch = FetchRequest::new(query, path, range);
+            self.source.start(page, SourceRequest::Fetch(Box::new(fetch)));
         }
     }
 }
