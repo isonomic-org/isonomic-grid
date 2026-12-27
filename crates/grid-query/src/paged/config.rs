@@ -18,7 +18,9 @@ pub struct PagedConfig {
     /// The most fetches waiting for an answer at once.
     pub max_fetches: usize,
     /// How long after a failed fetch its rows are asked for again, in
-    /// milliseconds of the host's clock.
+    /// milliseconds of the host's clock. Each failure in a row with no
+    /// rows arriving doubles it, up to 32 times and at most
+    /// [`MAX_RETRY_MS`] ([`PagedConfig::retry_delay`]).
     pub retry_ms: u64,
     /// The most rows [`PagedRows::gather`](super::PagedRows::gather) asks for at once.
     pub max_gather_rows: usize,
@@ -35,5 +37,19 @@ impl Default for PagedConfig {
             retry_ms: 2_000,
             max_gather_rows: 100_000,
         }
+    }
+}
+
+/// The longest wait before a failed fetch is tried again, however
+/// many tries failed in a row, unless `retry_ms` itself is longer.
+pub const MAX_RETRY_MS: u64 = 60_000;
+
+impl PagedConfig {
+    /// How long to wait after a failed fetch when `streak` tries before
+    /// it failed in a row: `retry_ms` doubled for each, up to 32 times,
+    /// and no more than [`MAX_RETRY_MS`] (or `retry_ms` if longer).
+    pub fn retry_delay(&self, streak: u32) -> u64 {
+        let grown = self.retry_ms.saturating_mul(1 << streak.min(5));
+        grown.min(MAX_RETRY_MS.max(self.retry_ms))
     }
 }

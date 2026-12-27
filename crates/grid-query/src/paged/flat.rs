@@ -176,7 +176,7 @@ impl PagedRows {
     }
 
     fn fail(&mut self, block: usize, error: Option<SourceError>, polled: &mut Polled) {
-        self.failed.insert(block, self.now.saturating_add(self.config.retry_ms));
+        self.failed.insert(block, self.now.saturating_add(self.config.retry_delay(self.streak)));
         polled.errors.extend(error);
     }
 

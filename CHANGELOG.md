@@ -4,6 +4,7 @@
 
 ### Added
 
+- A paged source that keeps failing is tried again less often: the retry delay doubles with each failure in a row, up to 32 times and at most a minute (`PagedConfig::retry_delay`, `MAX_RETRY_MS`), and starts over when rows arrive. The banner's Retry button is busy, "Retrying…", until the answer comes (`GridState::is_retrying`).
 - The progress line says the query's stage and how much is done, "Sorting, 40%", over a bar filled to that share (`GridView::progress_text`, `GridState::computing_progress`); the executor reports both through its `Cancel` (`Cancel::progress`, `grid_query::Progress`, `grid_query::Stage`). A pivot still shows "Updating rows…".
 - A change from elsewhere that reaches the active cell is said politely to assistive technology, "N is now 43" (`GridState::change_announcement`).
 
