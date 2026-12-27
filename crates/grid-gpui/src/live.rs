@@ -45,6 +45,27 @@ impl GridState {
             cx.emit(GridEvent::Notice("a newer value arrived in the cell being edited".into()));
         }
         self.changed(cx);
+        if self.editing.is_none() {
+            self.say_active_change(&changes);
+        }
+    }
+
+    /// When a change from elsewhere reached the active cell, says its
+    /// new value politely to assistive technology, since the flash is
+    /// only seen: "Total is now 42".
+    fn say_active_change(&mut self, changes: &[Change]) {
+        let active = self.selection.active;
+        let Some(id) = self.row_id(active.row) else { return };
+        let Some(spec) = self.spec(active.column) else { return };
+        let (column, title) = (spec.id.clone(), spec.title.clone());
+        let reached = changes.iter().any(|change| {
+            matches!(change, Change::Cell { row, column: c, .. } if *row == id && *c == column)
+        });
+        if reached {
+            let text = self.cell_text(active.row, active.column);
+            let text = if text.is_empty() { "empty".to_owned() } else { text };
+            self.say(format!("{title} is now {text}"));
+        }
     }
 
     /// Moves the host's clock on and drops flashes that ran out, and

@@ -102,7 +102,7 @@ mod tree;
 
 pub use aggregate::aggregate;
 pub use bitmap::Bitmap;
-pub use cancel::{Cancel, check};
+pub use cancel::{Cancel, Progress, Stage, check};
 pub use comparator_check::{ComparatorFault, column_comparator_faults, comparator_faults};
 pub use exec::{ViewResult, ViewRow, execute, execute_until};
 pub use facet::{facet, facet_for, facet_over};

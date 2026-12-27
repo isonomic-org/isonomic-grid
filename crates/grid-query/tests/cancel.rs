@@ -7,7 +7,7 @@
 use std::rc::Rc;
 
 use grid_core::*;
-use grid_query::{Cancel, MemorySource, check, execute, execute_until};
+use grid_query::{Cancel, MemorySource, Stage, check, execute, execute_until};
 
 fn table() -> Table {
     let mut table = Table::new(vec![
@@ -58,6 +58,25 @@ fn a_run_stopped_gives_nothing_and_a_refusal_before_it_still_comes() {
     assert_eq!(execute_until(&table(), &sorted(), &cancel), Ok(None));
     let pivot = ViewQuery { pivot: Some(PivotSpec::default()), ..Default::default() };
     assert!(execute_until(&table(), &pivot, &cancel).is_err());
+}
+
+#[test]
+fn a_run_says_its_stage_and_how_much_is_done() {
+    let cancel = Cancel::new();
+    assert_eq!(cancel.progress(), None, "nothing before the work starts");
+    execute_until(&table(), &sorted(), &cancel).unwrap().unwrap();
+    let done = cancel.progress().expect("progress once it ran");
+    assert_eq!(done.stage, Stage::Arranging);
+    assert!((0.79..1.0).contains(&done.done), "{done:?}");
+    assert_eq!(Stage::Sorting.label(), "Sorting");
+
+    // A run stopped before it starts its first stage says no more
+    // than that stage.
+    let stopped = Cancel::new();
+    stopped.cancel();
+    execute_until(&table(), &sorted(), &stopped).unwrap();
+    let at = stopped.progress().unwrap();
+    assert_eq!((at.stage, at.done), (Stage::Filtering, 0.0));
 }
 
 #[test]

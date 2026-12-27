@@ -6,7 +6,7 @@ use grid_core::{
 };
 
 use crate::keys::{Key, compared_keys, keys};
-use crate::{Bitmap, aggregate, matching, search_with};
+use crate::{Bitmap, Stage, aggregate, matching, search_with};
 
 /// One row of a flattened result.
 #[derive(Clone, Debug, PartialEq)]
@@ -172,6 +172,13 @@ pub fn execute_until(
     run(table, query, Some(cancel))
 }
 
+/// Where the sort stage starts in a query's progress: filtering takes
+/// the part before it.
+const SORT_FROM: f32 = 0.3;
+/// Where arranging starts in a query's progress: sorting takes the part
+/// before it.
+const ARRANGE_FROM: f32 = 0.8;
+
 fn run(
     table: &Table,
     query: &ViewQuery,
@@ -186,10 +193,17 @@ fn run(
         table,
         query.aggregates.iter().map(|spec| (&spec.column, &spec.function)),
     )?;
+    let report = |stage, done| {
+        if let Some(cancel) = cancel {
+            cancel.report(stage, done);
+        }
+    };
+    report(Stage::Filtering, 0.0);
     let keep = kept(table, query.filter.as_ref(), query)?;
     if stopped() {
         return Ok(None);
     }
+    report(Stage::Sorting, SORT_FROM);
     let kept_rows = keep.ones();
     let tree = match &query.tree {
         Some(_) if !query.group_by.is_empty() => {
@@ -209,6 +223,7 @@ fn run(
     if stopped() {
         return Ok(None);
     }
+    report(Stage::Arranging, ARRANGE_FROM);
     let Some(parent) = tree else {
         return flatten(table, query, &sorted, &group_keys).map(Some);
     };
@@ -258,12 +273,21 @@ pub(crate) fn order(
     for id in &query.group_by {
         group_columns.push(column(id)?);
     }
+    // Each key is made, then sorted by: two steps a key.
+    let steps = 2 * (group_columns.len() + query.sort.len()).max(1);
+    let step = |done: usize| {
+        if let Some(cancel) = cancel {
+            let share = done as f32 / steps as f32;
+            cancel.report(Stage::Sorting, SORT_FROM + (ARRANGE_FROM - SORT_FROM) * share);
+        }
+    };
     let mut all_keys: Vec<Vec<Key>> = Vec::new();
     for index in &group_columns {
         if stopped() {
             return Ok(None);
         }
         all_keys.push(keys(table, *index, rows, Direction::Ascending));
+        step(all_keys.len());
     }
     for sort in &query.sort {
         let index = column(&sort.column)?;
@@ -283,6 +307,7 @@ pub(crate) fn order(
             Some(comparator) => compared_keys(table, index, rows, sort.direction, comparator),
             None => keys(table, index, rows, sort.direction),
         });
+        step(all_keys.len());
     }
     let ids = table.row_ids();
     // Ties break by row ID. Sorting is stable and runs from the
@@ -295,11 +320,12 @@ pub(crate) fn order(
         if !rows.windows(2).all(|pair| ids[pair[0] as usize] < ids[pair[1] as usize]) {
             order.sort_by_key(|at| id_of(*at));
         }
-        for keys in all_keys.iter().rev() {
+        for (sorted, keys) in all_keys.iter().rev().enumerate() {
             if stopped() {
                 return Ok(None);
             }
             crate::radix::sort_by(&mut order, keys);
+            step(all_keys.len() + sorted + 1);
         }
     }
     let sorted: Vec<u32> = order.iter().map(|at| rows[*at as usize]).collect();

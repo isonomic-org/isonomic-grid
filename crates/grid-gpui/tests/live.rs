@@ -197,3 +197,17 @@ fn pending_and_failed_marks_show_on_their_cells(cx: &mut TestAppContext) {
     with(&view, cx, |state, cx| state.sort_by(2, cx));
     assert_eq!(mark(&view, cx, 1, 2).as_deref(), Some("Failed(\"locked\")"));
 }
+
+#[ui::test]
+fn a_change_from_elsewhere_to_the_active_cell_is_said_politely(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 3);
+    let id = with(&view, cx, |state, _| state.row_id(1)).unwrap();
+    // The active cell is row 0, column 0: a change elsewhere is not said.
+    with(&view, cx, |state, cx| state.receive(&[set_n(id, 42)], 1_000, cx));
+    assert_eq!(with(&view, cx, |state, _| state.change_announcement().map(str::to_owned)), None);
+
+    click(&view, cx, 1, 2, Modifiers::none());
+    with(&view, cx, |state, cx| state.receive(&[set_n(id, 43)], 2_000, cx));
+    let said = with(&view, cx, |state, _| state.change_announcement().map(str::to_owned));
+    assert_eq!(said.as_deref(), Some("N is now 43"));
+}

@@ -5,7 +5,10 @@
 //! background: shown only once the work has taken longer than
 //! [`PROGRESS_DELAY`], so quick work never flashes it. The rows shown
 //! stay on screen and usable under it: it covers a strip at the top of
-//! the body, takes no presses, and scrolling and selecting go on.
+//! the body, takes no presses, and scrolling and selecting go on. It
+//! says the query's stage and how much is done ("Sorting, 40%") while
+//! it is shown, drawn again every [`PROGRESS_REDRAW`]; a pivot, which
+//! says neither, shows "Updating rows…" over a bar that moves.
 
 use std::time::Duration;
 
@@ -20,6 +23,10 @@ use crate::view::GridView;
 
 /// How long background work runs before the progress line shows.
 pub const PROGRESS_DELAY: Duration = Duration::from_millis(200);
+
+/// How often the shown progress line is drawn again, for its stage and
+/// fraction.
+const PROGRESS_REDRAW: Duration = Duration::from_millis(100);
 
 /// The progress line's state: how long to wait, and the work waited
 /// on.
@@ -38,7 +45,19 @@ impl Default for ProgressLine {
 struct Busy {
     /// The delay has passed while the work went on.
     shown: bool,
-    _wait: Option<Task<()>>,
+    _wait: Task<()>,
+}
+
+/// What the line says: the stage and the share done, "Sorting, 40%",
+/// or "Updating rows…" when the work says neither.
+fn progress_label(progress: Option<grid_query::Progress>) -> String {
+    match progress {
+        Some(progress) => {
+            let percent = (progress.done * 100.0).floor() as u32;
+            format!("{}, {percent}%", progress.stage.label())
+        }
+        None => "Updating rows…".to_owned(),
+    }
 }
 
 impl GridView {
@@ -48,6 +67,13 @@ impl GridView {
     pub fn progress_shown(&self, cx: &ui::App) -> bool {
         self.state.read(cx).is_computing()
             && self.progress.busy.as_ref().is_some_and(|busy| busy.shown)
+    }
+
+    /// What the progress line says while it shows: "Sorting, 40%", or
+    /// "Updating rows…" for work that says neither. `None` when it is
+    /// not shown.
+    pub fn progress_text(&self, cx: &ui::App) -> Option<String> {
+        self.progress_shown(cx).then(|| progress_label(self.state.read(cx).computing_progress()))
     }
 
     /// Sets how long background work runs before the progress line
@@ -70,32 +96,43 @@ impl GridView {
         }
         if self.progress.busy.is_none() {
             let delay = self.progress.delay;
-            let wait = (!delay.is_zero()).then(|| {
-                cx.spawn_in(window, async move |this, cx| {
-                    cx.background_executor().timer(delay).await;
-                    let _ = this.update(cx, |this, cx| {
+            let wait = cx.spawn_in(window, async move |this, cx| {
+                cx.background_executor().timer(delay).await;
+                // Shown, then drawn again for the fraction until the
+                // work ends and drops this task.
+                while this
+                    .update(cx, |this, cx| {
                         if let Some(busy) = &mut this.progress.busy {
                             busy.shown = true;
                             cx.notify();
                         }
-                    });
-                })
+                    })
+                    .is_ok()
+                {
+                    cx.background_executor().timer(PROGRESS_REDRAW).await;
+                }
             });
-            self.progress.busy = Some(Busy { shown: wait.is_none(), _wait: wait });
+            self.progress.busy = Some(Busy { shown: delay.is_zero(), _wait: wait });
         }
         if !self.progress.busy.as_ref().is_some_and(|busy| busy.shown) {
             return None;
         }
         let header = self.frame.borrow().layout.as_ref().map_or(0.0, |layout| layout.header);
+        let progress = self.state.read(cx).computing_progress();
+        let label = progress_label(progress);
+        let bar = Progress::new("grid-progress-bar").accessibility_label(label.clone());
+        let bar = match progress {
+            Some(progress) => bar.value(progress.done * 100.0),
+            None => bar.loading(true),
+        };
         let theme = cx.theme();
-        let label = "Updating rows…";
         Some(
             div().absolute().top(px(header)).left_0().right_0().flex().justify_center().child(
                 div()
                     .debug_selector(|| "grid-progress".into())
                     .id("grid-progress")
                     .role(ui::a11y::Role::Status)
-                    .aria_label(label)
+                    .aria_label(label.clone())
                     .flex()
                     .items_center()
                     .gap_2()
@@ -110,10 +147,32 @@ impl GridView {
                     .text_xs()
                     .text_color(theme.muted_foreground)
                     .child(label)
-                    .child(div().w_24().child(
-                        Progress::new("grid-progress-bar").loading(true).accessibility_label(label),
-                    )),
+                    .child(div().w_24().child(bar)),
             ),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use grid_core::{ColumnSpec, ColumnType, Direction, SortKey, Table, Value, ViewQuery};
+    use grid_query::{Cancel, execute_until};
+
+    use super::progress_label;
+
+    #[test]
+    fn the_line_says_the_stage_and_the_share_done() {
+        assert_eq!(progress_label(None), "Updating rows…");
+        let mut table = Table::new(vec![ColumnSpec::new("n", "N", ColumnType::Int)]);
+        for n in 0..10 {
+            table.push(&[Value::Int(n)]).unwrap();
+        }
+        let query = ViewQuery {
+            sort: vec![SortKey::new("n", Direction::Descending)],
+            ..Default::default()
+        };
+        let cancel = Cancel::new();
+        execute_until(&table, &query, &cancel).unwrap();
+        assert_eq!(progress_label(cancel.progress()), "Arranging, 80%");
     }
 }

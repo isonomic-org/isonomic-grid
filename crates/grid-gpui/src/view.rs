@@ -440,6 +440,7 @@ impl Render for GridView {
             .children(self.filter_row_view(window, cx))
             .children(self.empty_body(cx))
             .children(self.load_banner(cx))
+            .children(self.new_row_bar(true, cx))
             .children(self.progress_line(window, cx))
             .children(self.tip_panel(window, cx))
             .children(self.filter_menu_panel(window, cx))
@@ -464,7 +465,7 @@ impl Render for GridView {
                     .child(body.min_w_0())
                     .children(self.tool_panel_view(window, cx)),
             )
-            .children(self.new_row_bar(cx))
+            .children(self.new_row_bar(false, cx))
             .child(self.status_bar(cx))
     }
 }
