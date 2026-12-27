@@ -147,7 +147,7 @@ impl GridState {
     }
 
     /// The filter, search, sort and grouping, as one key.
-    fn narrowing(&self) -> String {
+    pub(crate) fn narrowing(&self) -> String {
         let query = &self.query;
         format!("{:?}{:?}{:?}{:?}", query.filter, query.search, query.sort, query.group_by)
     }
