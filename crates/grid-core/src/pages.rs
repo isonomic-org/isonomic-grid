@@ -21,6 +21,22 @@ pub const MAX_PAGE_SIZE: usize = 100_000;
 /// The page sizes a page size control offers.
 pub const PAGE_SIZES: [usize; 5] = [25, 50, 100, 250, 1_000];
 
+/// The sizes a page size control offers with `size`: the usual
+/// [`PAGE_SIZES`], and `size` among them in order when it is not one.
+///
+/// ```
+/// assert_eq!(grid_core::page_sizes(100), vec![25, 50, 100, 250, 1_000]);
+/// assert_eq!(grid_core::page_sizes(70), vec![25, 50, 70, 100, 250, 1_000]);
+/// ```
+pub fn page_sizes(size: usize) -> Vec<usize> {
+    let size = size.clamp(MIN_PAGE_SIZE, MAX_PAGE_SIZE);
+    let mut sizes = PAGE_SIZES.to_vec();
+    if let Err(at) = sizes.binary_search(&size) {
+        sizes.insert(at, size);
+    }
+    sizes
+}
+
 /// A page of rows: its size and which page, counted from 0.
 ///
 /// ```
@@ -31,6 +47,7 @@ pub const PAGE_SIZES: [usize; 5] = [25, 50, 100, 250, 1_000];
 /// assert_eq!(pages.at(1).info(Count::Exact(1_234)), "Rows 101 to 200 of 1,234");
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 #[non_exhaustive]
 pub struct Pages {
     /// Rows a page holds, from [`MIN_PAGE_SIZE`] to [`MAX_PAGE_SIZE`].
@@ -152,6 +169,15 @@ mod tests {
         let odd = Pages { size: 0, page: 3 };
         assert_eq!(odd.range(), 3..4);
         assert_eq!(Pages { size: 0, page: usize::MAX }.range().len(), 0);
+    }
+
+    #[test]
+    fn a_saved_page_reads_with_missing_fields_and_any_size() {
+        let read: Pages = serde_json::from_str(r#"{ "page": 2 }"#).unwrap();
+        assert_eq!(read, Pages::new(100).at(2));
+        let zero: Pages = serde_json::from_str(r#"{ "size": 0, "page": 1 }"#).unwrap();
+        // Read as saved; held to bounds when shown.
+        assert_eq!(Pages::new(zero.size).size, MIN_PAGE_SIZE);
     }
 
     #[test]
