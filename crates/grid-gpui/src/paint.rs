@@ -19,8 +19,8 @@ use crate::element::{CARET, Colors, HAIRLINE, Painted};
 use crate::lines::{CellKey, Line, LineCache};
 use crate::painters::{Art, pills_that_fit, spans_in};
 
-/// What a painter puts under a cell's text: a pill behind each choice,
-/// or a link's underline. Cut at the cell's edge.
+/// What a painter puts under a cell's text: a pill behind each choice.
+/// Cut at the cell's edge.
 fn art_under_text(
     cell: &Painted,
     line: &ShapedLine,
@@ -30,8 +30,8 @@ fn art_under_text(
     window: &mut Window,
 ) {
     let mask = Some(ContentMask { bounds: cell.bounds });
-    window.with_content_mask(mask, |window| match cell.art {
-        Some(ref art @ Art::Pills(_)) => {
+    window.with_content_mask(mask, |window| {
+        if let Some(ref art @ Art::Pills(_)) = cell.art {
             let pad = brush.padding / 2.;
             for (start, end) in spans_in(art, &line.text).into_iter().take(shown) {
                 let (from, to) = (line.x_for_index(start), line.x_for_index(end));
@@ -51,20 +51,6 @@ fn art_under_text(
                 window.paint_quad(pill);
             }
         }
-        Some(Art::Link) => {
-            // Under the pointer, a link takes the hover wash behind
-            // its text and a heavier underline.
-            let heavy = cell.tint == 3;
-            if heavy {
-                let behind = Bounds::new(origin, size(line.width, brush.line_height));
-                window.paint_quad(fill(behind, brush.colors.hover));
-            }
-            let thick = if heavy { HAIRLINE * 2. } else { HAIRLINE };
-            let y = origin.y + brush.line_height - thick;
-            let rule = Bounds::new(point(origin.x, y), size(line.width, thick));
-            window.paint_quad(fill(rule, brush.colors.link));
-        }
-        _ => {}
     });
 }
 
@@ -169,7 +155,8 @@ pub(crate) fn paint_band(
             let Some(line) = line_of(cell, lines, brush, window) else { continue };
             let mut origin = cell.bounds.origin + point(brush.padding, top(cell.bounds, brush));
             // A sorted title leaves room at its end for the sort mark.
-            let mark = crate::sort_marks::reserve(cell, lines, brush, window);
+            let mark = crate::sort_marks::reserve(cell, lines, brush, window)
+                + crate::link_parts::reserve(cell, brush);
             let inner = cell.bounds.size.width - brush.padding * 2.0 - mark;
             if let Some(edit) = &cell.editing {
                 // Text longer than the cell slides left so the caret
@@ -185,7 +172,7 @@ pub(crate) fn paint_band(
             }
             let color = match (cell.header, &cell.art) {
                 (true, _) => brush.colors.muted,
-                (false, Some(Art::Link)) => brush.colors.link,
+                (false, Some(Art::Link(_))) => brush.colors.link,
                 _ => brush.colors.foreground,
             };
             // Choices wider than the cell end at the last whole pill,
@@ -234,6 +221,10 @@ pub(crate) fn paint_band(
                 });
             } else {
                 paint_glyphs(&line, origin, brush.line_height, color, window);
+            }
+            if cell.editing.is_none() {
+                let shown = line.width.min(inner.max(px(0.)));
+                crate::link_parts::paint(cell, origin, shown, brush, window);
             }
         }
     });

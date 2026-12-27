@@ -56,15 +56,20 @@ pub struct Tint {
     pub number_held: bool,
     /// The yes-or-no box or link text under the pointer, by cell.
     pub part: Option<grid_interact::Cell>,
+    /// A link under the pointer, and whether it is its open icon.
+    pub link: Option<(grid_interact::Cell, bool)>,
 }
 
 impl Tint {
     /// What a cell of the body is tinted: 1 for a group row under the
-    /// pointer, 3 for a cell whose box or link is.
+    /// pointer, 3 for a cell whose box or link is (a link with the
+    /// command key held), 2 for a link's text and 4 for its open icon.
     pub(crate) fn cell(&self, group: bool, cell: grid_interact::Cell) -> u8 {
         match () {
             _ if group && self.group == Some(cell.row) => 1,
             _ if !group && self.part == Some(cell) => 3,
+            _ if !group && self.link == Some((cell, true)) => crate::link_parts::ICON_TINT,
+            _ if !group && self.link == Some((cell, false)) => crate::link_parts::TEXT_TINT,
             _ => 0,
         }
     }

@@ -95,6 +95,10 @@ pub struct AccessibleNode {
     /// A box's state: checked, mixed (the header's, when some rows are
     /// selected) or empty; `None` for other nodes.
     pub checked: Option<crate::CheckState>,
+    /// What a link cell opens, given as the node's URL apart from its
+    /// value (the text shown); `None` for other nodes, and for a link
+    /// that would not open.
+    pub url: Option<String>,
 }
 
 impl GridState {
@@ -166,6 +170,7 @@ impl GridState {
                 read_only,
                 bounds: at(*x, titles_at, *width, title_height),
                 checked: None,
+                url: None,
             });
         }
         // The filter row's controls, a row of the header under the
@@ -198,6 +203,7 @@ impl GridState {
                     read_only,
                     bounds: at(*x, titles_at + title_height, *width, title_height),
                     checked: None,
+                    url: None,
                 });
             }
         }
@@ -223,11 +229,13 @@ impl GridState {
                     read_only: true,
                     bounds: at(x, *y, right - x, *height),
                     checked: None,
+                    url: None,
                 });
                 continue;
             }
             for ((column, x, width, _), title) in columns.iter().zip(&titles) {
                 let cell = Cell { row: *row, column: *column };
+                let (url, description) = self.link_node(*row, *column);
                 nodes.push(AccessibleNode {
                     role: if self.is_link(*column) {
                         AccessibleRole::Link
@@ -255,10 +263,11 @@ impl GridState {
                     sort_priority: None,
                     sort_locked: false,
                     filtered: false,
-                    description: String::new(),
+                    description,
                     read_only: read_only || !self.is_cell_editable(*row, *column),
                     bounds: at(*x, *y, *width, *height),
                     checked: None,
+                    url,
                 });
             }
         }
@@ -377,6 +386,9 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
     given.set_label(node.label.clone());
     if !node.value.is_empty() {
         given.set_value(node.value.clone());
+    }
+    if let Some(url) = &node.url {
+        given.set_url(url.clone());
     }
     given.set_bounds(bounds);
     // The titles are the first row; data rows follow.

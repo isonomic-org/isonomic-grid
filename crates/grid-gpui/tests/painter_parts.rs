@@ -147,3 +147,72 @@ fn measure_gives_each_painter_its_width(cx: &mut TestAppContext) {
     assert_eq!(Painter::Text.measure(text, line, rem), text);
     assert_eq!(Painter::Link.measure(text, line, rem), text);
 }
+
+#[ui::test]
+fn a_links_open_icon_takes_the_hand_and_a_press_on_it_opens_the_link(cx: &mut TestAppContext) {
+    let spec = ColumnSpec::new("site", "Site", ColumnType::Text).type_name(LINK_TYPE);
+    let mut table =
+        Table::new(vec![ColumnSpec::new("n", "N", ColumnType::Text), spec.clone(), spec]);
+    table.push(&[Value::text("a"), Value::text("https://example.org/one"), Value::Null]).unwrap();
+    table.push(&[Value::text("b"), Value::Null, Value::Null]).unwrap();
+    let (view, cx) = open_table(cx, table);
+    settle(cx);
+    let state = view.read_with(cx, |view, _| view.state().clone());
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = opened.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&state, move |_, event: &grid_gpui::GridEvent, _| {
+            if let grid_gpui::GridEvent::OpenLink(link) = event {
+                seen.borrow_mut().push(link.clone());
+            }
+        })
+        .detach()
+    });
+    // Over the text the arrow stays: a plain press selects.
+    let at = inside(&view, cx, 0, 1, 14.);
+    hover(cx, at);
+    assert_eq!(cursor(&view, cx), CursorStyle::Arrow);
+    // The icon follows the text; find it by walking right from it.
+    let cell = view.read_with(cx, |view, _| view.cell_bounds(0, 1)).unwrap();
+    let mut icon = None;
+    let mut x = 14.;
+    while px(x) < cell.size.width {
+        let at = inside(&view, cx, 0, 1, x);
+        hover(cx, at);
+        if cursor(&view, cx) == CursorStyle::PointingHand {
+            icon = Some(x);
+            break;
+        }
+        x += 2.;
+    }
+    let x = icon.expect("an open icon after the link's text");
+    let at = inside(&view, cx, 0, 1, x);
+    cx.simulate_mouse_down(at, ui::MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(at, ui::MouseButton::Left, Modifiers::default());
+    settle(cx);
+    assert_eq!(*opened.borrow(), ["https://example.org/one"]);
+    // An empty link has no icon.
+    let at = inside(&view, cx, 1, 1, x);
+    hover(cx, at);
+    assert_eq!(cursor(&view, cx), CursorStyle::Arrow);
+}
+
+#[ui::test]
+fn a_link_that_would_not_open_shows_not_allowed_over_its_icon(cx: &mut TestAppContext) {
+    let spec = ColumnSpec::new("site", "Site", ColumnType::Text).type_name(LINK_TYPE);
+    let mut table = Table::new(vec![spec]);
+    table.push(&[Value::text("javascript:alert(1)")]).unwrap();
+    let (view, cx) = open_table(cx, table);
+    settle(cx);
+    let cell = view.read_with(cx, |view, _| view.cell_bounds(0, 0)).unwrap();
+    let mut seen = Vec::new();
+    let mut x = 10.;
+    while px(x) < cell.size.width {
+        let at = inside(&view, cx, 0, 0, x);
+        hover(cx, at);
+        seen.push(cursor(&view, cx));
+        x += 2.;
+    }
+    assert!(seen.contains(&CursorStyle::OperationNotAllowed), "over the muted icon");
+    assert!(!seen.contains(&CursorStyle::PointingHand));
+}

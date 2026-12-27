@@ -227,7 +227,7 @@ impl GridView {
         {
             cx.notify();
         }
-        if self.over_part.take().is_some() {
+        if self.over_part.take().is_some() | self.over_link.take().is_some() {
             cx.notify();
         }
         // A key ends the hover too, with the pointer still inside: the
@@ -266,6 +266,9 @@ impl GridView {
         }
         if self.over_check.flatten().is_some_and(|row| self.row_checkbox_disabled(row)) {
             return CursorStyle::OperationNotAllowed;
+        }
+        if let Some(cursor) = self.link_cursor() {
+            return cursor;
         }
         if self.over_check.is_some() || self.over_number.is_some() || self.over_part.is_some() {
             return CursorStyle::PointingHand;
@@ -317,7 +320,7 @@ impl GridView {
             Hit::Cell { row, .. } if self.over_group => {
                 Tint { group: Some(row), ..Tint::default() }
             }
-            _ => Tint { part: self.over_part, ..Tint::default() },
+            _ => Tint { part: self.over_part, link: self.link_tint(), ..Tint::default() },
         }
     }
 
@@ -383,8 +386,12 @@ impl GridView {
                     self.state.update(cx, |state, cx| state.toggle_group(row, cx));
                     return;
                 }
-                // A press with the command key on a link opens it, through
-                // the host; a plain press only selects.
+                // A press with the command key on a link, or on its open
+                // icon, opens it through the host; a plain press on its
+                // text only selects.
+                if !extend && !add && self.press_link_icon(row, column, cx) {
+                    return;
+                }
                 if add && !extend && self.state.read(cx).is_link(column) {
                     self.state.update(cx, |state, cx| state.open_link(row, column, cx));
                     return;

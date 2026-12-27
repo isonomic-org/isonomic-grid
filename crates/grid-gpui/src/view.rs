@@ -56,6 +56,7 @@ pub struct GridView {
     pub(crate) over_number: Option<Option<usize>>,
     /// The yes-or-no box or link text under the pointer, by cell.
     pub(crate) over_part: Option<grid_interact::Cell>,
+    pub(crate) over_link: Option<(grid_interact::Cell, bool, bool)>,
     /// Whether the last render had the strip of bars above the header.
     strip: bool,
     /// Bring the active cell into view in the next frame, with that
@@ -163,6 +164,7 @@ impl GridView {
             over_check: None,
             held_check: false,
             over_part: None,
+            over_link: None,
             over_number: None,
             strip: false,
             reveal_active: false,

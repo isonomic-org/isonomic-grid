@@ -14,6 +14,10 @@ use crate::{GridEvent, GridState};
 /// [`grid_formats::LINK_TYPE`].
 pub const LINK_TYPE: &str = grid_formats::LINK_TYPE;
 
+/// The keys that open the active cell's link, as they are named.
+const OPEN_KEYS: &str =
+    if cfg!(target_os = "macos") { "Command+Option+Return" } else { "Ctrl+Alt+Enter" };
+
 impl GridState {
     /// Whether a shown column holds links: a text column whose type
     /// name is [`LINK_TYPE`].
@@ -74,6 +78,29 @@ impl GridState {
                 false
             }
         }
+    }
+
+    /// What assistive technology is given for a link cell beside its
+    /// value: the link it opens and how to open it, or that it would
+    /// not open; nothing for another cell or an empty one.
+    pub(crate) fn link_node(&mut self, row: usize, column: usize) -> (Option<String>, String) {
+        if !self.is_link(column) {
+            return (None, String::new());
+        }
+        let text = self.plain_text(row, column);
+        if text.trim().is_empty() {
+            return (None, String::new());
+        }
+        match link_target(&text) {
+            Some(target) => (Some(target), format!("Link, opens with {OPEN_KEYS}")),
+            None => (None, "Link that cannot be opened".to_owned()),
+        }
+    }
+
+    /// Whether a link cell holds a link that would open: one
+    /// [`GridState::open_link`] asks the host to open.
+    pub(crate) fn link_opens(&mut self, row: usize, column: usize) -> bool {
+        self.is_link(column) && link_target(&self.plain_text(row, column)).is_some()
     }
 
     /// [`GridState::open_link`] on the active cell, as the open-link

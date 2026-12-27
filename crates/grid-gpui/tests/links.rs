@@ -101,6 +101,24 @@ fn a_link_cell_is_a_link_to_assistive_technology(cx: &mut TestAppContext) {
     assert_eq!(first.value, "https://example.org/a");
     let note = nodes.iter().find(|node| node.row == Some(0) && node.column == 1).unwrap();
     assert_eq!(note.role, AccessibleRole::Cell);
+    assert_eq!(note.url, None);
+}
+
+#[gpui::test]
+fn a_link_cell_gives_its_link_apart_from_its_value_and_how_to_open_it(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    view.update(cx, |view, cx| view.describe_for_assistive_technology(true, cx));
+    settle(cx);
+    let nodes = view.read_with(cx, |view, _| view.accessible_nodes());
+    let at = |row: usize| nodes.iter().find(|n| n.row == Some(row) && n.column == 0).unwrap();
+    assert_eq!(at(0).url.as_deref(), Some("https://example.org/a"));
+    assert!(at(0).description.starts_with("Link, opens with "), "{}", at(0).description);
+    // A bare address opens as mail; its value stays as written.
+    assert_eq!(at(2).url.as_deref(), Some("mailto:ada@example.org"));
+    assert_eq!(at(2).value, "ada@example.org");
+    // A link that would be refused says so and gives no link.
+    assert_eq!(at(1).url, None);
+    assert_eq!(at(1).description, "Link that cannot be opened");
 }
 
 #[gpui::test]
