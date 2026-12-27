@@ -45,18 +45,18 @@ impl GridState {
             cx.emit(GridEvent::Notice("a newer value arrived in the cell being edited".into()));
         }
         self.changed(cx);
-        if self.editing.is_none() {
-            self.say_active_change(&changes);
+        if self.editing.is_none() && !self.say_active_change(&changes) {
+            self.say_batch(&changes);
         }
     }
 
     /// When a change from elsewhere reached the active cell, says its
     /// new value politely to assistive technology, since the flash is
-    /// only seen: "Total is now 42".
-    fn say_active_change(&mut self, changes: &[Change]) {
+    /// only seen: "Total is now 42". Returns whether it did.
+    fn say_active_change(&mut self, changes: &[Change]) -> bool {
         let active = self.selection.active;
-        let Some(id) = self.row_id(active.row) else { return };
-        let Some(spec) = self.spec(active.column) else { return };
+        let Some(id) = self.row_id(active.row) else { return false };
+        let Some(spec) = self.spec(active.column) else { return false };
         let (column, title) = (spec.id.clone(), spec.title.clone());
         let reached = changes.iter().any(|change| {
             matches!(change, Change::Cell { row, column: c, .. } if *row == id && *c == column)
@@ -65,6 +65,47 @@ impl GridState {
             let text = self.cell_text(active.row, active.column);
             let text = if text.is_empty() { "empty".to_owned() } else { text };
             self.say(format!("{title} is now {text}"));
+        }
+        reached
+    }
+
+    /// Says what a batch from elsewhere changed, when it changed more
+    /// than one cell or added or removed rows: "3 cells changed, 1 row
+    /// added". One cell changed away from the active one is not said.
+    fn say_batch(&mut self, changes: &[Change]) {
+        let mut cells = std::collections::HashSet::new();
+        let (mut added, mut removed) = (0usize, 0usize);
+        for change in changes {
+            match change {
+                Change::Cell { row, column, .. } => {
+                    cells.insert((*row, column));
+                }
+                Change::Inserted { .. } => added += 1,
+                Change::Deleted { .. } => removed += 1,
+                _ => {}
+            }
+        }
+        let count = |n: usize, one: &str, many: &str, what: &str| match n {
+            0 => None,
+            1 => Some(format!("1 {one} {what}")),
+            n => Some(format!("{n} {many} {what}")),
+        };
+        let cells = cells.len();
+        let parts: Vec<String> = [
+            count(
+                if cells > 1 || added + removed > 0 { cells } else { 0 },
+                "cell",
+                "cells",
+                "changed",
+            ),
+            count(added, "row", "rows", "added"),
+            count(removed, "row", "rows", "removed"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if !parts.is_empty() {
+            self.say(parts.join(", "));
         }
     }
 

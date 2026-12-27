@@ -211,3 +211,31 @@ fn a_change_from_elsewhere_to_the_active_cell_is_said_politely(cx: &mut TestAppC
     let said = with(&view, cx, |state, _| state.change_announcement().map(str::to_owned));
     assert_eq!(said.as_deref(), Some("N is now 43"));
 }
+
+#[ui::test]
+fn a_batch_from_elsewhere_is_said_by_what_it_changed(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 4);
+    let said = |view: &Entity<GridView>, cx: &mut VisualTestContext| {
+        with(view, cx, |state, _| state.change_announcement().map(str::to_owned))
+    };
+    let ids: Vec<_> =
+        (0..4).map(|row| with(&view, cx, |state, _| state.row_id(row)).unwrap()).collect();
+    // Away from the active cell (row 0, column 0).
+    let batch = [set_n(ids[1], 7), set_n(ids[2], 8), set_n(ids[3], 9), set_n(ids[3], 10)];
+    with(&view, cx, |state, cx| state.receive(&batch, 1_000, cx));
+    assert_eq!(said(&view, cx).as_deref(), Some("3 cells changed"), "each cell once");
+
+    let insert = Edit::InsertRow {
+        values: vec![Value::text("new"), Value::text("core"), Value::Int(1)],
+        before: None,
+    };
+    let batch = [insert, Edit::DeleteRow { row: ids[2] }, set_n(ids[1], 11)];
+    with(&view, cx, |state, cx| state.receive(&batch, 2_000, cx));
+    assert_eq!(said(&view, cx).as_deref(), Some("1 cell changed, 1 row added, 1 row removed"));
+
+    // The active cell's own change is said by its value instead.
+    click(&view, cx, 0, 2, Modifiers::none());
+    let batch = [set_n(ids[0], 5), set_n(ids[1], 6)];
+    with(&view, cx, |state, cx| state.receive(&batch, 3_000, cx));
+    assert_eq!(said(&view, cx).as_deref(), Some("N is now 5"));
+}
