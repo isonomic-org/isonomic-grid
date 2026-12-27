@@ -44,6 +44,10 @@ pub enum AccessibleRole {
     /// titles: named "Filter" and the column's title, its value the
     /// column's condition in words, empty when it has none.
     Filter,
+    /// The button that opens or closes a column group, named "Expand
+    /// Q1" or "Collapse Q1", with whether the group is open. `column`
+    /// counts the buttons in view.
+    GroupToggle,
 }
 
 /// One node the grid gives assistive technology for what is in view.
@@ -325,6 +329,11 @@ pub(crate) fn give(frame: &crate::frame::Frame, builder: &mut A11ySubtreeBuilder
         let mut cells = Vec::with_capacity(end - at);
         for node in &nodes[at..end] {
             bounds = Some(bounds.map_or(node.bounds, |b| b.union(&node.bounds)));
+            if node.role == AccessibleRole::GroupToggle {
+                let given = cell_node(node, index, rect(node.bounds));
+                cells.push(SyntheticNode::new(("toggle", node.column), given));
+                continue;
+            }
             // A group row, or the cell of a tree row's arrow, says
             // whether the row is open, on the row as well.
             if let Some(open) = node.expanded {
@@ -390,6 +399,7 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
         AccessibleRole::CheckBox => Role::CheckBox,
         AccessibleRole::Link => Role::Link,
         AccessibleRole::Filter => Role::GridCell,
+        AccessibleRole::GroupToggle => Role::Button,
     };
     let mut given = Node::new(role);
     given.set_label(node.label.clone());

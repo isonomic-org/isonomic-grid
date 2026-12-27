@@ -371,6 +371,8 @@ pub(crate) fn describe_frame(
     frame.nodes = state.update(cx, |state, _| state.accessible_nodes(layout, viewport, origin));
     crate::gutter::describe(&mut frame.nodes, &frame.gutter);
     describe(&mut frame.nodes, &frame.numbers);
+    let toggles = crate::group_toggle::toggles(state.read(cx), &frame.spans);
+    crate::group_toggle::describe(&mut frame.nodes, &toggles);
     frame.counts = state.update(cx, |state, _| (state.row_count(), state.column_count()));
     frame.said = state.read(cx).last_said();
 }

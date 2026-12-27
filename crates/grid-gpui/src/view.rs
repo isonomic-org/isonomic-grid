@@ -461,6 +461,7 @@ impl Render for GridView {
             .children(self.fill_handle(cx))
             .children(self.row_drop(cx))
             .children(self.row_edge_mark(cx))
+            .children(self.group_toggles(cx))
             .children(self.row_handle(cx));
         div()
             .flex()

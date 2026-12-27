@@ -153,6 +153,7 @@ impl Element for GridElement {
                 (viewport.scroll_x, viewport.scroll_y) = state.scroll;
             }
             crate::anchor::follow(state, &layout, &mut viewport);
+            crate::group_collapse::follow(state, &layout, &mut viewport, rem);
             if crate::wrap::measure(state, &layout, &mut viewport, window, (row_height, rem)) {
                 layout.rows = state.row_axis(row_height, rem);
             }

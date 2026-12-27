@@ -20,12 +20,17 @@ pub struct ColumnGroup {
     /// The columns it holds. Shown next to each other, they share one
     /// span; apart, as after a move, each stretch has its own.
     pub columns: Vec<ColumnId>,
+    /// Columns shown only while the group is open, when it opens and
+    /// closes; see [`collapsible`](Self::collapsible).
+    pub open_only: Vec<ColumnId>,
+    /// Columns shown only while the group is closed, such as a total.
+    pub closed_only: Vec<ColumnId>,
 }
 
 impl ColumnGroup {
     /// A group titled `title` over the columns with these IDs.
     pub fn new(title: &str, columns: Vec<ColumnId>) -> Self {
-        Self { title: title.to_owned(), columns }
+        Self { title: title.to_owned(), columns, open_only: Vec::new(), closed_only: Vec::new() }
     }
 }
 
@@ -40,9 +45,13 @@ impl GridState {
     /// Draws levels of column groups above the titles, the outermost
     /// first: the header is a row taller per level. A column held by
     /// no group of a level has an empty span there. `Vec::new()` takes
-    /// them away.
+    /// them away. Collapsible groups hide and show their columns as
+    /// they are open or closed.
     pub fn set_column_groups(&mut self, levels: Vec<Vec<ColumnGroup>>, cx: &mut Context<Self>) {
         self.column_groups = levels;
+        if self.settle_groups() {
+            self.columns_changed(cx);
+        }
         cx.notify();
     }
 
