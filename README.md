@@ -21,6 +21,7 @@ The frames above are the real renderer, run offscreen: `cargo run -p grid-gpui -
 | `grid-layout` | Row and column axes, pinned regions, 64-bit scrolling, hit testing. |
 | `grid-interact` | Active cell and ranges, keyboard navigation, row selection, the edit log, the line being edited in a cell. |
 | `grid-formats` | Delimited text in and out, typed parsing and formatting, import with type inference, paste. |
+| `grid-derive` | `#[derive(GridRow)]`: a Rust row type as a grid's schema and rows. |
 | `ui` | The component library, re-exported at one pinned revision. |
 | `grid-gpui` | The view: state, one element painting the visible cells, pointer, keyboard, in-cell editing, the clipboard, scrolling and scrollbars, columns that move, hide, pin and fit. |
 | `xtask` | Repository checks. |

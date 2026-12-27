@@ -80,6 +80,7 @@ mod condition;
 mod derived;
 mod function_name;
 mod functions;
+mod grid_row;
 mod groups;
 pub mod limits;
 mod lookup;
@@ -111,6 +112,10 @@ pub use function_name::{FunctionName, MAX_FUNCTION_NAME_BYTES, MAX_FUNCTION_NAME
 pub use functions::{
     AggregationEntry, AggregationRun, FilterEntry, FilterTest, Functions, ParamType,
     names_in as function_names,
+};
+pub use grid_row::{
+    CellValue, ChoiceText, GridRow, RowError, choice_field, choice_value, choices_field,
+    choices_value,
 };
 pub use groups::{OpenGroups, path_hash};
 pub use lookup::{Facet, FacetRequest, FindMatch, FindReply, FindRequest, FindStep};

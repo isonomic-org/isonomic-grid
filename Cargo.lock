@@ -3031,6 +3031,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "grid-derive"
+version = "1.1.0"
+dependencies = [
+ "grid-core",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "grid-formats"
 version = "1.1.0"
 dependencies = [
@@ -3046,6 +3056,7 @@ name = "grid-gpui"
 version = "1.1.0"
 dependencies = [
  "grid-core",
+ "grid-derive",
  "grid-formats",
  "grid-interact",
  "grid-layout",

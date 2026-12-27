@@ -32,6 +32,7 @@ grid-query = { path = "crates/grid-query", version = "1.1.0" }
 grid-layout = { path = "crates/grid-layout", version = "1.1.0" }
 grid-interact = { path = "crates/grid-interact", version = "1.1.0" }
 grid-formats = { path = "crates/grid-formats", version = "1.1.0" }
+grid-derive = { path = "crates/grid-derive", version = "1.1.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
