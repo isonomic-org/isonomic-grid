@@ -112,7 +112,8 @@ fn join(sign: bool, before: &str, whole: &str, fraction: &str, after: &str) -> S
 /// the even digit: 0.125 at two places shows "0.12", and 2.675, held
 /// as a little less, shows "2.67". A column that needs decimal
 /// rounding holds decimals.
-/// A duration shows on a clock (`1:02:03.5`). Another value the format
+/// A duration shows on a clock (`1:02:03.5`), JSON on one line and
+/// bytes as a short hex prefix and their size (`0a1b…, 4 KB`). Another value the format
 /// does not cover (text, a date, not-a-number, an infinity) shows its
 /// plain form, and null shows nothing.
 pub fn display_value(value: &Value, spec: &ColumnSpec) -> String {
@@ -137,6 +138,9 @@ pub fn display_value(value: &Value, spec: &ColumnSpec) -> String {
         Value::Choices(indices) => {
             indices.iter().map(|index| label(spec, *index)).collect::<Vec<_>>().join(", ")
         }
+        // JSON on one line, bytes as a short prefix and their size.
+        Value::Json(text) => crate::opaque::compact_json(text),
+        Value::Bytes(bytes) => crate::opaque::display_bytes(bytes),
         _ => format_value(value, spec),
     })
 }
