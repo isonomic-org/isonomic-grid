@@ -179,6 +179,13 @@ impl GridState {
         self.background.rows
     }
 
+    /// How far the query worked out in the background has got: its
+    /// stage and the fraction done. `None` when no query is under way,
+    /// or for a pivot, which says neither.
+    pub fn computing_progress(&self) -> Option<grid_query::Progress> {
+        self.background.running.as_ref()?.cancel.progress()
+    }
+
     /// Whether a query or a pivot is being worked out in the
     /// background. Meanwhile the grid shows the rows it had.
     pub fn is_computing(&self) -> bool {
