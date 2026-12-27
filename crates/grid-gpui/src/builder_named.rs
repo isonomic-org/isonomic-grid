@@ -56,7 +56,7 @@ pub(crate) fn read_param(
 }
 
 /// A parameter written in its field.
-fn write_param(param: ParamType, value: &Value, column: &ColumnSpec) -> String {
+pub(crate) fn write_param(param: ParamType, value: &Value, column: &ColumnSpec) -> String {
     match (param_spec(param, column), value) {
         (_, Value::Text(text)) => text.to_string(),
         (Some(spec), value) => display_value(value, &spec),

@@ -172,6 +172,8 @@ pub(crate) struct FilterMenu {
     pub(crate) text: Option<TextTest>,
     /// "Match case", where the kind or text test can.
     pub(crate) exact: bool,
+    /// A registered filter chosen in place of a kind, by name.
+    pub(crate) named: Option<String>,
     pub(crate) first: Entity<InputState>,
     pub(crate) second: Entity<InputState>,
     pub(crate) needle: Entity<InputState>,
@@ -256,8 +258,13 @@ impl GridView {
             Some(_) => sections.values.clone(),
             None => sections.condition.clone(),
         };
-        let (first_text, second_text) =
-            sections.condition.as_ref().map(|c| condition_operands(c, &spec)).unwrap_or_default();
+        let named = self.state.read(cx).menu_named(&spec.id);
+        let (first_text, second_text) = match &named {
+            Some((_, [first, second])) => (first.clone(), second.clone()),
+            None => (sections.condition.as_ref())
+                .map(|c| condition_operands(c, &spec))
+                .unwrap_or_default(),
+        };
         let field = |text: String,
                      placeholder: &'static str,
                      window: &mut Window,
@@ -281,6 +288,7 @@ impl GridView {
             kind: current.as_ref().map_or(default, Condition::kind),
             text: text.as_ref().and_then(|(_, test, _)| *test),
             exact: text.as_ref().is_some_and(|(_, _, exact)| *exact),
+            named: named.map(|(name, _)| name),
             first,
             second,
             needle,
@@ -330,11 +338,15 @@ impl GridView {
         // A test with no value to measure, as a condition with none,
         // clears the section.
         let blank = needle.is_empty() && menu.text != Some(TextTest::IsNull);
-        let applied = match text.flatten() {
-            Some(filter) => self
+        let named = self.named_applied(menu, cx);
+        let applied = match (named, text.flatten()) {
+            (Some(named), _) => named.and_then(|filter| {
+                self.state.update(cx, |state, cx| state.try_column_text(&id, Some(filter), cx))
+            }),
+            (None, Some(filter)) => self
                 .state
                 .update(cx, |state, cx| state.try_column_text(&id, (!blank).then_some(filter), cx)),
-            None => menu.condition(cx).and_then(|condition| {
+            (None, None) => menu.condition(cx).and_then(|condition| {
                 self.state
                     .update(cx, |state, cx| state.try_column_section(&id, values, condition, cx))
             }),

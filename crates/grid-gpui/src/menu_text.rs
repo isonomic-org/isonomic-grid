@@ -37,6 +37,35 @@ fn is_text_of(part: &FilterTree, column: &ColumnId) -> bool {
         if read_text(filter).is_some_and(|(rule, ..)| rule.column == *column))
 }
 
+/// Whether a part of the built filter is a registered filter a
+/// column's menu set: a named filter given whole, on that column.
+pub(crate) fn is_named_of(part: &FilterTree, column: &ColumnId) -> bool {
+    matches!(part, FilterTree::Filter(Filter::Named { column: tested, .. }) if tested == column)
+}
+
+/// Whether a part of the built filter stands for a column's condition
+/// section, set from its menu: a text test or a registered filter.
+fn is_menu_part(part: &FilterTree, column: &ColumnId) -> bool {
+    is_text_of(part, column) || is_named_of(part, column)
+}
+
+/// The top part of a built filter that `test` picks for a column.
+pub(crate) fn top_part<'a>(
+    builder: Option<&'a FilterTree>,
+    column: &ColumnId,
+    test: fn(&FilterTree, &ColumnId) -> bool,
+) -> Option<&'a Filter> {
+    let part = match builder? {
+        FilterTree::Group { any: false, parts } => parts.iter().find(|part| test(part, column))?,
+        tree if test(tree, column) => tree,
+        _ => return None,
+    };
+    match part {
+        FilterTree::Filter(filter) => Some(filter),
+        _ => None,
+    }
+}
+
 impl GridState {
     /// The text test a column's menu set, as the filter it stands for:
     /// a top part of the built filter. `None` when the column has none.
@@ -44,17 +73,7 @@ impl GridState {
         if !self.table().specs().iter().any(|spec| spec.id == *column && offers_text(spec)) {
             return None;
         }
-        let part = match self.builder.as_ref()? {
-            FilterTree::Group { any: false, parts } => {
-                parts.iter().find(|part| is_text_of(part, column))?
-            }
-            tree if is_text_of(tree, column) => tree,
-            _ => return None,
-        };
-        match part {
-            FilterTree::Filter(filter) => Some(filter),
-            _ => None,
-        }
+        top_part(self.builder.as_ref(), column, is_text_of)
     }
 
     /// The text test a column's menu set, read back for the menu.
@@ -63,24 +82,29 @@ impl GridState {
         Some((rule.condition, test, exact))
     }
 
-    /// The built filter without the column's text test; as it is when
-    /// the column has none.
+    /// The built filter without the column's text test or registered
+    /// filter set from its menu; as it is when the column has neither.
     pub(crate) fn builder_without_text(&self, column: &ColumnId) -> Option<FilterTree> {
-        if self.column_text_filter(column).is_none() {
+        let text = self.column_text_filter(column).is_some();
+        if !text && self.column_named_filter(column).is_none() {
             return self.builder.clone();
         }
+        let test = |part: &FilterTree| match text {
+            true => is_menu_part(part, column),
+            false => is_named_of(part, column),
+        };
         match self.builder.clone()? {
             FilterTree::Group { any: false, mut parts } => {
-                parts.retain(|part| !is_text_of(part, column));
+                parts.retain(|part| !test(part));
                 (!parts.is_empty()).then_some(FilterTree::Group { any: false, parts })
             }
             _ => None,
         }
     }
 
-    /// Sets a column's condition section to a text test, given as the
-    /// filter it stands for, in place of a condition the menu set; or,
-    /// with `None`, clears the test. Refused, with the reason and the
+    /// Sets a column's condition section to a text test or a
+    /// registered filter, given as the filter it stands for, in place
+    /// of a condition the menu set; or, with `None`, clears the test. Refused, with the reason and the
     /// view left as it was, as a condition would be.
     pub(crate) fn try_column_text(
         &mut self,
@@ -129,6 +153,7 @@ pub(crate) fn text_choices(menu: &FilterMenu, cx: &Context<GridView>) -> Vec<Any
                     move |this, _: &ClickEvent, _, cx| {
                         this.with_filter_menu(cx, |menu| {
                             menu.text = Some(test);
+                            menu.named = None;
                             menu.kind = kind_for(test);
                             menu.exact &= can_match_case(menu.kind, menu.text);
                         })

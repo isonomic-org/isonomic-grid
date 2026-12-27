@@ -125,13 +125,15 @@ impl GridView {
         let theme = cx.theme();
         let kinds = menu.kinds.iter().enumerate().map(|(index, kind)| {
             let kind = *kind;
-            let chosen = kind == menu.kind && menu.text.is_none();
+            let chosen =
+                kind == menu.kind && menu.text.is_none() && !crate::menu_named::named_chosen(menu);
             div().debug_selector(move || format!("filter-kind-{index}")).child(
                 choice(("filter-kind", index), kind_label(kind).into(), chosen).on_click(
                     cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.with_filter_menu(cx, |menu| {
                             menu.kind = kind;
                             menu.text = None;
+                            menu.named = None;
                             menu.exact &= can_match_case(kind, None);
                         })
                     }),
@@ -139,6 +141,8 @@ impl GridView {
             )
         });
         let texts = crate::menu_text::text_choices(menu, cx);
+        let named = self.named_choices(menu, cx);
+        let named_fields = self.named_fields(menu, cx);
         let mut body: Vec<AnyElement> = Vec::new();
         // The part that gives up height first, and whether it holds few
         // enough rows to keep them all.
@@ -149,6 +153,14 @@ impl GridView {
                 .child(Input::new(input).small().aria_label("Filter value"))
         };
         match menu.kind {
+            // A registered filter chosen: a field per parameter.
+            _ if named_fields.is_some() => {
+                let count = named_fields.unwrap_or_default();
+                for (at, input) in [&menu.first, &menu.second].into_iter().enumerate().take(count) {
+                    let selector = if at == 0 { "filter-first" } else { "filter-second" };
+                    body.push(field(input, selector).into_any_element());
+                }
+            }
             ConditionKind::InSet if menu.waiting || menu.unlisted.is_some() => {
                 let (note, selector) = match &menu.unlisted {
                     Some(why) => (format!("No list of values: {why}."), "filter-values-unlisted"),
@@ -294,7 +306,8 @@ impl GridView {
             ));
         let title = div().font_semibold().child(menu.spec.title.clone()).into_any_element();
         let kinds =
-            div().flex().flex_wrap().gap_1().children(kinds).children(texts).into_any_element();
+            div().flex().flex_wrap().gap_1().children(kinds).children(texts).children(named);
+        let kinds = kinds.into_any_element();
         let parts: Vec<AnyElement> = [title]
             .into_iter()
             .chain(sections)
