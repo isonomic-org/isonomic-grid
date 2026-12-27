@@ -150,7 +150,9 @@ impl GridState {
 
     /// What assistive technology is told a cell holds, from its
     /// painter: "60 percent" for a bar, "checked" or "not checked" for
-    /// a box, and the text shown for the rest.
+    /// a box, a date with its month named ("3 April 2024", and a
+    /// date-time in the view's zone with the zone said), and the text
+    /// shown for the rest.
     pub(crate) fn spoken(&mut self, row: usize, column: usize) -> String {
         let write = self.shown_writer(column);
         let text = self.text_as(row, column, &write);
@@ -160,8 +162,16 @@ impl GridState {
         {
             return custom.spoken(value, &text);
         }
+        // A built-in date type is heard with its month named.
+        let dated = self.spec(column).is_some_and(|spec| {
+            grid_formats::builtin_id(spec.ty) == Some(&*self.type_of(column).id)
+        });
         match (self.painter(column), value) {
             (_, None | Some(Value::Null)) => text,
+            (_, Some(Value::Date(days))) if dated => grid_formats::spoken_date(days),
+            (_, Some(Value::DateTime(micros))) if dated => {
+                grid_formats::spoken_date_time(micros, self.zone())
+            }
             (Painter::Check, Some(Value::Bool(yes))) => {
                 (if yes { "checked" } else { "not checked" }).to_owned()
             }

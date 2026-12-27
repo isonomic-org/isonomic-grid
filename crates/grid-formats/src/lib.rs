@@ -69,6 +69,7 @@ mod opaque;
 mod paste;
 mod picker;
 mod preview;
+mod spoken_date;
 mod text;
 mod time_of_day;
 mod types;
@@ -99,6 +100,7 @@ pub use preview::{
     Downgrade, ImportPreview, Loaded, PreviewColumn, preview_delimited, preview_delimited_head,
     preview_rows, table_from_records, whole_records,
 };
+pub use spoken_date::{MONTH_NAMES, spoken_date, spoken_date_time};
 pub use text::{ParseError, format_value, parse_value};
 pub use time_of_day::{
     TIME_OF_DAY_TYPE, display_time_of_day, format_time_of_day, parse_time_of_day,

@@ -88,7 +88,8 @@ impl GridState {
 
     /// A number that changes whenever what a cell shows may change
     /// without its row's data changing: a band or a group opened or
-    /// closed, rows pinned, or a new result. Lines kept by cell hold for one value.
+    /// closed, rows pinned, a new zone, or a new result. Lines kept by
+    /// cell hold for one value.
     pub(crate) fn shown_version(&mut self) -> u64 {
         let data = self.data_version();
         let result = match self.is_paged() {
@@ -101,7 +102,9 @@ impl GridState {
         let rems = self.detail_rems().map_or(0, |rems| u64::from(rems.to_bits()));
         let mut hash = 0xcbf2_9ce4_8422_2325_u64;
         let pins = (self.row_pins.leading as u64) << 32 | self.row_pins.trailing as u64;
-        for part in [data, result, self.details_version(), rems, pins] {
+        // A new zone writes every date-time anew.
+        let zone = u64::from(self.zone().cast_unsigned());
+        for part in [data, result, self.details_version(), rems, pins, zone] {
             hash = (hash ^ part).wrapping_mul(0x0100_0000_01b3);
         }
         hash

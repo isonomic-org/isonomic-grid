@@ -350,11 +350,17 @@ impl GridState {
         let any = std::mem::take(&mut self.column_any);
         self.column_any = any.into_iter().filter(|id| self.column_sections(id).both()).collect();
         self.builder = builder;
+        // A new zone writes every date-time in view anew, whether or
+        // not the rows change.
+        let zone = |context: Option<FilterContext>| context.map(|c| c.utc_offset_minutes);
+        let rezoned = zone(self.filter_context) != zone(context);
         self.filter_context = context;
         self.note_filter_step(before);
         if !self.query.same_as(&query) {
             self.query = query;
             self.changed(cx);
+        } else if rezoned {
+            cx.notify();
         }
         Ok(())
     }
