@@ -19,6 +19,7 @@ use ui::{
 };
 
 use crate::actions::{BuildFilter, ClearColumnFilter, ClearFilters, FilterColumn};
+use crate::builder_text::{TextTest, text_filter};
 
 use crate::paged_asks::Lookup;
 use crate::view::GridView;
@@ -166,6 +167,11 @@ pub(crate) struct FilterMenu {
     pub(crate) spec: ColumnSpec,
     pub(crate) kinds: Vec<ConditionKind>,
     pub(crate) kind: ConditionKind,
+    /// A text test chosen in place of a condition, on text and choice
+    /// columns: the kind is the one it keeps beside it.
+    pub(crate) text: Option<TextTest>,
+    /// "Match case", where the kind or text test can.
+    pub(crate) exact: bool,
     pub(crate) first: Entity<InputState>,
     pub(crate) second: Entity<InputState>,
     pub(crate) needle: Entity<InputState>,
@@ -240,7 +246,12 @@ impl GridView {
         // The draft starts from the column's sections: the condition's
         // fields and the value list's checks, on the condition's kind
         // when only it is set.
-        let sections = self.state.read(cx).column_sections(&spec.id);
+        let mut sections = self.state.read(cx).column_sections(&spec.id);
+        // A text test the menu set stands for the condition section.
+        let text = self.state.read(cx).menu_text(&spec.id);
+        if let Some((condition, ..)) = &text {
+            sections.condition = Some(condition.clone());
+        }
         let current = match &sections.values {
             Some(_) => sections.values.clone(),
             None => sections.condition.clone(),
@@ -268,6 +279,8 @@ impl GridView {
             id: spec.id.clone(),
             kinds,
             kind: current.as_ref().map_or(default, Condition::kind),
+            text: text.as_ref().and_then(|(_, test, _)| *test),
+            exact: text.as_ref().is_some_and(|(_, _, exact)| *exact),
             first,
             second,
             needle,
@@ -312,9 +325,20 @@ impl GridView {
         let Some(menu) = &self.filter_menu else { return };
         let id = menu.id.clone();
         let values = menu.kind == ConditionKind::InSet;
-        let applied = menu.condition(cx).and_then(|condition| {
-            self.state.update(cx, |state, cx| state.try_column_section(&id, values, condition, cx))
-        });
+        let needle = menu.first.read(cx).value().to_string();
+        let text = (!values).then(|| text_filter(&id, menu.kind, menu.text, menu.exact, &needle));
+        // A test with no value to measure, as a condition with none,
+        // clears the section.
+        let blank = needle.is_empty() && menu.text != Some(TextTest::IsNull);
+        let applied = match text.flatten() {
+            Some(filter) => self
+                .state
+                .update(cx, |state, cx| state.try_column_text(&id, (!blank).then_some(filter), cx)),
+            None => menu.condition(cx).and_then(|condition| {
+                self.state
+                    .update(cx, |state, cx| state.try_column_section(&id, values, condition, cx))
+            }),
+        };
         match applied {
             Ok(()) => self.close_filter_menu(window, cx),
             Err(why) => {

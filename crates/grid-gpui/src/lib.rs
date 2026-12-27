@@ -119,6 +119,7 @@ mod live;
 mod live_queue;
 mod load_banner;
 mod menu;
+mod menu_text;
 mod new_row;
 mod paged;
 mod paged_asks;

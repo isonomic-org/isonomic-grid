@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- A text or choice column's filter menu offers "Ends with", "Equals, any case" and "Is null", and a "Match case" box on contains, does not contain, starts with and ends with, set as a part of the built filter in place of the column's condition (`GridState::column_text_filter`).
+
 ## 1.1.0, 24 December 2026
 
 Take it by the tag `v1.1.0`. Hosts move the component library's revision and add the two `[patch.crates-io]` lines that `INTEGRATION.md` gives.

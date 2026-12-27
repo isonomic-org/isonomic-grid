@@ -123,9 +123,15 @@ impl GridState {
             (Some(at), None) => {
                 filters.remove(at);
             }
-            (None, None) => return Ok(()),
+            (None, None) if section == Section::Values => return Ok(()),
+            (None, None) => {}
         }
-        self.refilter(filters, self.builder.clone(), self.filter_context, cx)
+        // A condition, or none, takes the place of a text test.
+        let builder = match section {
+            Section::Condition => self.builder_without_text(column),
+            Section::Values => self.builder.clone(),
+        };
+        self.refilter(filters, builder, self.filter_context, cx)
     }
 
     /// Whether a column's two sections keep rows either keeps ("Match
@@ -210,10 +216,10 @@ impl GridState {
             (None, Some(condition)) => {
                 filters.push(ColumnFilter { column: column.clone(), condition })
             }
-            (Some(_), None) => {}
-            (None, None) => return Ok(()),
+            (Some(_), None) | (None, None) => {}
         }
-        self.refilter(filters, self.builder.clone(), self.filter_context, cx)
+        let builder = self.builder_without_text(column);
+        self.refilter(filters, builder, self.filter_context, cx)
     }
 
     /// Sets the filter a filter builder makes, kept beside the column
@@ -354,14 +360,14 @@ impl GridState {
     /// rows the built filter, the other columns' conditions and the
     /// search keep: what choosing in this menu would give. The built
     /// filter stays whole, even where it tests this column, since the
-    /// menu does not replace it. A needle narrows text and choice
+    /// menu does not replace it, but for a text test the menu set. A needle narrows text and choice
     /// values.
     pub fn facet(&self, column: usize, needle: &str) -> Option<Facet> {
         let id = &self.spec(column)?.id;
         let others: Vec<ColumnFilter> =
             self.column_filters.iter().filter(|f| f.column != *id).cloned().collect();
-        let filter =
-            self.combined(&others, self.builder.as_ref(), self.filter_context.as_ref()).ok()?;
+        let builder = self.builder_without_text(id);
+        let filter = self.combined(&others, builder.as_ref(), self.filter_context.as_ref()).ok()?;
         facet_over(self.table(), &self.query, filter.as_ref(), id, needle).ok()
     }
 
