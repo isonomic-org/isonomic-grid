@@ -30,6 +30,8 @@ pub(crate) struct Paged {
     /// How many polls in a row brought failures to load, since rows
     /// last arrived.
     pub(crate) attempts: u32,
+    /// A person asked again and the answer has not come.
+    pub(crate) retrying: bool,
     /// Why the source's columns were refused, said on the first poll.
     refused: Option<String>,
     /// Undo and redo, by what the source took.
@@ -140,8 +142,16 @@ impl GridState {
         rows.hold_refused(true);
         let log = PagedLog::default();
         let asks = Default::default();
-        let paged =
-            Paged { rows, tickets: HashMap::new(), told: None, attempts: 0, refused, log, asks };
+        let paged = Paged {
+            rows,
+            tickets: HashMap::new(),
+            told: None,
+            attempts: 0,
+            retrying: false,
+            refused,
+            log,
+            asks,
+        };
         state.paged = Some(Box::new(paged));
         state
     }
@@ -205,6 +215,9 @@ impl GridState {
         if polled.is_empty() {
             self.answered(answers, cx);
             return waiting;
+        }
+        if polled.loaded || !polled.errors.is_empty() {
+            paged.retrying = false;
         }
         if polled.loaded {
             paged.told = None;

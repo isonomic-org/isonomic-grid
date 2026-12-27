@@ -138,7 +138,7 @@ impl PagedRows {
         let Some(tree) = &mut self.groups else { return false };
         let Some(fetch) = tree.fetches.remove(&id) else { return false };
         let Some(level) = tree.find(&fetch.path) else { return true };
-        let retry = self.now.saturating_add(self.config.retry_ms);
+        let retry = self.now.saturating_add(self.config.retry_delay(self.streak));
         let mut fail = |tree: &mut Tree, error: SourceError| {
             tree.levels[level].failed.insert(fetch.block, retry);
             polled.errors.push(error);

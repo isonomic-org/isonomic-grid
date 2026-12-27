@@ -7,7 +7,7 @@
 //! already shown stay.
 
 use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::{ActiveTheme as _, Sizable as _};
+use ui::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use ui::{
     ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, px,
@@ -32,12 +32,19 @@ impl GridState {
     /// Asks the paged source again at once for the rows whose fetch
     /// failed, rather than after the retry delay. The view, its scroll
     /// and its selection stay; the failure shows until rows arrive or
-    /// a try fails again.
+    /// a try fails again, and the banner's button is busy until then.
     pub fn retry_loading(&mut self, cx: &mut Context<Self>) {
         if let Some(paged) = &mut self.paged {
             paged.rows.retry_now();
+            paged.retrying = paged.rows.is_loading();
             cx.notify();
         }
+    }
+
+    /// Whether a retry asked for with [`GridState::retry_loading`] is
+    /// still waiting for its answer.
+    pub fn is_retrying(&self) -> bool {
+        self.paged.as_ref().is_some_and(|paged| paged.retrying)
     }
 }
 
@@ -55,7 +62,9 @@ impl GridView {
         &mut self,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
-        let (why, attempts) = self.state.read(cx).load_failure()?;
+        let state = self.state.read(cx);
+        let retrying = state.is_retrying();
+        let (why, attempts) = state.load_failure()?;
         let mut text = format!("Rows could not be loaded: {}", shown_reason(why));
         if attempts > 1 {
             text.push_str(&format!(" ({attempts} tries)"));
@@ -88,8 +97,10 @@ impl GridView {
                             Button::new("grid-load-retry")
                                 .xsmall()
                                 .ghost()
-                                .label("Retry")
+                                .label(if retrying { "Retrying…" } else { "Retry" })
                                 .accessibility_label("Retry loading rows")
+                                .loading(retrying)
+                                .disabled(retrying)
                                 .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                     this.state.update(cx, |state, cx| state.retry_loading(cx));
                                     window.focus(&this.focus, cx);

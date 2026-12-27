@@ -26,7 +26,7 @@ use grid_core::{
 pub use asks::Answer;
 use cache::Cache;
 pub use cache::PagedRow;
-pub use config::PagedConfig;
+pub use config::{MAX_RETRY_MS, PagedConfig};
 pub use delayed::DelayedSource;
 pub use edits::Settled;
 pub use groups::PagedGroup;
@@ -133,6 +133,8 @@ pub struct PagedRows {
     fetches: HashMap<RequestId, Fetching>,
     /// Blocks whose fetch failed, and when to ask again.
     failed: HashMap<usize, u64>,
+    /// Polls in a row that failed a fetch and loaded nothing.
+    streak: u32,
     /// Blocks whose last fetch by key did not fit, as when the row
     /// it was asked next to has gone: they are asked by position.
     unkeyed: HashSet<usize>,
@@ -176,6 +178,7 @@ impl PagedRows {
             unsure: false,
             fetches: HashMap::new(),
             failed: HashMap::new(),
+            streak: 0,
             unkeyed: HashSet::new(),
             known: None,
             sent: BTreeMap::new(),
@@ -460,6 +463,7 @@ impl PagedRows {
         }
         self.failed.clear();
         self.unkeyed.clear();
+        self.streak = 0;
     }
 
     /// Asks again at once for the wanted rows whose fetch failed,
@@ -537,6 +541,11 @@ impl PagedRows {
         }
         polled.answers.append(&mut self.asks.ready);
         let relaid = polled.loaded || !polled.errors.is_empty();
+        self.streak = if polled.loaded {
+            0
+        } else {
+            self.streak.saturating_add(u32::from(!polled.errors.is_empty()))
+        };
         if let Some(tree) = self.groups.as_mut().filter(|_| relaid) {
             // Once for every page that came: laying the levels out
             // takes a walk through all of them.

@@ -41,7 +41,14 @@ fn a_failed_load_shows_one_banner_and_a_retry_keeps_the_view(cx: &mut TestAppCon
     let asked = source.started().len();
     press(cx, "grid-load-retry");
     assert!(source.started().len() > asked, "asked again at once");
+    // Until the answer comes the button is busy: pressed again, it
+    // asks nothing more.
+    assert!(with(&view, cx, |state, _| state.is_retrying()));
+    let asked = source.started().len();
+    press(cx, "grid-load-retry");
+    assert_eq!(source.started().len(), asked, "a busy retry asks nothing");
     pump(&source, &view, cx);
+    assert!(!with(&view, cx, |state, _| state.is_retrying()), "the answer ends it");
     let tries = with(&view, cx, |state, _| state.load_failure().map(|(_, tries)| tries));
     assert_eq!(tries, Some(2));
     // Back up, the retry loads the rows, the banner goes, and the
