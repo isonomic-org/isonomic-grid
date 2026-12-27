@@ -42,6 +42,11 @@ pub const MAX_FIND_MATCHES: usize = 100_000;
 /// ellipsis.
 pub const MAX_DESCRIPTION_CHARS: usize = 1_000;
 
+/// Cells whose declared type's view is drawn as a live widget at
+/// once; a cell asked for past it is painted as it is until another
+/// frees.
+pub const MAX_LIVE_WIDGETS: usize = 50;
+
 /// Text cut to at most `most` characters, with an ellipsis when cut.
 /// Reads no further than the cut, however long the text.
 pub fn cut_text(text: &str, most: usize) -> std::borrow::Cow<'_, str> {
