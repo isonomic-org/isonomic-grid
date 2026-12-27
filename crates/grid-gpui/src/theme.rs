@@ -94,12 +94,12 @@ impl GridView {
     }
 
     /// The color the last frame drew behind a cell for its row, by view
-    /// position: a group row's or a stripe; `None` for none, or a cell
-    /// not drawn.
+    /// position: a style rule's wash over the cell, or else a group row's
+    /// or a stripe; `None` for none, or a cell not drawn.
     pub fn drawn_wash(&self, row: usize, column: usize) -> Option<Hsla> {
         let frame = self.frame.borrow();
         let cell = grid_interact::Cell { row, column };
-        frame.washes.iter().find(|(at, _)| *at == cell).map(|(_, wash)| *wash)
+        frame.washes.iter().rev().find(|(at, _)| *at == cell).map(|(_, wash)| *wash)
     }
 
     /// The colors the grid draws with now: each the host set, and the
@@ -185,6 +185,7 @@ impl GridView {
                 [theme.secondary, red, yellow, green, cyan, blue, magenta]
             },
             group_line: set.group_lines.or(set.lines).unwrap_or(theme.border),
+            tokens: [theme.accent, theme.success, theme.warning, theme.danger, theme.info],
         }
     }
 }

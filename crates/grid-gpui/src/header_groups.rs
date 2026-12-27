@@ -96,3 +96,41 @@ pub(crate) fn runs(
     }
     out
 }
+
+/// Lays out the titles, those of scrolling columns first and pinned ones
+/// over them, and the groups of columns above them, one run per stretch
+/// of columns a group holds in view; gives the runs' levels, titles and
+/// bounds.
+#[allow(clippy::type_complexity)]
+pub(crate) fn titles(
+    state: &mut GridState,
+    (columns, cells): (&[(usize, f32, f32, bool)], &mut Vec<crate::painted::Painted>),
+    (titles, row_height, tint): (f32, f32, crate::painted::Tint),
+    (at, clip): (
+        &dyn Fn(f32, f32, f32, f32) -> ui::Bounds<ui::Pixels>,
+        &dyn Fn(bool, bool) -> ui::Bounds<ui::Pixels>,
+    ),
+) -> Vec<(usize, String, ui::Bounds<ui::Pixels>)> {
+    use crate::painted::Painted;
+    let mut spans = Vec::new();
+    for pinned in [false, true] {
+        for (column, x, width, _) in columns.iter().filter(|slot| slot.3 == pinned) {
+            let tint = match tint.header {
+                Some(held) if held == *column => 1 + u8::from(tint.pressed),
+                _ => 0,
+            };
+            let (text, right) = (state.header_title(*column), state.is_numeric(*column));
+            let bounds = at(*x, titles, *width, row_height);
+            let mut title = Painted::header(bounds, text, right, pinned, clip(pinned, true), tint);
+            title.sort = state.sort_mark(*column).map(|mark| (*column, mark));
+            cells.push(title);
+        }
+        for (level, run) in runs(state, columns, pinned) {
+            let bounds = at(run.x, level as f32 * row_height, run.width, row_height);
+            spans.push((level, run.title.clone(), bounds));
+            let within = clip(pinned, true);
+            cells.push(Painted::header(bounds, run.title, false, pinned, within, 0));
+        }
+    }
+    spans
+}

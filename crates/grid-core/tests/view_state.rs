@@ -66,6 +66,7 @@ fn full() -> GridViewState {
         row_rems: None,
         wrapped: Vec::new(),
         auto_row_heights: false,
+        style_rules: Vec::new(),
     }
 }
 
@@ -227,4 +228,26 @@ fn row_heights_save_by_row_id_and_read_back() {
     let plain = serde_json::to_string(&GridViewState::default()).unwrap();
     assert!(!plain.contains("row_heights") && !plain.contains("row_rems"), "{plain}");
     assert!(!plain.contains("wrapped") && !plain.contains("auto_row_heights"), "{plain}");
+}
+
+#[test]
+fn style_rules_save_and_read_back() {
+    use grid_core::{CellStyle, GridViewState, StyleRule, StyleToken, Value};
+    let view = GridViewState {
+        style_rules: vec![
+            StyleRule::above(
+                "n",
+                Value::Int(100),
+                CellStyle::background(StyleToken::Danger).strong(),
+            ),
+            StyleRule::top("n", 3, CellStyle::text(StyleToken::Success)),
+            StyleRule::bars("n", StyleToken::Info),
+            StyleRule::scale("n", StyleToken::Success, StyleToken::Danger),
+        ],
+        ..GridViewState::default()
+    };
+    let json = serde_json::to_string(&view).unwrap();
+    assert_eq!(serde_json::from_str::<GridViewState>(&json).unwrap(), view);
+    let plain = serde_json::to_string(&GridViewState::default()).unwrap();
+    assert!(!plain.contains("style_rules"), "{plain}");
 }

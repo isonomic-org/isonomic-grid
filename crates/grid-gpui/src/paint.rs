@@ -91,6 +91,10 @@ pub(crate) fn paint_band(
         if let Some(wash) = cell.wash {
             window.paint_quad(fill(cell.bounds, wash));
         }
+        // A style rule's wash and data bar, over the row's color.
+        if let Some(styled) = &cell.styled {
+            crate::style_paint::under(styled, cell.bounds, brush.padding, window);
+        }
         if cell.selected {
             window.paint_quad(fill(cell.bounds, brush.colors.selection));
         }
@@ -179,7 +183,7 @@ pub(crate) fn paint_band(
             let color = match (cell.header, &cell.art) {
                 (true, _) => brush.colors.muted,
                 (false, Some(Art::Link(_))) => brush.colors.link,
-                _ => brush.colors.foreground,
+                _ => cell.styled.and_then(|styled| styled.ink).unwrap_or(brush.colors.foreground),
             };
             // Choices wider than the cell end at the last whole pill,
             // and a count of the rest follows.
@@ -325,6 +329,9 @@ fn line_of(
     }
     if cell.text.is_empty() {
         return None;
+    }
+    if cell.styled.is_some_and(|styled| styled.strong) {
+        return crate::style_paint::strong_line(&cell.text, lines, brush, window);
     }
     let line = lines.line(&cell.text, cell.header, |text| {
         let run = TextRun {

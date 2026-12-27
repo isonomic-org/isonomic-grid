@@ -95,6 +95,7 @@ mod schema;
 mod search;
 mod sizing;
 mod source;
+mod style_rule;
 mod table;
 mod text;
 mod tree;
@@ -139,6 +140,7 @@ pub use source::{
     Capabilities, Change, Count, DataSource, Edit, FetchRequest, Page, PageRequest, PageRow,
     SourceError, TreePlace,
 };
+pub use style_rule::{CellStyle, RuleScope, RuleWhen, StyleRule, StyleToken};
 pub use table::{Limits, RowId, Table};
 pub use text::TextColumn;
 pub use tree::FilterTree;

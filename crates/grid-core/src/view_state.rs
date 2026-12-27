@@ -123,6 +123,9 @@ pub struct GridViewState {
     /// Whether rows take the height their wrapped text needs.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub auto_row_heights: bool,
+    /// Style rules over rows and cells, in the order they apply.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub style_rules: Vec<crate::StyleRule>,
 }
 
 /// How much room a grid's rows give their text, above and below it.
