@@ -113,7 +113,7 @@ pub use grid_core::{HeaderSpan, PivotResult, PivotRow};
 pub use memory::MemorySource;
 pub use paged::{
     Answer, DelayedSource, MAX_RETRY_MS, PagedConfig, PagedGroup, PagedRow, PagedRows, Polled,
-    Settled,
+    Settled, SubscribeConfig,
 };
 pub use pivot::pivot;
 pub use search::{search, search_problem, search_with, search_words};

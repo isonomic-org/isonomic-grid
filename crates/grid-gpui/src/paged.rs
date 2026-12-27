@@ -214,7 +214,8 @@ impl GridState {
         let mut polled = paged.rows.poll(now);
         let answers = std::mem::take(&mut polled.answers);
         let rows = &paged.rows;
-        let waiting = rows.is_loading() || rows.unsettled() > 0 || rows.is_asking();
+        let due = rows.subscription_due().is_some();
+        let waiting = rows.is_loading() || rows.unsettled() > 0 || rows.is_asking() || due;
         if polled.is_empty() {
             self.answered(answers, cx);
             return waiting;
@@ -288,6 +289,41 @@ impl GridState {
         self.changed(cx);
         self.answered(answers, cx);
         waiting
+    }
+
+    /// Subscribes the paged source to the rows on screen and a margin,
+    /// not the whole result, once scrolling has settled for
+    /// `config.settle_ms` on the host's clock; with `None`, to none,
+    /// the default. The window is subscribed to again when scrolling
+    /// settles elsewhere, and a new query's subscription is asked only
+    /// after the old one is cancelled. A source that cannot push says
+    /// so and the rows are fetched as before. Changes the source
+    /// pushes arrive with [`poll_source`](Self::poll_source), which
+    /// says there is more to poll while a subscription is due
+    /// ([`subscription_due`](Self::subscription_due)).
+    pub fn set_subscription(&mut self, config: Option<grid_query::SubscribeConfig>) {
+        if let Some(paged) = &mut self.paged {
+            paged.rows.set_subscription(config);
+        }
+    }
+
+    /// Pauses the subscription, as while the grid is hidden or not
+    /// focused by the host's choice, or lets it go on.
+    pub fn pause_subscription(&mut self, paused: bool) {
+        if let Some(paged) = &mut self.paged {
+            paged.rows.pause_subscription(paused);
+        }
+    }
+
+    /// When, on the host's clock, [`poll_source`](Self::poll_source)
+    /// would ask a subscription that is due.
+    pub fn subscription_due(&self) -> Option<u64> {
+        self.paged.as_ref()?.rows.subscription_due()
+    }
+
+    /// The rows the source has taken a subscription for, by position.
+    pub fn subscribed_rows(&self) -> Option<Range<usize>> {
+        self.paged.as_ref()?.rows.subscribed()
     }
 
     /// Fetches the rows again, as after a change the source did not

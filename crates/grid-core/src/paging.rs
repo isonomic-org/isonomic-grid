@@ -34,6 +34,32 @@ pub enum SourceRequest {
     /// A query's pivot, whole. Asked only of a source whose
     /// capabilities say `pivot`.
     Pivot(Box<ViewQuery>),
+    /// Changes to a window of rows, pushed as they happen through
+    /// [`PagedSource::changes`] until the request is cancelled
+    /// ([`PagedSource::cancel`]). Asked only when the host turns
+    /// subscriptions on; a source that does not push answers
+    /// [`SourceReply::Subscribed`] with [`SourceError::Unsupported`],
+    /// and the rows are fetched as before.
+    Subscribe(Box<SubscribeRequest>),
+}
+
+/// The rows a [`SourceRequest::Subscribe`] asks to hear changes to:
+/// a window of a query's rows, by position, the ones on screen and a
+/// margin around them.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct SubscribeRequest {
+    /// The view the rows come from.
+    pub query: ViewQuery,
+    /// Which rows, by position.
+    pub rows: std::ops::Range<usize>,
+}
+
+impl SubscribeRequest {
+    /// A window of a query's rows.
+    pub fn new(query: ViewQuery, rows: std::ops::Range<usize>) -> Self {
+        Self { query, rows }
+    }
 }
 
 /// A [`PagedSource`]'s answer to a [`SourceRequest`].
@@ -50,6 +76,8 @@ pub enum SourceReply {
     Found(Result<FindReply, SourceError>),
     /// A query's pivot, laid out, or why there is none.
     Pivot(Result<PivotResult, SourceError>),
+    /// A subscription is live, or why it is not.
+    Subscribed(Result<(), SourceError>),
 }
 
 /// Where a grid's rows come from when fetching them takes time: a
@@ -187,6 +215,10 @@ impl<S: DataSource> PagedSource for Immediate<S> {
             SourceRequest::Facet(request) => SourceReply::Facet(self.source.facet(&request)),
             SourceRequest::Find(request) => SourceReply::Found(self.source.find(&request)),
             SourceRequest::Pivot(query) => SourceReply::Pivot(self.source.pivot(&query)),
+            // A source that answers at once has nothing to push.
+            SourceRequest::Subscribe(_) => {
+                SourceReply::Subscribed(Err(SourceError::Unsupported("subscriptions")))
+            }
         };
         self.answers.push_back((id, reply));
     }

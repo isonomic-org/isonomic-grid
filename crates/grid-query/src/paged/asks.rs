@@ -228,7 +228,7 @@ impl PagedRows {
 
     /// Whether anything asked is still waiting for its answer.
     pub fn is_asking(&self) -> bool {
-        !self.asks.is_empty()
+        !self.asks.is_empty() || self.subscription_waits()
     }
 
     /// Every gather fails, at the next poll: the rows it counted on
@@ -251,9 +251,18 @@ impl PagedRows {
             | SourceReply::Applied(Err(error))
             | SourceReply::Facet(Err(error))
             | SourceReply::Found(Err(error))
-            | SourceReply::Pivot(Err(error)) => error.clone(),
+            | SourceReply::Pivot(Err(error))
+            | SourceReply::Subscribed(Err(error)) => error.clone(),
             _ => SourceError::Unsupported("a reply of another kind"),
         };
+        // A subscription answered with another kind fails, rather
+        // than waiting for good.
+        if self.is_subscribing(id) {
+            return match reply {
+                SourceReply::Subscribed(_) => reply,
+                _ => SourceReply::Subscribed(Err(error)),
+            };
+        }
         let fetched = self.fetches.contains_key(&id)
             || self.asks.pages.contains_key(&id)
             || self.groups.as_ref().is_some_and(|tree| tree.fetches.contains_key(&id));
@@ -278,6 +287,7 @@ impl PagedRows {
             SourceReply::Facet(facet) => Answer::Facet(facet),
             SourceReply::Found(found) => Answer::Found(found),
             SourceReply::Pivot(pivot) => Answer::Pivot(pivot.map(Box::new)),
+            SourceReply::Subscribed(outcome) => return self.subscribed_reply(id, outcome),
             SourceReply::Page(page) => return self.gathered(id, page, polled),
             // Edits are settled in `poll`. A reply of a kind added to
             // the contract later is routed here once this window asks
