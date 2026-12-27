@@ -5,7 +5,7 @@
 //! and columns are visible, reads just those cells, and paints them.
 
 use grid_interact::Cell;
-use grid_layout::{Axis, Band, GridLayout, Viewport};
+use grid_layout::{Axis, Band, Viewport};
 use ui::{
     App, Bounds, CursorStyle, Element, ElementId, Entity, GlobalElementId, Hitbox, HitboxBehavior,
     InspectorElementId, IntoElement, LayoutId, Pixels, Style, Window, point, px, relative, size,
@@ -133,19 +133,8 @@ impl Element for GridElement {
             if let Some(y) = moved.1 {
                 state.scroll.1 = y.max(0.0);
             }
-            let layout = GridLayout {
-                rows: state.row_axis(row_height, rem),
-                columns: Axis::variable(
-                    (state.laid_widths(f32::from(bounds.size.width) / rem).iter())
-                        .map(|rems| rems * rem)
-                        .collect(),
-                ),
-                row_pins: state.row_pins,
-                column_pins: state.column_pins,
-                // Titles under a row per level of column groups, over
-                // any filter row.
-                header: row_height * state.header_rows() as f32,
-            };
+            let width = f32::from(bounds.size.width);
+            let mut layout = crate::wrap::lay_out(state, (row_height, rem), width);
             let titles_at = layout.header - row_height * (1 + state.filter_rows()) as f32;
             let mut viewport = Viewport {
                 width: f32::from(bounds.size.width),
@@ -164,6 +153,9 @@ impl Element for GridElement {
                 (viewport.scroll_x, viewport.scroll_y) = state.scroll;
             }
             crate::anchor::follow(state, &layout, &mut viewport);
+            if crate::wrap::measure(state, &layout, &mut viewport, window, (row_height, rem)) {
+                layout.rows = state.row_axis(row_height, rem);
+            }
             let row_bands = layout.visible_rows(&viewport);
             let column_bands = layout.visible_columns(&viewport);
             let page = row_bands[1].indices.len();
@@ -198,6 +190,8 @@ impl Element for GridElement {
                 columns.iter().map(|(column, ..)| state.is_numeric(*column)).collect();
             let checks: Vec<bool> =
                 columns.iter().map(|(column, ..)| state.is_check(*column)).collect();
+            let wraps: Vec<bool> =
+                columns.iter().map(|(column, ..)| state.wraps(*column)).collect();
             let groups: Vec<bool> = rows.iter().map(|(row, ..)| state.is_group(*row)).collect();
             let figured = state.figured(&rows, &columns, &groups);
             let painters: Vec<_> =
@@ -307,6 +301,7 @@ impl Element for GridElement {
                             right: numeric[position]
                                 && (!*group || *column > 0)
                                 && editing.is_none(),
+                            wrap: wraps[position] && !*group,
                             band: layer,
                             header: false,
                             opaque: *row_pinned || *column_pinned,

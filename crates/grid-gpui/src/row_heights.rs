@@ -43,7 +43,14 @@ pub(crate) struct RowHeights {
     pub(crate) tall: HashMap<usize, f32>,
     /// The other rows' height in the last frame, in pixels.
     base: f32,
+    /// The last axis made, and what it was made from.
+    axis: Option<(Stamp, Rc<ViewResult>, Axis)>,
 }
+
+/// What an axis of heights is made from: the versions of the heights
+/// set and measured, the count of rows, and the base and row heights and
+/// the rem, as bits.
+type Stamp = (u64, u64, usize, [u32; 3]);
 
 /// A height in rems that can be kept, or `None` for one that is not a
 /// finite number above zero.
@@ -128,18 +135,41 @@ impl GridState {
         self.row_heights.version += 1;
     }
 
-    /// The uniform rows' height and the rows of heights of their own,
-    /// in pixels, by view position, at least `row_height` each.
-    pub(crate) fn lay_out_heights(&mut self, row_height: f32, rem: f32) -> f32 {
+    /// The rows' axis without detail bands: every row `row_height`
+    /// tall, or the height given every row, but those given a height of
+    /// their own and those measured for wrapped text, all at least
+    /// `row_height`. Kept while nothing it is made from changes.
+    pub(crate) fn heights_axis(&mut self, row_height: f32, rem: f32) -> Axis {
         let base = self.row_heights.every.map_or(row_height, |rems| (rems * rem).max(row_height));
-        let places = self.height_places();
-        let tall = (places.into_iter())
-            .map(|(at, rems)| (at, (rems * rem).max(row_height)))
-            .filter(|(_, height)| *height != base)
-            .collect();
+        let count = self.row_count();
+        let result = (!self.is_paged()).then(|| self.result());
+        let stamp = (
+            self.row_heights.version,
+            self.measures(),
+            count,
+            [base, row_height, rem].map(f32::to_bits),
+        );
+        if let (Some((held, rows, axis)), Some(result)) = (&self.row_heights.axis, &result)
+            && *held == stamp
+            && Rc::ptr_eq(rows, result)
+        {
+            self.row_heights.base = base;
+            return axis.clone();
+        }
+        let mut tall: HashMap<usize, f32> = self.measured_places().into_iter().collect();
+        tall.extend(self.height_places().into_iter().map(|(at, rems)| (at, rems * rem)));
+        tall.retain(|_, height| {
+            *height = height.max(row_height);
+            *height != base
+        });
+        let mut axis = Axis::uniform(count, base);
+        for (at, height) in &tall {
+            axis.set_size(*at, *height);
+        }
         self.row_heights.tall = tall;
         self.row_heights.base = base;
-        base
+        self.row_heights.axis = result.map(|result| (stamp, result, axis.clone()));
+        axis
     }
 
     /// The height of the rows without one of their own in the last
@@ -160,13 +190,6 @@ impl GridState {
     /// The cells' heights the last frame laid out, for the frame.
     pub(crate) fn cell_heights(&self) -> (f32, HashMap<usize, f32>) {
         (self.row_heights.base, self.row_heights.tall.clone())
-    }
-
-    /// Makes the rows with heights of their own as tall on an axis.
-    pub(crate) fn apply_heights(&self, axis: &mut Axis) {
-        for (at, height) in &self.row_heights.tall {
-            axis.set_size(*at, *height);
-        }
     }
 
     /// Where the rows with a height are in the view: over a table one

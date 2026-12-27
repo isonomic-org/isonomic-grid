@@ -64,6 +64,8 @@ fn full() -> GridViewState {
         // Saved since 1.1 only when set.
         row_heights: Vec::new(),
         row_rems: None,
+        wrapped: Vec::new(),
+        auto_row_heights: false,
     }
 }
 
@@ -216,10 +218,13 @@ fn row_heights_save_by_row_id_and_read_back() {
     let view = GridViewState {
         row_heights: vec![(RowId(3), 2.5), (RowId(90), 4.0)],
         row_rems: Some(2.0),
+        wrapped: vec![grid_core::ColumnId::new("note")],
+        auto_row_heights: true,
         ..GridViewState::default()
     };
     let json = serde_json::to_string(&view).unwrap();
     assert_eq!(serde_json::from_str::<GridViewState>(&json).unwrap(), view);
     let plain = serde_json::to_string(&GridViewState::default()).unwrap();
     assert!(!plain.contains("row_heights") && !plain.contains("row_rems"), "{plain}");
+    assert!(!plain.contains("wrapped") && !plain.contains("auto_row_heights"), "{plain}");
 }

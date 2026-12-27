@@ -213,6 +213,13 @@ pub(crate) fn paint_band(
                     paint_glyphs(count, at, brush.line_height, brush.colors.muted, window);
                 });
             }
+            if cell.wrap && cell.editing.is_none() && cell.art.is_none() {
+                let starts = crate::wrap::breaks(&line, f32::from(inner));
+                if !starts.is_empty() {
+                    crate::wrap_paint::paint(&line, &starts, cell, brush, color, window);
+                    continue;
+                }
+            }
             if line.width > inner || cell.editing.is_some() {
                 // Text wider than its cell is cut at the cell's edge,
                 // or before a title's sort mark, or after the last pill.

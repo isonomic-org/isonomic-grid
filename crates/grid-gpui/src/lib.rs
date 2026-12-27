@@ -181,6 +181,8 @@ mod types;
 mod view;
 mod view_actions;
 mod view_state;
+mod wrap;
+mod wrap_paint;
 
 /// What a derived cell shows when it could not be derived: its
 /// derivation is not registered, failed, or gave a value of another
@@ -230,6 +232,7 @@ pub use status_bar::StatusText;
 pub use theme::GridTheme;
 pub use tool_panel::{PanelColumn, PanelTab, PinSide};
 pub use view::GridView;
+pub use wrap::MOST_MEASURED_A_FRAME;
 
 /// Registers the grid's key bindings. Call once at start-up.
 pub fn init(cx: &mut ui::App) {

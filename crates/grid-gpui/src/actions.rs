@@ -112,6 +112,8 @@ mod list {
             FocusFilterRow,
             TallerRow,
             ShorterRow,
+            WrapText,
+            FitRowsToText,
         ]
     );
 }

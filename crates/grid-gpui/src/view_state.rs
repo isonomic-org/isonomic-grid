@@ -80,6 +80,13 @@ impl GridState {
             filter_row: self.filter_row,
             row_heights: self.row_heights(),
             row_rems: self.every_row_height(),
+            wrapped: {
+                let mut wrapped = self.wrapped_columns();
+                wrapped.retain(|id| self.table().column_index(id).is_some());
+                wrapped.sort();
+                wrapped
+            },
+            auto_row_heights: self.auto_row_heights(),
         }
     }
 
@@ -274,6 +281,7 @@ impl GridState {
         self.sizing.fit_width = saved.fit_width;
         self.filter_row = saved.filter_row;
         self.restore_row_heights(&saved.row_heights, saved.row_rems);
+        self.restore_wrapping(&saved.wrapped, saved.auto_row_heights);
         // A saved width stands for a column's fit to its text.
         if !saved.columns.is_empty() {
             let saved_ids = self.columns.iter().filter_map(|index| specs.get(*index));
