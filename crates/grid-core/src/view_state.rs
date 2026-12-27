@@ -105,6 +105,10 @@ pub struct GridViewState {
     /// last moves to the last.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pages: Option<crate::Pages>,
+    /// Whether the filter row shows under the titles. Left out of the
+    /// JSON when it does not.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub filter_row: bool,
 }
 
 /// How much room a grid's rows give their text, above and below it.

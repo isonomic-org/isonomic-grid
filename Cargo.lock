@@ -3120,6 +3120,7 @@ dependencies = [
 name = "grid-gpui"
 version = "1.1.0"
 dependencies = [
+ "chrono",
  "grid-core",
  "grid-derive",
  "grid-formats",

@@ -99,6 +99,7 @@ mod filter_menu;
 mod filter_menu_view;
 mod filter_panel;
 mod filter_row;
+mod filter_row_ops;
 mod filter_row_view;
 mod filter_sections;
 mod filters;

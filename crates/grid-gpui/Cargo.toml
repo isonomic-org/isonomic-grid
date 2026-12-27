@@ -23,6 +23,8 @@ grid-layout.workspace = true
 grid-interact.workspace = true
 grid-formats.workspace = true
 ui = { path = "../ui" }
+# Dates for the date picker of the component library.
+chrono = { version = "0.4", default-features = false }
 
 [dev-dependencies]
 ui = { path = "../ui", features = ["test-support"] }

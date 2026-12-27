@@ -6,15 +6,19 @@
 //! that column's condition in the view; clearing it removes it. Only
 //! the columns in view have a control, placed by the last frame's
 //! layout, so the row scrolls with the columns and stays with the
-//! header.
+//! header. Each control has an operator the user can change, and
+//! sets only the column's condition: its value list stays.
 
 use std::collections::HashMap;
 
 use grid_core::{ColumnId, ColumnSpec, ColumnType, Condition, ConditionKind, Value};
 use grid_formats::parse_condition;
 use ui::base::input::{InputEvent, InputState};
+use ui::component::calendar::Date;
+use ui::component::date_picker::{DatePickerEvent, DatePickerState};
 use ui::{AppContext as _, Context, Entity, Focusable as _, Window};
 
+use crate::filter_row_ops::{operators, takes_none};
 use crate::state::GridState;
 use crate::view::GridView;
 
@@ -30,15 +34,22 @@ pub(crate) enum Control {
     Equals,
     /// A switch through any, yes and no.
     YesNo,
+    /// A list of a choice column's labels, with "Any" first.
+    Choice,
+    /// A date picker.
+    Date,
 }
 
 /// The control a column has by the conditions its type offers: a
-/// contains field, else an equals field, a switch for yes or no, or
-/// `None`.
+/// contains field, else a list of its labels for a choice, a date
+/// picker for a date and an equals field for the rest, a switch for
+/// yes or no, or `None`.
 pub(crate) fn control(spec: &ColumnSpec, kinds: &[ConditionKind]) -> Option<Control> {
     match spec.ty {
         ColumnType::Bool => Some(Control::YesNo),
         _ if kinds.contains(&ConditionKind::Contains) => Some(Control::Contains),
+        ColumnType::Choice if kinds.contains(&ConditionKind::Equals) => Some(Control::Choice),
+        ColumnType::Date if kinds.contains(&ConditionKind::Equals) => Some(Control::Date),
         _ if kinds.contains(&ConditionKind::Equals) => Some(Control::Equals),
         _ => None,
     }
@@ -49,12 +60,41 @@ impl GridView {
     pub(crate) fn control_of(&self, spec: &ColumnSpec, cx: &ui::App) -> Option<Control> {
         control(spec, &self.state.read(cx).types().resolve(spec).conditions)
     }
+
+    /// The operators a column's control offers.
+    pub(crate) fn operators_of(&self, spec: &ColumnSpec, cx: &ui::App) -> Vec<ConditionKind> {
+        let kinds = &self.state.read(cx).types().resolve(spec).conditions;
+        control(spec, kinds).map(|control| operators(control, kinds)).unwrap_or_default()
+    }
+
+    /// The operator a column's control tests by: the one chosen, else
+    /// contains for a contains field and equals for the rest.
+    pub(crate) fn operator_of(&self, spec: &ColumnSpec, cx: &ui::App) -> ConditionKind {
+        if let Some(kind) = self.filter_row.kinds.get(&spec.id) {
+            return *kind;
+        }
+        match self.control_of(spec, cx) {
+            Some(Control::Contains) => ConditionKind::Contains,
+            _ => ConditionKind::Equals,
+        }
+    }
+
+    /// The column's condition section, which the filter row sets.
+    pub(crate) fn row_condition(&self, id: &ColumnId, cx: &ui::App) -> Option<Condition> {
+        self.state.read(cx).column_sections(id).condition
+    }
 }
 
 /// The filter row's fields, made the first time each column shows.
 #[derive(Default)]
 pub(crate) struct FilterRow {
     pub(crate) fields: HashMap<ColumnId, Entity<InputState>>,
+    /// The date pickers of date columns.
+    pub(crate) dates: HashMap<ColumnId, Entity<DatePickerState>>,
+    /// The operator chosen for a column, where one was.
+    pub(crate) kinds: HashMap<ColumnId, ConditionKind>,
+    /// Each field's placeholder, which names its operator.
+    pub(crate) placeholders: HashMap<ColumnId, String>,
     /// The condition each field last set, to notice one set elsewhere.
     pub(crate) set: HashMap<ColumnId, Option<Condition>>,
     /// The controls the last frame made.
@@ -91,12 +131,6 @@ impl GridView {
         self.filter_row.drawn
     }
 
-    /// What a shown column's filter field holds, once it has one.
-    pub fn filter_row_text(&self, column: usize, cx: &ui::App) -> Option<String> {
-        let id = self.state.read(cx).spec(column)?.id.clone();
-        Some(self.filter_row.fields.get(&id)?.read(cx).value().to_string())
-    }
-
     /// The field of a column's filter control, made when first asked.
     pub(crate) fn filter_field(
         &mut self,
@@ -104,13 +138,17 @@ impl GridView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<InputState> {
+        let placeholder =
+            format!("{}…", crate::filter_menu::kind_label(self.operator_of(spec, cx)));
         if let Some(field) = self.filter_row.fields.get(&spec.id) {
-            return field.clone();
+            let field = field.clone();
+            if self.filter_row.placeholders.get(&spec.id) != Some(&placeholder) {
+                self.filter_row.placeholders.insert(spec.id.clone(), placeholder.clone());
+                field.update(cx, |field, cx| field.set_placeholder(placeholder, window, cx));
+            }
+            return field;
         }
-        let placeholder = match self.control_of(spec, cx) {
-            Some(Control::Contains) => "Contains…",
-            _ => "Equals…",
-        };
+        self.filter_row.placeholders.insert(spec.id.clone(), placeholder.clone());
         let field = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let id = spec.id.clone();
         cx.subscribe_in(&field, window, move |this, field, event: &InputEvent, window, cx| {
@@ -121,6 +159,30 @@ impl GridView {
         .detach();
         self.filter_row.fields.insert(spec.id.clone(), field.clone());
         field
+    }
+
+    /// The date picker of a date column's control, made when first
+    /// asked. A date picked sets the column's condition by the
+    /// control's operator; one cleared removes it.
+    pub(crate) fn filter_date(
+        &mut self,
+        spec: &ColumnSpec,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<DatePickerState> {
+        if let Some(picker) = self.filter_row.dates.get(&spec.id) {
+            return picker.clone();
+        }
+        let picker = cx.new(|cx| DatePickerState::new(window, cx).date_format("%Y-%m-%d"));
+        let id = spec.id.clone();
+        cx.subscribe_in(&picker, window, move |this, _, event: &DatePickerEvent, _, cx| {
+            let DatePickerEvent::Change(picked) = event;
+            let text = picked.format("%Y-%m-%d").map(|text| text.to_string()).unwrap_or_default();
+            this.row_read(&id, &text, cx);
+        })
+        .detach();
+        self.filter_row.dates.insert(spec.id.clone(), picker.clone());
+        picker
     }
 
     /// Sets a column's condition from what its field holds: none when
@@ -139,20 +201,43 @@ impl GridView {
             field.update(cx, |field, cx| field.set_value(cut, window, cx));
             return;
         }
+        self.row_read(id, &text, cx);
+    }
+
+    /// Sets a column's condition from a control's text, read by its
+    /// operator: none when empty, but for an operator that takes no
+    /// value, which sets it whatever the text. Text that does not read
+    /// leaves the condition as it was.
+    pub(crate) fn row_read(&mut self, id: &ColumnId, text: &str, cx: &mut Context<Self>) {
         let Some(spec) = self.state.read(cx).table().specs().iter().find(|s| s.id == *id).cloned()
         else {
             return;
         };
-        let kind = match self.control_of(&spec, cx) {
-            Some(Control::Contains) => ConditionKind::Contains,
-            _ => ConditionKind::Equals,
-        };
+        let kind = self.operator_of(&spec, cx);
         let Ok(condition) = parse_condition(kind, text.trim(), "", &spec) else { return };
         self.set_row_filter(id, condition, cx);
     }
 
+    /// What a column's control holds now, as text its operator reads.
+    pub(crate) fn row_text(&self, spec: &ColumnSpec, cx: &ui::App) -> String {
+        if let Some(field) = self.filter_row.fields.get(&spec.id) {
+            return field.read(cx).value().to_string();
+        }
+        if let Some(picker) = self.filter_row.dates.get(&spec.id) {
+            let picked = picker.read(cx).date_time().format("%Y-%m-%d");
+            return picked.map(|text| text.to_string()).unwrap_or_default();
+        }
+        match self.row_condition(&spec.id, cx) {
+            Some(
+                Condition::Equals(Value::Choice(at)) | Condition::NotEquals(Value::Choice(at)),
+            ) => spec.choices.get(at as usize).cloned().unwrap_or_default(),
+            _ => String::new(),
+        }
+    }
+
     fn set_row_filter(&mut self, id: &ColumnId, to: Option<Condition>, cx: &mut Context<Self>) {
-        let set = self.state.update(cx, |state, cx| state.try_column_filter(id, to.clone(), cx));
+        let set =
+            self.state.update(cx, |state, cx| state.try_column_section(id, false, to.clone(), cx));
         if set.is_ok() {
             self.filter_row.set.insert(id.clone(), to);
         }
@@ -160,8 +245,7 @@ impl GridView {
 
     /// Moves a yes-or-no column's switch on: any, yes, no, any.
     pub(crate) fn filter_switch(&mut self, id: &ColumnId, cx: &mut Context<Self>) {
-        let now = self.state.read(cx).column_filter(id).cloned();
-        let next = match now {
+        let next = match self.row_condition(id, cx) {
             Some(Condition::Equals(Value::Bool(true))) => {
                 Some(Condition::Equals(Value::Bool(false)))
             }
@@ -171,17 +255,69 @@ impl GridView {
         self.set_row_filter(id, next, cx);
     }
 
-    /// Empties a field whose condition was changed elsewhere, as from
+    /// Picks a choice column's label in its list, by index, or `None`
+    /// for any.
+    pub(crate) fn filter_choice(&mut self, id: &ColumnId, at: Option<u32>, cx: &mut Context<Self>) {
+        let Some(spec) = self.state.read(cx).table().specs().iter().find(|s| s.id == *id).cloned()
+        else {
+            return;
+        };
+        let text = at.and_then(|at| spec.choices.get(at as usize).cloned()).unwrap_or_default();
+        self.row_read(id, &text, cx);
+    }
+
+    /// The label a choice column's list shows: the label picked, or
+    /// "Any".
+    pub(crate) fn choice_shown(&self, spec: &ColumnSpec, cx: &ui::App) -> String {
+        match self.row_condition(&spec.id, cx) {
+            Some(Condition::IsEmpty) => "Empty".into(),
+            Some(Condition::IsNotEmpty) => "Not empty".into(),
+            Some(_) => self.row_text(spec, cx),
+            None => "Any".into(),
+        }
+    }
+
+    /// Changes the operator of a column's control and sets the column's
+    /// condition again from what the control holds.
+    pub(crate) fn choose_operator(
+        &mut self,
+        id: &ColumnId,
+        kind: ConditionKind,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(spec) = self.state.read(cx).table().specs().iter().find(|s| s.id == *id).cloned()
+        else {
+            return false;
+        };
+        if !self.operators_of(&spec, cx).contains(&kind) {
+            return false;
+        }
+        let text = self.row_text(&spec, cx);
+        self.filter_row.kinds.insert(id.clone(), kind);
+        self.row_read(id, &text, cx);
+        cx.notify();
+        true
+    }
+
+    /// Empties a control whose condition was changed elsewhere, as from
     /// the column's menu or by clearing every filter.
     pub(crate) fn follow_row_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let stale: Vec<ColumnId> = (self.filter_row.set.iter())
-            .filter(|(id, set)| self.state.read(cx).column_filter(id) != set.as_ref())
+            .filter(|(id, set)| self.row_condition(id, cx) != **set)
             .map(|(id, _)| id.clone())
             .collect();
         for id in stale {
             self.filter_row.set.remove(&id);
+            // An operator that takes no value set the condition alone:
+            // with it gone, the control tests by its first again.
+            if self.filter_row.kinds.get(&id).is_some_and(|kind| takes_none(*kind)) {
+                self.filter_row.kinds.remove(&id);
+            }
             if let Some(field) = self.filter_row.fields.get(&id) {
                 field.update(cx, |field, cx| field.set_value("", window, cx));
+            }
+            if let Some(picker) = self.filter_row.dates.get(&id) {
+                picker.update(cx, |picker, cx| picker.set_date(Date::Single(None), window, cx));
             }
         }
     }

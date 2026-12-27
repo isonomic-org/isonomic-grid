@@ -4,18 +4,95 @@
 //! Drawing the filter row over the header's last row, one control per
 //! column in view, placed where the last frame laid the column out.
 
-use grid_core::{Condition, Value};
+use grid_core::{ColumnSpec, Condition, Value};
 use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::date_picker::DatePicker;
 use ui::component::input::Input;
+use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
 use ui::component::{ActiveTheme as _, IconName, Sizable as _};
 use ui::{
-    AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AnyElement, App, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 use crate::actions::{Cancel, FILTER_ROW_CONTEXT, NextCell, PreviousCell};
+use crate::filter_menu::kind_label;
 use crate::filter_row::Control;
+use crate::filter_row_ops::{operator_mark, takes_none};
 use crate::view::GridView;
+
+impl GridView {
+    /// The button that shows a control's operator and lists the others
+    /// the control offers.
+    fn operator_button(
+        &self,
+        column: usize,
+        spec: &ColumnSpec,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let kind = self.operator_of(spec, cx);
+        let offered = self.operators_of(spec, cx);
+        let view: Entity<GridView> = cx.entity();
+        let id = spec.id.clone();
+        Button::new(("filter-row-operator", column))
+            .xsmall()
+            .ghost()
+            .label(operator_mark(kind))
+            .accessibility_label(format!("Filter {} by: {}", spec.title, kind_label(kind)))
+            .dropdown_menu(move |mut menu, _, _| {
+                for offer in &offered {
+                    let (view, id, offer) = (view.clone(), id.clone(), *offer);
+                    menu = menu.item(
+                        PopupMenuItem::new(kind_label(offer)).checked(offer == kind).on_click(
+                            move |_, _, cx: &mut App| {
+                                view.update(cx, |this, cx| this.choose_operator(&id, offer, cx));
+                            },
+                        ),
+                    );
+                }
+                menu
+            })
+    }
+
+    /// A choice column's list: "Any", then its labels.
+    fn filter_choices(
+        &self,
+        column: usize,
+        spec: &ColumnSpec,
+        label: String,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let view: Entity<GridView> = cx.entity();
+        let (id, choices) = (spec.id.clone(), spec.choices.clone());
+        let shown = self.choice_shown(spec, cx);
+        Button::new(("filter-row-choice", column))
+            .xsmall()
+            .ghost()
+            .label(shown)
+            .dropdown_caret(true)
+            .accessibility_label(label)
+            .dropdown_menu(move |mut menu, _, _| {
+                let any = {
+                    let (view, id) = (view.clone(), id.clone());
+                    move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+                        view.update(cx, |this, cx| this.filter_choice(&id, None, cx));
+                    }
+                };
+                menu = menu.item(PopupMenuItem::new("Any").on_click(any));
+                for (at, choice) in choices.iter().enumerate() {
+                    let (view, id) = (view.clone(), id.clone());
+                    menu = menu.item(PopupMenuItem::new(choice.clone()).on_click(
+                        move |_, _, cx: &mut App| {
+                            view.update(cx, |this, cx| {
+                                this.filter_choice(&id, Some(at as u32), cx)
+                            });
+                        },
+                    ));
+                }
+                menu
+            })
+    }
+}
 
 impl GridView {
     /// The filter row, while it shows and the grid has been laid out.
@@ -80,10 +157,25 @@ impl GridView {
                         cx.listener(move |this, _: &ClickEvent, _, cx| this.filter_switch(&id, cx)),
                     )
                     .into_any_element()
+            } else if kind == Control::Choice {
+                self.filter_choices(column, &spec, label, cx).into_any_element()
+            } else if kind == Control::Date {
+                let picker = self.filter_date(&spec, window, cx);
+                DatePicker::new(&picker)
+                    .xsmall()
+                    .cleanable(true)
+                    .placeholder(format!("{}…", kind_label(self.operator_of(&spec, cx))))
+                    .accessibility_label(label)
+                    .into_any_element()
             } else {
                 let field = self.filter_field(&spec, window, cx);
-                Input::new(&field).xsmall().aria_label(label).into_any_element()
+                let off = takes_none(self.operator_of(&spec, cx));
+                Input::new(&field).xsmall().disabled(off).aria_label(label).into_any_element()
             };
+            // Wide enough, a control that tests by an operator shows it
+            // on a button before it.
+            let operator = (px(width) >= narrow * 2. && kind != Control::YesNo)
+                .then(|| self.operator_button(column, &spec, cx).into_any_element());
             controls.push(
                 div()
                     .debug_selector(move || selector)
@@ -99,7 +191,9 @@ impl GridView {
                     .bg(theme.background)
                     .border_r_1()
                     .border_color(theme.border)
-                    .child(control),
+                    .gap_1()
+                    .children(operator)
+                    .child(div().flex_1().min_w_0().child(control)),
             );
         }
         self.filter_row.drawn = controls.len();
