@@ -20,6 +20,11 @@ pub(crate) struct Sorting {
     announcement: Option<String>,
     /// Counts announcements, so that one said twice is told apart.
     pub(crate) said: u64,
+    /// The last thing said, of the sort or of the active cell, with
+    /// its count.
+    last: Option<(u64, String)>,
+    /// The last change from elsewhere said of the active cell.
+    change: Option<String>,
     /// Keys that always lead the sort and cannot be changed from the
     /// view; see [`GridState::set_fixed_sort`].
     pub(crate) fixed: Vec<SortKey>,
@@ -196,8 +201,24 @@ impl GridState {
         self.sorting.announcement.as_deref()
     }
 
-    pub(crate) fn sort_said(&self) -> Option<(u64, String)> {
-        Some((self.sorting.said, self.sorting.announcement.clone()?))
+    /// What the grid last said of a change from elsewhere to the
+    /// active cell, politely, to assistive technology: "Total is now
+    /// 42". `None` until such a change.
+    pub fn change_announcement(&self) -> Option<&str> {
+        self.sorting.change.as_deref()
+    }
+
+    /// The last thing said, of the sort or of the active cell, keyed
+    /// by its count so the same words said again are new.
+    pub(crate) fn last_said(&self) -> Option<(u64, String)> {
+        self.sorting.last.clone()
+    }
+
+    /// Says a change to the active cell.
+    pub(crate) fn say(&mut self, text: String) {
+        self.sorting.said += 1;
+        self.sorting.last = Some((self.sorting.said, text.clone()));
+        self.sorting.change = Some(text);
     }
 
     /// After any change of the query: when the sort is not the one
@@ -229,8 +250,9 @@ impl GridState {
             }
         };
         self.sorting.said_of = self.query.sort.clone();
-        self.sorting.announcement = Some(said);
         self.sorting.said += 1;
+        self.sorting.last = Some((self.sorting.said, said.clone()));
+        self.sorting.announcement = Some(said);
     }
 }
 
