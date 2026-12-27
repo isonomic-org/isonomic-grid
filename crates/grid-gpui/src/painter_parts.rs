@@ -30,7 +30,8 @@ impl Painter {
     pub fn measure(self, text: Pixels, line: Pixels, rem: Pixels) -> Pixels {
         match self {
             Self::Check => line,
-            Self::Progress | Self::Sparkline => rem * ART_FIT_REMS,
+            Self::Progress | Self::Sparkline | Self::Rating => rem * ART_FIT_REMS,
+            Self::Person | Self::File | Self::Image => text + line + rem * PADDING_REMS / 2.,
             Self::Pills if text > px(0.) => text + rem * PADDING_REMS,
             _ => text,
         }
@@ -70,9 +71,17 @@ impl GridView {
             Hit::Cell { row, column } => self.link_part(row, column, at, window, cx),
             _ => None,
         };
-        if part != self.over_part || link != self.over_link {
+        let star = match self.hovered {
+            _ if self.over_edge => None,
+            Hit::Cell { row, column } => {
+                self.star_at(row, column, at, window, cx).map(|star| (Cell { row, column }, star))
+            }
+            _ => None,
+        };
+        if part != self.over_part || link != self.over_link || star != self.over_star {
             self.over_part = part;
             self.over_link = link;
+            self.over_star = star;
             cx.notify();
         }
     }

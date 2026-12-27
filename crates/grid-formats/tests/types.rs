@@ -33,11 +33,11 @@ fn context() -> FilterContext {
 #[test]
 fn a_second_registration_under_one_id_is_refused_and_the_first_stays() {
     let mut registry = TypeRegistry::new();
-    let first = TypeEntry::new("rating", ColumnType::Int).width_rems(5.0);
+    let first = TypeEntry::new("score", ColumnType::Int).width_rems(5.0);
     registry.register(first).unwrap();
-    let second = TypeEntry::new("rating", ColumnType::Int).width_rems(30.0);
-    assert_eq!(registry.register(second), Err(TypeError::Taken("rating".into())));
-    assert_eq!(registry.get("rating").map(|entry| entry.width_rems), Some(5.0));
+    let second = TypeEntry::new("score", ColumnType::Int).width_rems(30.0);
+    assert_eq!(registry.register(second), Err(TypeError::Taken("score".into())));
+    assert_eq!(registry.get("score").map(|entry| entry.width_rems), Some(5.0));
     // A built-in ID is taken too.
     let text = TypeEntry::new("text", ColumnType::Text);
     assert!(matches!(registry.register(text), Err(TypeError::Taken(_))));
@@ -135,7 +135,7 @@ fn two_thousand_distinct_types_each_resolve_to_their_own() {
             ColumnSpec::new(&format!("c{n}"), "C", ColumnType::Custom).type_name(&id)
         })
         .collect();
-    assert_eq!(registry.len(), 2_000 + 18);
+    assert_eq!(registry.len(), 2_000 + 23);
     for (n, spec) in specs.iter().enumerate() {
         assert_eq!(registry.resolve(spec).id.as_ref(), format!("kind-{n}"));
     }

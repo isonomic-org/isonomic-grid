@@ -3127,6 +3127,7 @@ dependencies = [
  "grid-interact",
  "grid-layout",
  "grid-query",
+ "image",
  "serde_json",
  "ui",
 ]

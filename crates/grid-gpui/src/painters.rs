@@ -38,6 +38,14 @@ pub enum Painter {
     Progress,
     /// A line through numbers written in the cell, such as "3, 5, 2".
     Sparkline,
+    /// Stars from 0 to the rating's most, filled up to its value.
+    Rating,
+    /// An avatar with the person's initials, then their name.
+    Person,
+    /// A file's icon, then its name.
+    File,
+    /// The image's thumbnail, loaded by the host, then its name.
+    Image,
 }
 
 impl Painter {
@@ -51,6 +59,20 @@ impl Painter {
             ty if ty.is_numeric() => Self::Number,
             _ => Self::Text,
         }
+    }
+
+    /// The painter a column of a built-in rich type gets, by type ID:
+    /// stars for a rating, a bar for progress, an avatar for a person,
+    /// an icon for a file and a thumbnail for an image.
+    pub fn for_type_id(id: &str) -> Option<Self> {
+        Some(match id {
+            grid_formats::RATING_TYPE => Self::Rating,
+            grid_formats::PROGRESS_TYPE => Self::Progress,
+            grid_formats::PERSON_TYPE => Self::Person,
+            grid_formats::FILE_TYPE => Self::File,
+            grid_formats::IMAGE_TYPE => Self::Image,
+            _ => return None,
+        })
     }
 }
 
@@ -79,6 +101,17 @@ pub(crate) enum Art {
     Pills(Option<Vec<String>>, Vec<Ink>),
     /// A link: whether it would open.
     Link(bool),
+    /// Stars filled, and how many there are.
+    Rating(u32, u32),
+    /// A bar filled this far, 0 to 1, beside the cell's text.
+    Bar(Option<f32>),
+    /// A person's initials on a disc of the tone given, an index into
+    /// the option colors.
+    Avatar(String, usize),
+    /// A file's icon, with its extension.
+    File(String),
+    /// An image's thumbnail as it stands, `None` with no loader.
+    Image(Option<crate::images::ImageState>),
     /// A crate's painter, with the cell's value.
     Custom(crate::cell_painter::Custom, Value),
 }
@@ -88,7 +121,7 @@ impl Art {
     pub(crate) fn hides_text(&self) -> bool {
         match self {
             Self::Custom(custom, _) => custom.0.hides_text(),
-            _ => matches!(self, Self::Progress(_) | Self::Spark(_)),
+            _ => matches!(self, Self::Progress(_) | Self::Spark(_) | Self::Rating(..)),
         }
     }
 }
@@ -118,7 +151,11 @@ impl GridState {
         match self.painters.get(&spec.id).copied().or_else(|| self.type_painter(spec)) {
             Some(painter) => painter,
             None if self.is_link(column) => Painter::Link,
-            None => Painter::for_type(spec.ty),
+            None => {
+                let entry = self.types.resolve(spec);
+                let rich = self.types.knows(spec).then(|| Painter::for_type_id(&entry.id));
+                rich.flatten().unwrap_or_else(|| Painter::for_type(spec.ty))
+            }
         }
     }
 
@@ -137,14 +174,40 @@ impl GridState {
             }),
             Painter::Progress => match self.cell_value(row, column)? {
                 Value::Null => None,
+                value if self.spec(column).is_some_and(|s| grid_formats::type_flag(s, "label")) => {
+                    Some(Art::Bar(fraction(&value)))
+                }
                 value => Some(Art::Progress(fraction(&value))),
             },
+            Painter::Rating | Painter::Person | Painter::File | Painter::Image => {
+                self.rich_art(painter, row, column)
+            }
             Painter::Sparkline => match self.cell_value(row, column)? {
                 Value::Null => None,
                 _ => Some(Art::Spark(spark(&self.plain_text(row, column)))),
             },
             _ => None,
         }
+    }
+
+    /// The art of a rich display type's cell; `None` for a null cell.
+    fn rich_art(&mut self, painter: Painter, row: usize, column: usize) -> Option<Art> {
+        let value = self.cell_value(row, column).filter(|value| *value != Value::Null)?;
+        let spec = self.spec(column)?;
+        let text = value.as_str().unwrap_or("").to_owned();
+        Some(match painter {
+            Painter::Rating => {
+                let max = grid_formats::rating_max(spec);
+                Art::Rating(grid_formats::stars(&value, spec).unwrap_or(0), max)
+            }
+            Painter::Person => {
+                let name = grid_formats::person_name(&text);
+                let tone = name.bytes().fold(0usize, |hash, b| hash.wrapping_mul(31) ^ b as usize);
+                Art::Avatar(grid_formats::initials(name), 1 + tone % 6)
+            }
+            Painter::File => Art::File(grid_formats::file_extension(&text)),
+            _ => Art::Image(self.image_for(text.trim())),
+        })
     }
 
     /// The labels of a cell's choices, in the order shown, and how
@@ -203,6 +266,12 @@ impl GridState {
             (Painter::Check, Some(Value::Bool(yes))) => {
                 (if yes { "checked" } else { "not checked" }).to_owned()
             }
+            (Painter::Rating, Some(value)) => match self.spec(column) {
+                Some(spec) => grid_formats::spoken_rating(&value, spec),
+                None => text,
+            },
+            (Painter::Image, Some(_)) => format!("Image, {text}"),
+            (Painter::File, Some(_)) => format!("File, {text}"),
             (Painter::Progress, Some(value)) => match fraction(&value) {
                 Some(part) => format!("{} percent", (part * 100.0).round()),
                 None => "not a number".to_owned(),
@@ -384,80 +453,5 @@ pub(crate) fn pills_that_fit(ends: &[f32], room: f32, count: f32) -> usize {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_pill_takes_its_options_color_and_a_gone_option_is_muted() {
-        use grid_core::{ColumnSpec, Table};
-        use ui::AppContext as _;
-        let spec = ColumnSpec::new("s", "S", ColumnType::Choices)
-            .choices(&["a", "b", ""])
-            .type_name("choices(colors=red|-)");
-        let mut table = Table::new(vec![spec]);
-        table.push(&[Value::Choices(vec![0, 1, 2, 7])]).unwrap();
-        let mut cx = ui::TestAppContext::single();
-        let state = cx.new(|cx| GridState::new(table, cx));
-        state.update(&mut cx, |state, _| {
-            let art = state.art(Painter::Pills, 0, 0);
-            let Some(Art::Pills(Some(labels), inks)) = art else { panic!("pills: {art:?}") };
-            assert_eq!(labels, ["a", "b", "", grid_formats::UNKNOWN_OPTION]);
-            let red = Ink::Token(grid_formats::OptionColor::Red);
-            assert_eq!(inks, [red, Ink::Plain, Ink::Unknown], "an empty label has no pill");
-        });
-    }
-
-    #[test]
-    fn a_type_picks_its_painter() {
-        assert_eq!(Painter::for_type(ColumnType::Bool), Painter::Check);
-        assert_eq!(Painter::for_type(ColumnType::Int), Painter::Number);
-        assert_eq!(Painter::for_type(ColumnType::Duration), Painter::Number);
-        assert_eq!(Painter::for_type(ColumnType::Date), Painter::Date);
-        assert_eq!(Painter::for_type(ColumnType::Choices), Painter::Pills);
-        assert_eq!(Painter::for_type(ColumnType::Ref), Painter::Link);
-        assert_eq!(Painter::for_type(ColumnType::Text), Painter::Text);
-        assert_eq!(Painter::for_type(ColumnType::Json), Painter::Text);
-    }
-
-    #[test]
-    fn fractions_clamp_and_not_a_number_has_none() {
-        assert_eq!(fraction(&Value::Float(0.6)), Some(0.6));
-        assert_eq!(fraction(&Value::Float(7.0)), Some(1.0));
-        assert_eq!(fraction(&Value::Int(-3)), Some(0.0));
-        assert_eq!(fraction(&Value::Float(f64::NAN)), None);
-        assert_eq!(fraction(&Value::text("x")), None);
-    }
-
-    #[test]
-    fn a_spark_reads_numbers_and_keeps_peaks() {
-        assert_eq!(spark("1, 3, 2"), vec![0.0, 1.0, 0.5]);
-        assert_eq!(spark("[4]"), vec![0.5]);
-        assert!(spark("").is_empty());
-        assert!(spark("no numbers").is_empty());
-        let many: Vec<String> = (0..1_000_000).map(|n| (n % 1000).to_string()).collect();
-        let points = spark(&many.join(","));
-        assert!(points.len() <= MOST_SPARK_POINTS);
-        assert!(points.contains(&0.0) && points.contains(&1.0));
-    }
-
-    #[test]
-    fn pills_cover_each_label() {
-        assert_eq!(pill_spans("red;green; blue"), vec![(0, 3), (4, 9), (11, 15)]);
-        assert!(pill_spans("").is_empty());
-        // A choice cell's pills are its labels, commas inside them too.
-        let labels =
-            Art::Pills(Some(vec!["Red, dark".into(), "Blue".into(), "Green".into()]), Vec::new());
-        assert_eq!(spans_in(&labels, "Red, dark, Blue, Gr…"), vec![(0, 9), (11, 15)]);
-        assert_eq!(spans_in(&Art::Pills(None, Vec::new()), "a;b"), vec![(0, 1), (2, 3)]);
-    }
-
-    #[test]
-    fn pills_past_the_edge_are_counted() {
-        let ends = [30.0, 70.0, 110.0, 150.0];
-        assert_eq!(pills_that_fit(&ends, 200.0, 20.0), 4);
-        assert_eq!(pills_that_fit(&ends, 150.0, 20.0), 4);
-        assert_eq!(pills_that_fit(&ends, 120.0, 20.0), 2);
-        assert_eq!(pills_that_fit(&ends, 40.0, 20.0), 0);
-        assert_eq!(pills_that_fit(&[], 10.0, 20.0), 0);
-    }
-}
+#[path = "painters_tests.rs"]
+mod tests;

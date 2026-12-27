@@ -61,6 +61,8 @@ pub struct Tint {
     pub part: Option<grid_interact::Cell>,
     /// A link under the pointer, and whether it is its open icon.
     pub link: Option<(grid_interact::Cell, bool)>,
+    /// A rating's star under the pointer, from 1, by cell.
+    pub star: Option<(grid_interact::Cell, u32)>,
 }
 
 impl Colors {
@@ -81,6 +83,10 @@ impl Tint {
             _ if !group && self.part == Some(cell) => 3,
             _ if !group && self.link == Some((cell, true)) => crate::link_parts::ICON_TINT,
             _ if !group && self.link == Some((cell, false)) => crate::link_parts::TEXT_TINT,
+            _ if !group && self.star.is_some_and(|(at, _)| at == cell) => {
+                let star = self.star.map_or(0, |(_, star)| star.min(16) as u8);
+                crate::rich_art::STAR_TINT + star
+            }
             _ => 0,
         }
     }

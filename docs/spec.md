@@ -17,6 +17,7 @@ This is the specification the code is built against. When code and specification
 | [Semantics shared by every executor](spec/semantics.md) | B21. Semantics shared by every executor |
 | [Comparators and sorting by another value](spec/sorting.md) | Part of B6: registered comparators, sorting by another column, kept ranks and the comparator check |
 | [The filter row](spec/filter-row.md) | Part of B7 and B9 as built: the header's row of filter controls |
+| [Rich display types](spec/rich-types.md) | Part of B4 and B8 as built: ratings, progress, people, files and images, and images loaded by the host |
 | [Filters and aggregations by name](spec/functions.md) | Part of B6: the function registry, built-in names, checks before running, pushing down and saved views |
 | [Layout and rendering](spec/view.md) | B7. Layout, B8. Rendering, B10. Grouping, aggregation, tree data, pivot, B15. Accessibility and languages, B16. Performance budgets |
 | [Interaction and view state](spec/interaction.md) | B9. Interaction, B11. View state |
