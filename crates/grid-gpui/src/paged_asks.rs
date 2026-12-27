@@ -131,8 +131,8 @@ impl GridState {
         let id = self.spec(column)?.id.clone();
         let others: Vec<_> =
             self.column_filters.iter().filter(|f| f.column != id).cloned().collect();
-        let filter =
-            self.combined(&others, self.builder.as_ref(), self.filter_context.as_ref()).ok()?;
+        let builder = self.builder_without_text(&id);
+        let filter = self.combined(&others, builder.as_ref(), self.filter_context.as_ref()).ok()?;
         let query = ViewQuery { filter, search: self.query.search.clone(), ..ViewQuery::default() };
         let needle = needle.to_owned();
         Some(FacetRequest::new(query, id, &needle, MAX_FACET_VALUES))

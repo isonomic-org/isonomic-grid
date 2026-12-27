@@ -16,6 +16,7 @@ use ui::{
 };
 
 use crate::actions::{Cancel, FILTER_CONTEXT};
+use crate::builder_text::can_match_case;
 use crate::filter_menu::{
     CHECKLIST_ROWS, Checklist, PRESETS, kind_label, preset_label, value_label,
 };
@@ -43,7 +44,7 @@ fn keep_focus(part: Div) -> Div {
 }
 
 /// A small button that is filled while it is the one chosen.
-fn choice(id: (&'static str, usize), label: String, chosen: bool) -> Button {
+pub(crate) fn choice(id: (&'static str, usize), label: String, chosen: bool) -> Button {
     let button = Button::new(id).xsmall().label(label);
     if chosen { button.primary() } else { button.ghost() }
 }
@@ -124,13 +125,20 @@ impl GridView {
         let theme = cx.theme();
         let kinds = menu.kinds.iter().enumerate().map(|(index, kind)| {
             let kind = *kind;
+            let chosen = kind == menu.kind && menu.text.is_none();
             div().debug_selector(move || format!("filter-kind-{index}")).child(
-                choice(("filter-kind", index), kind_label(kind).into(), kind == menu.kind)
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.with_filter_menu(cx, |menu| menu.kind = kind)
-                    })),
+                choice(("filter-kind", index), kind_label(kind).into(), chosen).on_click(
+                    cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.with_filter_menu(cx, |menu| {
+                            menu.kind = kind;
+                            menu.text = None;
+                            menu.exact &= can_match_case(kind, None);
+                        })
+                    }),
+                ),
             )
         });
+        let texts = crate::menu_text::text_choices(menu, cx);
         let mut body: Vec<AnyElement> = Vec::new();
         // The part that gives up height first, and whether it holds few
         // enough rows to keep them all.
@@ -262,6 +270,7 @@ impl GridView {
                 }
             }
         }
+        body.extend(crate::menu_text::match_case(menu, cx));
         if let Some(error) = &menu.error {
             body.push(
                 div().text_xs().text_color(theme.danger).child(error.clone()).into_any_element(),
@@ -284,7 +293,8 @@ impl GridView {
                 ),
             ));
         let title = div().font_semibold().child(menu.spec.title.clone()).into_any_element();
-        let kinds = div().flex().flex_wrap().gap_1().children(kinds).into_any_element();
+        let kinds =
+            div().flex().flex_wrap().gap_1().children(kinds).children(texts).into_any_element();
         let parts: Vec<AnyElement> = [title]
             .into_iter()
             .chain(sections)
