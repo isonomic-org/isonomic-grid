@@ -72,6 +72,7 @@ mod params;
 mod paste;
 mod picker;
 mod preview;
+mod rich;
 mod spoken_date;
 mod text;
 mod time_of_day;
@@ -108,6 +109,11 @@ pub use picker::{
 pub use preview::{
     Downgrade, ImportPreview, Loaded, PreviewColumn, preview_delimited, preview_delimited_head,
     preview_rows, table_from_records, whole_records,
+};
+pub use rich::{
+    FILE_TYPE, IMAGE_TYPE, MAX_STARS, PERSON_TYPE, PROGRESS_TYPE, RATING_TYPE, display_file,
+    display_person, display_rating, file_extension, file_name, initials, parse_rating, person_name,
+    progress_percent, rating_max, spoken_rating, stars,
 };
 pub use spoken_date::{MONTH_NAMES, spoken_date, spoken_date_time};
 pub use text::{ParseError, format_value, parse_value};

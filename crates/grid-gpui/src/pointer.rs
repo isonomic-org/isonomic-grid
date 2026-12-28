@@ -227,7 +227,10 @@ impl GridView {
         {
             cx.notify();
         }
-        if self.over_part.take().is_some() | self.over_link.take().is_some() {
+        if self.over_part.take().is_some()
+            | self.over_link.take().is_some()
+            | self.over_star.take().is_some()
+        {
             cx.notify();
         }
         // A key ends the hover too, with the pointer still inside: the
@@ -270,7 +273,11 @@ impl GridView {
         if let Some(cursor) = self.link_cursor() {
             return cursor;
         }
-        if self.over_check.is_some() || self.over_number.is_some() || self.over_part.is_some() {
+        if self.over_check.is_some()
+            || self.over_number.is_some()
+            || self.over_part.is_some()
+            || self.over_star.is_some()
+        {
             return CursorStyle::PointingHand;
         }
         match self.hovered {
@@ -320,7 +327,12 @@ impl GridView {
             Hit::Cell { row, .. } if self.over_group => {
                 Tint { group: Some(row), ..Tint::default() }
             }
-            _ => Tint { part: self.over_part, link: self.link_tint(), ..Tint::default() },
+            _ => Tint {
+                part: self.over_part,
+                link: self.link_tint(),
+                star: self.over_star,
+                ..Tint::default()
+            },
         }
     }
 
@@ -390,6 +402,9 @@ impl GridView {
                 // icon, opens it through the host; a plain press on its
                 // text only selects.
                 if !extend && !add && self.press_link_icon(row, column, cx) {
+                    return;
+                }
+                if !extend && !add && self.press_star(row, column, cx) {
                     return;
                 }
                 if add && !extend && self.state.read(cx).is_link(column) {

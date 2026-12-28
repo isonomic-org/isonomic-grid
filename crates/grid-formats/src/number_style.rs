@@ -203,7 +203,7 @@ pub fn number_format(spec: &ColumnSpec) -> Cow<'_, Format> {
             let symbol = currency_names(code).map_or(code, |(symbol, ..)| symbol);
             Cow::Owned(Format::Currency { symbol: symbol.to_owned(), decimals: places(2) })
         }
-        PERCENT_TYPE => Cow::Owned(Format::Percent { decimals: places(0) }),
+        PERCENT_TYPE | crate::PROGRESS_TYPE => Cow::Owned(Format::Percent { decimals: places(0) }),
         _ => Cow::Borrowed(&spec.format),
     }
 }

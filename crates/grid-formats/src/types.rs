@@ -261,8 +261,10 @@ impl TypeRegistry {
     /// A registry of the built-in types: one for each stored type,
     /// links ([`crate::LINK_TYPE`]), held as text, and times of day
     /// ([`crate::TIME_OF_DAY_TYPE`]), held as durations since midnight,
-    /// and currencies and percentages ([`crate::CURRENCY_TYPE`],
-    /// [`crate::PERCENT_TYPE`]), held as any number.
+    /// currencies and percentages ([`crate::CURRENCY_TYPE`],
+    /// [`crate::PERCENT_TYPE`]), held as any number, and the rich
+    /// display types: ratings, progress, people, files and images
+    /// ([`crate::RATING_TYPE`] and the rest).
     pub fn new() -> Self {
         let mut registry = Self::empty();
         for ty in BUILTINS {
@@ -292,6 +294,26 @@ impl TypeRegistry {
         let percent = TypeEntry::new(crate::PERCENT_TYPE, ColumnType::Float)
             .also_stored(&[ColumnType::Int, ColumnType::Decimal]);
         registry.entries.insert(percent.id.clone(), Arc::new(percent));
+        let numbers = [ColumnType::Int, ColumnType::Float, ColumnType::Decimal];
+        let rich = [
+            TypeEntry::new(crate::RATING_TYPE, ColumnType::Int)
+                .also_stored(&numbers)
+                .display(crate::display_rating)
+                .parse(crate::parse_rating)
+                .width_rems(8.0)
+                .align(Align::Start),
+            TypeEntry::new(crate::PROGRESS_TYPE, ColumnType::Float)
+                .also_stored(&numbers)
+                .width_rems(8.0),
+            TypeEntry::new(crate::PERSON_TYPE, ColumnType::Text)
+                .display(crate::display_person)
+                .width_rems(12.0),
+            TypeEntry::new(crate::FILE_TYPE, ColumnType::Text).display(crate::display_file),
+            TypeEntry::new(crate::IMAGE_TYPE, ColumnType::Text).display(crate::display_file),
+        ];
+        for entry in rich {
+            registry.entries.insert(entry.id.clone(), Arc::new(entry));
+        }
         registry
     }
 

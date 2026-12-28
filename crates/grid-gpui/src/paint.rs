@@ -147,6 +147,7 @@ pub(crate) fn paint_band(
                 (colors.pending, colors.caret, colors.foreground),
             );
             crate::painters::paint_art(art, cell.bounds, sizes, inks, window);
+            crate::rich_art::paint(cell, brush, window);
         }
     }
     // Where the text of a cell being edited was put, and its line.
@@ -155,9 +156,13 @@ pub(crate) fn paint_band(
         for cell in cells {
             let Some(line) = line_of(cell, lines, brush, window) else { continue };
             let mut origin = cell.bounds.origin + point(brush.padding, top(cell.bounds, brush));
+            // An avatar, a file's icon or a thumbnail goes before the text.
+            let lead = crate::rich_art::lead(cell.art.as_ref(), brush.line_height, brush.padding);
+            origin.x += lead;
             // A sorted title leaves room at its end for the sort mark.
             let mark = crate::sort_marks::reserve(cell, lines, brush, window)
-                + crate::link_parts::reserve(cell, brush);
+                + crate::link_parts::reserve(cell, brush)
+                + lead;
             let inner = cell.bounds.size.width - brush.padding * 2.0 - mark;
             if let Some(edit) = &cell.editing {
                 // Text longer than the cell slides left so the caret
@@ -343,7 +348,7 @@ pub(crate) fn paint_line(
     paint_glyphs(line, origin, line_height, color, window);
 }
 
-fn paint_glyphs(
+pub(crate) fn paint_glyphs(
     line: &ShapedLine,
     origin: Point<Pixels>,
     line_height: Pixels,

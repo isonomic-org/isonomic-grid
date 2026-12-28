@@ -117,6 +117,7 @@ mod header_groups;
 mod header_tip;
 mod held;
 mod hidden_rows;
+mod images;
 mod import_preview;
 mod input;
 mod key_actions;
@@ -148,7 +149,9 @@ mod pivot_table;
 mod placement;
 mod pointer;
 mod progress;
+mod rating_parts;
 mod rename;
+mod rich_art;
 mod row_actions;
 mod row_checks;
 mod row_drag;
@@ -197,6 +200,7 @@ pub use grid_interact::Ticket;
 pub use grid_lines::{CellBorders, GridLines};
 pub use header_groups::ColumnGroup;
 pub use header_tip::CellTip;
+pub use images::{IMAGE_CACHE_BYTES, ImageLoader, ImageState};
 pub use import_preview::{
     IMPORT_TYPES, ImportEvent, ImportPreviewView, PREVIEW_ROWS, import_type_label,
 };

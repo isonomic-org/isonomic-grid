@@ -30,6 +30,9 @@ chrono = { version = "0.4", default-features = false }
 ui = { path = "../ui", features = ["test-support"] }
 serde_json.workspace = true
 grid-derive.workspace = true
+# Decoded images for the image cache's tests; already built for the
+# component library.
+image = { version = "0.25", default-features = false }
 
 # Its test runs its main on the main thread (macOS makes the platform
 # there only), so it uses no test harness.
