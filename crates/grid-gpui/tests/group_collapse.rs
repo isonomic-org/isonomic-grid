@@ -133,6 +133,30 @@ fn a_group_with_nothing_to_show_closed_keeps_its_first_column(cx: &mut TestAppCo
 }
 
 #[ui::test]
+fn a_closed_group_whose_total_the_user_hid_keeps_a_column_to_open_it(cx: &mut TestAppContext) {
+    let (view, cx) = grouped(cx);
+    with(&view, cx, |state, cx| state.set_column_group_open("Q1", false, cx));
+    assert_eq!(shown(&view, cx), ["name", "q1", "apr", "may", "jun"]);
+    // The user hides the total: the group keeps its first month, and
+    // its toggle with it.
+    with(&view, cx, |state, cx| state.hide_column(1, cx));
+    assert_eq!(shown(&view, cx), ["name", "jan", "apr", "may", "jun"]);
+    let hidden = view.read_with(cx, |view, cx| view.state().read(cx).hidden_columns());
+    assert_eq!(hidden, ids(&["q1"]), "the total is the user's to show");
+    view.update(cx, |_, cx| cx.notify());
+    settle(cx);
+    assert!(cx.debug_bounds("group-toggle-0").is_some(), "the toggle stays");
+    // Opened, the months show; closed again, the first month stays.
+    with(&view, cx, |state, cx| state.toggle_column_group("Q1", cx));
+    assert_eq!(shown(&view, cx), ["name", "jan", "feb", "mar", "apr", "may", "jun"]);
+    with(&view, cx, |state, cx| state.set_column_group_open("Q1", false, cx));
+    assert_eq!(shown(&view, cx), ["name", "jan", "apr", "may", "jun"]);
+    // Shown again, the total takes the month's place.
+    with(&view, cx, |state, cx| state.show_column(&ColumnId::new("q1"), 2, cx));
+    assert_eq!(shown(&view, cx), ["name", "q1", "apr", "may", "jun"]);
+}
+
+#[ui::test]
 fn nested_groups_hide_what_either_hides(cx: &mut TestAppContext) {
     let (view, cx) = open_table(cx, quarters(5));
     let half = ColumnGroup::new("H1", ids(&["jan", "feb", "mar", "q1", "apr", "may", "jun", "q2"]))

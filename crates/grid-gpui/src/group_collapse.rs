@@ -156,7 +156,9 @@ impl GridState {
     /// The table's columns the groups hide as they are now open and
     /// closed: a closed group's columns shown only open, an open
     /// group's shown only closed. A closed group left showing nothing,
-    /// by itself or with the groups in it, keeps its first column.
+    /// by itself, with the groups in it or because the user hid its
+    /// summary columns, keeps its first column the user did not hide,
+    /// so its toggle stays to open it again.
     fn hidden_by_groups(&self) -> HashSet<usize> {
         let table = self.table();
         let index = |id: &ColumnId| table.column_index(id);
@@ -166,11 +168,17 @@ impl GridState {
             let hides = if closed { &group.open_only } else { &group.closed_only };
             hidden.extend(hides.iter().filter_map(index));
         }
+        // Hidden by the user: not shown, held by a group or folded.
+        let by_user = |column: &usize| {
+            !self.columns.contains(column)
+                && !self.held_by_group(*column)
+                && !self.is_folded(*column)
+        };
         let mut kept = HashSet::new();
         for group in self.collapsible().filter(|g| self.collapse.closed.contains(&g.title)) {
             let mut columns = group.columns.iter().filter_map(index);
-            if columns.clone().all(|column| hidden.contains(&column)) {
-                kept.extend(columns.next());
+            if columns.clone().all(|column| hidden.contains(&column) || by_user(&column)) {
+                kept.extend(columns.find(|column| !by_user(column)));
             }
         }
         hidden.retain(|column| !kept.contains(column));
@@ -216,7 +224,8 @@ impl GridState {
 
     /// Where a column going back goes among the shown: before the next
     /// column of its group that is shown, else after the last before
-    /// it, else at the end.
+    /// it, else before the first shown column that follows it in the
+    /// table, else at the end.
     fn place_back(&self, id: &ColumnId, specs: &[grid_core::ColumnSpec]) -> usize {
         let shown_at = |other: &ColumnId| {
             self.columns.iter().position(|index| specs.get(*index).is_some_and(|s| &s.id == other))
@@ -231,7 +240,8 @@ impl GridState {
                 return last + 1;
             }
         }
-        self.columns.len()
+        let index = specs.iter().position(|spec| &spec.id == id).unwrap_or(usize::MAX);
+        self.columns.iter().position(|shown| *shown > index).unwrap_or(self.columns.len())
     }
 
     /// Whether a hidden column is one a group hides, which the list of
