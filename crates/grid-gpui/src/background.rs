@@ -274,6 +274,9 @@ impl GridState {
     /// Whether the data can answer a query. A big table is asked
     /// without running the query.
     pub(crate) fn try_query(&mut self, query: &ViewQuery) -> Result<(), SourceError> {
+        if let Some(filter) = &query.filter {
+            self.types.check_filter(filter, self.table().specs())?;
+        }
         if self.is_big() {
             return grid_query::check(self.table(), query);
         }

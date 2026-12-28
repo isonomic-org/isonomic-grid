@@ -79,6 +79,7 @@ mod builder_focus;
 mod builder_named;
 mod builder_text;
 mod builder_view;
+mod by_type;
 mod cell_painter;
 mod checkbox;
 mod clipboard;

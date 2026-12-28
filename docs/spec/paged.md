@@ -1,6 +1,6 @@
 # Paged rows (as built)
 
-Part of the specification; the index is [`docs/spec.md`](../spec.md). The source contract these rows stand on is B5 in [`data.md`](data.md).
+Part of the specification; the index is [`docs/spec.md`](../spec.md). The source contract these rows stand on is B5 in [`sources.md`](sources.md).
 
 `grid_query::PagedRows` is the window over a `PagedSource`, and `GridState::paged` puts a grid on it.
 

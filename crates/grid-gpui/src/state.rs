@@ -109,6 +109,8 @@ pub struct GridState {
     pub(crate) painters: HashMap<ColumnId, crate::Painter>,
     /// Painters crates registered for columns.
     pub(crate) cell_painters: crate::cell_painter::Registered,
+    /// Painters and editors registered by column type.
+    pub(crate) by_type: crate::by_type::ByType,
     pub(crate) sorting: crate::sorting::Sorting,
     /// The column types the grid knows, by ID.
     pub(crate) types: std::sync::Arc<grid_formats::TypeRegistry>,
@@ -189,6 +191,7 @@ impl GridState {
             sizing: Default::default(),
             painters: HashMap::new(),
             cell_painters: HashMap::new(),
+            by_type: Default::default(),
             sorting: Default::default(),
             shown: Rc::new(ViewResult::default()),
         };

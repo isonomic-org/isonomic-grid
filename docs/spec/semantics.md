@@ -1,6 +1,6 @@
 # Isonomic Grid: semantics shared by every executor
 
-Part of the specification; the index is [`docs/spec.md`](../spec.md). The data model, sources and the view query are in [`data.md`](data.md).
+Part of the specification; the index is [`docs/spec.md`](../spec.md). The data model and the view query are in [`data.md`](data.md), the sources in [`sources.md`](sources.md).
 
 ## B21. Semantics shared by every executor
 

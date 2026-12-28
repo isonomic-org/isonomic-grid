@@ -115,9 +115,10 @@ impl GridState {
         cx.notify();
     }
 
-    /// The painter a crate registered for a shown column, if any.
+    /// The painter a crate registered for a shown column, if any: for
+    /// the column itself, else for its type.
     pub(crate) fn cell_painter(&self, column: usize) -> Option<Rc<dyn CellPainter>> {
         let spec = self.spec(column)?;
-        self.cell_painters.get(&spec.id).cloned()
+        self.cell_painters.get(&spec.id).cloned().or_else(|| self.type_cell_painter(spec))
     }
 }
