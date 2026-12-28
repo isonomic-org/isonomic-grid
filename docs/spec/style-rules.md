@@ -1,0 +1,14 @@
+# Style rules as built
+
+Part of the specification; the index is [`docs/spec.md`](../spec.md). Styling in general is in [`view.md`](view.md) (B8).
+
+A style rule (`grid_core::StyleRule`, plain data that saves with the view in `GridViewState::style_rules`) is a name, a scope (`RuleScope::Row`, every cell of a passing row, or `Cells`, the cells of its columns, every column when it names none), the rows it styles (`RuleWhen`) and a style (`CellStyle`). A grid takes them in order with `GridState::set_style_rules` (at most `MOST_STYLE_RULES`, 1,000; more are left out); a later rule's parts are over an earlier one's, part by part (`CellStyle::over`), so two rules setting the background give the later one's and an earlier rule's bold stays.
+
+- **Rows.** `RuleWhen::Filter` takes the query's own `Filter` and keeps the rows the executor's filter keeps: a comparison on a null cell is false, not-a-number orders after numbers, text tests ignore case and accents. It is asked a row at a time (`grid_query::RowFilter`, checked against `grid_query::matching` over seeded random tables and filters), only of the rows in view, and what each row passes is kept by row ID for the version of the data, so an edit restyles its row in the next frame and undo takes the style back. A filter nested deeper than the depth limit is refused, as in a query. `Always` styles every row. `Top` and `Bottom` keep the rows with one of a column's `count` largest or smallest numbers, by the least or most of them (ties all count; nulls and not-a-number never do), worked out over every row once per version of the data.
+- **Styles.** Tokens name the theme's colors, never raw colors (`StyleToken`: accent, success, warning, danger, info, muted): `background` washes the cell in the token's color, `text` colors its text, `strong` makes it bold (shaped and kept apart from the regular weight). `bar` draws a data bar under the text, as long as the cell's number lies between its column's least and most; `scale` washes the cell between two tokens' colors by the same share. Bars and scales read the numbers of the rule's columns; a null or not-a-number cell takes neither.
+- **Presets** for conditional formatting are rules too: `StyleRule::above`, `below` (a column's cells over or under a value), `top`, `bottom`, `bars` and `scale`.
+- **Signs.** A style is never the only sign: the names of the rules that style a cell are its description for assistive technology ("Over budget").
+- **Problems.** A rule naming a column the table lacks, or whose filter cannot run, styles nothing and is said by `GridState::style_rule_problems`, with its place and why; so is a top or bottom count over a paged source, which does not hold every row.
+- **Where.** Group rows take no style; over a paged source the rules style nothing.
+
+Not built: the dialog that makes rules from the presets (hosts make them in code), a rule's own text label or icon in the cell, rules from the expression engine.

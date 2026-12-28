@@ -92,6 +92,7 @@ mod paged;
 pub mod pattern;
 mod pivot;
 mod radix;
+mod row_filter;
 mod schema_edit;
 mod search;
 pub mod semantics;
@@ -118,6 +119,7 @@ pub use paged::{
     Settled, SubscribeConfig,
 };
 pub use pivot::pivot;
+pub use row_filter::RowFilter;
 pub use search::{search, search_problem, search_with, search_words};
 pub use stages::StageRuns;
 pub use summary::{Block, RowStatus, Summary, row_status, summarize};

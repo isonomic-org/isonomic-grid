@@ -266,7 +266,13 @@ impl GridState {
                     sort_priority: None,
                     sort_locked: false,
                     filtered: false,
-                    description,
+                    // How a link opens, then the rules that style the
+                    // cell, by name, so a style is never the only sign.
+                    description: std::iter::once(description)
+                        .chain(self.style_names(*row, *column))
+                        .filter(|part| !part.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(", "),
                     read_only: read_only || !self.is_cell_editable(*row, *column),
                     bounds: at(*x, *y, *width, *height),
                     checked: None,

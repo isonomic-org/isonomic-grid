@@ -247,8 +247,13 @@ impl Element for GridElement {
                         let bare = art.as_ref().is_some_and(|art| art.hides_text());
                         // A cell drawn a moment ago still has its line;
                         // its text is not even read again.
+                        let styled =
+                            (!*group).then(|| state.styled(*row, *column, &self.colors)).flatten();
+                        let strong = styled.is_some_and(|styled| styled.strong);
                         let key = match (editing, id, state.columns.get(*column)) {
-                            (None, Some(id), Some(schema)) if check.is_none() && !bare => {
+                            (None, Some(id), Some(schema))
+                                if check.is_none() && !bare && !strong =>
+                            {
                                 Some((*id, *schema))
                             }
                             _ => None,
@@ -274,6 +279,9 @@ impl Element for GridElement {
                             false => self.colors.stripe.filter(|_| row % 2 == 1),
                         };
                         if let Some(wash) = wash {
+                            washes.push((cell, wash));
+                        }
+                        if let Some(wash) = styled.and_then(|styled| styled.wash) {
                             washes.push((cell, wash));
                         }
                         if self.borders.is_some() && !*group {
@@ -302,6 +310,7 @@ impl Element for GridElement {
                                 && (!*group || *column > 0)
                                 && editing.is_none(),
                             wrap: wraps[position] && !*group,
+                            styled,
                             band: layer,
                             header: false,
                             opaque: *row_pinned || *column_pinned,
@@ -349,32 +358,12 @@ impl Element for GridElement {
             if let Some(rule) = &self.borders {
                 border_lines = crate::grid_lines::borders(state, rule, &bordered, px(hairline));
             }
-            // Titles: those of scrolling columns first, then pinned ones
-            // over them.
-            let titles = titles_at;
-            let mut spans = Vec::new();
-            for pinned in [false, true] {
-                for (column, x, width, _) in columns.iter().filter(|slot| slot.3 == pinned) {
-                    let tint = match self.tint.header {
-                        Some(held) if held == *column => 1 + u8::from(self.tint.pressed),
-                        _ => 0,
-                    };
-                    let (text, right) = (state.header_title(*column), state.is_numeric(*column));
-                    let bounds = at(*x, titles, *width, row_height);
-                    let mut title =
-                        Painted::header(bounds, text, right, pinned, clip(pinned, true), tint);
-                    title.sort = state.sort_mark(*column).map(|mark| (*column, mark));
-                    cells.push(title);
-                }
-                // The groups of columns above the titles, one run per
-                // stretch of columns a group holds in view.
-                for (level, run) in crate::header_groups::runs(state, &columns, pinned) {
-                    let bounds = at(run.x, level as f32 * row_height, run.width, row_height);
-                    spans.push((level, run.title.clone(), bounds));
-                    let within = clip(pinned, true);
-                    cells.push(Painted::header(bounds, run.title, false, pinned, within, 0));
-                }
-            }
+            let spans = crate::header_groups::titles(
+                state,
+                (&columns, &mut cells),
+                (titles_at, row_height, self.tint),
+                (&at, &clip),
+            );
             (cells, layout, viewport, page, spans)
         });
         crate::detail::follow(&self.state, &self.view, cx);

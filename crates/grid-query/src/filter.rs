@@ -343,7 +343,7 @@ fn named(
 }
 
 /// Whether this version knows how to test a comparison.
-fn known(test: Compare) -> bool {
+pub(crate) fn known(test: Compare) -> bool {
     matches!(
         test,
         Compare::Eq

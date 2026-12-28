@@ -40,6 +40,9 @@ pub struct Colors {
     pub options: [Hsla; 7],
     /// The line under a group row.
     pub group_line: Hsla,
+    /// The theme's accent, success, warning, danger and info colors,
+    /// which style rules name.
+    pub tokens: [Hsla; 5],
 }
 
 /// What the pointer rests on or holds, which those cells answer with
@@ -135,6 +138,8 @@ pub struct Painted {
     pub(crate) sort: Option<(usize, crate::sorting::SortMark)>,
     /// A cell of a column whose text wraps onto as many lines as fit.
     pub(crate) wrap: bool,
+    /// What style rules give the cell.
+    pub(crate) styled: Option<crate::style_rules::Styled>,
 }
 
 impl Painted {
@@ -168,6 +173,7 @@ impl Painted {
             art: None,
             sort: None,
             wrap: false,
+            styled: None,
         }
     }
 }
