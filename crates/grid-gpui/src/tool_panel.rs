@@ -73,6 +73,10 @@ pub(crate) struct ToolPanel {
     pub(crate) places: HashMap<ColumnId, usize>,
     /// The list's scroll.
     pub(crate) scroll: ui::UniformListScrollHandle,
+    /// The column whose filter menu was last opened in the filter tab,
+    /// and the focus its button takes back when the menu closes.
+    pub(crate) menu_from: Option<ColumnId>,
+    pub(crate) menu_focus: FocusHandle,
 }
 
 impl GridView {
@@ -86,12 +90,21 @@ impl GridView {
     /// Opens the side panel on a tab, goes to that tab when the panel
     /// is open on the other, or closes it when open on that tab.
     pub fn toggle_panel(&mut self, tab: PanelTab, window: &mut Window, cx: &mut Context<Self>) {
+        // A filter menu drawn in the panel goes with the tab.
+        if self.filter_menu.as_ref().is_some_and(|menu| menu.docked) {
+            self.filter_menu = None;
+        }
         if let Some(panel) = &mut self.tool_panel
             && panel.tab != tab
         {
             panel.tab = tab;
             panel.current = None;
             panel.notice = None;
+            // A button of the tab left behind gives the keyboard to the
+            // search field, which both tabs keep.
+            if panel.menu_focus.is_focused(window) {
+                panel.search.focus_handle(cx).focus(window, cx);
+            }
             return cx.notify();
         }
         if self.tool_panel.take().is_some() {
@@ -119,6 +132,8 @@ impl GridView {
             notice: None,
             places: HashMap::new(),
             scroll: Default::default(),
+            menu_from: None,
+            menu_focus: cx.focus_handle(),
         });
         cx.notify();
     }

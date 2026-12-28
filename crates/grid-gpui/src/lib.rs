@@ -101,6 +101,7 @@ mod empty_state;
 mod event;
 mod fill_handle;
 mod filter_menu;
+mod filter_menu_read;
 mod filter_menu_view;
 mod filter_panel;
 mod filter_row;

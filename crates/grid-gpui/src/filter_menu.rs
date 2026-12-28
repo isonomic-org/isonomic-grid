@@ -199,6 +199,8 @@ pub(crate) struct FilterMenu {
     pub(crate) rows: Vec<FocusHandle>,
     /// The part and row last scrolled to for the focus.
     pub(crate) revealed: (Option<usize>, Option<usize>),
+    /// Drawn in the side panel's filter tab, not under the title.
+    pub(crate) docked: bool,
 }
 
 impl FilterMenu {
@@ -308,6 +310,7 @@ impl GridView {
             parts: Vec::new(),
             rows: Vec::new(),
             revealed: (None, None),
+            docked: false,
         };
         let focus = match menu.kind {
             ConditionKind::InSet => menu.needle.clone(),
@@ -321,8 +324,8 @@ impl GridView {
 
     /// Closes the menu without changing the view.
     pub(crate) fn close_filter_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.filter_menu = None;
-        window.focus(&self.focus, cx);
+        let menu = self.filter_menu.take();
+        self.focus_after_menu(menu.filter(|menu| menu.docked).map(|m| m.id), window, cx);
         cx.notify();
     }
 
@@ -409,16 +412,6 @@ impl GridView {
         cx.notify();
     }
 
-    /// Whether the open menu waits for a paged source's values.
-    pub fn filter_menu_waiting(&self) -> bool {
-        self.filter_menu.as_ref().is_some_and(|menu| menu.waiting)
-    }
-
-    /// Why the open menu lists no values, when they cannot be had.
-    pub fn filter_menu_unlisted(&self) -> Option<String> {
-        self.filter_menu.as_ref()?.unlisted.clone()
-    }
-
     pub(crate) fn with_filter_menu(
         &mut self,
         cx: &mut Context<Self>,
@@ -491,28 +484,5 @@ impl GridView {
         .on_action(
             cx.listener(|this, _: &crate::FocusFilterRow, w, cx| this.focus_filter_row(w, cx)),
         )
-    }
-
-    /// The column whose filter menu is open.
-    pub fn filter_menu_column(&self) -> Option<usize> {
-        self.filter_menu.as_ref().map(|menu| menu.column)
-    }
-
-    /// Why the open menu's condition was refused, if it was.
-    pub fn filter_menu_error(&self) -> Option<String> {
-        self.filter_menu.as_ref()?.error.clone()
-    }
-
-    /// The checklist of the open menu: each value's label, the rows it
-    /// keeps among those the other filters keep, and whether it is
-    /// checked.
-    pub fn filter_menu_values(&self) -> Vec<(String, usize, bool)> {
-        let Some(menu) = &self.filter_menu else { return Vec::new() };
-        let listed = menu.listed().into_iter().take(CHECKLIST_ROWS);
-        listed
-            .map(|(value, count)| {
-                (value_label(&value, &menu.spec), count, menu.checklist.checked(&value))
-            })
-            .collect()
     }
 }

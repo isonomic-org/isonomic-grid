@@ -220,6 +220,9 @@ pub(crate) fn bind_keys(cx: &mut App) {
     let list = Some(PANEL_LIST_CONTEXT);
     cx.bind_keys([
         KeyBinding::new("escape", Cancel, Some(PANEL_CONTEXT)),
+        // Enter and Space press the panel's buttons, not the cells'.
+        KeyBinding::new("enter", ui::NoAction, Some(PANEL_CONTEXT)),
+        KeyBinding::new("space", ui::NoAction, Some(PANEL_CONTEXT)),
         KeyBinding::new(secondary!("alt-c"), ToggleColumnPanel, Some(PANEL_CONTEXT)),
         KeyBinding::new(secondary!("alt-f"), ToggleFilterPanel, Some(PANEL_CONTEXT)),
         KeyBinding::new("up", MoveUp, list),
