@@ -85,6 +85,7 @@ mod cell_painter;
 mod checkbox;
 mod choice_ops;
 mod clipboard;
+mod column_dialogs;
 mod columns;
 mod declared;
 mod density;

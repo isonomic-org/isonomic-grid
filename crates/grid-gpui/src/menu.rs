@@ -149,12 +149,12 @@ impl GridView {
                 !state.can_edit_columns(),
             )
             .menu_with_disabled(
-                "Insert column right",
+                "Insert column right…",
                 Box::new(InsertColumn),
                 !state.can_edit_columns(),
             )
             .menu_with_disabled(
-                "Delete column",
+                "Delete column…",
                 Box::new(DeleteColumn),
                 !state.can_edit_columns() || state.table().specs().len() < 2,
             )
