@@ -50,8 +50,11 @@ pub fn retyped_spec(spec: &ColumnSpec, ty: ColumnType) -> ColumnSpec {
 /// `false`, `yes`, `no`, `1` and `0` in any case, and choices by their
 /// labels; numbers, yes or no, choices, JSON and host-typed values
 /// write their plain text. A float becomes an integer only when it is
-/// whole. Dates, date-times, durations, references and bytes convert
-/// only to their own type.
+/// whole. A date becomes a date-time at midnight UTC and a date-time
+/// the date it falls on in UTC; both write and read ISO 8601 text
+/// (`2026-03-01`, `2026-03-01T09:30:00Z`, an offset such as `+02:00`,
+/// or a date alone for midnight). Durations, references and bytes
+/// convert only to their own type.
 ///
 /// ```
 /// use grid_core::{ColumnSpec, ColumnType, Value, convert_value};
@@ -108,6 +111,14 @@ pub fn convert_value(value: &Value, from: &ColumnSpec, to: &ColumnSpec) -> Optio
             label(all[0]).and_then(|l| index_of(&l)).map(Value::Choice)
         }
         (Value::Json(s) | Value::Custom(s), T::Text) => Some(Value::Text(s.clone())),
+        (Value::Date(days), T::DateTime) => {
+            i64::from(*days).checked_mul(crate::civil::DAY_MICROS).map(Value::DateTime)
+        }
+        (Value::DateTime(micros), T::Date) => {
+            i32::try_from(micros.div_euclid(crate::civil::DAY_MICROS)).ok().map(Value::Date)
+        }
+        (Value::Date(days), T::Text) => text(crate::civil::date_text(*days)),
+        (Value::DateTime(micros), T::Text) => text(crate::civil::datetime_text(*micros)),
         _ => None,
     }
 }
@@ -133,6 +144,13 @@ fn from_text(s: &str, to: &ColumnSpec, index_of: impl Fn(&str) -> Option<u32>) -
             all.map(Value::Choices)
         }
         T::Json => Some(Value::Json(Arc::from(s))),
+        T::Date => crate::civil::parse_date(s)
+            .or_else(|| {
+                let micros = crate::civil::parse_datetime(s)?;
+                i32::try_from(micros.div_euclid(crate::civil::DAY_MICROS)).ok()
+            })
+            .map(Value::Date),
+        T::DateTime => crate::civil::parse_datetime(s).map(Value::DateTime),
         T::Custom => Some(Value::Custom(Arc::from(s))),
         _ => None,
     }

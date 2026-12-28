@@ -15,11 +15,11 @@ use ui::component::menu::PopupMenu;
 use ui::{App, Context, Entity, MouseDownEvent, Pixels, Window, px};
 
 use crate::actions::{
-    AddToSort, BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteColumn,
-    DeleteRows, DismissFailure, FillDown, FilterColumn, FitAllColumns, FitColumn, FitRowsToText,
-    HideColumn, HideRows, InsertColumn, InsertRowAbove, InsertRowBelow, KeepColumnsFitted,
-    OpenMenu, Paste, PinThroughColumn, RemoveFromSort, RenameColumn, ShowAllColumns,
-    ShowHiddenRows, SortAscending, SortDescending, UnpinColumns, WrapText,
+    AddToSort, BuildFilter, ChangeColumnType, ClearColumnFilter, ClearFilters, ClearSort, Copy,
+    Cut, DeleteColumn, DeleteRows, DismissFailure, FillDown, FilterColumn, FitAllColumns,
+    FitColumn, FitRowsToText, HideColumn, HideRows, InsertColumn, InsertRowAbove, InsertRowBelow,
+    KeepColumnsFitted, OpenMenu, Paste, PinThroughColumn, RemoveFromSort, RenameColumn,
+    ShowAllColumns, ShowHiddenRows, SortAscending, SortDescending, UnpinColumns, WrapText,
 };
 use crate::view::GridView;
 
@@ -136,6 +136,11 @@ impl GridView {
                 "Rename column…",
                 Box::new(RenameColumn),
                 !state.can_rename_column(column),
+            )
+            .menu_with_disabled(
+                "Change type…",
+                Box::new(ChangeColumnType),
+                !state.can_edit_columns(),
             )
             .menu_with_disabled(
                 "Insert column right",

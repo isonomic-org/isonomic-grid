@@ -74,6 +74,7 @@
 #![warn(missing_docs)]
 
 mod bound;
+mod civil;
 mod column;
 mod comparator;
 mod condition;

@@ -160,6 +160,7 @@ mod rating_parts;
 mod relations;
 mod rename;
 mod responsive;
+mod retype_dialog;
 mod rich_art;
 mod row_actions;
 mod row_checks;

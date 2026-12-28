@@ -80,6 +80,7 @@ mod list {
             DescribeCell,
             RenameColumn,
             InsertColumn,
+            ChangeColumnType,
             DeleteColumn,
             HideColumn,
             ShowAllColumns,
