@@ -111,6 +111,7 @@ mod header_groups;
 mod header_tip;
 mod held;
 mod hidden_rows;
+mod import_preview;
 mod input;
 mod key_actions;
 mod lines;
@@ -188,6 +189,9 @@ pub use grid_interact::Ticket;
 pub use grid_lines::{CellBorders, GridLines};
 pub use header_groups::ColumnGroup;
 pub use header_tip::CellTip;
+pub use import_preview::{
+    IMPORT_TYPES, ImportEvent, ImportPreviewView, PREVIEW_ROWS, import_type_label,
+};
 pub use link::LINK_TYPE;
 pub use live_queue::MOST_QUEUED;
 pub use load_banner::SHOWN_REASON_CHARS;

@@ -96,7 +96,8 @@ pub use picker::{
     with_choice, with_day,
 };
 pub use preview::{
-    Downgrade, ImportPreview, Loaded, PreviewColumn, preview_delimited, table_from_records,
+    Downgrade, ImportPreview, Loaded, PreviewColumn, preview_delimited, preview_delimited_head,
+    preview_rows, table_from_records, whole_records,
 };
 pub use text::{ParseError, format_value, parse_value};
 pub use time_of_day::{

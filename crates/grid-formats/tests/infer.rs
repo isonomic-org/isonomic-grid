@@ -162,3 +162,51 @@ fn records_generate_columns() {
     let limits = Limits { columns: 2, ..Limits::default() };
     assert!(table_from_records(&wide, limits).is_err());
 }
+
+#[test]
+fn a_preview_of_a_heads_whole_records_infers_as_the_whole_text_does() {
+    use grid_formats::{preview_delimited, preview_delimited_head, whole_records};
+    // 200,000 rows: about 4 MB, of which the head is the first 64 KB.
+    let mut text = String::from("id,name,joined\n");
+    for n in 0..200_000 {
+        text.push_str(&format!("{n},\"name, {n}\",2026-01-{:02}\n", n % 28 + 1));
+    }
+    let mut cut = 64 * 1024;
+    while !text.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    let options = InferOptions::new();
+    let head = preview_delimited_head(&text[..cut], false, ',', &options, Limits::default());
+    let whole = preview_delimited(&text, ',', &options, Limits::default());
+    let types = |preview: &grid_formats::ImportPreview| {
+        preview.columns.iter().map(|column| column.spec.ty).collect::<Vec<_>>()
+    };
+    assert_eq!(types(&head), types(&whole));
+    assert!(!head.rows_known && whole.rows_known);
+    assert!(head.rows > 1_000 && head.rows < whole.rows);
+    // The head ends after a whole record, never inside a quoted field.
+    let records = whole_records(&text[..cut]);
+    assert!(records.ends_with('\n') && records.len() <= cut);
+    // A head given as the whole text is the whole preview.
+    let all = preview_delimited_head(&text, true, ',', &options, Limits::default());
+    assert_eq!(all, whole);
+    // The preview's types load the whole text.
+    let loaded = head.load(&text, ',', Limits::default()).unwrap();
+    assert_eq!(loaded.table.len(), 200_000);
+    assert!(loaded.downgraded.is_empty());
+}
+
+#[test]
+fn a_head_with_no_whole_record_previews_nothing_and_never_panics() {
+    use grid_formats::{preview_delimited_head, whole_records};
+    for head in ["", "a,b", "a,\"b\nc", "\"\"\"\n", "é\"", "x\r\n"] {
+        let records = whole_records(head);
+        assert!(head.starts_with(records));
+        let preview =
+            preview_delimited_head(head, false, ',', &InferOptions::new(), Limits::default());
+        assert!(!preview.rows_known);
+    }
+    assert_eq!(whole_records("a,\"b\nc"), "", "the break is inside quotes");
+    assert_eq!(whole_records("\"\"\"\n"), "", "an escaped quote leaves the field open");
+    assert_eq!(whole_records("x\r\n"), "x\r\n");
+}
