@@ -124,6 +124,7 @@ mod live_order;
 mod live_queue;
 mod load_banner;
 mod menu;
+mod menu_named;
 mod menu_text;
 mod new_row;
 mod paged;
