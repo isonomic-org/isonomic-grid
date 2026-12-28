@@ -134,18 +134,7 @@ impl MemorySource {
             let done = match edit {
                 Edit::SetCell { row, column, value } => {
                     at += 1;
-                    self.table
-                        .column_index(column)
-                        .ok_or(SourceError::UnknownColumn)
-                        .and_then(|index| Arc::make_mut(&mut self.table).set(*row, index, value))
-                        .map(|old| {
-                            vec![Change::Cell {
-                                row: *row,
-                                column: column.clone(),
-                                old,
-                                new: value.clone(),
-                            }]
-                        })
+                    self.set_cell(*row, column, value)
                 }
                 Edit::RenameColumn { column, title } => {
                     at += 1;
@@ -190,6 +179,30 @@ impl MemorySource {
 }
 
 impl MemorySource {
+    /// Sets a cell. A derived cell with a setter sets its inputs, and
+    /// the changes are theirs, so undo puts the inputs back.
+    fn set_cell(
+        &mut self,
+        row: grid_core::RowId,
+        column: &grid_core::ColumnId,
+        value: &grid_core::Value,
+    ) -> Result<Vec<Change>, SourceError> {
+        let index = self.table.column_index(column).ok_or(SourceError::UnknownColumn)?;
+        if self.table.specs()[index].derived.is_some() {
+            let sets = self.table.derived_inputs(row, index, value)?;
+            let table = Arc::make_mut(&mut self.table);
+            let mut changes = Vec::with_capacity(sets.len());
+            for (at, old, new) in sets {
+                table.set(row, at, &new)?;
+                let column = table.specs()[at].id.clone();
+                changes.push(Change::Cell { row, column, old, new });
+            }
+            return Ok(changes);
+        }
+        let old = Arc::make_mut(&mut self.table).set(row, index, value)?;
+        Ok(vec![Change::Cell { row, column: column.clone(), old, new: value.clone() }])
+    }
+
     /// A page of a tree's rows, in tree order as the query's expansion
     /// shows them, each with where it sits.
     fn fetch_tree(&mut self, request: &FetchRequest) -> Result<Page, SourceError> {
