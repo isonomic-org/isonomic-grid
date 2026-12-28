@@ -314,6 +314,18 @@ impl TypeRegistry {
         for entry in rich {
             registry.entries.insert(entry.id.clone(), Arc::new(entry));
         }
+        // One related row by reference, several as a JSON array.
+        let relation = TypeEntry::new(crate::RELATION_TYPE, ColumnType::Ref)
+            .also_stored(&[ColumnType::Json])
+            .display(crate::display_relation)
+            .conditions(&[ConditionKind::IsEmpty, ConditionKind::IsNotEmpty])
+            .width_rems(14.0);
+        registry.entries.insert(relation.id.clone(), Arc::new(relation));
+        // A rollup holds its aggregate's type, worked out, never edited.
+        let rollup = TypeEntry::new(crate::ROLLUP_TYPE, ColumnType::Float)
+            .also_stored(&BUILTINS)
+            .read_only(true);
+        registry.entries.insert(rollup.id.clone(), Arc::new(rollup));
         registry
     }
 
@@ -424,6 +436,7 @@ impl TypeRegistry {
             }
             crate::check_number_style(spec).or_else(bad)?;
             crate::check_option_colors(spec).or_else(bad)?;
+            crate::check_relation(spec).or_else(bad)?;
         }
         let mut seen = std::collections::HashSet::new();
         for label in &spec.choices {

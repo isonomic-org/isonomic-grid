@@ -72,6 +72,7 @@ mod params;
 mod paste;
 mod picker;
 mod preview;
+mod relation;
 mod rich;
 mod spoken_date;
 mod text;
@@ -109,6 +110,10 @@ pub use picker::{
 pub use preview::{
     Downgrade, ImportPreview, Loaded, PreviewColumn, preview_delimited, preview_delimited_head,
     preview_rows, table_from_records, whole_records,
+};
+pub use relation::{
+    MAX_RELATED, RELATION_TYPE, ROLLUP_TYPE, Rollup, check_relation, display_relation, related_ids,
+    relation_table, relation_value, rollup_of, rollup_value,
 };
 pub use rich::{
     FILE_TYPE, IMAGE_TYPE, MAX_STARS, PERSON_TYPE, PROGRESS_TYPE, RATING_TYPE, display_file,
