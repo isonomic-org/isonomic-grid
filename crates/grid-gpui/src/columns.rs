@@ -77,6 +77,8 @@ impl GridState {
         }
         self.columns.remove(column);
         self.widths.remove(column);
+        // A closed group left showing nothing keeps a column.
+        self.settle_groups();
         self.columns_changed(cx);
     }
 
@@ -101,6 +103,8 @@ impl GridState {
         self.columns.insert(at, index);
         let width = self.start_width(index);
         self.widths.insert(at, width);
+        // A column a closed group kept goes once the group shows another.
+        self.settle_groups();
         self.columns_changed(cx);
     }
 
