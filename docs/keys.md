@@ -57,7 +57,7 @@ A cell of a choice column, or of a column of several choices, lists the column's
 |---|---|
 | Command with Enter | Add an empty row below the active row and go to it |
 | Command with Shift and Enter | Add an empty row above the active row |
-| Command with Backspace | Delete the rows the selection touches |
+| Command with Backspace | Delete the rows the selection touches; more than `GridState::delete_confirm_rows` (one unless set) asks first in a dialog |
 | Alt with Shift and Down or Up | Make the active row, or every row selected with it, half a rem taller or shorter, no shorter than the density's height; says how tall (`TallerRow`, `ShorterRow`) |
 | Command with Alt and Up or Down | Move the selected rows up or down one row; refused while the view is sorted or grouped, on a read-only table, and next to a row of a paged source not loaded yet |
 | Command with D | Fill down: copy the selection's top row into the rest, or, with one row selected, copy the row above |

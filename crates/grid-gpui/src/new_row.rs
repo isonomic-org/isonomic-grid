@@ -24,15 +24,17 @@ impl GridState {
     /// and makes it active. A sorted or filtered view shows it where
     /// the query puts it. A paged source is sent the row and shows it
     /// once it confirms, so `None` comes back; a read-only table, or a
-    /// source that refuses, refuses it ([`GridEvent::Refused`]).
+    /// source that refuses, refuses it ([`GridEvent::Refused`]). "Row
+    /// added" is said politely to assistive technology.
     pub fn add_row_at_end(&mut self, cx: &mut Context<Self>) -> Option<RowId> {
         if self.refuse_read_only(cx) {
             return None;
         }
         let edit = Edit::InsertRow { values: Vec::new(), before: None };
         if self.is_paged() {
-            if let Err(reason) = self.apply(&[edit], cx) {
-                cx.emit(GridEvent::Refused(reason));
+            match self.apply(&[edit], cx) {
+                Ok(()) => self.announce("Row added".to_owned()),
+                Err(reason) => cx.emit(GridEvent::Refused(reason)),
             }
             return None;
         }
@@ -49,6 +51,7 @@ impl GridState {
             }
         };
         self.changed(cx);
+        self.announce("Row added".to_owned());
         if let Some(id) = id {
             self.go_to_row(id, cx);
         }

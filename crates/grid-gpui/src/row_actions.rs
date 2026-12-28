@@ -22,8 +22,13 @@ impl GridView {
         .on_action(cx.listener(|this, _: &InsertRowBelow, _, cx| {
             this.after_commit(cx, |state, cx| _ = state.insert_row(true, cx));
         }))
-        .on_action(cx.listener(|this, _: &DeleteRows, _, cx| {
-            this.after_commit(cx, |state, cx| _ = state.delete_rows(cx));
+        .on_action(cx.listener(|this, _: &DeleteRows, window, cx| {
+            let committed = this.state.update(cx, |state, cx| state.commit_edit(cx));
+            if committed {
+                this.delete_rows_asking(window, cx);
+            }
+            let active = this.state.read(cx).selection().active;
+            this.reveal(active, cx);
         }))
         .on_action(cx.listener(|this, _: &FillDown, _, cx| {
             this.after_commit(cx, |state, cx| state.fill_down(cx));
