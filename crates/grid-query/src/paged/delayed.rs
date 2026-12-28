@@ -22,6 +22,7 @@ struct Inner<S> {
     cancelled: Vec<RequestId>,
     fetch_error: Option<String>,
     edit_error: Option<String>,
+    subscribe_error: Option<String>,
     hide_count: bool,
     seek: bool,
     /// Changes made underneath, held for the grid to hear of.
@@ -75,6 +76,7 @@ impl<S: DataSource> DelayedSource<S> {
             started: Vec::new(),
             cancelled: Vec::new(),
             fetch_error: None,
+            subscribe_error: None,
             edit_error: None,
             hide_count: false,
             seek: false,
@@ -103,6 +105,12 @@ impl<S: DataSource> DelayedSource<S> {
     /// `None`.
     pub fn fail_fetches(&self, reason: Option<&str>) {
         self.inner.borrow_mut().fetch_error = reason.map(str::to_owned);
+    }
+
+    /// Makes subscriptions fail with this reason, until `None`.
+    /// Otherwise a subscription is taken.
+    pub fn fail_subscriptions(&self, reason: Option<&str>) {
+        self.inner.borrow_mut().subscribe_error = reason.map(str::to_owned);
     }
 
     /// Makes batches of edits fail with this reason, until `None`.
@@ -183,6 +191,10 @@ impl<S: DataSource> Inner<S> {
             SourceRequest::Pivot(query) => SourceReply::Pivot(match &self.fetch_error {
                 Some(reason) => Err(SourceError::Failed(reason.clone())),
                 None => self.source.pivot(&query),
+            }),
+            SourceRequest::Subscribe(_) => SourceReply::Subscribed(match &self.subscribe_error {
+                Some(reason) => Err(SourceError::Failed(reason.clone())),
+                None => Ok(()),
             }),
             // A request of a kind added later: refused, not answered
             // as something else.

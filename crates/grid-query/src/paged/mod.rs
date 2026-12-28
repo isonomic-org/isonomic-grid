@@ -7,6 +7,7 @@
 
 mod asks;
 mod cache;
+mod check;
 mod config;
 mod delayed;
 mod edits;
@@ -14,6 +15,7 @@ mod flat;
 mod grouped;
 mod groups;
 mod level;
+mod subscribe;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
@@ -30,6 +32,7 @@ pub use config::{MAX_RETRY_MS, PagedConfig};
 pub use delayed::DelayedSource;
 pub use edits::Settled;
 pub use groups::PagedGroup;
+pub use subscribe::SubscribeConfig;
 
 /// What a [`PagedRows::poll`] took in.
 #[derive(Debug, Default, PartialEq)]
@@ -150,6 +153,7 @@ pub struct PagedRows {
     groups: Option<groups::Tree>,
     /// The view's totals, from the last page of a flat query.
     totals: Vec<Value>,
+    subscription: subscribe::Subscriber,
     next: u64,
     version: u64,
     now: u64,
@@ -186,6 +190,7 @@ impl PagedRows {
             asks: asks::Asks::default(),
             groups: None,
             totals: Vec::new(),
+            subscription: Default::default(),
             next: 0,
             version: 0,
             now: 0,
@@ -205,54 +210,6 @@ impl PagedRows {
     /// The query the rows answer.
     pub fn query(&self) -> &ViewQuery {
         &self.query
-    }
-
-    /// Why the source cannot run a query, if it cannot.
-    pub fn check(&self, query: &ViewQuery) -> Result<(), SourceError> {
-        let can = self.source.capabilities();
-        let refuse = |what| Err(SourceError::Unsupported(what));
-        // A tree needs every row's parent: the source lays it out.
-        if query.tree.is_some() && !can.tree {
-            return refuse("tree data");
-        }
-        // A pivot is asked whole (`ask_pivot`), not as rows.
-        if query.pivot.is_some() {
-            return refuse("a pivot as rows");
-        }
-        if query.filter.is_some() && !can.filter {
-            return refuse("filters");
-        }
-        if !query.search.trim().is_empty() && !can.search {
-            return refuse("search");
-        }
-        if !query.search.trim().is_empty()
-            && !query.search_options.is_default()
-            && !can.search_options
-        {
-            return refuse("search options");
-        }
-        if !query.sort.is_empty() && !can.sort {
-            return refuse("sorting");
-        }
-        if !query.group_by.is_empty() && !can.group {
-            return refuse("grouping");
-        }
-        if !query.aggregates.is_empty() && !can.aggregate {
-            return refuse("aggregates");
-        }
-        // A named function goes to the source only if it runs it.
-        let mut names = Vec::new();
-        if let Some(filter) = &query.filter {
-            grid_core::function_names(filter, &mut names);
-        }
-        names.extend(query.aggregates.iter().filter_map(|aggregate| match aggregate.function {
-            grid_core::AggregateFn::Named(name) => Some(name.as_str()),
-            _ => None,
-        }));
-        if let Some(name) = names.into_iter().find(|name| !self.source.pushes_down(name)) {
-            return Err(SourceError::UnknownFunction(name.to_owned()));
-        }
-        Ok(())
     }
 
     /// Changes the query. The loaded rows go, and the row count stands
@@ -431,6 +388,7 @@ impl PagedRows {
         self.now = self.now.max(now);
         self.shown = rows;
         self.request();
+        self.note_shown();
     }
 
     /// How many of a block's rows there are to load.
@@ -464,6 +422,8 @@ impl PagedRows {
         self.failed.clear();
         self.unkeyed.clear();
         self.streak = 0;
+        // A new query's subscription follows the old one's cancel.
+        self.restart_subscription();
     }
 
     /// Asks again at once for the wanted rows whose fetch failed,
@@ -556,6 +516,7 @@ impl PagedRows {
             self.version += 1;
         }
         self.request();
+        self.note_shown();
         polled
     }
 }
