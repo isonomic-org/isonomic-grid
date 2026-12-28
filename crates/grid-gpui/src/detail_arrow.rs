@@ -22,7 +22,7 @@ impl GridState {
     /// Whether a view row can show a detail band: rows have one, it is
     /// a loaded data row, and it is not pinned.
     pub(crate) fn can_show_detail(&mut self, row: usize) -> bool {
-        if self.detail_rems().is_none() || self.row_id(row).is_none() {
+        if !self.has_bands() || self.row_id(row).is_none() {
             return false;
         }
         let count = self.row_count();
@@ -99,7 +99,8 @@ impl GridState {
                 self.result_generation(result)
             }
         };
-        let rems = self.detail_rems().map_or(0, |rems| u64::from(rems.to_bits()));
+        let rems = self.detail_rems().map_or(0, |rems| u64::from(rems.to_bits()))
+            ^ ((self.folded_columns().len() as u64) << 40);
         let mut hash = 0xcbf2_9ce4_8422_2325_u64;
         let pins = (self.row_pins.leading as u64) << 32 | self.row_pins.trailing as u64;
         // A new zone writes every date-time anew.

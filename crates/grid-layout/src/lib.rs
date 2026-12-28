@@ -37,6 +37,7 @@
 mod axis;
 mod grid;
 mod resized;
+mod responsive;
 mod scroll;
 mod sizing;
 mod wrap;
@@ -44,6 +45,7 @@ mod wrap;
 pub use axis::Axis;
 pub use grid::{Band, GridLayout, Hit, Pins, Rect, Viewport};
 pub use resized::Resized;
+pub use responsive::folded_columns;
 pub use scroll::{ScrollAnchor, ScrollScale};
 pub use sizing::{Track, fit_widths, flex_widths};
 pub use wrap::wrap_starts;

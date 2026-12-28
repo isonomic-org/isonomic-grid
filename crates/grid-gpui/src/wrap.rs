@@ -301,6 +301,7 @@ pub(crate) fn lay_out(
     (row_height, rem): (f32, f32),
     width: f32,
 ) -> GridLayout {
+    crate::responsive::fold(state, width, rem);
     GridLayout {
         rows: state.row_axis(row_height, rem),
         columns: grid_layout::Axis::variable(

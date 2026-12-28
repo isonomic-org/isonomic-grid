@@ -20,6 +20,7 @@ This is the specification the code is built against. When code and specification
 | [Comparators and sorting by another value](spec/sorting.md) | Part of B6: registered comparators, sorting by another column, kept ranks and the comparator check |
 | [Row heights](spec/row-heights.md) | Part of B7 as built: rows resized by hand, wrapped text and automatic heights |
 | [Style rules](spec/style-rules.md) | Part of B8 as built: rows and cells styled by rule, conditional formatting |
+| [Responsive columns](spec/responsive.md) | Part of B7 as built: low-priority columns fold into a band on narrow grids |
 | [Collapsible column groups](spec/column-groups.md) | Part of B7 as built: groups that open and close to a summary |
 | [The filter row](spec/filter-row.md) | Part of B7 and B9 as built: the header's row of filter controls |
 | [Rich display types](spec/rich-types.md) | Part of B4 and B8 as built: ratings, progress, people, files and images, and images loaded by the host |
