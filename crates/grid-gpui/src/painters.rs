@@ -8,6 +8,7 @@
 //! colors and changes nothing; what it paints for a value is the same
 //! every frame.
 
+use grid_core::limits::MAX_SPOKEN_CHARS;
 use grid_core::{ColumnId, ColumnType, Value};
 use ui::{Bounds, Hsla, Pixels, Window, fill, point, px, size};
 
@@ -169,6 +170,25 @@ impl GridState {
             },
             _ => text,
         }
+    }
+}
+
+impl GridState {
+    /// A cell's value as assistive technology is given it: what its
+    /// painter says ([`GridState::spoken`]), whole up to
+    /// [`MAX_SPOKEN_CHARS`] and then cut after a whole character with
+    /// an ellipsis, however little of it is painted; "empty" for a
+    /// null cell.
+    pub(crate) fn heard(&mut self, row: usize, column: usize) -> String {
+        if self.cell_value(row, column) == Some(Value::Null) {
+            return "empty".to_owned();
+        }
+        let mut text = self.spoken(row, column);
+        if let Some(cut) = grid_formats::painted_cut(&text, MAX_SPOKEN_CHARS) {
+            text.truncate(cut);
+            text.push('…');
+        }
+        text
     }
 }
 

@@ -25,6 +25,11 @@ pub const MAX_PASTE_BYTES: usize = 64 << 20;
 /// in the editor and by copy.
 pub const MAX_PAINTED_CHARS: usize = 2_000;
 
+/// Characters of a cell's value given to assistive technology: more
+/// than are painted, so a cell cut at its edge or at the painted
+/// length is heard further, and few enough for a screen reader to take.
+pub const MAX_SPOKEN_CHARS: usize = 4_000;
+
 /// Distinct values a column's facet lists. Past this the menu offers
 /// search only.
 pub const MAX_FACET_VALUES: usize = 10_000;

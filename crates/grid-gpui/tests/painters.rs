@@ -135,7 +135,7 @@ fn painters_speak_their_values(cx: &mut TestAppContext) {
     assert_eq!(value(0, 6), "1, 5, 2, 8");
     for column in 0..7 {
         assert!(!value(0, column).is_empty(), "column {column} says something");
-        assert_eq!(value(1, column), "", "a null cell says nothing");
+        assert_eq!(value(1, column), "empty", "a null cell is heard as empty");
     }
 }
 

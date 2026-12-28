@@ -3,12 +3,17 @@
 
 //! Text cells: empty text and null, the painted cut, the whole value
 //! in the editor and a copy, one dictionary entry for a repeated value
-//! and the ends-with test.
+//! and the ends-with test; what assistive technology hears of a long
+//! value and of null.
 
-use grid_core::limits::MAX_PAINTED_CHARS;
+extern crate ui as gpui;
+
+mod common;
+
+use grid_core::limits::{MAX_PAINTED_CHARS, MAX_SPOKEN_CHARS};
 use grid_core::{Column, ColumnId, ColumnSpec, ColumnType, Compare, Filter, Table, Value};
 use grid_formats::parse_value;
-use grid_gpui::GridState;
+use grid_gpui::{AccessibleRole, GridState};
 use ui::{AppContext as _, TestAppContext};
 
 fn words() -> ColumnSpec {
@@ -76,4 +81,30 @@ fn ends_with_ignores_case_and_accents() {
     };
     let kept = grid_query::matching(&table, &contains).unwrap();
     assert_eq!((0..5).filter(|row| kept.get(*row)).collect::<Vec<_>>(), [0, 2]);
+}
+
+#[ui::test]
+fn assistive_technology_hears_past_the_painted_cut_up_to_a_cap(cx: &mut TestAppContext) {
+    let long = "abcde".repeat(1_000);
+    let accents = format!("x{}", "e\u{301}".repeat(MAX_SPOKEN_CHARS));
+    let mut table = Table::new(vec![words()]);
+    for value in [Value::text(&long), Value::Null, Value::text(""), Value::text(&accents)] {
+        table.push(&[value]).unwrap();
+    }
+    let (view, cx) = common::open_table(cx, table);
+    view.update(cx, |view, cx| view.describe_for_assistive_technology(true, cx));
+    common::settle(cx);
+    let nodes = view.read_with(cx, |view, _| view.accessible_nodes());
+    let heard = |row: usize| {
+        let node = nodes.iter().find(|n| n.role == AccessibleRole::Cell && n.row == Some(row));
+        node.expect("a cell").value.clone()
+    };
+    let first = heard(0);
+    assert_eq!(first.chars().count(), MAX_SPOKEN_CHARS + 1, "more than is painted");
+    assert!(first.ends_with('…') && long.starts_with(first.trim_end_matches('…')));
+    assert_eq!(heard(1), "empty", "null is heard as empty");
+    assert_eq!(heard(2), "", "empty text is not null");
+    // A letter and its accent are never cut apart.
+    let kept = heard(3);
+    assert!(kept.trim_end_matches('…').ends_with("e\u{301}"));
 }
