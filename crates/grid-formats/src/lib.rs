@@ -104,7 +104,9 @@ pub use number_style::{
     CURRENCY_TYPE, CurrencyShow, Negative, NumberStyle, PERCENT_TYPE, check_number_style,
     currency_names, number_format,
 };
-pub use opaque::{MAX_JSON_DEPTH, SHOWN_BYTES, byte_size, compact_json, display_bytes, is_json};
+pub use opaque::{
+    MAX_JSON_DEPTH, SHOWN_BYTES, byte_size, compact_json, display_bytes, is_json, spoken_bytes,
+};
 pub use option_colors::{OPTION_COLORS, OptionColor, check_option_colors, option_colors};
 pub use params::{MAX_TYPE_NAME_BYTES, type_flag, type_id, type_param, type_params};
 pub use paste::{Pasted, clip_edits, paste_edits};

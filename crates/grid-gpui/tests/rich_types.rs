@@ -170,3 +170,19 @@ fn images_are_asked_for_visible_cells_once_and_kept_in_a_budget(cx: &mut TestApp
     });
     settle(cx);
 }
+
+#[ui::test]
+fn bytes_are_heard_by_their_size_not_their_hex(cx: &mut TestAppContext) {
+    let mut table = Table::new(vec![ColumnSpec::new("blob", "Blob", ColumnType::Bytes)]);
+    table.push(&[Value::Bytes(Arc::from(vec![7_u8; 4_096]))]).unwrap();
+    table.push(&[Value::Bytes(Arc::from(vec![0x0a_u8]))]).unwrap();
+    table.push(&[Value::Null]).unwrap();
+    let (view, cx) = open_table(cx, table);
+    view.update(cx, |view, cx| view.describe_for_assistive_technology(true, cx));
+    settle(cx);
+    let shown = view.update(cx, |view, cx| view.state().update(cx, |s, _| s.cell_text(0, 0)));
+    assert_eq!(shown, "0707070707070707…, 4 KB");
+    assert_eq!(heard(&view, cx, 0, 0), "binary, 4 kilobytes");
+    assert_eq!(heard(&view, cx, 1, 0), "binary, 1 byte");
+    assert_eq!(heard(&view, cx, 2, 0), "empty");
+}

@@ -249,8 +249,9 @@ impl GridState {
     /// What assistive technology is told a cell holds, from its
     /// painter: "60 percent" for a bar, "checked" or "not checked" for
     /// a box, a date with its month named ("3 April 2024", and a
-    /// date-time in the view's zone with the zone said), and the text
-    /// shown for the rest.
+    /// date-time in the view's zone with the zone said), bytes by their
+    /// size in words ("binary, 4 kilobytes"), and the text shown for
+    /// the rest.
     pub(crate) fn spoken(&mut self, row: usize, column: usize) -> String {
         let write = self.shown_writer(column);
         let text = self.text_as(row, column, &write);
@@ -260,14 +261,15 @@ impl GridState {
         {
             return custom.spoken(value, &text);
         }
-        // A built-in date type is heard with its month named.
-        let dated = self.spec(column).is_some_and(|spec| {
+        // A built-in date type is heard with its month named, and
+        // built-in bytes by their size.
+        let built_in = self.spec(column).is_some_and(|spec| {
             grid_formats::builtin_id(spec.ty) == Some(&*self.type_of(column).id)
         });
         match (self.painter(column), value) {
             (_, None | Some(Value::Null)) => text,
-            (_, Some(Value::Date(days))) if dated => grid_formats::spoken_date(days),
-            (_, Some(Value::DateTime(micros))) if dated => {
+            (_, Some(Value::Date(days))) if built_in => grid_formats::spoken_date(days),
+            (_, Some(Value::DateTime(micros))) if built_in => {
                 grid_formats::spoken_date_time(micros, self.zone())
             }
             (Painter::Check, Some(Value::Bool(yes))) => {
@@ -283,6 +285,7 @@ impl GridState {
                 Some(part) => format!("{} percent", (part * 100.0).round()),
                 None => "not a number".to_owned(),
             },
+            (_, Some(Value::Bytes(bytes))) if built_in => grid_formats::spoken_bytes(bytes.len()),
             _ => text,
         }
     }
