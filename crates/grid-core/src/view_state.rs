@@ -99,6 +99,12 @@ pub struct GridViewState {
     /// changes.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub fit_width: bool,
+    /// The page shown and its size, while the view shows its rows a
+    /// page at a time; `None` scrolls through all of them. A size out
+    /// of bounds is held to them when restored, and a page past the
+    /// last moves to the last.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pages: Option<crate::Pages>,
 }
 
 /// How much room a grid's rows give their text, above and below it.

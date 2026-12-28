@@ -76,6 +76,7 @@ impl GridState {
                 .map(|(id, flex)| (id.clone(), *flex))
                 .collect(),
             fit_width: self.sizing.fit_width,
+            pages: self.paging.pages,
         }
     }
 
@@ -280,6 +281,9 @@ impl GridState {
         self.column_any = any.into_iter().filter(|id| self.column_sections(id).both()).collect();
         self.builder = tree;
         self.query = query;
+        // The page as saved, its size held to bounds; a page past the
+        // last moves to the last once the rows are known.
+        self.restore_pages(saved.pages);
         // The selection and scroll are found in the rows as they are.
         self.rows_now(cx);
         self.selection = Selection::at(Cell::default());

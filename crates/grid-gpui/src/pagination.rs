@@ -12,8 +12,9 @@ use grid_core::{Count, Pages};
 use grid_interact::{Cell, Move};
 use grid_query::ViewResult;
 use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
 use ui::component::{Disableable as _, IconName, Sizable as _};
-use ui::{ClickEvent, Context, IntoElement, ParentElement as _, Styled as _, div};
+use ui::{App, ClickEvent, Context, Entity, IntoElement, ParentElement as _, Styled as _, div};
 
 use crate::state::{GridEvent, GridState};
 use crate::view::GridView;
@@ -130,6 +131,15 @@ impl GridState {
         self.announce_page(cx);
     }
 
+    /// Shows the page a saved view held, or scrolls when it held none,
+    /// without saying it: the view restored says itself.
+    pub(crate) fn restore_pages(&mut self, saved: Option<Pages>) {
+        let pages = saved
+            .filter(|_| self.paged.is_none() && self.pivot.is_none())
+            .map(|pages| Pages::new(pages.size).at(pages.page));
+        self.paging = Paging { pages, seen: self.narrowing(), cut: None };
+    }
+
     fn announce_page(&mut self, cx: &mut Context<Self>) {
         if let Some(info) = self.page_info() {
             cx.emit(GridEvent::Notice(info));
@@ -208,8 +218,9 @@ impl GridView {
         &mut self,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
-        let (info, previous, next) = self.state.update(cx, |state, _| {
-            Some((state.page_info()?, state.has_previous_page(), state.has_next_page()))
+        let (info, previous, next, size) = self.state.update(cx, |state, _| {
+            let size = state.pages()?.size;
+            Some((state.page_info()?, state.has_previous_page(), state.has_next_page(), size))
         })?;
         let button = |id: &'static str, icon: Option<IconName>, name: &'static str, off: bool| {
             let button = Button::new(id).ghost().xsmall().accessibility_label(name).tooltip(name);
@@ -238,6 +249,7 @@ impl GridView {
                 this.state.update(cx, |state, cx| state.last_page(cx));
             },
         ));
+        let sizes = self.page_size_select(size, cx);
         Some(
             div()
                 .flex()
@@ -247,7 +259,54 @@ impl GridView {
                 .child(back)
                 .child(info)
                 .child(on)
-                .child(last),
+                .child(last)
+                .child(sizes),
         )
     }
+
+    /// The page size select: the size shown, and a menu of the sizes
+    /// offered, the one shown checked.
+    fn page_size_select(&self, size: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let view: Entity<GridView> = cx.entity();
+        Button::new("page-size")
+            .ghost()
+            .xsmall()
+            .label(page_size_label(size))
+            .accessibility_label("Rows per page")
+            .tooltip("Rows per page")
+            .dropdown_caret(true)
+            .dropdown_menu(move |mut menu, _, _| {
+                for offered in grid_core::page_sizes(size) {
+                    let view = view.clone();
+                    let item = PopupMenuItem::new(page_size_label(offered))
+                        .checked(offered == size)
+                        .on_click(move |_, _, cx: &mut App| {
+                            view.update(cx, |this, cx| {
+                                this.state.update(cx, |state, cx| state.set_page_size(offered, cx))
+                            })
+                        });
+                    menu = menu.item(item);
+                }
+                menu
+            })
+    }
+}
+
+/// What the page size select says for a size: "100 a page".
+pub(crate) fn page_size_label(size: usize) -> String {
+    let sizes = grid_core::Pages::new(size);
+    format!("{} a page", grouped(sizes.size))
+}
+
+/// A count with its digits grouped by thousands: "1,000".
+fn grouped(count: usize) -> String {
+    let digits = count.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
 }

@@ -56,6 +56,8 @@ fn full() -> GridViewState {
         // Saved since 1.0 only when set; the 1.0 file has neither.
         flex: Default::default(),
         fit_width: false,
+        // Added after 1.1: a view saved then reads with no pages.
+        pages: None,
     }
 }
 
@@ -134,6 +136,18 @@ fn flex_factors_and_fitting_save_and_read_back() {
     assert!(!plain.contains("flex") && !plain.contains("fit_width"), "{plain}");
     let old: GridViewState = serde_json::from_str(r#"{"columns":[]}"#).unwrap();
     assert!(old.flex.is_empty() && !old.fit_width);
+}
+
+#[test]
+fn the_page_saves_and_a_view_saved_before_reads_scrolling() {
+    use grid_core::{GridViewState, Pages};
+    let view = GridViewState { pages: Some(Pages::new(25).at(4)), ..GridViewState::default() };
+    let json = serde_json::to_string(&view).unwrap();
+    assert_eq!(serde_json::from_str::<GridViewState>(&json).unwrap(), view);
+    let plain = serde_json::to_string(&GridViewState::default()).unwrap();
+    assert!(!plain.contains("pages"), "{plain}");
+    let old: GridViewState = serde_json::from_str(r#"{"columns":[]}"#).unwrap();
+    assert_eq!(old.pages, None);
 }
 
 #[test]
