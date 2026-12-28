@@ -73,6 +73,7 @@ mod actions;
 mod anchor;
 mod background;
 mod border_rules;
+mod bound;
 mod builder;
 mod builder_focus;
 mod builder_named;

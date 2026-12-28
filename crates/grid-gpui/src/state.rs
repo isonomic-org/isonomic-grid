@@ -85,6 +85,8 @@ pub struct GridState {
     pub(crate) paging: crate::pagination::Paging,
     /// The rows' order, held while values change if the host asks.
     pub(crate) order: crate::live_order::HeldOrder,
+    /// The app's rows the grid follows, if it is bound to some.
+    pub(crate) bound: crate::bound::Bound,
     /// The first row and column the last frame showed scrolling.
     pub(crate) seen_first: Option<(usize, usize)>,
     /// A row and column to scroll to in the next frame.
@@ -173,6 +175,7 @@ impl GridState {
             hidden_rows: Default::default(),
             paging: Default::default(),
             order: Default::default(),
+            bound: Default::default(),
             seen_first: None,
             anchor: None,
             density: grid_core::Density::Normal,
@@ -301,6 +304,7 @@ impl GridState {
 
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
         let changes = grid_core::DataSource::changes(&mut self.source);
+        self.write_bound(&changes);
         self.follow_schema(&changes, cx);
         self.follow_pages();
         self.marks.edited(&changes);
@@ -458,6 +462,7 @@ impl GridState {
     /// telling the marks which cells changed here since last sent.
     pub(crate) fn flush_changes(&mut self) {
         let changes = grid_core::DataSource::changes(&mut self.source);
+        self.write_bound(&changes);
         self.marks.edited(&changes);
         self.outbox.extend(changes);
     }
