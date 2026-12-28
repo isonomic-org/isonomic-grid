@@ -65,7 +65,8 @@ pub(crate) enum Art {
     /// order shown, or `None` for other text, whose parts between
     /// semicolons are its pills.
     Pills(Option<Vec<String>>),
-    Link,
+    /// A link: whether it would open.
+    Link(bool),
     /// A crate's painter, with the cell's value.
     Custom(crate::cell_painter::Custom, Value),
 }
@@ -118,7 +119,7 @@ impl GridState {
         }
         match painter {
             Painter::Pills => Some(Art::Pills(self.choice_labels(row, column))),
-            Painter::Link => Some(Art::Link),
+            Painter::Link => Some(Art::Link(self.link_opens(row, column))),
             Painter::Progress => match self.cell_value(row, column)? {
                 Value::Null => None,
                 value => Some(Art::Progress(fraction(&value))),

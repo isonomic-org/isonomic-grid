@@ -65,15 +65,21 @@ impl GridView {
             }
             _ => None,
         };
-        if part != self.over_part {
+        let link = match self.hovered {
+            _ if self.over_edge => None,
+            Hit::Cell { row, column } => self.link_part(row, column, at, window, cx),
+            _ => None,
+        };
+        if part != self.over_part || link != self.over_link {
             self.over_part = part;
+            self.over_link = link;
             cx.notify();
         }
     }
 
     /// Where a link's text was drawn in a cell, as last laid out;
     /// `None` for a cell outside a column of links, or empty.
-    fn link_at(
+    pub(crate) fn link_at(
         &self,
         row: usize,
         column: usize,

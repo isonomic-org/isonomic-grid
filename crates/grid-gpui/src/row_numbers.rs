@@ -248,6 +248,7 @@ pub(crate) fn describe(nodes: &mut Vec<AccessibleNode>, slots: &[NumberSlot]) {
             read_only: true,
             bounds: at.slot,
             checked: None,
+            url: None,
         };
         let first = nodes.iter().position(|node| node.row == at.row).unwrap_or(nodes.len());
         nodes.insert(first, node);

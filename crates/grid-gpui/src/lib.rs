@@ -121,6 +121,7 @@ mod input;
 mod key_actions;
 mod lines;
 mod link;
+mod link_parts;
 mod live;
 mod live_order;
 mod live_queue;
