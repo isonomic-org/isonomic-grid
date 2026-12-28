@@ -80,6 +80,8 @@ pub struct GridState {
     pub(crate) merging: crate::merge::Merging,
     /// Whether a row of filter controls shows under the titles.
     pub(crate) filter_row: bool,
+    /// The operator chosen for a column's control in the filter row.
+    pub(crate) filter_row_kinds: std::collections::BTreeMap<ColumnId, grid_core::ConditionKind>,
     /// The pivot the grid is on, when it is.
     pub(crate) pivot: Option<Box<crate::pivot_rows::PivotRows>>,
     /// Whether the user may rename columns from their headers.
@@ -194,6 +196,7 @@ impl GridState {
             responsive: Default::default(),
             merging: Default::default(),
             filter_row: false,
+            filter_row_kinds: Default::default(),
             pivot: None,
             renaming: false,
             column_editing: false,

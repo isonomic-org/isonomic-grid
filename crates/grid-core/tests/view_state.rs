@@ -68,6 +68,8 @@ fn full() -> GridViewState {
         auto_row_heights: false,
         style_rules: Vec::new(),
         closed_groups: Vec::new(),
+        // Added after 1.1: saved only when an operator was chosen.
+        filter_row_operators: Default::default(),
     }
 }
 
@@ -262,4 +264,32 @@ fn closed_groups_save_and_read_back() {
     assert_eq!(back.closed_groups, ["Q1"]);
     let plain = serde_json::to_string(&GridViewState::default()).unwrap();
     assert!(!plain.contains("closed_groups"), "{plain}");
+}
+
+#[test]
+fn filter_row_operators_save_and_read_back() {
+    use grid_core::ConditionKind;
+    let view = GridViewState {
+        filter_row_operators: [
+            (ColumnId::new("n"), ConditionKind::Greater),
+            (ColumnId::new("name"), ConditionKind::IsEmpty),
+        ]
+        .into(),
+        ..GridViewState::default()
+    };
+    let text = serde_json::to_string(&view).unwrap();
+    assert!(text.contains("filter_row_operators"), "{text}");
+    assert_eq!(serde_json::from_str::<GridViewState>(&text).unwrap(), view);
+    // Left out when none was chosen, and a view saved before reads none.
+    let plain = serde_json::to_string(&GridViewState::default()).unwrap();
+    assert!(!plain.contains("filter_row_operators"), "{plain}");
+    let old: GridViewState = serde_json::from_str(r#"{"filter_row":true}"#).unwrap();
+    assert!(old.filter_row_operators.is_empty());
+    // An operator a newer version adds is skipped; the rest read.
+    let newer = r#"{"filter_row_operators":{"n":"Greater","name":"SoundsLike"}}"#;
+    let read: GridViewState = serde_json::from_str(newer).unwrap();
+    assert_eq!(read.filter_row_operators.len(), 1);
+    assert_eq!(read.filter_row_operators[&ColumnId::new("n")], ConditionKind::Greater);
+    // Malformed is still an error, not a panic.
+    assert!(serde_json::from_str::<GridViewState>(r#"{"filter_row_operators":3}"#).is_err());
 }

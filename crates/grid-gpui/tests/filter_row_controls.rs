@@ -224,3 +224,64 @@ fn the_row_saves_with_the_view_and_is_a_row_of_the_header(cx: &mut TestAppContex
     assert!(filters[0].bounds.top() >= title.bounds.bottom(), "under the titles");
     keys(cx, "escape");
 }
+
+#[ui::test]
+fn the_chosen_operator_saves_with_the_view(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    let operator = |view: &Entity<GridView>, cx: &mut VisualTestContext, column| {
+        view.read_with(cx, |view, cx| view.filter_row_operator(column, cx))
+    };
+    assert!(view.update(cx, |view, cx| view.set_filter_row_operator(
+        2,
+        ConditionKind::AtLeast,
+        cx
+    )));
+    view.update_in(cx, |view, window, cx| view.set_filter_row_text(2, "7", window, cx));
+    assert!(view.update(cx, |view, cx| view.set_filter_row_operator(
+        0,
+        ConditionKind::IsEmpty,
+        cx
+    )));
+    let saved = view.update(cx, |view, cx| view.state().update(cx, |state, _| state.view_state()));
+    assert_eq!(saved.filter_row_operators.len(), 2);
+    assert_eq!(saved.filter_row_operators[&ColumnId::new("n")], ConditionKind::AtLeast);
+
+    // A plain view goes back to each control's first operator.
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| state.set_view_state(&GridViewState::default(), cx))
+    });
+    settle(cx);
+    assert_eq!(operator(&view, cx, 2), Some(ConditionKind::Equals));
+    assert_eq!(operator(&view, cx, 0), Some(ConditionKind::Contains));
+
+    // Restored through JSON, each control tests by its operator again.
+    let text = serde_json::to_string(&saved).unwrap();
+    let read: GridViewState = serde_json::from_str(&text).unwrap();
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| state.set_view_state(&read, cx))
+    });
+    next_frames(cx);
+    settle(cx);
+    assert_eq!(operator(&view, cx, 2), Some(ConditionKind::AtLeast));
+    assert_eq!(operator(&view, cx, 0), Some(ConditionKind::IsEmpty));
+    assert_eq!(condition(&view, cx, "n"), Some(Condition::AtLeast(Value::Int(7))));
+    assert_eq!(condition(&view, cx, "name"), Some(Condition::IsEmpty));
+
+    // A view saved before operators were saved reads with the first;
+    // one the control does not offer, or a column the table lacks, is
+    // left out.
+    let old: GridViewState = serde_json::from_str(r#"{"filter_row":true}"#).unwrap();
+    view.update(cx, |view, cx| view.state().update(cx, |state, cx| state.set_view_state(&old, cx)));
+    settle(cx);
+    assert_eq!(operator(&view, cx, 2), Some(ConditionKind::Equals));
+    let odd: GridViewState = serde_json::from_str(
+        r#"{"filter_row_operators":{"n":"Contains","gone":"Equals","name":"StartsWith"}}"#,
+    )
+    .unwrap();
+    view.update(cx, |view, cx| view.state().update(cx, |state, cx| state.set_view_state(&odd, cx)));
+    settle(cx);
+    assert_eq!(operator(&view, cx, 2), Some(ConditionKind::Equals));
+    assert_eq!(operator(&view, cx, 0), Some(ConditionKind::StartsWith));
+    let again = view.update(cx, |view, cx| view.state().update(cx, |state, _| state.view_state()));
+    assert_eq!(again.filter_row_operators.len(), 1);
+}
