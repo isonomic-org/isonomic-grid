@@ -209,6 +209,21 @@ pub fn byte_size(len: usize) -> String {
     }
 }
 
+/// Bytes as assistive technology hears them, the size in words in
+/// place of the hex shown: "binary, 1 byte", "binary, 4 kilobytes",
+/// "binary, 1.5 megabytes".
+pub fn spoken_bytes(len: usize) -> String {
+    let shown = byte_size(len);
+    let (number, unit) = shown.split_once(' ').unwrap_or((&shown, "bytes"));
+    let word = match unit {
+        "KB" => "kilobyte",
+        "MB" => "megabyte",
+        _ => "byte",
+    };
+    let plural = if number == "1" { "" } else { "s" };
+    format!("binary, {number} {word}{plural}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,5 +257,18 @@ mod tests {
         assert_eq!(byte_size(12), "12 bytes");
         assert_eq!(byte_size(1_536), "1.5 KB");
         assert_eq!(byte_size(1 << 20), "1 MB");
+    }
+
+    #[test]
+    fn bytes_are_heard_by_their_size_in_words() {
+        assert_eq!(spoken_bytes(0), "binary, 0 bytes");
+        assert_eq!(spoken_bytes(1), "binary, 1 byte");
+        assert_eq!(spoken_bytes(12), "binary, 12 bytes");
+        assert_eq!(spoken_bytes(1_024), "binary, 1 kilobyte");
+        assert_eq!(spoken_bytes(4_096), "binary, 4 kilobytes");
+        assert_eq!(spoken_bytes(1_536), "binary, 1.5 kilobytes");
+        assert_eq!(spoken_bytes(1 << 20), "binary, 1 megabyte");
+        assert_eq!(spoken_bytes(3 << 19), "binary, 1.5 megabytes");
+        assert_eq!(spoken_bytes(usize::MAX), spoken_bytes(usize::MAX), "no panic");
     }
 }
