@@ -39,6 +39,8 @@ pub struct MemorySource {
     table: Arc<Table>,
     cache: Option<(u64, ViewQuery, Rc<ViewResult>)>,
     pending: Vec<Change>,
+    /// Past how many changes not yet taken they give way to a reset.
+    reset_after: Option<usize>,
     stages: crate::stages::Stages,
 }
 
@@ -49,6 +51,7 @@ impl MemorySource {
             table: Arc::new(table),
             cache: None,
             pending: Vec::new(),
+            reset_after: None,
             stages: crate::stages::Stages::default(),
         }
     }
@@ -68,6 +71,28 @@ impl MemorySource {
     /// neither of the first two. Trees run every stage every time.
     pub fn stage_runs(&self) -> StageRuns {
         self.stages.runs()
+    }
+
+    /// Past how many changes not yet taken by
+    /// [`changes`](DataSource::changes) the source lists none and says
+    /// [`Change::Reset`] in their place, so a consumer fetches again
+    /// rather than going through more than it is worth; `None`, as a
+    /// new source has it, lists every change. Changes already waiting
+    /// past the new limit give way at once. What
+    /// [`apply`](DataSource::apply) returns, which undo is built from,
+    /// always lists every change.
+    pub fn set_reset_after(&mut self, limit: Option<usize>) {
+        self.reset_after = limit;
+        self.hold_pending();
+    }
+
+    /// Past the limit, the waiting changes become one reset; a reset
+    /// waiting stands for every change after it.
+    fn hold_pending(&mut self) {
+        let over = self.reset_after.is_some_and(|limit| self.pending.len() > limit);
+        if over || self.pending.contains(&Change::Reset) {
+            self.pending = vec![Change::Reset];
+        }
     }
 
     /// Drops every cached result and stage, as a
@@ -367,7 +392,10 @@ impl DataSource for MemorySource {
         }
         match self.run(edits) {
             Ok(changes) => {
-                self.pending.extend(changes.iter().cloned());
+                if self.pending != [Change::Reset] {
+                    self.pending.extend(changes.iter().cloned());
+                    self.hold_pending();
+                }
                 Ok(changes)
             }
             Err((error, done)) => {
