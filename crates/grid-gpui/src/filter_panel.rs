@@ -213,13 +213,39 @@ impl GridView {
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.state.update(cx, |state, cx| state.clear_filters(cx))
             }));
+        // The view's filter changes are undone here, apart from edits.
+        let (undo, redo) = {
+            let state = self.state.read(cx);
+            (state.can_undo_filters(), state.can_redo_filters())
+        };
+        let step = |id: &'static str, label: &'static str, on: bool, back: bool| {
+            Button::new(id)
+                .debug_selector(move || id.into())
+                .xsmall()
+                .ghost()
+                .label(label)
+                .disabled(!on)
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.state.update(cx, |state, cx| match back {
+                        true => state.undo_filters(cx),
+                        false => state.redo_filters(cx),
+                    });
+                }))
+        };
         div()
             .flex()
             .flex_col()
             .flex_1()
             .min_h_0()
             .gap_2()
-            .child(div().flex().child(clear))
+            .child(
+                div()
+                    .flex()
+                    .gap_1()
+                    .child(clear)
+                    .child(step("filter-panel-undo", "Undo", undo, true))
+                    .child(step("filter-panel-redo", "Redo", redo, false)),
+            )
             .child(list)
     }
 }

@@ -147,15 +147,16 @@ impl GridState {
         if self.column_matches_any(column) == any {
             return;
         }
-        let before = self.column_any.clone();
+        let (before, step) = (self.column_any.clone(), self.filter_step());
         if any {
             self.column_any.push(column.clone());
         } else {
             self.column_any.retain(|id| id != column);
         }
         let filters = self.column_filters.clone();
-        if self.refilter(filters, self.builder.clone(), self.filter_context, cx).is_err() {
-            self.column_any = before;
+        match self.refilter(filters, self.builder.clone(), self.filter_context, cx) {
+            Ok(()) => self.note_filter_step(step),
+            Err(_) => self.column_any = before,
         }
     }
 
@@ -330,6 +331,7 @@ impl GridState {
         context: Option<FilterContext>,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
+        let before = self.filter_step();
         let refuse = |why: String, cx: &mut Context<Self>| {
             cx.emit(GridEvent::Refused(why.clone()));
             Err(why)
@@ -349,6 +351,7 @@ impl GridState {
         self.column_any = any.into_iter().filter(|id| self.column_sections(id).both()).collect();
         self.builder = builder;
         self.filter_context = context;
+        self.note_filter_step(before);
         if !self.query.same_as(&query) {
             self.query = query;
             self.changed(cx);

@@ -102,6 +102,7 @@ mod filter_row;
 mod filter_row_ops;
 mod filter_row_view;
 mod filter_sections;
+mod filter_undo;
 mod filters;
 mod find_bar;
 mod frame;
