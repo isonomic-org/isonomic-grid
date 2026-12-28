@@ -110,6 +110,8 @@ mod list {
             ToggleFilterPanel,
             ToggleFilterRow,
             FocusFilterRow,
+            TallerRow,
+            ShorterRow,
         ]
     );
 }
@@ -198,6 +200,8 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary!("alt-f"), ToggleFilterPanel, context),
         KeyBinding::new(secondary!("alt-r"), ToggleFilterRow, context),
         KeyBinding::new("alt-f", FocusFilterRow, context),
+        KeyBinding::new("alt-shift-down", TallerRow, context),
+        KeyBinding::new("alt-shift-up", ShorterRow, context),
     ]);
     let row = Some(FILTER_ROW_CONTEXT);
     cx.bind_keys([

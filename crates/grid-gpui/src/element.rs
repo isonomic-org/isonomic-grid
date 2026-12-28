@@ -155,7 +155,11 @@ impl Element for GridElement {
             };
             if self.reveal {
                 let active = state.selection().active;
-                let (x, y) = layout.reveal_cell(&viewport, (active.row, active.column), row_height);
+                let (x, y) = layout.reveal_cell(
+                    &viewport,
+                    (active.row, active.column),
+                    state.cell_height(active.row, state.base_height(row_height)),
+                );
                 state.scroll = (x.max(0.0), y.max(0.0));
                 (viewport.scroll_x, viewport.scroll_y) = state.scroll;
             }
@@ -405,6 +409,7 @@ impl Element for GridElement {
         frame.layout = Some(layout);
         frame.viewport = Some(viewport);
         frame.row_height = row_height;
+        frame.cells = self.state.read(cx).cell_heights();
         crate::new_row::follow(&frame, window);
         (cells, window.insert_hitbox(full, HitboxBehavior::Normal))
     }

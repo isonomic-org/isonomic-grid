@@ -5,12 +5,13 @@
 //! open groups, drag a column edge, and scroll.
 
 use grid_interact::Cell;
-use grid_layout::{Hit, Viewport};
+use grid_layout::Hit;
 use ui::{
     App, Context, CursorStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point,
     ScrollEvent, Window, point, px,
 };
 
+pub(crate) use crate::drag_held::HeldAt;
 use crate::element::Tint;
 use crate::view::GridView;
 
@@ -18,9 +19,6 @@ use crate::view::GridView;
 /// takes hold of the edge instead of sorting.
 const GRIP_REMS: f32 = 0.3125;
 
-/// The most rows one frame scrolls while a drag holds the pointer past
-/// an edge.
-const MOST_ROWS_A_FRAME: f32 = 8.;
 /// How far the pointer travels on a header, in rems, before a press
 /// becomes a drag that moves the column.
 const DRAG_SLACK_REMS: f32 = 0.5;
@@ -52,20 +50,10 @@ pub(crate) enum Drag {
     /// Dragging down the row numbers, selecting a run of rows; held
     /// past the top or bottom, it scrolls.
     Numbers { at: Point<Pixels> },
-}
-
-/// Where a drag held at a point lands: see [`GridView::held_at`].
-pub(crate) struct HeldAt {
-    /// The scroll offsets after this step, and whether they changed.
-    pub(crate) scroll: (f64, f64),
-    pub(crate) moved: bool,
-    /// The cell pointed to, kept inside the cells drawn.
-    pub(crate) hit: Hit,
-    /// Whether the point is in the lower half of that cell's row.
-    pub(crate) lower: bool,
-    /// The rows drawn after this step: pinned at the top, scrolling,
-    /// and pinned at the bottom.
-    pub(crate) bands: [std::ops::Range<usize>; 3],
+    /// Dragging a row's bottom edge, at view row `row`, from `from`;
+    /// the row was `height` pixels tall, and `held` puts back what the
+    /// drag changes.
+    RowHeight { row: usize, from: Pixels, height: f32, held: crate::row_resize::HeldHeights },
 }
 
 impl GridView {
@@ -100,8 +88,13 @@ impl GridView {
                     _ => false,
                 };
                 let check = self.gutter_at(event.position);
-                let number = self.number_at(event.position);
-                if check != self.over_check || number != self.over_number {
+                let edge = self.row_edge_at(event.position, window);
+                let number = self.number_at(event.position).filter(|_| edge.is_none());
+                if check != self.over_check
+                    || number != self.over_number
+                    || edge != self.over_row_edge
+                {
+                    self.over_row_edge = edge;
                     self.over_check = check;
                     self.over_number = number;
                     cx.notify();
@@ -126,6 +119,7 @@ impl GridView {
             }
             Some(Drag::Fill { .. }) => self.fill_drag(event.position, cx),
             Some(Drag::Numbers { .. }) => self.number_drag(event.position, cx),
+            Some(Drag::RowHeight { .. }) => self.row_edge_drag(event.position, window, cx),
             Some(Drag::Rows { over, .. }) => {
                 self.drag = Some(Drag::Rows { at: event.position, over });
                 self.row_drag(cx);
@@ -144,83 +138,6 @@ impl GridView {
         }
     }
 
-    /// Extends the selection to the cell under the pointer. With the
-    /// pointer past an edge, scrolls that way and keeps scrolling,
-    /// faster the further out it is, for as long as the drag is held.
-    pub(crate) fn drag_select(&mut self, cx: &mut Context<Self>) {
-        let Some(Drag::Select { at }) = self.drag else { return };
-        let Some(held) = self.held_at(at, true, true) else { return };
-        self.state.update(cx, |state, cx| {
-            state.scroll_to(held.scroll.0, held.scroll.1, cx);
-            if let Hit::Cell { row, column } = held.hit
-                && !state.is_group(row)
-            {
-                state.drag_to(Cell { row, column }, cx);
-            }
-        });
-        // The change redraws the grid, and drawing it takes the next step.
-        self.autoscroll = held.moved;
-    }
-
-    /// Takes the next step of a drag held past an edge.
-    pub(crate) fn drag_step(&mut self, cx: &mut Context<Self>) {
-        match self.drag {
-            Some(Drag::Select { .. }) => self.drag_select(cx),
-            Some(Drag::Rows { .. }) => self.row_drag(cx),
-            Some(Drag::Numbers { at }) => self.number_drag(at, cx),
-            _ => {}
-        }
-    }
-
-    /// What a drag held at `at` points to: the cell under the pointer,
-    /// or with the pointer past an edge, the nearest cell inside, and
-    /// the scroll that takes one step that way. Sideways only when
-    /// `across`; not at all unless `step`, which points into the cells
-    /// as they are drawn now.
-    pub(crate) fn held_at(&self, at: Point<Pixels>, across: bool, step: bool) -> Option<HeldAt> {
-        let frame = self.frame.borrow();
-        let (Some(layout), Some(view)) = (&frame.layout, &frame.viewport) else { return None };
-        let local = at - frame.origin;
-        let (x, y) = (f32::from(local.x), f32::from(local.y));
-        let (left, top) = (0.0, layout.header);
-        let right = view.width.min((layout.columns.total() - view.scroll_x) as f32);
-        let bottom = view.height.min(top + (layout.rows.total() - view.scroll_y) as f32);
-        let past = |at: f32, low: f32, high: f32| {
-            if at < low {
-                at - low
-            } else if at > high {
-                at - high
-            } else {
-                0.0
-            }
-        };
-        let row = frame.row_height.max(1.0);
-        let most = row * MOST_ROWS_A_FRAME;
-        let down = if step { past(y, top, view.height) } else { 0.0 };
-        let rows = if down == 0.0 { 0.0 } else { down.signum() * row + down };
-        let sideways = if across && step { past(x, left, view.width) } else { 0.0 };
-        let step = (sideways.clamp(-most, most), rows.clamp(-most, most));
-        let (max_x, max_y) = layout.max_scroll(view);
-        let scroll = (
-            (view.scroll_x + f64::from(step.0)).clamp(0.0, max_x),
-            (view.scroll_y + f64::from(step.1)).clamp(0.0, max_y),
-        );
-        let moved = scroll != (view.scroll_x, view.scroll_y);
-        let scrolled = Viewport { scroll_x: scroll.0, scroll_y: scroll.1, ..*view };
-        let inside =
-            (x.clamp(left, (right - 1.0).max(left)), y.clamp(top, (bottom - 1.0).max(top)));
-        let hit = layout.hit(&scrolled, inside.0, inside.1);
-        let lower = match hit {
-            Hit::Cell { row, column } => layout
-                .cell_rect(&scrolled, row, column)
-                .is_some_and(|rect| inside.1 >= rect.y + rect.height / 2.0),
-            _ => false,
-        };
-        let [top, middle, bottom] = layout.visible_rows(&scrolled);
-        let bands = [top.indices, middle.indices, bottom.indices];
-        Some(HeldAt { scroll, moved, hit, lower, bands })
-    }
-
     /// The pointer left the grid: nothing in it is hovered.
     pub(crate) fn leave(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.drag.is_none() && (self.over_check.take(), self.over_number.take()) != (None, None)
@@ -230,6 +147,7 @@ impl GridView {
         if self.over_part.take().is_some()
             | self.over_link.take().is_some()
             | self.over_star.take().is_some()
+            | self.over_row_edge.take().is_some()
         {
             cx.notify();
         }
@@ -262,7 +180,11 @@ impl GridView {
             Some(Drag::Fill { .. }) => return CursorStyle::Crosshair,
             Some(Drag::Rows { .. }) => return CursorStyle::ClosedHand,
             Some(Drag::Numbers { .. }) => return CursorStyle::PointingHand,
+            Some(Drag::RowHeight { .. }) => return CursorStyle::ResizeRow,
             None => {}
+        }
+        if self.over_row_edge.is_some() {
+            return CursorStyle::ResizeRow;
         }
         if self.over_edge {
             return CursorStyle::ResizeColumn;
@@ -312,7 +234,7 @@ impl GridView {
         if let Some(Drag::Numbers { .. }) = self.drag {
             return Tint { number: self.over_number, number_held: true, ..Tint::default() };
         }
-        if self.drag.is_some() || self.over_edge {
+        if self.drag.is_some() || self.over_edge || self.on_row_edge() {
             return Tint::default();
         }
         if self.over_number.is_some() {
@@ -367,6 +289,9 @@ impl GridView {
             return;
         }
         let keys = (event.modifiers.shift, event.modifiers.secondary(cx));
+        if self.row_edge_press(event.position, event.click_count, window, cx) {
+            return;
+        }
         if self.number_press(event.position, keys, cx) {
             return;
         }

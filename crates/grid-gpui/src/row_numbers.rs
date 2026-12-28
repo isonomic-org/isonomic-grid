@@ -178,7 +178,7 @@ pub(crate) fn lay_out(
         };
         let selected =
             columns > 0 && state.selection().ranges.iter().any(|range| covers(range, *row));
-        slots.push(NumberSlot { row: Some(*row), slot: at(*y, h.min(height)), within, selected });
+        slots.push(NumberSlot { row: Some(*row), slot: at(*y, *h), within, selected });
     }
     slots
 }

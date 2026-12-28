@@ -99,6 +99,7 @@ pub struct GridState {
     pub(crate) density: grid_core::Density,
     /// The rows' detail bands.
     pub(crate) details: crate::detail::Details,
+    pub(crate) row_heights: crate::row_heights::RowHeights,
     /// Queries of a big table worked out in the background.
     pub(crate) background: crate::background::Background,
     /// Rows selected as rows, and their column of boxes.
@@ -193,6 +194,7 @@ impl GridState {
             anchor: None,
             density: grid_core::Density::Normal,
             details: Default::default(),
+            row_heights: Default::default(),
             background: Default::default(),
             row_checks: Default::default(),
             row_numbers: false,
