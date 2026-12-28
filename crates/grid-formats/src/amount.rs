@@ -5,7 +5,9 @@
 //! symbol, thousands separators, a trailing percent sign and an
 //! amount in parentheses.
 
-use grid_core::Format;
+use grid_core::{ColumnSpec, Format};
+
+use crate::number_style::{NumberStyle, currency_aliases, number_format, to_default_separators};
 
 /// The plain number text for text written in a column's format, or
 /// `None` when the text is not in that format. A currency column takes
@@ -14,7 +16,20 @@ use grid_core::Format;
 /// two places left, so "25%" is 0.25; every format but the plain one
 /// takes thousands separators every three digits and a negative amount
 /// in parentheses, "(1,234.50)".
-pub(crate) fn plain_number(text: &str, format: &Format) -> Option<String> {
+#[cfg(test)]
+fn plain_number(text: &str, format: &Format) -> Option<String> {
+    plain_number_in(text, format, &NumberStyle::default())
+}
+
+/// The plain number text for text a column shows, in the column's
+/// own format and style ([`number_format`], [`NumberStyle`]).
+pub(crate) fn shown_number(text: &str, spec: &ColumnSpec) -> Option<String> {
+    plain_number_in(text, &number_format(spec), &NumberStyle::of(spec))
+}
+
+/// [`plain_number`] in a style: its separators, and a currency also by
+/// its code and names.
+fn plain_number_in(text: &str, format: &Format, style: &NumberStyle) -> Option<String> {
     if matches!(format, Format::Plain) {
         return None;
     }
@@ -39,15 +54,17 @@ pub(crate) fn plain_number(text: &str, format: &Format) -> Option<String> {
     let mut shift = 0;
     match format {
         Format::Currency { symbol, .. } => {
-            let symbol = symbol.trim();
-            if !symbol.is_empty() {
+            let names = std::iter::once(symbol.trim()).chain(currency_aliases(style));
+            for symbol in names.filter(|symbol| !symbol.is_empty()) {
                 if let Some(after) = rest.strip_prefix(symbol) {
                     rest = after.trim_start();
                     if !minus(&mut rest) {
                         return None;
                     }
+                    break;
                 } else if let Some(before) = rest.strip_suffix(symbol) {
                     rest = before.trim_end();
+                    break;
                 }
             }
         }
@@ -59,7 +76,7 @@ pub(crate) fn plain_number(text: &str, format: &Format) -> Option<String> {
         }
         _ => {}
     }
-    let digits = ungrouped(rest)?;
+    let digits = ungrouped(&to_default_separators(rest, style))?;
     let digits = if shift > 0 { point_left(&digits, shift) } else { digits };
     Some(if negative { format!("-{digits}") } else { digits })
 }

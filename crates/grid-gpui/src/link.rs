@@ -23,7 +23,8 @@ impl GridState {
     /// name is [`LINK_TYPE`].
     pub fn is_link(&self, column: usize) -> bool {
         self.spec(column).is_some_and(|spec| {
-            spec.ty == ColumnType::Text && spec.type_name.as_deref() == Some(LINK_TYPE)
+            spec.ty == ColumnType::Text
+                && spec.type_name.as_deref().map(grid_formats::type_id) == Some(LINK_TYPE)
         })
     }
 

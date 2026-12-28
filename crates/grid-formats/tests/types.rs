@@ -135,7 +135,7 @@ fn two_thousand_distinct_types_each_resolve_to_their_own() {
             ColumnSpec::new(&format!("c{n}"), "C", ColumnType::Custom).type_name(&id)
         })
         .collect();
-    assert_eq!(registry.len(), 2_000 + 16);
+    assert_eq!(registry.len(), 2_000 + 18);
     for (n, spec) in specs.iter().enumerate() {
         assert_eq!(registry.resolve(spec).id.as_ref(), format!("kind-{n}"));
     }
