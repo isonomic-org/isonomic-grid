@@ -183,6 +183,7 @@ impl GridView {
         let text = self.status_text(cx);
         let failure = self.state.read(cx).active_failure();
         let controls = self.page_controls(cx);
+        let stale = self.state.update(cx, |state, _| state.is_order_stale());
         let theme = cx.theme();
         let mut left = div().flex().items_center().gap_3().child(text.rows);
         if let Some(computing) = text.computing {
@@ -210,6 +211,20 @@ impl GridView {
                     .label("Show hidden rows")
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.state.update(cx, |state, cx| state.show_hidden_rows(cx));
+                    })),
+            );
+        }
+        // Rows held in place while their values changed: one press
+        // lays them out as the query orders them now.
+        if stale {
+            left = left.child(
+                Button::new("status-sort-again")
+                    .ghost()
+                    .xsmall()
+                    .label("Sort again")
+                    .tooltip("Rows stay where they were while their values change")
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.state.update(cx, |state, cx| state.sort_again(cx));
                     })),
             );
         }

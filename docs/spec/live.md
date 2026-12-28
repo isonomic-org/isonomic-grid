@@ -1,0 +1,9 @@
+# Changes from elsewhere at a high rate (as built)
+
+Part of the specification; the index is [`docs/spec.md`](../spec.md). The bullet on changes from elsewhere in B9, [`interaction.md`](interaction.md), points here.
+
+As built for a high rate, a host may queue changes from elsewhere (`GridState::queue_received`): they wait for the next frame and are applied there as one batch (`apply_queued`, which the view calls as it draws), a cell set many times keeping only its last value (`grid_interact::coalesce_edits`), and a queue past `MOST_QUEUED` edits after folding is applied at once, so it never grows without bound.
+
+By default a sorted or filtered view runs its query again after every change, here or from elsewhere, so a row whose sorted cell changed moves at once. A host may hold the order instead (`GridState::set_hold_order`): the order shown is taken, and rows stay where they are while values change, until the user sorts, filters, searches or groups anew, or presses "Sort again" in the status bar (`GridState::sort_again`), which shows while the order held differs from the query's (`is_order_stale`). While held, a changed row keeps its place with its new value, a row the filter would now leave out stays shown, a row deleted goes, and a row added or newly matching shows after the rows held, in the query's order. The counts and totals are the query's own. Only flat views hold their order: a grouped, tree, pivot or paged view keeps it live. Turning the hold off shows the query's order at once. The query still runs after each batch, so holding the order does not lower the cost of a batch.
+
+Not built: updates outside the rows shown that only adjust counts and aggregates (each batch runs the whole query: 4.7 ms a frame on average over 100,000 rows at 10,000 updates a second, 104 ms over 1,000,000, measured on Linux in a release build).

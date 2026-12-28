@@ -83,6 +83,8 @@ pub struct GridState {
     pub(crate) hidden_rows: crate::hidden_rows::HiddenRows,
     /// The page shown, while the view shows pages.
     pub(crate) paging: crate::pagination::Paging,
+    /// The rows' order, held while values change if the host asks.
+    pub(crate) order: crate::live_order::HeldOrder,
     /// The first row and column the last frame showed scrolling.
     pub(crate) seen_first: Option<(usize, usize)>,
     /// A row and column to scroll to in the next frame.
@@ -170,6 +172,7 @@ impl GridState {
             column_editing: false,
             hidden_rows: Default::default(),
             paging: Default::default(),
+            order: Default::default(),
             seen_first: None,
             anchor: None,
             density: grid_core::Density::Normal,
@@ -221,6 +224,7 @@ impl GridState {
             Some(result) => result,
             None => {
                 let full = self.fresh_result();
+                let full = self.held_order_of(full);
                 self.page_of(full)
             }
         };
