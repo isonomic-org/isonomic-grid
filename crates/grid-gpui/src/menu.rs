@@ -16,10 +16,11 @@ use ui::{App, Context, Entity, MouseDownEvent, Pixels, Window, px};
 
 use crate::actions::{
     AddToSort, BuildFilter, ChangeColumnType, ClearColumnFilter, ClearFilters, ClearSort, Copy,
-    Cut, DeleteColumn, DeleteRows, DismissFailure, FillDown, FilterColumn, FitAllColumns,
-    FitColumn, FitRowsToText, HideColumn, HideRows, InsertColumn, InsertRowAbove, InsertRowBelow,
-    KeepColumnsFitted, OpenMenu, Paste, PinThroughColumn, RemoveFromSort, RenameColumn,
-    ShowAllColumns, ShowHiddenRows, SortAscending, SortDescending, UnpinColumns, WrapText,
+    CopyLoadFailure, Cut, DeleteColumn, DeleteRows, DismissFailure, FillDown, FilterColumn,
+    FitAllColumns, FitColumn, FitRowsToText, HideColumn, HideRows, InsertColumn, InsertRowAbove,
+    InsertRowBelow, KeepColumnsFitted, OpenMenu, Paste, PinThroughColumn, RemoveFromSort,
+    RenameColumn, ShowAllColumns, ShowHiddenRows, SortAscending, SortDescending, UnpinColumns,
+    WrapText,
 };
 use crate::view::GridView;
 
@@ -73,14 +74,19 @@ impl GridView {
     ) -> PopupMenu {
         let state = view.read(cx).state.clone();
         let failed = state.read(cx).active_failure().is_some();
+        let load_failed = state.read(cx).load_failure().is_some();
         // The menu library keeps the theme's small spacing (8 points by
         // default) between a menu and each edge of the window, so the
         // menu may take the window's height less that gap above and below.
         let inset: Pixels = cx.theme().semantic_tokens().spacing.sm * 2.;
         let height = (window.viewport_size().height - inset).max(px(0.));
         let menu = view.read(cx).column_menu(menu.scrollable(true).max_h(height), cx);
-        match failed {
+        let menu = match failed {
             true => menu.separator().menu("Put back the saved value", Box::new(DismissFailure)),
+            false => menu,
+        };
+        match load_failed {
+            true => menu.separator().menu("Copy load error", Box::new(CopyLoadFailure)),
             false => menu,
         }
     }

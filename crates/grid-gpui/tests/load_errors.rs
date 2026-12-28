@@ -88,3 +88,48 @@ fn a_long_reason_is_cut_for_the_banner_and_kept_whole(cx: &mut TestAppContext) {
     let window = cx.update(|window, _| window.viewport_size());
     assert!(banner.size.height < window.height, "cut to {SHOWN_REASON_CHARS} characters");
 }
+
+#[ui::test]
+fn the_banner_copies_the_whole_reason(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        ui::init(cx);
+        grid_gpui::init(cx);
+    });
+    let source = DelayedSource::new(MemorySource::new(table(50)), LATENCY);
+    let long = "y".repeat(SHOWN_REASON_CHARS * 3);
+    source.fail_fetches(Some(&long));
+    let boxed: Box<dyn grid_core::PagedSource> = Box::new(source.clone());
+    let (view, cx) = cx.add_window_view(move |window, cx| {
+        let state =
+            cx.new(|cx| grid_gpui::GridState::paged_with(boxed, PagedConfig::default(), cx));
+        let view = grid_gpui::GridView::new(state, cx);
+        window.focus(&view.focus_handle(cx), cx);
+        view
+    });
+    settle(cx);
+    // While loads go well there is nothing to copy.
+    assert!(!view.update(cx, |view, cx| view.state().update(cx, |s, cx| s.copy_load_failure(cx))));
+    pump(&source, &view, cx);
+    press(cx, "grid-load-copy");
+    let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied, Some(format!("the source failed: {long}")), "the whole reason, not cut");
+    let said = with(&view, cx, |state, _| state.last_announcement().map(str::to_owned));
+    assert_eq!(said.as_deref(), Some("Reason copied"));
+    // From the keys: the cell menu's last entry copies it too.
+    cx.update(|_, cx| cx.write_to_clipboard(ui::ClipboardItem::new_string("other".into())));
+    common::keys(cx, "shift-f10");
+    common::keys(cx, "up enter");
+    let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied, Some(format!("the source failed: {long}")));
+}
+
+#[ui::test]
+fn the_cell_menu_copies_the_reason_while_loads_fail(cx: &mut TestAppContext) {
+    let (source, view, cx) = open(cx, 2_000);
+    source.fail_fetches(Some("offline"));
+    with(&view, cx, |state, cx| state.scroll_to(0.0, 1e9, cx));
+    pump(&source, &view, cx);
+    common::press_entry(&view, cx, (1_999, 0), "Copy load error");
+    let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied.as_deref(), Some("the source failed: offline"));
+}

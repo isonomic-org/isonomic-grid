@@ -94,8 +94,7 @@ impl GridState {
             self.collapse.pending = Some((id, from, self.scroll.0));
         }
         let verb = if open { "expanded" } else { "collapsed" };
-        self.sorting.said += 1;
-        self.sorting.last = Some((self.sorting.said, format!("{title} {verb}")));
+        self.announce(format!("{title} {verb}"));
         cx.notify();
     }
 
