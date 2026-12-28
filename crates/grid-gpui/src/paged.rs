@@ -38,6 +38,8 @@ pub(crate) struct Paged {
     pub(crate) log: PagedLog,
     /// Facets, finds and gathers asked of the source.
     pub(crate) asks: crate::paged_asks::Asks,
+    /// The rows of groups whose boxes were drawn or pressed.
+    pub(crate) group_rows: crate::paged_group_checks::GroupRows,
 }
 
 impl Paged {
@@ -151,6 +153,7 @@ impl GridState {
             refused,
             log,
             asks,
+            group_rows: Default::default(),
         };
         state.paged = Some(Box::new(paged));
         state
@@ -265,6 +268,10 @@ impl GridState {
             }
         }
         self.marks.flash(&polled.changes, now);
+        // A row edited, added or deleted may have moved between groups.
+        if !polled.changes.is_empty() || polled.settled.iter().any(|done| done.outcome.is_ok()) {
+            self.forget_group_rows();
+        }
         // An edit whose row the source deleted is gone with it, loaded
         // or not.
         let taken = polled.settled.iter().filter_map(|settled| settled.outcome.as_ref().ok());

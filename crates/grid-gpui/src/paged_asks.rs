@@ -151,7 +151,11 @@ impl GridState {
                     }
                 }
                 Answer::Found(found) => self.found_paged(id, found, cx),
-                Answer::Rows(rows) => self.gathered(id, rows, cx),
+                Answer::Rows(rows) => {
+                    if let Some(rows) = self.group_rows_in(id, rows, cx) {
+                        self.gathered(id, rows, cx);
+                    }
+                }
                 Answer::Pivot(pivot) => self.pivoted(id, pivot, cx),
                 // An answer of a kind added later is for no ask here.
                 _ => {}

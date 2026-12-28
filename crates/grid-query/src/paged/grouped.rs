@@ -11,6 +11,14 @@ use grid_core::{
 use super::groups::{Entry, GroupFetch, Level, PagedGroup, Tree};
 use super::{PagedRow, PagedRows, Polled};
 
+impl PagedGroup {
+    /// A closed group with no aggregates, at a depth, by its path of
+    /// keys, holding `count` data rows.
+    pub fn new(depth: usize, path: Vec<Value>, count: usize) -> Self {
+        Self { depth, path, count, aggregates: Vec::new(), open: false }
+    }
+}
+
 impl PagedRows {
     /// The group header at a view row, if the query groups and the
     /// row is a loaded group row.

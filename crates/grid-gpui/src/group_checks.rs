@@ -4,8 +4,8 @@
 //! A group row's box in the column of row boxes: it stands for every
 //! data row the group holds, open or closed, and shows checked when
 //! all are selected, mixed when some are, empty when none. Over a
-//! paged source a group's rows are not all known, so its box is not
-//! drawn.
+//! paged source a group's rows are asked of the source
+//! (`paged_group_checks`).
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -28,10 +28,12 @@ pub(crate) struct GroupCache {
 
 impl GridState {
     /// The data rows a group row holds, open or closed, by ID; `None`
-    /// for a row that is not a group row or a paged grid's.
+    /// for a row that is not a group row. Over a paged source, `None`
+    /// until the source has said which rows the group holds, which it
+    /// is asked when the group's box is drawn or pressed.
     pub fn group_row_ids(&mut self, row: usize) -> Option<Vec<RowId>> {
         if self.paged.is_some() {
-            return None;
+            return self.paged_group_ids(row);
         }
         let result = self.result();
         let Some(ViewRow::Group { path, depth, .. }) = result.rows.get(row) else { return None };
@@ -52,11 +54,16 @@ impl GridState {
         Some(ids)
     }
 
-    /// What a group row's box shows; `None` for a row that is not one
-    /// or a paged grid's.
+    /// What a group row's box shows; `None` for a row that is not one.
+    /// Over a paged source, until the source has said which rows the
+    /// group holds, empty, or checked when every row is selected; the
+    /// source is asked.
     pub fn group_check_state(&mut self, row: usize) -> Option<CheckState> {
-        if self.paged.is_some() || !self.is_group(row) {
+        if !self.is_group(row) {
             return None;
+        }
+        if self.paged.is_some() {
+            return self.paged_group_state(row);
         }
         self.fresh_group_cache();
         if let Some(state) = self.row_checks.groups.states.get(&row) {
@@ -75,8 +82,12 @@ impl GridState {
     }
 
     /// A press on a group row's box: selects every row it holds, or
-    /// clears them when all are selected.
+    /// clears them when all are selected. Over a paged source whose
+    /// group's rows are not in yet, once they arrive.
     pub fn toggle_group_selected(&mut self, row: usize, cx: &mut Context<Self>) {
+        if self.paged.is_some() {
+            return self.toggle_paged_group(row, cx);
+        }
         let Some(state) = self.group_check_state(row) else { return };
         let Some(ids) = self.group_row_ids(row) else { return };
         let selected = state != CheckState::Checked;

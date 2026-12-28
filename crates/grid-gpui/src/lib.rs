@@ -124,6 +124,7 @@ mod new_row;
 mod paged;
 mod paged_asks;
 mod paged_find;
+mod paged_group_checks;
 mod paged_held;
 mod paged_undo;
 mod pagination;
