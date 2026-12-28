@@ -175,6 +175,15 @@ impl GridView {
             stripe: set.stripe,
             link: theme.link,
             pill: theme.secondary,
+            // Each option color a wash of the theme's hue over the
+            // background, so its text reads in light and dark alike.
+            options: {
+                let wash = |hue: Hsla| background.blend(hue.opacity(0.3));
+                let (red, yellow, green) = (wash(theme.red), wash(theme.yellow), wash(theme.green));
+                let (cyan, blue, magenta) =
+                    (wash(theme.cyan), wash(theme.blue), wash(theme.magenta));
+                [theme.secondary, red, yellow, green, cyan, blue, magenta]
+            },
             group_line: set.group_lines.or(set.lines).unwrap_or(theme.border),
         }
     }

@@ -82,6 +82,7 @@ mod builder_view;
 mod by_type;
 mod cell_painter;
 mod checkbox;
+mod choice_ops;
 mod clipboard;
 mod columns;
 mod density;
