@@ -74,6 +74,7 @@ pub struct GridView {
     pub(crate) menu_focus: Option<Subscription>,
     /// Draws the rows' detail bands.
     pub(crate) detail: Option<crate::detail::DetailFn>,
+    pub(crate) live: crate::live_cells::Live,
     /// The grid's own colors over the library's theme.
     pub(crate) theme: crate::GridTheme,
     /// What the body says with no rows.
@@ -177,6 +178,7 @@ impl GridView {
             menu_handle: ui::component::menu::ContextMenuHandle::new(),
             menu_focus: None,
             detail: None,
+            live: Default::default(),
             theme: Default::default(),
             empty_text: Default::default(),
             progress: Default::default(),
@@ -462,6 +464,7 @@ impl Render for GridView {
             .children(self.row_drop(cx))
             .children(self.row_edge_mark(cx))
             .children(self.group_toggles(cx))
+            .children(self.live_widgets(window, cx))
             .children(self.row_handle(cx));
         div()
             .flex()
