@@ -104,6 +104,7 @@ mod filter_sections;
 mod filters;
 mod find_bar;
 mod frame;
+mod from_rows;
 mod grid_lines;
 mod group_checks;
 mod groups;

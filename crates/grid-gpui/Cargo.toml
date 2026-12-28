@@ -27,6 +27,7 @@ ui = { path = "../ui" }
 [dev-dependencies]
 ui = { path = "../ui", features = ["test-support"] }
 serde_json.workspace = true
+grid-derive.workspace = true
 
 # Its test runs its main on the main thread (macOS makes the platform
 # there only), so it uses no test harness.
