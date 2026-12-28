@@ -77,6 +77,7 @@ impl GridState {
                 .collect(),
             fit_width: self.sizing.fit_width,
             pages: self.paging.pages,
+            filter_row: self.filter_row,
         }
     }
 
@@ -270,6 +271,7 @@ impl GridState {
             .map(|(id, flex)| (id.clone(), flex.max(0.0)))
             .collect();
         self.sizing.fit_width = saved.fit_width;
+        self.filter_row = saved.filter_row;
         // A saved width stands for a column's fit to its text.
         if !saved.columns.is_empty() {
             let saved_ids = self.columns.iter().filter_map(|index| specs.get(*index));

@@ -40,6 +40,10 @@ pub enum AccessibleRole {
     /// A data cell of a link column: its value is the link's text, and
     /// the open-link key opens it.
     Link,
+    /// A control of the filter row, in the header's row under the
+    /// titles: named "Filter" and the column's title, its value the
+    /// column's condition in words, empty when it has none.
+    Filter,
 }
 
 /// One node the grid gives assistive technology for what is in view.
@@ -164,6 +168,39 @@ impl GridState {
                 checked: None,
             });
         }
+        // The filter row's controls, a row of the header under the
+        // titles.
+        if self.filter_row {
+            for ((column, x, width, _), title) in columns.iter().zip(&titles) {
+                let Some(spec) = self.spec(*column) else { continue };
+                let kinds = &self.types().resolve(spec).conditions;
+                if crate::filter_row::control(spec, kinds).is_none() {
+                    continue;
+                }
+                let condition = self.column_sections(&spec.id).condition;
+                nodes.push(AccessibleNode {
+                    role: AccessibleRole::Filter,
+                    row: None,
+                    column: *column,
+                    label: format!("Filter {title}"),
+                    value: (condition.as_ref())
+                        .map(|condition| crate::filter_panel::summary(condition, spec))
+                        .unwrap_or_default(),
+                    selected: false,
+                    active: false,
+                    expanded: None,
+                    details: None,
+                    sorted: None,
+                    sort_priority: None,
+                    sort_locked: false,
+                    filtered: condition.is_some(),
+                    description: String::new(),
+                    read_only,
+                    bounds: at(*x, titles_at + title_height, *width, title_height),
+                    checked: None,
+                });
+            }
+        }
         let selection = self.selection.clone();
         for (row, y, height, _) in &rows {
             if let Some(open) = self.group_open(*row) {
@@ -247,11 +284,23 @@ pub(crate) fn give(frame: &crate::frame::Frame, builder: &mut A11ySubtreeBuilder
     // One row node per row in view, the titles first, each holding its
     // cells. Rows are keyed by their index in the tree's rows (titles 0)
     // and cells by their column.
+    // With the filter row, the header has two rows: the titles (0) and
+    // the filters (1); data rows follow.
+    let filters = nodes.iter().any(|node| node.role == AccessibleRole::Filter);
+    let header = 1 + usize::from(filters);
     let mut at = 0;
     while at < nodes.len() {
-        let row = nodes[at].row;
-        let end = at + nodes[at..].iter().take_while(|node| node.row == row).count();
-        let index = row.map_or(0, |row| row.saturating_add(1));
+        let (row, filter) = (nodes[at].row, nodes[at].role == AccessibleRole::Filter);
+        let end = at
+            + (nodes[at..].iter())
+                .take_while(|node| {
+                    node.row == row && (node.role == AccessibleRole::Filter) == filter
+                })
+                .count();
+        let index = match row {
+            None => usize::from(filter),
+            Some(row) => row.saturating_add(header),
+        };
         let mut row_node = Node::new(Role::Row);
         row_node.set_row_index(index);
         let mut bounds: Option<Bounds<Pixels>> = None;
@@ -292,7 +341,7 @@ pub(crate) fn give(frame: &crate::frame::Frame, builder: &mut A11ySubtreeBuilder
         builder.push_tree(SyntheticNode::new(("said", *count), status));
     }
     let grid = builder.parent_node();
-    grid.set_row_count(counts.0.saturating_add(1));
+    grid.set_row_count(counts.0.saturating_add(header));
     grid.set_column_count(counts.1);
     grid.set_multiselectable();
     if let Some((row, column)) = active {
@@ -322,6 +371,7 @@ fn cell_node(node: &AccessibleNode, row: usize, bounds: Rect) -> Node {
         AccessibleRole::GroupRow | AccessibleRole::RowHeader => Role::RowHeader,
         AccessibleRole::CheckBox => Role::CheckBox,
         AccessibleRole::Link => Role::Link,
+        AccessibleRole::Filter => Role::GridCell,
     };
     let mut given = Node::new(role);
     given.set_label(node.label.clone());

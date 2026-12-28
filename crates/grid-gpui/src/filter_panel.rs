@@ -48,7 +48,7 @@ impl PanelFilter {
     }
 }
 
-fn summary(condition: &Condition, spec: &grid_core::ColumnSpec) -> String {
+pub(crate) fn summary(condition: &Condition, spec: &grid_core::ColumnSpec) -> String {
     match condition {
         Condition::InSet(values) => format!("{} chosen", values.len()),
         Condition::NotInSet(values) => format!("All but {}", values.len()),
