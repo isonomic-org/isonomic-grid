@@ -10,8 +10,8 @@ Typing or picking sets that column's condition section ([`interaction.md`](inter
 
 The row is part of the header: the cells start under it and it stays as rows scroll. Only the columns in view have a control, placed by the last frame's layout, so it scrolls sideways with them, pinned columns' controls over the ones scrolled beneath (`GridView::filter_row_controls` counts them). A column narrower than two of the extra-large spacing has a button that opens its filter menu in place of a field. A hidden column has no control; its condition stays and applies. Each control is named "Filter" and the column's title for assistive technology; the row is a group named "Filters". In the grid's tree it is a row of the header too: the titles are row 0, the filter row row 1 with a node per control (`AccessibleRole::Filter`, its value the condition in words, as the filter panel says it) and the data rows follow, the row count counting both header rows.
 
-Whether the row shows is saved with the view (`GridViewState::filter_row`, left out of the JSON when it does not).
+Whether the row shows is saved with the view (`GridViewState::filter_row`, left out of the JSON when it does not), and so is the operator chosen for each control (`GridViewState::filter_row_operators`, by column ID, left out when none was chosen). A view saved before reads with each control at its first operator; restoring one leaves out an operator of a column the table no longer has or whose control does not offer it, one this version does not know, and one that takes no value when the column's condition is not the one it sets.
 
 Keys: Alt+F gives the keyboard to the active cell's column's field, showing the row first; Tab and Shift+Tab move along the fields, and Tab past the last (or Shift+Tab before the first) and Escape go back to the cells.
 
-Not built: right-to-left. The operator chosen for a control is not saved with the view; the condition it set is.
+Not built: right-to-left.

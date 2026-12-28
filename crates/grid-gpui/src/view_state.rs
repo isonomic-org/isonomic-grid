@@ -90,6 +90,7 @@ impl GridState {
             auto_row_heights: self.auto_row_heights(),
             style_rules: self.style_rules().to_vec(),
             closed_groups: self.closed_column_groups(),
+            filter_row_operators: self.saved_filter_row_kinds(),
         }
     }
 
@@ -115,7 +116,8 @@ impl GridState {
     /// saved row and column in the next frame, and the undo history is
     /// kept. On a grid on a pivot,
     /// the saved expansion and active row are read by keys and a sort
-    /// keeps the row of totals last. Never refuses.
+    /// keeps the row of totals last. The filter row's operators are
+    /// taken where their columns' controls offer them. Never refuses.
     pub fn set_view_state(
         &mut self,
         saved: &GridViewState,
@@ -297,6 +299,7 @@ impl GridState {
         let any = std::mem::take(&mut self.column_any);
         self.column_any = any.into_iter().filter(|id| self.column_sections(id).both()).collect();
         self.builder = tree;
+        self.restore_filter_row_kinds(&saved.filter_row_operators);
         self.query = query;
         // The page as saved, its size held to bounds; a page past the
         // last moves to the last once the rows are known.

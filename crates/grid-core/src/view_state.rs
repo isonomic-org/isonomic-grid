@@ -130,6 +130,38 @@ pub struct GridViewState {
     /// nothing.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub closed_groups: Vec<String>,
+    /// The operator chosen for a column's control in the filter row,
+    /// by column ID; a column not here tests by its control's first.
+    /// An operator this version does not know is skipped when read.
+    #[serde(
+        skip_serializing_if = "std::collections::BTreeMap::is_empty",
+        deserialize_with = "known_operators"
+    )]
+    pub filter_row_operators: std::collections::BTreeMap<ColumnId, crate::ConditionKind>,
+}
+
+/// Reads the filter row's operators, skipping any this version does
+/// not know, so a view saved by a newer one still reads.
+fn known_operators<'de, D>(
+    reader: D,
+) -> Result<std::collections::BTreeMap<ColumnId, crate::ConditionKind>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Read {
+        Known(crate::ConditionKind),
+        Other(serde::de::IgnoredAny),
+    }
+    let read = std::collections::BTreeMap::<ColumnId, Read>::deserialize(reader)?;
+    Ok(read
+        .into_iter()
+        .filter_map(|(id, kind)| match kind {
+            Read::Known(kind) => Some((id, kind)),
+            Read::Other(_) => None,
+        })
+        .collect())
 }
 
 /// How much room a grid's rows give their text, above and below it.

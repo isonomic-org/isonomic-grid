@@ -9,7 +9,7 @@
 //! header. Each control has an operator the user can change, and
 //! sets only the column's condition: its value list stays.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use grid_core::{ColumnId, ColumnSpec, ColumnType, Condition, ConditionKind, Value};
 use grid_formats::parse_condition;
@@ -70,7 +70,7 @@ impl GridView {
     /// The operator a column's control tests by: the one chosen, else
     /// contains for a contains field and equals for the rest.
     pub(crate) fn operator_of(&self, spec: &ColumnSpec, cx: &ui::App) -> ConditionKind {
-        if let Some(kind) = self.filter_row.kinds.get(&spec.id) {
+        if let Some(kind) = self.state.read(cx).filter_row_kinds.get(&spec.id) {
             return *kind;
         }
         match self.control_of(spec, cx) {
@@ -91,8 +91,6 @@ pub(crate) struct FilterRow {
     pub(crate) fields: HashMap<ColumnId, Entity<InputState>>,
     /// The date pickers of date columns.
     pub(crate) dates: HashMap<ColumnId, Entity<DatePickerState>>,
-    /// The operator chosen for a column, where one was.
-    pub(crate) kinds: HashMap<ColumnId, ConditionKind>,
     /// Each field's placeholder, which names its operator.
     pub(crate) placeholders: HashMap<ColumnId, String>,
     /// The condition each field last set, to notice one set elsewhere.
@@ -111,6 +109,39 @@ impl GridState {
     /// Whether the filter row shows.
     pub fn filter_row(&self) -> bool {
         self.filter_row
+    }
+
+    /// The operators chosen in the filter row, to save: those of
+    /// columns the table has.
+    pub(crate) fn saved_filter_row_kinds(&self) -> BTreeMap<ColumnId, ConditionKind> {
+        (self.filter_row_kinds.iter())
+            .filter(|(id, _)| self.table().column_index(id).is_some())
+            .map(|(id, kind)| (id.clone(), *kind))
+            .collect()
+    }
+
+    /// Takes the operators of a saved view, after its filters: each of
+    /// a column the table has and whose control offers it. One that
+    /// takes no value is kept only while the column's condition is the
+    /// one it set.
+    pub(crate) fn restore_filter_row_kinds(&mut self, saved: &BTreeMap<ColumnId, ConditionKind>) {
+        let mut kept = BTreeMap::new();
+        for (id, kind) in saved {
+            let Some(spec) = self.table().specs().iter().find(|spec| spec.id == *id) else {
+                continue;
+            };
+            let kinds = &self.types().resolve(spec).conditions;
+            let offered = control(spec, kinds).map(|c| operators(c, kinds)).unwrap_or_default();
+            if !offered.contains(kind) {
+                continue;
+            }
+            let condition = self.column_sections(id).condition;
+            if takes_none(*kind) && condition.map(|c| c.kind()) != Some(*kind) {
+                continue;
+            }
+            kept.insert(id.clone(), *kind);
+        }
+        self.filter_row_kinds = kept;
     }
 
     /// How many rows of the header lie under the titles.
@@ -293,7 +324,7 @@ impl GridView {
             return false;
         }
         let text = self.row_text(&spec, cx);
-        self.filter_row.kinds.insert(id.clone(), kind);
+        self.state.update(cx, |state, _| state.filter_row_kinds.insert(id.clone(), kind));
         self.row_read(id, &text, cx);
         cx.notify();
         true
@@ -310,9 +341,11 @@ impl GridView {
             self.filter_row.set.remove(&id);
             // An operator that takes no value set the condition alone:
             // with it gone, the control tests by its first again.
-            if self.filter_row.kinds.get(&id).is_some_and(|kind| takes_none(*kind)) {
-                self.filter_row.kinds.remove(&id);
-            }
+            self.state.update(cx, |state, _| {
+                if state.filter_row_kinds.get(&id).is_some_and(|kind| takes_none(*kind)) {
+                    state.filter_row_kinds.remove(&id);
+                }
+            });
             if let Some(field) = self.filter_row.fields.get(&id) {
                 field.update(cx, |field, cx| field.set_value("", window, cx));
             }
