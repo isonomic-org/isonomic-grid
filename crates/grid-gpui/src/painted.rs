@@ -66,6 +66,8 @@ pub struct Tint {
     pub link: Option<(grid_interact::Cell, bool)>,
     /// A rating's star under the pointer, from 1, by cell.
     pub star: Option<(grid_interact::Cell, u32)>,
+    /// The cell a finger rests on, washed as pressed.
+    pub touched: Option<grid_interact::Cell>,
 }
 
 impl Colors {
@@ -79,7 +81,8 @@ impl Colors {
 impl Tint {
     /// What a cell of the body is tinted: 1 for a group row under the
     /// pointer, 3 for a cell whose box or link is (a link with the
-    /// command key held), 2 for a link's text and 4 for its open icon.
+    /// command key held), 2 for a link's text and 4 for its open icon,
+    /// and 2 for the cell a finger rests on.
     pub(crate) fn cell(&self, group: bool, cell: grid_interact::Cell) -> u8 {
         match () {
             _ if group && self.group == Some(cell.row) => 1,
@@ -90,6 +93,7 @@ impl Tint {
                 let star = self.star.map_or(0, |(_, star)| star.min(16) as u8);
                 crate::rich_art::STAR_TINT + star
             }
+            _ if self.touched == Some(cell) => 2,
             _ => 0,
         }
     }

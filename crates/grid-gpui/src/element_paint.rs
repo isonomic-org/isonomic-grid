@@ -21,6 +21,7 @@ pub(crate) fn paint(
     cx: &mut App,
 ) {
     window.set_cursor_style(element.cursor, hitbox);
+    crate::touch::listen(&element.view, hitbox, window);
     let colors = element.colors;
     let style = window.text_style();
     let font_size = style.font_size.to_pixels(window.rem_size());
