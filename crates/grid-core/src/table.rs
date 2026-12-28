@@ -154,6 +154,16 @@ impl Table {
         self.comparators.register(name, comparator);
     }
 
+    /// Registers `comparator` under `name`, refusing a name already
+    /// taken ([`crate::Comparators::try_register`]): the first stays.
+    pub fn try_register_comparator(
+        &mut self,
+        name: &str,
+        comparator: crate::Comparator,
+    ) -> Result<(), SourceError> {
+        self.comparators.try_register(name, comparator)
+    }
+
     /// Whether rows can be sorted by the column `id`: it is there and
     /// sortable, the column it sorts by is there, and the comparator
     /// and derivation that column names are registered.

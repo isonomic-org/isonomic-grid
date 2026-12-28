@@ -1,10 +1,10 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Whether a paged source can run a query: what it declares it does
-//! against what the query asks.
+//! Whether a paged source can run a query: the stages it runs, the
+//! named functions it runs and the comparators it sorts by.
 
-use grid_core::{SourceError, ViewQuery};
+use grid_core::{ColumnId, SourceError, ViewQuery};
 
 use super::PagedRows;
 
@@ -53,6 +53,19 @@ impl PagedRows {
         }));
         if let Some(name) = names.into_iter().find(|name| !self.source.pushes_down(name)) {
             return Err(SourceError::UnknownFunction(name.to_owned()));
+        }
+        // A sort by a column with a comparator, only if the source
+        // sorts by it.
+        let schema = self.source.schema();
+        let find = |id: &ColumnId| schema.iter().find(|spec| spec.id == *id);
+        for key in &query.sort {
+            let Some(spec) = find(&key.column) else { continue };
+            let read = spec.sort_by.as_ref().and_then(find).unwrap_or(spec);
+            if let Some(name) =
+                read.comparator.as_deref().filter(|name| !self.source.sorts_by(name))
+            {
+                return Err(SourceError::UnknownFunction(name.to_owned()));
+            }
         }
         Ok(())
     }
