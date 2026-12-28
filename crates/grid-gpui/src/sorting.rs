@@ -22,7 +22,7 @@ pub(crate) struct Sorting {
     pub(crate) said: u64,
     /// The last thing said, of the sort or of the active cell, with
     /// its count.
-    last: Option<(u64, String)>,
+    pub(crate) last: Option<(u64, String)>,
     /// The last change from elsewhere said of the active cell.
     change: Option<String>,
     /// Keys that always lead the sort and cannot be changed from the

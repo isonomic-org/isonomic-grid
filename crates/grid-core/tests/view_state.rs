@@ -67,6 +67,7 @@ fn full() -> GridViewState {
         wrapped: Vec::new(),
         auto_row_heights: false,
         style_rules: Vec::new(),
+        closed_groups: Vec::new(),
     }
 }
 
@@ -250,4 +251,15 @@ fn style_rules_save_and_read_back() {
     assert_eq!(serde_json::from_str::<GridViewState>(&json).unwrap(), view);
     let plain = serde_json::to_string(&GridViewState::default()).unwrap();
     assert!(!plain.contains("style_rules"), "{plain}");
+}
+
+#[test]
+fn closed_groups_save_and_read_back() {
+    let view = GridViewState { closed_groups: vec!["Q1".into()], ..GridViewState::default() };
+    let text = serde_json::to_string(&view).unwrap();
+    assert!(text.contains("closed_groups"), "{text}");
+    let back: GridViewState = serde_json::from_str(&text).unwrap();
+    assert_eq!(back.closed_groups, ["Q1"]);
+    let plain = serde_json::to_string(&GridViewState::default()).unwrap();
+    assert!(!plain.contains("closed_groups"), "{plain}");
 }

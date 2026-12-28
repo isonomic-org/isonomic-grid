@@ -75,6 +75,7 @@ pub struct GridState {
     pub(crate) shown: Rc<ViewResult>,
     /// Levels of column groups drawn above the titles.
     pub(crate) column_groups: Vec<Vec<crate::ColumnGroup>>,
+    pub(crate) collapse: crate::group_collapse::Collapse,
     /// Whether a row of filter controls shows under the titles.
     pub(crate) filter_row: bool,
     /// The pivot the grid is on, when it is.
@@ -184,6 +185,7 @@ impl GridState {
             paged: None,
             sent: HashMap::new(),
             column_groups: Vec::new(),
+            collapse: Default::default(),
             filter_row: false,
             pivot: None,
             renaming: false,

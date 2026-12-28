@@ -224,7 +224,7 @@ impl PivotTable {
                     None => "Total".to_owned(),
                 };
                 let columns = ids.get(span.columns.clone()).map_or_else(Vec::new, <[_]>::to_vec);
-                ColumnGroup { title, columns }
+                ColumnGroup::new(&title, columns)
             });
             groups.push(level_groups.collect());
         }

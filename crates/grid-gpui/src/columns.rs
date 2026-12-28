@@ -11,7 +11,7 @@ use ui::Context;
 use crate::state::{GridEvent, GridState};
 
 impl GridState {
-    fn columns_changed(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn columns_changed(&mut self, cx: &mut Context<Self>) {
         let count = self.columns.len();
         self.column_pins.leading = self.column_pins.leading.min(count);
         self.column_pins.trailing = self.column_pins.trailing.min(count - self.column_pins.leading);
@@ -33,6 +33,7 @@ impl GridState {
         let specs = self.table().specs();
         (0..specs.len())
             .filter(|index| !self.columns.contains(index) && !self.is_pivot_parent(*index))
+            .filter(|index| !self.held_by_group(*index))
             .map(|index| specs[index].id.clone())
             .collect()
     }

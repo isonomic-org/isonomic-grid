@@ -158,6 +158,12 @@ impl GridView {
         .on_action(cx.listener(|this, _: &crate::actions::OpenLink, _, cx| {
             this.state.update(cx, |state, cx| state.open_active_link(cx));
         }))
+        .on_action(cx.listener(|this, _: &crate::actions::ExpandColumnGroup, _, cx| {
+            this.state.update(cx, |state, cx| state.open_active_group(true, cx));
+        }))
+        .on_action(cx.listener(|this, _: &crate::actions::CollapseColumnGroup, _, cx| {
+            this.state.update(cx, |state, cx| state.open_active_group(false, cx));
+        }))
         .on_action(cx.listener(|this, _: &crate::actions::TallerRow, window, cx| {
             this.step_row_height(true, window, cx);
         }))

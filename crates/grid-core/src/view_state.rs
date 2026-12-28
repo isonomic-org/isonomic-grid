@@ -126,6 +126,10 @@ pub struct GridViewState {
     /// Style rules over rows and cells, in the order they apply.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub style_rules: Vec<crate::StyleRule>,
+    /// The column groups closed, by title. A title no group has does
+    /// nothing.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub closed_groups: Vec<String>,
 }
 
 /// How much room a grid's rows give their text, above and below it.

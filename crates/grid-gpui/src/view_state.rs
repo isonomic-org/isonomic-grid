@@ -88,6 +88,7 @@ impl GridState {
             },
             auto_row_heights: self.auto_row_heights(),
             style_rules: self.style_rules().to_vec(),
+            closed_groups: self.closed_column_groups(),
         }
     }
 
@@ -284,6 +285,7 @@ impl GridState {
         self.restore_row_heights(&saved.row_heights, saved.row_rems);
         self.restore_wrapping(&saved.wrapped, saved.auto_row_heights);
         self.restore_style_rules(&saved.style_rules);
+        self.restore_closed_groups(&saved.closed_groups);
         // A saved width stands for a column's fit to its text.
         if !saved.columns.is_empty() {
             let saved_ids = self.columns.iter().filter_map(|index| specs.get(*index));

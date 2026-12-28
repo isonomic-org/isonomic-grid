@@ -113,6 +113,8 @@ mod frame;
 mod from_rows;
 mod grid_lines;
 mod group_checks;
+mod group_collapse;
+mod group_toggle;
 mod groups;
 mod gutter;
 mod header_groups;
