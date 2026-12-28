@@ -146,9 +146,9 @@ fn the_column_entries_rename_insert_and_delete(cx: &mut TestAppContext) {
     cx.simulate_input("Squad");
     common::keys(cx, "enter");
     assert_eq!(titles(&view, cx), ["Name", "Squad", "N"]);
-    press_entry(&view, cx, (0, 1), "Insert column right");
+    press_entry(&view, cx, (0, 1), "Insert column right…");
     assert_eq!(titles(&view, cx), ["Name", "Squad", "Column 4", "N"]);
-    press_entry(&view, cx, (0, 1), "Delete column");
+    press_entry(&view, cx, (0, 1), "Delete column…");
     assert_eq!(titles(&view, cx), ["Name", "Column 4", "N"]);
 }
 

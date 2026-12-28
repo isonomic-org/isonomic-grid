@@ -62,6 +62,7 @@
 
 - Deleting more than one row from the keys or the menu asks first in a dialog, in a window with the component library's root (`GridState::set_delete_confirm_rows`, `delete_confirm_rows`; `None` never asks).
 - A column's filter menu opened from the side panel's filter tab is drawn in the tab in place of the list, with the same controls as under the title and an "All filters" button back (`GridView::filter_menu_in_panel`); Escape or applying gives the keyboard back to the column's button. Enter and Space press the panel's buttons rather than reaching the cells.
+- The column menu's "Insert column right…" opens a dialog asking the new column's title and type (`GridState::insert_column_as`, `free_column_title`), and "Delete column…" one that confirms and says how many values would be lost (`GridState::delete_preview`); both are undone as before. A window without the component library's root still inserts and deletes at once.
 - The new-row line is drawn as the row after the last one while the rows fit in the body; once they fill it, it stays under the body.
 - The filter row sets only a column's condition and keeps its value list; before, it replaced both.
 - A type name longer than 64 bytes is no longer refused when its ID is at most 64 bytes; the whole name, parameters included, may be up to 1,024 bytes.

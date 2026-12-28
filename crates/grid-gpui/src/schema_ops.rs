@@ -63,21 +63,64 @@ impl GridState {
     /// Adds an empty text column after a shown one, titled "Column"
     /// with the first number free, and makes its first cell active.
     pub fn insert_column(&mut self, column: usize, cx: &mut Context<Self>) -> Result<(), String> {
+        let name = self.free_column_title();
+        self.insert_column_as(column, &name, ColumnType::Text, cx).map(|_| ())
+    }
+
+    /// "Column" with the first number no column's ID or title has: the
+    /// title a new column is offered.
+    pub fn free_column_title(&self) -> String {
         let specs = self.table().specs();
         let free = |n: &usize| {
             let name = format!("Column {n}");
             !specs.iter().any(|spec| spec.id.as_str() == name || spec.title == name)
         };
         let n = (specs.len() + 1..).find(free).unwrap_or(specs.len() + 1);
-        let name = format!("Column {n}");
-        self.add_column_after(column, ColumnSpec::new(&name, &name, ColumnType::Text), cx)?;
-        let id = ColumnId::new(&name);
+        format!("Column {n}")
+    }
+
+    /// Adds an empty column with a title and type after a shown one,
+    /// and makes its first cell active. The title is trimmed and cut to
+    /// `MAX_TITLE_CHARS` characters; an empty one is the free title
+    /// [`free_column_title`](Self::free_column_title) gives. Its ID is
+    /// the title, with a number after it when another column has that
+    /// ID. Returns the new column's ID.
+    pub fn insert_column_as(
+        &mut self,
+        column: usize,
+        title: &str,
+        ty: ColumnType,
+        cx: &mut Context<Self>,
+    ) -> Result<ColumnId, String> {
+        let title = match title.trim() {
+            "" => self.free_column_title(),
+            long if long.chars().count() > grid_core::limits::MAX_TITLE_CHARS => {
+                let most = grid_core::limits::MAX_TITLE_CHARS;
+                return Err(format!("a column's title is at most {most} characters"));
+            }
+            title => title.to_owned(),
+        };
+        let specs = self.table().specs();
+        let taken = |id: &str| specs.iter().any(|spec| spec.id.as_str() == id);
+        let id = std::iter::once(title.clone())
+            .chain((2..).map(|n| format!("{title} {n}")))
+            .find(|id| !taken(id))
+            .unwrap_or_default();
+        self.add_column_after(column, ColumnSpec::new(&id, &title, ty), cx)?;
+        let id = ColumnId::new(&id);
         if let Some(shown) = self.shown_position(&id) {
             self.selection.active.column = shown;
             self.selection.ranges.clear();
             self.hold_selection();
         }
-        Ok(())
+        Ok(id)
+    }
+
+    /// How many values deleting a shown column would lose: those of its
+    /// cells that are not empty, over every row of the table.
+    pub fn delete_preview(&self, column: usize) -> Result<usize, String> {
+        let index = *self.columns.get(column).ok_or("no such column")?;
+        Ok(self.table().values_of(index).len())
     }
 
     /// Deletes a shown column and its values from the table. Undo puts

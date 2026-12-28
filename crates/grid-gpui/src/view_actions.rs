@@ -19,22 +19,12 @@ impl GridView {
         el: E,
         cx: &mut Context<Self>,
     ) -> E {
-        el.on_action(cx.listener(|this, _: &InsertColumn, _, cx| {
-            let column = this.menu_target(cx);
-            this.state.update(cx, |state, cx| {
-                if let Err(why) = state.insert_column(column, cx) {
-                    state.refuse(why, cx);
-                }
-            })
-        }))
-        .on_action(cx.listener(|this, _: &DeleteColumn, _, cx| {
-            let column = this.menu_target(cx);
-            this.state.update(cx, |state, cx| {
-                if let Err(why) = state.delete_column(column, cx) {
-                    state.refuse(why, cx);
-                }
-            })
-        }))
+        el.on_action(
+            cx.listener(|this, _: &InsertColumn, window, cx| this.open_insert_column(window, cx)),
+        )
+        .on_action(
+            cx.listener(|this, _: &DeleteColumn, window, cx| this.open_delete_column(window, cx)),
+        )
         .on_action(
             cx.listener(|this, _: &ChangeColumnType, window, cx| this.open_retype(window, cx)),
         )
