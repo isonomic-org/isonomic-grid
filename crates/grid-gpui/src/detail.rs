@@ -140,9 +140,8 @@ impl GridState {
     /// taller by the band.
     pub(crate) fn row_axis(&mut self, row_height: f32, rem: f32) -> Axis {
         self.details.row_height = row_height;
-        let base = self.lay_out_heights(row_height, rem);
-        let mut axis = Axis::uniform(self.row_count(), base);
-        self.apply_heights(&mut axis);
+        let mut axis = self.heights_axis(row_height, rem);
+        let base = self.base_height(row_height);
         let Some(rems) = self.details.rems.filter(|_| !self.details.open.is_empty()) else {
             // Nothing open: no result is held for it.
             self.details.places = None;

@@ -18,7 +18,7 @@ This is the specification the code is built against. When code and specification
 | [Background work](spec/background.md) | B16 as built: a big table's queries worked out off the window's thread |
 | [Semantics shared by every executor](spec/semantics.md) | B21. Semantics shared by every executor |
 | [Comparators and sorting by another value](spec/sorting.md) | Part of B6: registered comparators, sorting by another column, kept ranks and the comparator check |
-| [Row heights](spec/row-heights.md) | Part of B7 as built: rows resized by hand |
+| [Row heights](spec/row-heights.md) | Part of B7 as built: rows resized by hand, wrapped text and automatic heights |
 | [The filter row](spec/filter-row.md) | Part of B7 and B9 as built: the header's row of filter controls |
 | [Rich display types](spec/rich-types.md) | Part of B4 and B8 as built: ratings, progress, people, files and images, and images loaded by the host |
 | [Filters and aggregations by name](spec/functions.md) | Part of B6: the function registry, built-in names, checks before running, pushing down and saved views |

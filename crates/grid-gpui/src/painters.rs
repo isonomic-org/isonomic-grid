@@ -373,7 +373,12 @@ pub(crate) fn paint_art(
     let left = cell.origin.x + padding;
     match art {
         Art::Custom(custom, value) => {
-            let area = Bounds::new(point(left, top), size(width, line));
+            let mut area = Bounds::new(point(left, top), size(width, line));
+            // A painter of its own height takes the cell, less padding.
+            if custom.0.height(value, width, line).is_some() {
+                let inner = (cell.size.height - padding * 2.).max(line);
+                area = Bounds::new(point(left, cell.center().y - inner / 2.), size(width, inner));
+            }
             let colors = crate::PainterColors { track, ink, text };
             window.with_content_mask(Some(ui::ContentMask { bounds: cell }), |window| {
                 custom.0.paint(value, area, colors, window)

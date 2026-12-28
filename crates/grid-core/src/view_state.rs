@@ -117,6 +117,12 @@ pub struct GridViewState {
     /// was set; `None` keeps the density's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub row_rems: Option<f32>,
+    /// The columns whose text wraps, by ID.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub wrapped: Vec<ColumnId>,
+    /// Whether rows take the height their wrapped text needs.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub auto_row_heights: bool,
 }
 
 /// How much room a grid's rows give their text, above and below it.

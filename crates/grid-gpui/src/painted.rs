@@ -133,6 +133,8 @@ pub struct Painted {
     /// A sorted column's title: the shown column and its sort mark,
     /// drawn at the title's end.
     pub(crate) sort: Option<(usize, crate::sorting::SortMark)>,
+    /// A cell of a column whose text wraps onto as many lines as fit.
+    pub(crate) wrap: bool,
 }
 
 impl Painted {
@@ -165,6 +167,7 @@ impl Painted {
             wash: None,
             art: None,
             sort: None,
+            wrap: false,
         }
     }
 }

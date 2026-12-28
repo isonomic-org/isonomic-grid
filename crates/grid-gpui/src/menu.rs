@@ -16,10 +16,10 @@ use ui::{App, Context, Entity, MouseDownEvent, Pixels, Window, px};
 
 use crate::actions::{
     AddToSort, BuildFilter, ClearColumnFilter, ClearFilters, ClearSort, Copy, Cut, DeleteColumn,
-    DeleteRows, DismissFailure, FillDown, FilterColumn, FitAllColumns, FitColumn, HideColumn,
-    HideRows, InsertColumn, InsertRowAbove, InsertRowBelow, KeepColumnsFitted, OpenMenu, Paste,
-    PinThroughColumn, RemoveFromSort, RenameColumn, ShowAllColumns, ShowHiddenRows, SortAscending,
-    SortDescending, UnpinColumns,
+    DeleteRows, DismissFailure, FillDown, FilterColumn, FitAllColumns, FitColumn, FitRowsToText,
+    HideColumn, HideRows, InsertColumn, InsertRowAbove, InsertRowBelow, KeepColumnsFitted,
+    OpenMenu, Paste, PinThroughColumn, RemoveFromSort, RenameColumn, ShowAllColumns,
+    ShowHiddenRows, SortAscending, SortDescending, UnpinColumns, WrapText,
 };
 use crate::view::GridView;
 
@@ -154,6 +154,12 @@ impl GridView {
                 state.fits_width(),
                 Box::new(KeepColumnsFitted),
             )
+            .menu_with_check("Wrap text", state.wraps(column), Box::new(WrapText))
+            .menu_with_check(
+                "Fit rows to their text",
+                state.auto_row_heights(),
+                Box::new(FitRowsToText),
+            )
             .menu_with_disabled("Hide column", Box::new(HideColumn), state.column_count() < 2)
             .menu_with_disabled(
                 if hidden == 1 { "Show the hidden column" } else { "Show hidden columns" },
@@ -207,6 +213,17 @@ impl GridView {
         let column = self.menu_target(cx);
         self.menu_column = None;
         self.state.update(cx, |state, cx| state.hide_column(column, cx));
+    }
+
+    /// Wraps the menu's column's text, or puts it back on one line.
+    pub(crate) fn wrap_menu_column(&mut self, cx: &mut Context<Self>) {
+        let column = self.menu_target(cx);
+        self.menu_column = None;
+        self.state.update(cx, |state, cx| {
+            let Some(id) = state.spec(column).map(|spec| spec.id.clone()) else { return };
+            let wrap = !state.column_wraps(&id);
+            state.set_column_wrap(id, wrap, cx);
+        });
     }
 
     pub(crate) fn show_all_columns(&mut self, cx: &mut Context<Self>) {
@@ -275,6 +292,12 @@ impl GridView {
         grid.on_action(cx.listener(|this, _: &PinThroughColumn, _, cx| this.pin_through_column(cx)))
             .on_action(cx.listener(|this, _: &UnpinColumns, _, cx| this.unpin_columns(cx)))
             .on_action(cx.listener(|this, _: &HideColumn, _, cx| this.hide_menu_column(cx)))
+            .on_action(cx.listener(|this, _: &WrapText, _, cx| this.wrap_menu_column(cx)))
+            .on_action(cx.listener(|this, _: &FitRowsToText, _, cx| {
+                this.state.update(cx, |state, cx| {
+                    state.set_auto_row_heights(!state.auto_row_heights(), cx)
+                })
+            }))
             .on_action(cx.listener(|this, _: &ShowAllColumns, _, cx| this.show_all_columns(cx)))
             .on_action(cx.listener(|this, _: &FitAllColumns, _, cx| {
                 this.state.update(cx, |state, cx| state.fit_to_width(cx))

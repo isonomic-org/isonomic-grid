@@ -77,6 +77,16 @@ pub trait CellPainter {
     fn hides_text(&self) -> bool {
         false
     }
+
+    /// How tall the cell needs to be for all of it to show, apart from
+    /// its padding, given its width less the padding and a line's
+    /// height, when rows take automatic heights
+    /// ([`GridState::set_auto_row_heights`]). `None`, the default, is one
+    /// line. A painter that gives a height paints in the cell less its
+    /// padding, whatever its height, rather than in one line.
+    fn height(&self, _value: &Value, _width: Pixels, _line: Pixels) -> Option<Pixels> {
+        None
+    }
 }
 
 /// A registered painter, compared by identity.
