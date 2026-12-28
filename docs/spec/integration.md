@@ -68,8 +68,9 @@ Data can come from other people and other programs. Each limit is enforced on lo
 | Import file size | 2 GiB, streamed |
 | Paste size | 64 MiB, the text and the typed payload each |
 | Live native widgets alive at once | 200 |
-| Live view-backed widgets alive at once | 50 |
+| Live view-backed widgets alive at once | 50 (`limits::MAX_LIVE_WIDGETS`); a cell asked for past it is painted as it is until another frees |
 | Rows copied or exported from a source in one action | 1 million, streamed, cancelable |
 | Distinct values shown in a set filter | 10,000, then search only |
 | Cells one find collects | 100,000; next and previous step through those |
 | Filter expression depth | 16 |
+| A type declared as data | 16 KiB of JSON (`MAX_DECLARATION_BYTES`), 1,000 options of 1,024 bytes each |

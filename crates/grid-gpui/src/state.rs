@@ -118,6 +118,8 @@ pub struct GridState {
     pub(crate) sorting: crate::sorting::Sorting,
     /// The column types the grid knows, by ID.
     pub(crate) types: std::sync::Arc<grid_formats::TypeRegistry>,
+    /// The types declared as data, and the cells drawn live.
+    pub(crate) declarations: crate::declared::Declarations,
 }
 
 impl EventEmitter<GridEvent> for GridState {}
@@ -155,6 +157,7 @@ impl GridState {
             widths: table.specs().iter().map(grid_core::ColumnSpec::start_width).collect(),
             columns,
             types: Default::default(),
+            declarations: Default::default(),
             source: MemorySource::new(table),
             query: ViewQuery::default(),
             column_filters: Vec::new(),

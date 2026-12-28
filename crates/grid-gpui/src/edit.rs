@@ -108,6 +108,7 @@ impl GridState {
                 return Err("the column is read-only".to_owned());
             }
         }
+        self.check_declared(edits)?;
         validate_edits(specs, edits).map_err(|invalid| {
             let spec = specs.iter().find(|spec| spec.id == invalid.column);
             spec.map_or_else(

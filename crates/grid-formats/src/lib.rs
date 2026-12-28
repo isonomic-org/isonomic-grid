@@ -56,6 +56,7 @@ mod clip;
 mod condition;
 mod cut;
 mod date;
+mod declared;
 mod delimited;
 mod display;
 mod export;
@@ -84,6 +85,10 @@ pub use clip::{CLIP_KIND, CLIP_VERSION, Clip, ClipColumn, ClipError, clip_value}
 pub use condition::{condition_operands, operand_count, parse_condition};
 pub use cut::painted_cut;
 pub use date::{date_from_days, datetime_from_micros, days_from_date, micros_from_datetime};
+pub use declared::{
+    Declared, ExpressionEngine, MAX_DECLARATION_BYTES, MAX_DECLARED_OPTIONS, TypeDeclaration,
+    ValueCheck,
+};
 pub use delimited::{read_delimited, write_delimited};
 pub use display::{UNKNOWN_OPTION, display_value};
 pub use export::{Export, ExportOptions, export_delimited};
