@@ -70,6 +70,7 @@ impl GridState {
     /// insert is refused ([`GridEvent::Refused`]) rather than sent
     /// without a place, which would put the row at the end. On a
     /// read-only table ([`GridState::is_read_only`]) it is refused too.
+    /// "Row added" is said politely to assistive technology.
     pub fn insert_row(&mut self, below: bool, cx: &mut Context<Self>) -> Option<RowId> {
         if self.refuse_read_only(cx) {
             return None;
@@ -88,8 +89,9 @@ impl GridState {
         };
         let edit = Edit::InsertRow { values: Vec::new(), before };
         if self.is_paged() {
-            if let Err(reason) = self.apply(&[edit], cx) {
-                cx.emit(GridEvent::Refused(reason));
+            match self.apply(&[edit], cx) {
+                Ok(()) => self.announce("Row added".to_owned()),
+                Err(reason) => cx.emit(GridEvent::Refused(reason)),
             }
             return None;
         }
@@ -106,6 +108,7 @@ impl GridState {
             }
         };
         self.changed(cx);
+        self.announce("Row added".to_owned());
         if let Some(id) = id {
             self.go_to_row(id, cx);
         }
@@ -134,55 +137,6 @@ impl GridState {
             let column = self.selection.active.column;
             self.click(Cell { row, column }, false, false, cx);
         }
-    }
-
-    /// Deletes every data row the selection touches, as one step.
-    /// Says how many went. Refused on a read-only table, and over
-    /// rows of a paged source that are not loaded.
-    pub fn delete_rows(&mut self, cx: &mut Context<Self>) -> usize {
-        if self.refuse_read_only(cx) {
-            return 0;
-        }
-        let spans = self.selected_spans();
-        if self.unless_loaded(
-            &spans,
-            "delete",
-            |state, cx| {
-                state.delete_rows(cx);
-            },
-            cx,
-        ) {
-            return 0;
-        }
-        let rows = self.selected_rows();
-        if rows.len() > MOST_ROWS {
-            let count = rows.len();
-            cx.emit(GridEvent::Refused(format!("{count} rows is too many to delete at once")));
-            return 0;
-        }
-        if rows.iter().any(|row| self.row_locked(*row)) {
-            cx.emit(GridEvent::Refused("a row with read-only cells cannot be deleted".into()));
-            return 0;
-        }
-        let edits: Vec<Edit> = rows.iter().map(|row| Edit::DeleteRow { row: *row }).collect();
-        match self.apply(&edits, cx) {
-            Ok(()) => {
-                // A paged source's rows go, and their marks with them,
-                // when it confirms.
-                for row in rows.iter().filter(|_| self.paged.is_none()) {
-                    self.marks.forget(*row);
-                }
-                rows.len()
-            }
-            Err(reason) => {
-                cx.emit(GridEvent::Refused(reason));
-                0
-            }
-        }
-    }
-
-    fn row_locked(&self, row: RowId) -> bool {
-        self.locked.iter().any(|(locked, _)| *locked == row)
     }
 
     /// Whether rows can be moved: only in the table's own order, so

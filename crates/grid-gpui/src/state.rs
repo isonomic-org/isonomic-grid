@@ -122,6 +122,9 @@ pub struct GridState {
     /// Images loaded by the host for image cells.
     pub(crate) images: crate::images::Images,
     pub(crate) sorting: crate::sorting::Sorting,
+    /// Deleting more rows than this from the view asks first; `None`
+    /// never asks.
+    pub(crate) confirm_delete: Option<usize>,
     /// The column types the grid knows, by ID.
     pub(crate) types: std::sync::Arc<grid_formats::TypeRegistry>,
     /// The types declared as data, and the cells drawn live.
@@ -214,6 +217,7 @@ impl GridState {
             by_type: Default::default(),
             images: Default::default(),
             sorting: Default::default(),
+            confirm_delete: Some(1),
             shown: Rc::new(ViewResult::default()),
         };
         state.hold_selection();

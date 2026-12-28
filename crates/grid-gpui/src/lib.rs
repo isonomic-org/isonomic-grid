@@ -164,6 +164,8 @@ mod retype_dialog;
 mod rich_art;
 mod row_actions;
 mod row_checks;
+mod row_delete;
+mod row_delete_dialog;
 mod row_drag;
 mod row_heights;
 mod row_numbers;

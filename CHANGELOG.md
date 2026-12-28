@@ -4,6 +4,7 @@
 
 ### Added
 
+- A row added and rows deleted are said politely to assistive technology, "Row added", "2 rows deleted". `GridState::delete_rows_where` deletes every row a filter keeps as one step of undo.
 - The progress line showing is said politely to assistive technology, "Loading rows…", and the end of its work, "Rows loaded"; quick work is not said.
 - Assistive technology hears a bytes cell by its size in words, "binary, 4 kilobytes", in place of the hex shown (`grid_formats::spoken_bytes`).
 - The failed-load banner has a "Copy" button that copies the source's whole reason, not the part shown, and says "Reason copied" (`GridState::copy_load_failure`); from the keys, "Copy load error" in the cell menu does the same (`CopyLoadFailure`). `GridState::last_announcement` gives the last thing said politely to assistive technology.
@@ -58,6 +59,7 @@
 
 ### Changed
 
+- Deleting more than one row from the keys or the menu asks first in a dialog, in a window with the component library's root (`GridState::set_delete_confirm_rows`, `delete_confirm_rows`; `None` never asks).
 - The new-row line is drawn as the row after the last one while the rows fit in the body; once they fill it, it stays under the body.
 - The filter row sets only a column's condition and keeps its value list; before, it replaced both.
 - A type name longer than 64 bytes is no longer refused when its ID is at most 64 bytes; the whole name, parameters included, may be up to 1,024 bytes.
