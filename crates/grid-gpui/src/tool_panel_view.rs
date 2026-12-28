@@ -253,7 +253,7 @@ impl GridView {
         };
         let body = match tab {
             PanelTab::Columns => self.columns_body(cx),
-            _ => self.filters_body(cx),
+            _ => self.filters_body(window, cx),
         };
         let narrow = window.viewport_size().width < theme.semantic_tokens().spacing.xl * 24.;
         let edge = div()

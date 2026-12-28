@@ -98,23 +98,69 @@ impl GridView {
     /// The open filter menu, under its column's header, or above it when
     /// there is more room there. It stays inside the window: it is
     /// shifted left where it would pass the right edge, is at most as
-    /// tall as the room it has, and scrolls, the checklist first.
+    /// tall as the room it has, and scrolls, the checklist first. A
+    /// menu opened in the side panel is drawn there instead.
     pub(crate) fn filter_menu_panel(
         &mut self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let column = self.filter_menu.as_ref()?.column;
+        let menu = self.filter_menu.as_ref()?;
+        if menu.docked {
+            return None;
+        }
+        let column = menu.column;
+        let spacing = cx.theme().semantic_tokens().spacing;
+        // The same margin at each edge of the window as the menu library
+        // keeps around its menus.
+        let placement =
+            place(self.header_bounds(column), window.viewport_size(), spacing.xs, spacing.sm);
+        let theme = cx.theme().clone();
+        let panel = self
+            .filter_menu_card(window, cx)?
+            .w_72()
+            .max_w(placement.max_width)
+            .max_h(placement.max_height)
+            .rounded(theme.radius)
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.popover)
+            .text_color(theme.popover_foreground)
+            .shadow_lg()
+            .occlude()
+            .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| {
+                this.close_filter_menu(window, cx)
+            }));
+        Some(placement.hang(panel))
+    }
+
+    /// The open filter menu as the side panel's filter tab draws it,
+    /// filling the room under the tab's title, while it was opened there.
+    pub(crate) fn docked_filter_menu(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !self.filter_menu.as_ref()?.docked {
+            return None;
+        }
+        let card = self.filter_menu_card(window, cx)?;
+        Some(card.flex_1().min_h_0().into_any_element())
+    }
+
+    /// The parts of the open filter menu, in a column that scrolls: its
+    /// title, the kinds, the body for the kind and the buttons.
+    fn filter_menu_card(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<ui::Stateful<Div>> {
         if self.filter_menu.as_ref().is_some_and(|menu| menu.waiting) {
             // A paged source's answer may be in since the last frame.
             self.refresh_values(cx);
         }
         let tokens = cx.theme().semantic_tokens();
         let (spacing, floor) = (tokens.spacing, checklist_floor(&tokens));
-        // The same margin at each edge of the window as the menu library
-        // keeps around its menus.
-        let placement =
-            place(self.header_bounds(column), window.viewport_size(), spacing.xs, spacing.sm);
         let listed = self.filter_menu.as_ref()?.listed();
         self.reveal_filter_focus(listed.len().min(CHECKLIST_ROWS), window, cx);
         // The title, the sections when any is set, then the kinds come
@@ -331,34 +377,23 @@ impl GridView {
             };
             wrapper.child(part)
         });
-        let panel = div()
+        let card = div()
             .id("filter-menu")
             .debug_selector(|| "filter-menu".into())
+            .role(ui::a11y::Role::Group)
+            .aria_label(format!("Filter {}", menu.spec.title))
             .track_scroll(&menu.scroll)
             .overflow_y_scroll()
-            .w_72()
-            .max_w(placement.max_width)
-            .max_h(placement.max_height)
             .flex()
             .flex_col()
             .gap_2()
             .p_2()
-            .rounded(theme.radius)
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.popover)
-            .text_color(theme.popover_foreground)
             .text_sm()
-            .shadow_lg()
-            .occlude()
             .key_context(FILTER_CONTEXT)
             .on_action(
                 cx.listener(|this, _: &Cancel, window, cx| this.close_filter_menu(window, cx)),
             )
-            .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| {
-                this.close_filter_menu(window, cx)
-            }))
             .children(parts);
-        Some(placement.hang(panel))
+        Some(card)
     }
 }

@@ -91,8 +91,10 @@ impl GridView {
         filtered
     }
 
-    /// Opens a shown column's filter menu from the panel. A hidden
-    /// column's filter stays and applies, but has no menu to open.
+    /// Opens a shown column's filter menu from the panel, drawn in the
+    /// panel's filter tab in place of the list, with the same controls
+    /// as under its title. A hidden column's filter stays and applies,
+    /// but has no menu to open.
     pub fn panel_open_filter(
         &mut self,
         id: &ColumnId,
@@ -100,8 +102,39 @@ impl GridView {
         cx: &mut Context<Self>,
     ) {
         let at = self.state.read(cx).shown_columns().iter().position(|shown| shown == id);
-        if let Some(at) = at {
-            self.open_filter_menu(at, window, cx);
+        let Some(at) = at else { return };
+        self.open_filter_menu(at, window, cx);
+        let in_panel = self.tool_panel.is_some();
+        if let Some(menu) = self.filter_menu.as_mut().filter(|_| in_panel) {
+            menu.docked = true;
+        }
+        if let Some(panel) = &mut self.tool_panel {
+            panel.menu_from = Some(id.clone());
+        }
+        cx.notify();
+    }
+
+    /// Whether the open filter menu is drawn in the side panel's filter
+    /// tab rather than under its column's title.
+    pub fn filter_menu_in_panel(&self) -> bool {
+        self.filter_menu.as_ref().is_some_and(|menu| menu.docked)
+    }
+
+    /// Where the keyboard goes once a filter menu closes: back to the
+    /// panel's button for the column, for a menu drawn in the panel
+    /// while it is still open, else to the cells.
+    pub(crate) fn focus_after_menu(
+        &mut self,
+        docked: Option<ColumnId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match (docked, &mut self.tool_panel) {
+            (Some(id), Some(panel)) => {
+                panel.menu_from = Some(id);
+                window.focus(&panel.menu_focus.clone(), cx);
+            }
+            _ => window.focus(&self.focus, cx),
         }
     }
 
@@ -124,6 +157,10 @@ impl GridView {
     fn filter_row(&self, index: usize, column: &PanelFilter, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         let (open, clear) = (column.id.clone(), column.id.clone());
+        // The button the menu last opened from takes the keyboard back.
+        let back = (self.tool_panel.as_ref())
+            .filter(|panel| panel.menu_from.as_ref() == Some(&column.id))
+            .map(|panel| panel.menu_focus.clone());
         let edit = Button::new(("filter-panel-edit", index))
             .debug_selector(move || format!("filter-panel-edit-{index}"))
             .xsmall()
@@ -135,6 +172,10 @@ impl GridView {
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                 this.panel_open_filter(&open, window, cx)
             }));
+        let edit = match back {
+            Some(focus) => edit.track_focus(&focus),
+            None => edit,
+        };
         let mut marks = Vec::new();
         if column.condition.is_some() {
             marks.push("Filtered");
@@ -185,8 +226,21 @@ impl GridView {
     }
 
     /// The filter tab's body: clear all and the list of columns, of
-    /// which only the rows in view are made.
-    pub(crate) fn filters_body(&mut self, cx: &mut Context<Self>) -> ui::Div {
+    /// which only the rows in view are made; or, while a column's menu
+    /// is open in the panel, a button back to the list and the menu.
+    pub(crate) fn filters_body(&mut self, window: &Window, cx: &mut Context<Self>) -> ui::Div {
+        if let Some(menu) = self.docked_filter_menu(window, cx) {
+            let back = Button::new("filter-panel-back")
+                .debug_selector(|| "filter-panel-back".into())
+                .xsmall()
+                .ghost()
+                .icon(IconName::ChevronLeft)
+                .label("All filters")
+                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                    this.close_filter_menu(window, cx)
+                }));
+            return div().flex().flex_col().flex_1().min_h_0().gap_2().child(back).child(menu);
+        }
         let Some(panel) = self.tool_panel.as_ref() else { return div() };
         let scroll = panel.scroll.clone();
         let listed = self.filter_panel_columns(cx);
