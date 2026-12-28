@@ -3,13 +3,13 @@
 
 //! The banner over the body when a paged source fails to load rows:
 //! the source's reason, how many tries failed, and a button that asks
-//! again at once. One banner however many blocks failed; the rows
-//! already shown stay.
+//! again at once, and one that copies the whole reason. One banner
+//! however many blocks failed; the rows already shown stay.
 
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use ui::{
-    ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    ClickEvent, ClipboardItem, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, px,
 };
 
@@ -39,6 +39,18 @@ impl GridState {
             paged.retrying = paged.rows.is_loading();
             cx.notify();
         }
+    }
+
+    /// Writes the whole reason the paged source last failed to load
+    /// rows to the clipboard, as the banner's "Copy" button does, and
+    /// says "Reason copied" politely to assistive technology. False, and
+    /// the clipboard left as it was, while loads go well.
+    pub fn copy_load_failure(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some((why, _)) = self.load_failure() else { return false };
+        cx.write_to_clipboard(ClipboardItem::new_string(why.to_owned()));
+        self.announce("Reason copied".to_owned());
+        cx.notify();
+        true
     }
 
     /// Whether a retry asked for with [`GridState::retry_loading`] is
@@ -104,6 +116,18 @@ impl GridView {
                                 .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                     this.state.update(cx, |state, cx| state.retry_loading(cx));
                                     window.focus(&this.focus, cx);
+                                })),
+                        ),
+                    )
+                    .child(
+                        div().debug_selector(|| "grid-load-copy".into()).child(
+                            Button::new("grid-load-copy")
+                                .xsmall()
+                                .ghost()
+                                .label("Copy")
+                                .accessibility_label("Copy the whole reason")
+                                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                    this.state.update(cx, |state, cx| state.copy_load_failure(cx));
                                 })),
                         ),
                     ),

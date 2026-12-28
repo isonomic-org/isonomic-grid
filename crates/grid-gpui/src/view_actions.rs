@@ -1,12 +1,15 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The view's handlers for adding and deleting columns and for hiding
-//! and showing rows, kept apart from the view's other handlers.
+//! The view's handlers for adding and deleting columns, for hiding
+//! and showing rows and for copying a failed load's reason, kept apart
+//! from the view's other handlers.
 
 use ui::{Context, InteractiveElement};
 
-use crate::actions::{ChangeColumnType, DeleteColumn, HideRows, InsertColumn, ShowHiddenRows};
+use crate::actions::{
+    ChangeColumnType, CopyLoadFailure, DeleteColumn, HideRows, InsertColumn, ShowHiddenRows,
+};
 use crate::view::GridView;
 
 impl GridView {
@@ -40,6 +43,9 @@ impl GridView {
         }))
         .on_action(cx.listener(|this, _: &ShowHiddenRows, _, cx| {
             this.state.update(cx, |state, cx| state.show_hidden_rows(cx))
+        }))
+        .on_action(cx.listener(|this, _: &CopyLoadFailure, _, cx| {
+            this.state.update(cx, |state, cx| state.copy_load_failure(cx));
         }))
     }
 }

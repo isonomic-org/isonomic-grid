@@ -214,6 +214,19 @@ impl GridState {
         self.sorting.last.clone()
     }
 
+    /// The last thing the grid said politely to assistive technology,
+    /// of any kind: a sort, a change to the active cell, a group
+    /// collapsed, a reason copied. `None` until something is said.
+    pub fn last_announcement(&self) -> Option<&str> {
+        self.sorting.last.as_ref().map(|(_, text)| text.as_str())
+    }
+
+    /// Says `text` politely to assistive technology, once.
+    pub(crate) fn announce(&mut self, text: String) {
+        self.sorting.said += 1;
+        self.sorting.last = Some((self.sorting.said, text));
+    }
+
     /// Says a change to the active cell.
     pub(crate) fn say(&mut self, text: String) {
         self.sorting.said += 1;

@@ -117,6 +117,7 @@ mod list {
             ShorterRow,
             WrapText,
             FitRowsToText,
+            CopyLoadFailure,
         ]
     );
 }
