@@ -4,6 +4,7 @@
 
 ### Added
 
+- The progress line showing is said politely to assistive technology, "Loading rows…", and the end of its work, "Rows loaded"; quick work is not said.
 - Assistive technology hears a bytes cell by its size in words, "binary, 4 kilobytes", in place of the hex shown (`grid_formats::spoken_bytes`).
 - The failed-load banner has a "Copy" button that copies the source's whole reason, not the part shown, and says "Reason copied" (`GridState::copy_load_failure`); from the keys, "Copy load error" in the cell menu does the same (`CopyLoadFailure`). `GridState::last_announcement` gives the last thing said politely to assistive technology.
 - A paged source that keeps failing is tried again less often: the retry delay doubles with each failure in a row, up to 32 times and at most a minute (`PagedConfig::retry_delay`, `MAX_RETRY_MS`), and starts over when rows arrive. The banner's Retry button is busy, "Retrying…", until the answer comes (`GridState::is_retrying`).

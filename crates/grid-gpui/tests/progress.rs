@@ -80,3 +80,30 @@ fn work_done_before_the_delay_shows_no_line(cx: &mut TestAppContext) {
     assert!(!shown(&view, cx));
     assert!(cx.debug_bounds("grid-progress").is_none());
 }
+
+fn said(view: &Entity<GridView>, cx: &mut VisualTestContext) -> Option<String> {
+    view.read_with(cx, |view, cx| view.state().read(cx).last_announcement().map(str::to_owned))
+}
+
+#[ui::test]
+fn the_line_showing_and_the_work_ending_are_said_once(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, 50);
+    // Quick work, its line never shown, is not said.
+    sort(&view, cx);
+    let sorted = said(&view, cx);
+    settle(cx);
+    assert_eq!(said(&view, cx), sorted);
+    // Work whose line shows is said to start, then to end.
+    view.update(cx, |view, cx| view.set_progress_delay(Duration::ZERO, cx));
+    view.update(cx, |view, cx| view.state().update(cx, |state, cx| state.sort_by(2, cx)));
+    draw(cx);
+    draw(cx);
+    assert!(shown(&view, cx));
+    assert_eq!(said(&view, cx).as_deref(), Some("Loading rows…"));
+    settle(cx);
+    assert!(!computing(&view, cx));
+    assert_eq!(said(&view, cx).as_deref(), Some("Rows loaded"));
+    // Said once: drawn again, nothing new is said.
+    draw(cx);
+    assert_eq!(said(&view, cx).as_deref(), Some("Rows loaded"));
+}

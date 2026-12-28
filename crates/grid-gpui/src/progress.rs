@@ -8,7 +8,9 @@
 //! the body, takes no presses, and scrolling and selecting go on. It
 //! says the query's stage and how much is done ("Sorting, 40%") while
 //! it is shown, drawn again every [`PROGRESS_REDRAW`]; a pivot, which
-//! says neither, shows "Updating rows…" over a bar that moves.
+//! says neither, shows "Updating rows…" over a bar that moves. Its
+//! showing and the work's end are said politely to assistive
+//! technology once each: "Loading rows…" and "Rows loaded".
 
 use std::time::Duration;
 
@@ -27,6 +29,12 @@ pub const PROGRESS_DELAY: Duration = Duration::from_millis(200);
 /// How often the shown progress line is drawn again, for its stage and
 /// fraction.
 const PROGRESS_REDRAW: Duration = Duration::from_millis(100);
+
+/// What assistive technology hears when the progress line shows.
+const SAID_LOADING: &str = "Loading rows…";
+
+/// What assistive technology hears when work it heard of ends.
+const SAID_LOADED: &str = "Rows loaded";
 
 /// The progress line's state: how long to wait, and the work waited
 /// on.
@@ -91,7 +99,11 @@ impl GridView {
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         if !self.state.read(cx).is_computing() {
-            self.progress.busy = None;
+            // Work whose line showed was said to start; its end is said
+            // too. Quick work, never shown, is said neither way.
+            if self.progress.busy.take().is_some_and(|busy| busy.shown) {
+                self.state.update(cx, |state, _| state.announce(SAID_LOADED.to_owned()));
+            }
             return None;
         }
         if self.progress.busy.is_none() {
@@ -103,7 +115,11 @@ impl GridView {
                 while this
                     .update(cx, |this, cx| {
                         if let Some(busy) = &mut this.progress.busy {
-                            busy.shown = true;
+                            if !busy.shown {
+                                busy.shown = true;
+                                this.state
+                                    .update(cx, |state, _| state.announce(SAID_LOADING.to_owned()));
+                            }
                             cx.notify();
                         }
                     })
@@ -112,6 +128,9 @@ impl GridView {
                     cx.background_executor().timer(PROGRESS_REDRAW).await;
                 }
             });
+            if delay.is_zero() {
+                self.state.update(cx, |state, _| state.announce(SAID_LOADING.to_owned()));
+            }
             self.progress.busy = Some(Busy { shown: delay.is_zero(), _wait: wait });
         }
         if !self.progress.busy.as_ref().is_some_and(|busy| busy.shown) {
