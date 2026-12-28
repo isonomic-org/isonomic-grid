@@ -36,6 +36,7 @@
 
 mod axis;
 mod grid;
+mod merge;
 mod resized;
 mod responsive;
 mod scroll;
@@ -44,6 +45,7 @@ mod wrap;
 
 pub use axis::Axis;
 pub use grid::{Band, GridLayout, Hit, Pins, Rect, Viewport};
+pub use merge::{MOST_MERGED, MOST_MERGES, Merge, MergeRefusal, Merges};
 pub use resized::Resized;
 pub use responsive::folded_columns;
 pub use scroll::{ScrollAnchor, ScrollScale};

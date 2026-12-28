@@ -75,6 +75,7 @@ pub(crate) fn describe(nodes: &mut Vec<AccessibleNode>, toggles: &[Toggle]) {
             bounds: toggle.bounds,
             checked: None,
             url: None,
+            span: None,
         };
         nodes.insert(first, node);
     }

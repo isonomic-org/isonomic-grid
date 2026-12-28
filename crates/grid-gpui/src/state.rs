@@ -77,6 +77,7 @@ pub struct GridState {
     pub(crate) column_groups: Vec<Vec<crate::ColumnGroup>>,
     pub(crate) collapse: crate::group_collapse::Collapse,
     pub(crate) responsive: crate::responsive::Responsive,
+    pub(crate) merging: crate::merge::Merging,
     /// Whether a row of filter controls shows under the titles.
     pub(crate) filter_row: bool,
     /// The pivot the grid is on, when it is.
@@ -188,6 +189,7 @@ impl GridState {
             column_groups: Vec::new(),
             collapse: Default::default(),
             responsive: Default::default(),
+            merging: Default::default(),
             filter_row: false,
             pivot: None,
             renaming: false,
@@ -404,8 +406,13 @@ impl GridState {
             return self.selection.active;
         }
         let (rows, columns) = (self.row_count(), self.column_count());
-        let to = self.selection.navigate(step, rows, columns, page, extend);
+        let from = self.selection.active;
+        let mut to = self.selection.navigate(step, rows, columns, page, extend);
         self.hold_selection();
+        if !extend {
+            self.step_over_merges(step, from, extend);
+            to = self.selection.active;
+        }
         cx.emit(GridEvent::SelectionChanged);
         cx.notify();
         to

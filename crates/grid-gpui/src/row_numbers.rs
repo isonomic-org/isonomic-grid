@@ -249,6 +249,7 @@ pub(crate) fn describe(nodes: &mut Vec<AccessibleNode>, slots: &[NumberSlot]) {
             bounds: at.slot,
             checked: None,
             url: None,
+            span: None,
         };
         let first = nodes.iter().position(|node| node.row == at.row).unwrap_or(nodes.len());
         nodes.insert(first, node);
@@ -371,6 +372,7 @@ pub(crate) fn describe_frame(
     frame.nodes = state.update(cx, |state, _| state.accessible_nodes(layout, viewport, origin));
     crate::gutter::describe(&mut frame.nodes, &frame.gutter);
     describe(&mut frame.nodes, &frame.numbers);
+    crate::merge::describe(&mut frame.nodes, &frame.merges);
     let toggles = crate::group_toggle::toggles(state.read(cx), &frame.spans);
     crate::group_toggle::describe(&mut frame.nodes, &toggles);
     frame.counts = state.update(cx, |state, _| (state.row_count(), state.column_count()));
