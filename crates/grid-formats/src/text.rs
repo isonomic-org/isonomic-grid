@@ -192,14 +192,9 @@ pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
         }
         ColumnType::Date => parse_date(trimmed).map(Value::Date),
         ColumnType::DateTime => parse_datetime(trimmed).map(Value::DateTime),
-        ColumnType::Duration => match crate::zone::parse_clock(trimmed) {
-            Some(micros) => Some(Value::Duration(micros)),
-            None => trimmed
-                .parse::<f64>()
-                .ok()
-                .filter(|seconds| seconds.is_finite())
-                .map(|seconds| Value::Duration((seconds * 1_000_000.0).round() as i64)),
-        },
+        ColumnType::Duration => crate::zone::parse_clock(trimmed)
+            .or_else(|| crate::duration::parse_seconds(trimmed))
+            .map(Value::Duration),
         ColumnType::Choice => choice(spec, trimmed).map(Value::Choice),
         ColumnType::Choices => return choices(spec, trimmed),
         ColumnType::Ref => trimmed.parse().ok().map(Value::Ref),
@@ -249,7 +244,7 @@ pub fn format_value(value: &Value, spec: &ColumnSpec) -> String {
             let (h, m, s) = (seconds / 3_600, seconds / 60 % 60, seconds % 60);
             format!("{}T{h:02}:{m:02}:{s:02}{fraction}Z", date_text(days))
         }
-        Value::Duration(v) => (*v as f64 / 1_000_000.0).to_string(),
+        Value::Duration(v) => crate::duration::seconds_text(*v),
         Value::Choice(v) => label(v),
         Value::Choices(v) => v.iter().map(label).collect::<Vec<_>>().join(";"),
         Value::Ref(v) => v.to_string(),

@@ -59,6 +59,7 @@ mod date;
 mod declared;
 mod delimited;
 mod display;
+mod duration;
 mod export;
 mod idn;
 mod import;

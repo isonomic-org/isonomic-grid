@@ -182,7 +182,13 @@ fn durations_round_to_microseconds() {
         ty,
         &["nan", "NaN", "inf", "-inf", "infinity", "1:3", "1:30:5", "90s", "1_0", "0x1p3", "1,5"],
     );
-    // Every microsecond count a float holds exactly comes back.
+    refused(ty, &["1e300", "-1e300", "9223372036854.775808", "-9223372036854.775809"]);
+    round_trip(ty, Value::Duration(i64::MIN), "-9223372036854.775808");
+    round_trip(ty, Value::Duration(i64::MAX), "9223372036854.775807");
+    round_trip(ty, Value::Duration(9_007_199_254_740_993), "9007199254.740993");
+    assert_eq!(parse(ty, "9007199254740993e-6"), Ok(Value::Duration(9_007_199_254_740_993)));
+    assert_eq!(parse(ty, "-5e-7"), Ok(Value::Duration(-1)));
+    assert_eq!(parse(ty, "1e-300"), Ok(Value::Duration(0)));
     let mut micros: i64 = 1;
     while micros < 1 << 52 {
         for value in [micros, -micros, micros - 1, micros + 999_999] {
