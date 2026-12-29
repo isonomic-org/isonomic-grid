@@ -1,0 +1,13 @@
+{
+  "node": "18.19.1",
+  "icu": "74.2",
+  "cldr": "44.1",
+  "unicode": "15.1",
+  "sha256": {
+    "node": "2b0f6efd95c31c5538cc0a9042d5d13b7328cffcfdcc409f2e2ef336c4402086",
+    "libnode.so.109": "8156eeb6c3a461b266cc69eff2c4a8ceab4dbdb3be48ed382c622fac9c27a536",
+    "libicuuc.so.74": "3aa8cfcc3e8a7c3e9fe4eca6d29204d5579733e24f3e4e673007fe5033878ff2",
+    "libicui18n.so.74": "7e21f7101752afab2a89a251bb51681b48bb8bd74068732e7794c275d1384661",
+    "libicudata.so.74": "5a117143d7bd9c183a4915360621d0e7be23576c33d328207fe68d1b6908570b"
+  }
+}

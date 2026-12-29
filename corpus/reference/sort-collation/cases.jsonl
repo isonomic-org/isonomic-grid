@@ -1,0 +1,12 @@
+{"id":"accent","fn":"compare","input":["é","f"],"ok":-1,"tags":["trap:collation"]}
+{"id":"case","fn":"compare","input":["A","a"],"ok":-1,"tags":["trap:case"]}
+{"id":"combining","fn":"compare","input":["é","f"],"ok":-1,"tags":["trap:normalisation"]}
+{"id":"digit-runs","fn":"compare","input":["item 2","item 10"],"ok":1,"tags":["trap:collation"]}
+{"id":"empty","fn":"compare","input":["","a"],"ok":-1,"tags":["trap:sort"]}
+{"id":"equal","fn":"compare","input":["字","字"],"ok":0,"tags":["trap:sort"]}
+{"id":"greek","fn":"compare","input":["β","α"],"ok":1,"tags":["trap:collation"]}
+{"id":"hebrew","fn":"compare","input":["א","ב"],"ok":-1,"tags":["trap:collation"]}
+{"id":"mixed","fn":"sort","input":["Ω","b","中","a","item 10","中","Ω","item 10","item 10","z","b","a","item 10","Ω","z","a","item 2","Étage","Étage","item 10","Ω","a","item 2","z","中","中","Étage","中","Ω","item 10","z","b"],"ok":[4,12,16,22,2,11,32,18,19,27,5,8,9,13,20,30,17,23,10,15,24,31,1,7,14,21,29,3,6,25,26,28],"tags":["trap:sort","trap:collation"]}
+{"id":"punctuation","fn":"compare","input":["a-b","ab"],"ok":-1,"tags":["trap:collation"]}
+{"id":"stable","fn":"sort","input":["bob","Alice","alice","bob","Élodie","eve"],"ok":[2,3,1,4,5,6],"tags":["trap:sort"]}
+{"id":"supplementary","fn":"compare","input":["😀","😁"],"ok":-1,"tags":["trap:index"]}
