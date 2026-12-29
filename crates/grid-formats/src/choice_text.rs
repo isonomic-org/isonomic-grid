@@ -31,12 +31,12 @@ pub(crate) fn decode(part: &str) -> Cow<'_, str> {
     let label = part.trim();
     match label.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
         Some(inner) => Cow::Owned(inner.replace("\"\"", "\"")),
-        None => Cow::Borrowed(label),
+        None => Cow::Borrowed(part),
     }
 }
 
 pub(crate) fn encode(label: &str) -> String {
-    if label.contains([';', '"']) || label.trim().is_empty() {
+    if label.contains([';', '"']) || label.trim() != label || label.is_empty() {
         format!("\"{}\"", label.replace('"', "\"\""))
     } else {
         label.to_owned()

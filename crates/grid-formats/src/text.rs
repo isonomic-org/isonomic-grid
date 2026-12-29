@@ -122,7 +122,10 @@ fn parse_bytes(text: &str) -> Option<Arc<[u8]>> {
     bytes.map(Arc::from)
 }
 
-fn choice(spec: &ColumnSpec, label: &str) -> Option<u32> {
+pub(crate) fn choice(spec: &ColumnSpec, label: &str) -> Option<u32> {
+    if let Some(index) = spec.choices.iter().position(|known| known == label) {
+        return Some(index as u32);
+    }
     let wanted = fold(label.trim());
     spec.choices.iter().position(|known| fold(known.trim()) == wanted).map(|index| index as u32)
 }
@@ -195,8 +198,8 @@ pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
         ColumnType::Duration => crate::zone::parse_clock(trimmed)
             .or_else(|| crate::duration::parse_seconds(trimmed))
             .map(Value::Duration),
-        ColumnType::Choice => choice(spec, trimmed).map(Value::Choice),
-        ColumnType::Choices => return choices(spec, trimmed),
+        ColumnType::Choice => choice(spec, text).map(Value::Choice),
+        ColumnType::Choices => return choices(spec, text),
         ColumnType::Ref => trimmed.parse().ok().map(Value::Ref),
         ColumnType::Bytes => parse_bytes(trimmed).map(Value::Bytes),
         // A type this version does not know is read as text.
