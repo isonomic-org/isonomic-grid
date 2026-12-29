@@ -1,0 +1,32 @@
+{"id":"format-exponent","fn":"format","input":"1.125e3","ok":"1125","tags":["trap:number"]}
+{"id":"format-fraction","fn":"format","input":".625","ok":"0.625","tags":["trap:number"]}
+{"id":"format-half","fn":"format","input":"2.5","ok":"2.5","tags":["trap:number"]}
+{"id":"format-large","fn":"format","input":"9007199254740993","ok":"9007199254740992","tags":["trap:integer"]}
+{"id":"format-leading","fn":"format","input":"00023","ok":"23","tags":["trap:number"]}
+{"id":"format-nan","fn":"format","input":"NaN","ok":"NaN","tags":["trap:number"]}
+{"id":"format-negative","fn":"format","input":"-123.125","ok":"-123.125","tags":["trap:number"]}
+{"id":"format-negative-zero","fn":"format","input":"-0","ok":"0","tags":["trap:number"]}
+{"id":"format-positive-sign","fn":"format","input":"+33","ok":"33","tags":["trap:number"]}
+{"id":"format-rounded","fn":"format","input":"0.30000000000000004","ok":"0.30000000000000004","tags":["trap:number"]}
+{"id":"format-spaces","fn":"format","input":" -7.5 ","ok":"-7.5","tags":["trap:whitespace"]}
+{"id":"format-threshold","fn":"format","input":"0.0000001","ok":"1e-7","tags":["trap:number"]}
+{"id":"format-tiny","fn":"format","input":"0.000001","ok":"0.000001","tags":["trap:number"]}
+{"id":"format-trailing","fn":"format","input":"1.00","ok":"1","tags":["trap:number"]}
+{"id":"format-whole","fn":"format","input":"123456789","ok":"123456789","tags":["trap:number"]}
+{"id":"format-zero","fn":"format","input":"0","ok":"0","tags":["trap:number"]}
+{"id":"parse-exponent","fn":"parse","input":"1.125e3","ok":"4091940000000000","tags":["trap:number"]}
+{"id":"parse-fraction","fn":"parse","input":".625","ok":"3fe4000000000000","tags":["trap:number"]}
+{"id":"parse-half","fn":"parse","input":"2.5","ok":"4004000000000000","tags":["trap:number"]}
+{"id":"parse-large","fn":"parse","input":"9007199254740993","ok":"4340000000000000","tags":["trap:integer"]}
+{"id":"parse-leading","fn":"parse","input":"00023","ok":"4037000000000000","tags":["trap:number"]}
+{"id":"parse-nan","fn":"parse","input":"NaN","ok":"7ff8000000000000","tags":["trap:number"]}
+{"id":"parse-negative","fn":"parse","input":"-123.125","ok":"c05ec80000000000","tags":["trap:number"]}
+{"id":"parse-negative-zero","fn":"parse","input":"-0","ok":"8000000000000000","tags":["trap:number"]}
+{"id":"parse-positive-sign","fn":"parse","input":"+33","ok":"4040800000000000","tags":["trap:number"]}
+{"id":"parse-rounded","fn":"parse","input":"0.30000000000000004","ok":"3fd3333333333334","tags":["trap:number"]}
+{"id":"parse-spaces","fn":"parse","input":" -7.5 ","ok":"c01e000000000000","tags":["trap:whitespace"]}
+{"id":"parse-threshold","fn":"parse","input":"0.0000001","ok":"3e7ad7f29abcaf48","tags":["trap:number"]}
+{"id":"parse-tiny","fn":"parse","input":"0.000001","ok":"3eb0c6f7a0b5ed8d","tags":["trap:number"]}
+{"id":"parse-trailing","fn":"parse","input":"1.00","ok":"3ff0000000000000","tags":["trap:number"]}
+{"id":"parse-whole","fn":"parse","input":"123456789","ok":"419d6f3454000000","tags":["trap:number"]}
+{"id":"parse-zero","fn":"parse","input":"0","ok":"0000000000000000","tags":["trap:number"]}

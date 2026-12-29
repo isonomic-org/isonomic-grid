@@ -1,0 +1,11 @@
+[[differences]]
+id = "format-negative-zero"
+reason = "Grid preserves the sign of zero in editable text. ECMAScript String returns zero without the sign."
+decided_in = "tools/reference-recorder/README.md#plain-numbers"
+actual = '"-0"'
+
+[[differences]]
+id = "format-threshold"
+reason = "Grid uses plain decimal seconds and numbers. ECMAScript uses an exponent below 1e-6."
+decided_in = "tools/reference-recorder/README.md#plain-numbers"
+actual = '"0.0000001"'

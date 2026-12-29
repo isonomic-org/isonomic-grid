@@ -49,6 +49,7 @@ fn deps() -> Result<(), String> {
             let dep_name = dep["name"].as_str().unwrap_or_default();
             let allowed = HEADLESS.contains(&dep_name)
                 || SHARED.contains(&dep_name)
+                || (dep_name == "replay" && dep["kind"] == "dev")
                 || ONLY.contains(&(name, dep_name));
             if !allowed {
                 problems.push(format!("{name} may not depend on {dep_name}"));
