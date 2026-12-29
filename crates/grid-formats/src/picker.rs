@@ -9,15 +9,16 @@
 
 use grid_core::{ColumnSpec, ColumnType, Value, fold};
 
+use crate::choice_text::{decode, encode, parts};
 use crate::date::{MICROS_PER_DAY, date_from_days, datetime_from_micros, days_from_date};
-use crate::text::{format_value, parse_value};
+use crate::text::{choice, format_value, parse_value};
 
 /// The part of an editor's text a choice list matches: all of it in a
 /// choice column, the text after the last `;` in a column of several
 /// choices. Spaces around it are left out.
 pub fn choice_needle(ty: ColumnType, text: &str) -> &str {
     match ty {
-        ColumnType::Choices => text.rsplit(';').next().unwrap_or(text).trim(),
+        ColumnType::Choices => parts(text).last().unwrap_or(text).trim(),
         _ => text.trim(),
     }
 }
@@ -29,34 +30,40 @@ pub fn choice_needle(ty: ColumnType, text: &str) -> &str {
 /// several choices the ones already named before the last `;` are
 /// left out.
 pub fn matching_choices(spec: &ColumnSpec, text: &str) -> Vec<u32> {
-    let needle = fold(choice_needle(spec.ty, text));
-    let taken: Vec<String> = match spec.ty {
-        ColumnType::Choices => {
-            let mut parts: Vec<&str> = text.split(';').collect();
-            parts.pop();
-            parts.into_iter().map(|part| fold(part.trim())).collect()
-        }
-        _ => Vec::new(),
+    let mut fields = match spec.ty {
+        ColumnType::Choices => parts(text).collect::<Vec<_>>(),
+        _ => vec![text],
     };
+    let last = fields.pop().unwrap_or_default();
+    let raw = match spec.ty {
+        ColumnType::Choices => decode(last),
+        _ => last.into(),
+    };
+    let needle = fold(raw.trim());
+    let taken: Vec<u32> = fields.iter().filter_map(|part| choice(spec, &decode(part))).collect();
     let mut ranked: Vec<(u8, u32)> = spec
         .choices
         .iter()
         .enumerate()
         .filter_map(|(index, label)| {
-            let label = fold(label);
-            if taken.contains(&label) {
+            let index = u32::try_from(index).ok()?;
+            if taken.contains(&index) {
                 return None;
             }
+            if label == raw.as_ref() {
+                return Some((0, index));
+            }
+            let label = fold(label.trim());
             let rank = if label == needle {
-                0
-            } else if label.starts_with(&needle) {
                 1
-            } else if label.contains(&needle) {
+            } else if label.starts_with(&needle) {
                 2
+            } else if label.contains(&needle) {
+                3
             } else {
                 return None;
             };
-            Some((rank, u32::try_from(index).ok()?))
+            Some((rank, index))
         })
         .collect();
     ranked.sort_by_key(|(rank, _)| *rank);
@@ -73,12 +80,11 @@ pub fn with_choice(spec: &ColumnSpec, text: &str, choice: u32) -> String {
     if spec.ty != ColumnType::Choices {
         return label.clone();
     }
-    let mut parts: Vec<&str> =
-        text.split(';').map(str::trim).filter(|part| !part.is_empty()).collect();
-    if !text.trim_end().ends_with(';') {
-        parts.pop();
-    }
-    parts.push(label);
+    let mut parts: Vec<&str> = parts(text).collect();
+    parts.pop();
+    parts.retain(|part| !part.trim().is_empty());
+    let encoded = encode(label);
+    parts.push(&encoded);
     parts.join(";")
 }
 

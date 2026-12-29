@@ -55,18 +55,22 @@ impl Bitmap {
         index < self.len && self.words[index / 64] >> (index % 64) & 1 == 1
     }
 
-    /// Keeps the bits set in both.
+    /// Keeps the bits set in both. Missing bits are clear.
     pub fn and(&mut self, other: &Bitmap) {
         for (word, theirs) in self.words.iter_mut().zip(&other.words) {
             *word &= theirs;
         }
+        if let Some(tail) = self.words.get_mut(other.words.len()..) {
+            tail.fill(0);
+        }
     }
 
-    /// Sets the bits set in either.
+    /// Sets the bits set in either, within the original length.
     pub fn or(&mut self, other: &Bitmap) {
         for (word, theirs) in self.words.iter_mut().zip(&other.words) {
             *word |= theirs;
         }
+        self.trim();
     }
 
     /// Flips every bit.

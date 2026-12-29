@@ -52,6 +52,7 @@
 #![warn(missing_docs)]
 
 mod amount;
+mod choice_text;
 mod clip;
 mod condition;
 mod cut;
@@ -59,6 +60,7 @@ mod date;
 mod declared;
 mod delimited;
 mod display;
+mod duration;
 mod export;
 mod idn;
 mod import;
