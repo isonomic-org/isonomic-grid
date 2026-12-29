@@ -1,0 +1,17 @@
+schema = 1
+area = "sort-collation"
+locale = "en-US"
+case_first = "upper"
+numeric = false
+time_zone = "UTC"
+offsets = "none"
+seed = 6801
+node = "18.19.1"
+icu = "74.2"
+cldr = "44.1"
+unicode = "15.1"
+licences = ["MIT", "Unicode-DFS-2016"]
+runtime_lock_sha256 = "da7a59c270b50148c9689577689c7797bc72a2bb5f0d93a3844e989c4352b05b"
+[files."cases.jsonl"]
+count = 12
+sha256 = "e9c61e931cf8ce1278eebe8ca908bb770cdc440a9de7af4c222e836582a7c161"
