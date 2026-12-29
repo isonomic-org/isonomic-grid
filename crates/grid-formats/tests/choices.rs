@@ -65,3 +65,25 @@ fn choices_sort_by_option_order_with_unknown_options_after() {
         .collect();
     assert_eq!(order, [Value::Choice(0), Value::Choice(1), Value::Choice(7)]);
 }
+
+#[test]
+fn choice_labels_with_spaces_quotes_and_semicolons_read_back() {
+    use grid_formats::{matching_choices, with_choice};
+
+    let one = ColumnSpec::new("c", "C", ColumnType::Choice).choices(&[" d "]);
+    assert_eq!(parse_value("d", &one), Ok(Value::Choice(0)));
+    assert_eq!(parse_value(" d ", &one), Ok(Value::Choice(0)));
+
+    let many =
+        ColumnSpec::new("c", "C", ColumnType::Choices).choices(&["a;b", "c", " d ", "a\";b"]);
+    for ids in [vec![0, 1], vec![2], vec![0, 2, 3]] {
+        let value = Value::Choices(ids);
+        let text = format_value(&value, &many);
+        assert_eq!(parse_value(&text, &many), Ok(value));
+    }
+    let first = with_choice(&many, "", 0);
+    assert_eq!(first, "\"a;b\"");
+    assert_eq!(matching_choices(&many, &format!("{first};")), [1, 2, 3]);
+    let both = with_choice(&many, &format!("{first};c"), 1);
+    assert_eq!(parse_value(&both, &many), Ok(Value::Choices(vec![0, 1])));
+}

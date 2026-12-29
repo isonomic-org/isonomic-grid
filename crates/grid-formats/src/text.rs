@@ -124,7 +124,7 @@ fn parse_bytes(text: &str) -> Option<Arc<[u8]>> {
 
 fn choice(spec: &ColumnSpec, label: &str) -> Option<u32> {
     let wanted = fold(label.trim());
-    spec.choices.iter().position(|known| fold(known) == wanted).map(|index| index as u32)
+    spec.choices.iter().position(|known| fold(known.trim()) == wanted).map(|index| index as u32)
 }
 
 /// Reads labels separated by semicolons as a multiple choice, each
@@ -132,8 +132,8 @@ fn choice(spec: &ColumnSpec, label: &str) -> Option<u32> {
 /// refused by name.
 fn choices(spec: &ColumnSpec, text: &str) -> Result<Value, ParseError> {
     let mut picked = Vec::new();
-    for label in text.split(';') {
-        match choice(spec, label) {
+    for label in crate::choice_text::parts(text) {
+        match choice(spec, &crate::choice_text::decode(label)) {
             Some(index) => picked.push(index),
             None => {
                 // An empty part names the whole text, as nothing else does.
@@ -246,7 +246,10 @@ pub fn format_value(value: &Value, spec: &ColumnSpec) -> String {
         }
         Value::Duration(v) => crate::duration::seconds_text(*v),
         Value::Choice(v) => label(v),
-        Value::Choices(v) => v.iter().map(label).collect::<Vec<_>>().join(";"),
+        Value::Choices(v) => {
+            let encoded = v.iter().map(|i| crate::choice_text::encode(&label(i)));
+            encoded.collect::<Vec<_>>().join(";")
+        }
         Value::Ref(v) => v.to_string(),
         Value::Bytes(v) => v.iter().map(|byte| format!("{byte:02x}")).collect(),
     }
