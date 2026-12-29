@@ -277,3 +277,28 @@ fn a_filter_tree_survives_a_round_trip_as_data() {
     // Running a filter leaves nothing behind: the same answer again.
     assert_eq!(matching(&table, &tree), matching(&table, &tree));
 }
+
+#[test]
+fn incompatible_non_numeric_values_never_match() {
+    let mut table = Table::new(vec![
+        ColumnSpec::new("name", "Name", ColumnType::Text),
+        ColumnSpec::new("tags", "Tags", ColumnType::Choices),
+        ColumnSpec::new("blob", "Blob", ColumnType::Bytes),
+    ]);
+    let cells = [Value::text("a"), Value::Choices(vec![1]), Value::Bytes([9u8][..].into())];
+    table.push(&cells).unwrap();
+    for (index, column) in ["name", "tags", "blob"].into_iter().enumerate() {
+        for (other, value) in cells.iter().enumerate() {
+            if index == other {
+                assert_eq!(hits(&table, &is(column, Compare::Eq, value.clone())), [0]);
+                continue;
+            }
+            use Compare::{Eq, Ge, Gt, Le, Lt, Ne};
+            for test in [Eq, Ne, Lt, Le, Gt, Ge] {
+                let filter = is(column, test, value.clone());
+                assert!(hits(&table, &filter).is_empty());
+                assert!(!RowFilter::new(&table, &filter).unwrap().matches(0));
+            }
+        }
+    }
+}
