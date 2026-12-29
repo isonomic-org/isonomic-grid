@@ -230,6 +230,7 @@ fn bytes_are_pairs_of_hex_digits() {
     assert_eq!(parse(ty, &text), Ok(Value::Bytes(all.as_slice().into())));
     assert_eq!(parse(ty, &text.to_uppercase()), Ok(Value::Bytes(all.as_slice().into())));
     assert_eq!(parse(ty, " fF "), Ok(Value::Bytes([255u8].as_slice().into())));
+    refused(ty, &["+f", "+a+b", "00+f"]);
     refused(ty, &["f", "abc", "0g", "f f", "0x", "0xff", "-1", "éé", "é", "ｆｆ", "ff,00"]);
 }
 

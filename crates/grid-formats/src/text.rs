@@ -112,7 +112,7 @@ fn parse_decimal(text: &str) -> Option<Decimal> {
 }
 
 fn parse_bytes(text: &str) -> Option<Arc<[u8]>> {
-    if !text.len().is_multiple_of(2) || !text.is_ascii() {
+    if !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     let bytes: Option<Vec<u8>> = (0..text.len())
