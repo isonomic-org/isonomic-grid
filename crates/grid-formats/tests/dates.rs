@@ -297,4 +297,5 @@ fn years_outside_four_digits_are_written_with_a_sign() {
     );
     assert_eq!(micros_from_datetime(i32::MAX, 23, 59, 59, 999_999), None);
     assert_eq!(micros_from_datetime(i32::MIN, 0, 0, 0, 0), None);
+    assert_eq!(micros_from_datetime(106_751_992, 0, 0, 0, 0), None);
 }

@@ -220,6 +220,20 @@ fn paste_clips_to_the_target_columns_and_grows_rows() {
 }
 
 #[test]
+fn paste_adds_a_row_only_when_a_field_reaches_an_editable_column() {
+    let (source, mut all) = sheet();
+    all[1].editable = false;
+    let rows = [source.table().row_id(1).unwrap()];
+    let fields = read_delimited("x\ny\nz\n", '\t');
+    assert!(paste_edits(&fields, &rows, &all[1..2], &all).unwrap().is_empty());
+
+    // Only the last line reaches the editable column. An explicit blank still counts.
+    let fields = owned(&[&["x"], &["y"], &["z", ""]]);
+    let edits = paste_edits(&fields, &rows, &all[1..], &all).unwrap();
+    assert_eq!(edits, [Edit::insert(vec![Value::Null; 3])]);
+}
+
+#[test]
 fn paste_skips_read_only_columns_but_keeps_alignment() {
     let (source, mut all) = sheet();
     all[1].editable = false;
