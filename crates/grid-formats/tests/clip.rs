@@ -225,6 +225,8 @@ fn edits_are_laid_out_as_a_text_paste_lays_them() {
     // read-only column is stepped over.
     assert_eq!(edits[1], Edit::insert(vec![Value::Null, Value::Null]));
 
+    assert!(clip_edits(&clip, &[RowId(7)], &all[1..], &all).unwrap().is_empty());
+
     // The same shape as text gives the same layout.
     let text = write_delimited([vec!["0.1".to_owned(), "1".to_owned()]], '\t');
     let typed = Pasted::Typed(Clip { rows: clip.rows[..1].to_vec(), ..clip.clone() });

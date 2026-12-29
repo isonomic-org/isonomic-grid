@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- Pasting past the last row skips lines that reach no editable column.
 - A new view zone draws every date-time in view anew at once; before, cells kept their old text until the data or the rows changed.
 
 ## 1.0.0, 13 December 2026

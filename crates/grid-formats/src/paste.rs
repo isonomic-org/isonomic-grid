@@ -11,7 +11,7 @@ use crate::delimited::read_pasted;
 use crate::{Clip, ClipError, ParseError, clip_value, parse_value};
 
 /// Lays pasted lines over target rows and columns. Fields land from
-/// the top-left cell; lines past the last target row become new rows;
+/// the top-left cell; extra lines with writable fields add rows;
 /// read-only columns are stepped over. `read` turns the field at a
 /// column offset into a value of the target column.
 fn lay<F>(
@@ -32,13 +32,17 @@ fn lay<F>(
                 }
             }
             None => {
-                let mut values = vec![Value::Null; all_columns.len()];
+                let width = all_columns.len();
+                let mut values = None;
                 for (at, (field, spec)) in cells {
                     if let Some(to) = all_columns.iter().position(|known| known.id == spec.id) {
-                        values[to] = read(field, at, spec)?;
+                        let row = values.get_or_insert_with(|| vec![Value::Null; width]);
+                        row[to] = read(field, at, spec)?;
                     }
                 }
-                edits.push(Edit::insert(values));
+                if let Some(values) = values {
+                    edits.push(Edit::insert(values));
+                }
             }
         }
     }
@@ -47,7 +51,8 @@ fn lay<F>(
 
 /// Turns pasted fields into edits. Fields land on the target rows and
 /// columns starting at the top-left cell; rows past the last target
-/// row become new rows. A field that does not parse stops the paste.
+/// row become new rows only if a field lands on an editable column.
+/// A field that does not parse stops the paste.
 pub fn paste_edits(
     fields: &[Vec<String>],
     rows: &[RowId],
