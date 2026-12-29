@@ -10,6 +10,24 @@ mod support;
 use support::*;
 
 #[test]
+fn bitmap_operations_keep_the_left_length_and_treat_missing_bits_as_clear() {
+    for left in [0, 1, 63, 64, 65, 129] {
+        for right in [0, 1, 63, 64, 65, 129] {
+            let other = Bitmap::new(right, true);
+            let expected = rows_where(left, |row| row < right);
+            let mut union = Bitmap::new(left, false);
+            union.or(&other);
+            assert_eq!(union.ones(), expected);
+            assert_eq!(union.count(), left.min(right));
+            let mut intersection = Bitmap::new(left, true);
+            intersection.and(&other);
+            assert_eq!(intersection, union);
+            assert_eq!(intersection.len(), left);
+        }
+    }
+}
+
+#[test]
 fn a_bitmap_holds_exactly_its_length_at_word_edges() {
     for len in SIZES {
         let full = Bitmap::new(len, true);
