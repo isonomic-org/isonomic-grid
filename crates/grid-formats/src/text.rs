@@ -112,7 +112,7 @@ fn parse_decimal(text: &str) -> Option<Decimal> {
 }
 
 fn parse_bytes(text: &str) -> Option<Arc<[u8]>> {
-    if !text.len().is_multiple_of(2) || !text.is_ascii() {
+    if !text.len().is_multiple_of(2) || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     let bytes: Option<Vec<u8>> = (0..text.len())
@@ -122,9 +122,12 @@ fn parse_bytes(text: &str) -> Option<Arc<[u8]>> {
     bytes.map(Arc::from)
 }
 
-fn choice(spec: &ColumnSpec, label: &str) -> Option<u32> {
+pub(crate) fn choice(spec: &ColumnSpec, label: &str) -> Option<u32> {
+    if let Some(index) = spec.choices.iter().position(|known| known == label) {
+        return Some(index as u32);
+    }
     let wanted = fold(label.trim());
-    spec.choices.iter().position(|known| fold(known) == wanted).map(|index| index as u32)
+    spec.choices.iter().position(|known| fold(known.trim()) == wanted).map(|index| index as u32)
 }
 
 /// Reads labels separated by semicolons as a multiple choice, each
@@ -132,8 +135,8 @@ fn choice(spec: &ColumnSpec, label: &str) -> Option<u32> {
 /// refused by name.
 fn choices(spec: &ColumnSpec, text: &str) -> Result<Value, ParseError> {
     let mut picked = Vec::new();
-    for label in text.split(';') {
-        match choice(spec, label) {
+    for label in crate::choice_text::parts(text) {
+        match choice(spec, &crate::choice_text::decode(label)) {
             Some(index) => picked.push(index),
             None => {
                 // An empty part names the whole text, as nothing else does.
@@ -192,16 +195,11 @@ pub fn parse_value(text: &str, spec: &ColumnSpec) -> Result<Value, ParseError> {
         }
         ColumnType::Date => parse_date(trimmed).map(Value::Date),
         ColumnType::DateTime => parse_datetime(trimmed).map(Value::DateTime),
-        ColumnType::Duration => match crate::zone::parse_clock(trimmed) {
-            Some(micros) => Some(Value::Duration(micros)),
-            None => trimmed
-                .parse::<f64>()
-                .ok()
-                .filter(|seconds| seconds.is_finite())
-                .map(|seconds| Value::Duration((seconds * 1_000_000.0).round() as i64)),
-        },
-        ColumnType::Choice => choice(spec, trimmed).map(Value::Choice),
-        ColumnType::Choices => return choices(spec, trimmed),
+        ColumnType::Duration => crate::zone::parse_clock(trimmed)
+            .or_else(|| crate::duration::parse_seconds(trimmed))
+            .map(Value::Duration),
+        ColumnType::Choice => choice(spec, text).map(Value::Choice),
+        ColumnType::Choices => return choices(spec, text),
         ColumnType::Ref => trimmed.parse().ok().map(Value::Ref),
         ColumnType::Bytes => parse_bytes(trimmed).map(Value::Bytes),
         // A type this version does not know is read as text.
@@ -249,9 +247,12 @@ pub fn format_value(value: &Value, spec: &ColumnSpec) -> String {
             let (h, m, s) = (seconds / 3_600, seconds / 60 % 60, seconds % 60);
             format!("{}T{h:02}:{m:02}:{s:02}{fraction}Z", date_text(days))
         }
-        Value::Duration(v) => (*v as f64 / 1_000_000.0).to_string(),
+        Value::Duration(v) => crate::duration::seconds_text(*v),
         Value::Choice(v) => label(v),
-        Value::Choices(v) => v.iter().map(label).collect::<Vec<_>>().join(";"),
+        Value::Choices(v) => {
+            let encoded = v.iter().map(|i| crate::choice_text::encode(&label(i)));
+            encoded.collect::<Vec<_>>().join(";")
+        }
         Value::Ref(v) => v.to_string(),
         Value::Bytes(v) => v.iter().map(|byte| format!("{byte:02x}")).collect(),
     }

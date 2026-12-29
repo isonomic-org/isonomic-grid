@@ -235,6 +235,7 @@ fn leaf<'a>(table: &'a Table, index: usize, test: Compare, value: Value) -> Test
                 holds(ordering, test)
             })
         }
+        _ if value.as_f64().is_none() && !spec.ty.accepts(&value) => Box::new(|_| false),
         _ => {
             let numeric = value.as_f64().is_some();
             Box::new(move |row| {

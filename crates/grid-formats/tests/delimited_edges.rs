@@ -43,6 +43,14 @@ fn reader_handles_quotes_and_line_breaks_at_the_edges() {
 }
 
 #[test]
+fn a_leading_mark_in_the_first_field_is_data() {
+    let rows = owned(&[&["\u{feff}a", "b"], &["\u{feff}c", "d"]]);
+    let text = write_delimited(rows.clone(), ',');
+    assert_eq!(text, "\"\u{feff}a\",b\n\u{feff}c,d\n");
+    assert_eq!(read_delimited(&text, ','), rows);
+}
+
+#[test]
 fn writer_quotes_only_where_needed_and_round_trips() {
     let rows = owned(&[
         &["\"", "\"\"", "a\rb", "\r\n", ",", "\t"],

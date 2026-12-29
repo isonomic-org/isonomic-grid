@@ -135,6 +135,7 @@ where
                 out.push(delimiter);
             }
             let quote = field.contains([delimiter, '"', '\n', '\r'])
+                || (out.is_empty() && field.starts_with('\u{feff}'))
                 || field.starts_with(' ')
                 || field.ends_with(' ');
             if quote {

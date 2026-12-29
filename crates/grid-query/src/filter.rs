@@ -145,6 +145,7 @@ fn leaf(table: &Table, index: usize, test: Compare, value: &Value) -> Bitmap {
             let (codes, valid) = (text.codes(), text.validity());
             Bitmap::from_fn(len, |row| valid[row] && hits[codes[row] as usize])
         }
+        _ if value.as_f64().is_none() && !spec.ty.accepts(value) => Bitmap::new(len, false),
         _ => {
             let numeric = value.as_f64().is_some();
             Bitmap::from_fn(len, |row| {

@@ -10,6 +10,24 @@ mod support;
 use support::*;
 
 #[test]
+fn bitmap_operations_keep_the_left_length_and_treat_missing_bits_as_clear() {
+    for left in [0, 1, 63, 64, 65, 129] {
+        for right in [0, 1, 63, 64, 65, 129] {
+            let other = Bitmap::new(right, true);
+            let expected = rows_where(left, |row| row < right);
+            let mut union = Bitmap::new(left, false);
+            union.or(&other);
+            assert_eq!(union.ones(), expected);
+            assert_eq!(union.count(), left.min(right));
+            let mut intersection = Bitmap::new(left, true);
+            intersection.and(&other);
+            assert_eq!(intersection, union);
+            assert_eq!(intersection.len(), left);
+        }
+    }
+}
+
+#[test]
 fn a_bitmap_holds_exactly_its_length_at_word_edges() {
     for len in SIZES {
         let full = Bitmap::new(len, true);
@@ -258,4 +276,29 @@ fn a_filter_tree_survives_a_round_trip_as_data() {
     assert_eq!(matching(&table, &back), matching(&table, &tree));
     // Running a filter leaves nothing behind: the same answer again.
     assert_eq!(matching(&table, &tree), matching(&table, &tree));
+}
+
+#[test]
+fn incompatible_non_numeric_values_never_match() {
+    let mut table = Table::new(vec![
+        ColumnSpec::new("name", "Name", ColumnType::Text),
+        ColumnSpec::new("tags", "Tags", ColumnType::Choices),
+        ColumnSpec::new("blob", "Blob", ColumnType::Bytes),
+    ]);
+    let cells = [Value::text("a"), Value::Choices(vec![1]), Value::Bytes([9u8][..].into())];
+    table.push(&cells).unwrap();
+    for (index, column) in ["name", "tags", "blob"].into_iter().enumerate() {
+        for (other, value) in cells.iter().enumerate() {
+            if index == other {
+                assert_eq!(hits(&table, &is(column, Compare::Eq, value.clone())), [0]);
+                continue;
+            }
+            use Compare::{Eq, Ge, Gt, Le, Lt, Ne};
+            for test in [Eq, Ne, Lt, Le, Gt, Ge] {
+                let filter = is(column, test, value.clone());
+                assert!(hits(&table, &filter).is_empty());
+                assert!(!RowFilter::new(&table, &filter).unwrap().matches(0));
+            }
+        }
+    }
 }

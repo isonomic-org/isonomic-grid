@@ -88,7 +88,7 @@ fn row(view: &Entity<GridView>, cx: &mut VisualTestContext, at: usize) -> Vec<Va
 }
 
 #[ui::test]
-fn copy_and_paste_by_keys_keep_values_text_would_lose(cx: &mut TestAppContext) {
+fn typed_and_plain_text_paste_keep_the_duration_and_choice_labels(cx: &mut TestAppContext) {
     let (view, cx) = open_table(cx, table());
     select(&view, cx, Cell { row: 0, column: 0 }, Cell { row: 0, column: 4 });
     keys(cx, "secondary-c");
@@ -104,7 +104,7 @@ fn copy_and_paste_by_keys_keep_values_text_would_lose(cx: &mut TestAppContext) {
     keys(cx, "secondary-v");
     assert_eq!(row(&view, cx, 1), first_row(), "a duration, a label with ';' and empty text");
 
-    // The same text alone loses them: it is read again.
+    // Plain text preserves the duration and labels but cannot distinguish empty text from null.
     let text = item.text().unwrap();
     with(&view, cx, |state, cx| {
         state.undo(cx);
@@ -114,8 +114,22 @@ fn copy_and_paste_by_keys_keep_values_text_would_lose(cx: &mut TestAppContext) {
     cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(text)));
     let seen = refusals(&view, cx);
     keys(cx, "secondary-v");
-    assert_eq!(seen.borrow().len(), 1, "the label with ';' does not read back from text");
-    assert_eq!(row(&view, cx, 1), vec![Value::Null; 5], "and nothing was pasted");
+    assert!(seen.borrow().is_empty(), "{:?}", seen.borrow());
+    let mut expected = first_row();
+    expected[3] = Value::Null;
+    assert_eq!(row(&view, cx, 1), expected);
+}
+
+#[ui::test]
+fn an_unknown_choice_refuses_the_whole_text_paste(cx: &mut TestAppContext) {
+    let (view, cx) = open_table(cx, table());
+    let seen = refusals(&view, cx);
+    with(&view, cx, |state, cx| {
+        state.click(Cell { row: 1, column: 0 }, false, false, cx);
+        state.paste_text("1.25\t30\tc;unknown", cx);
+    });
+    assert_eq!(seen.borrow().len(), 1);
+    assert_eq!(row(&view, cx, 1), vec![Value::Null; 5]);
 }
 
 #[ui::test]
