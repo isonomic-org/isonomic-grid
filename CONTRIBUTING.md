@@ -13,6 +13,8 @@ cargo xtask deps        # headless crates stay headless
 cargo xtask sizes       # every file under 20 KB
 ```
 
+The headless tests replay all five [reference sets](tools/reference-recorder/README.md#test-plan) from committed files. See the [update policy](docs/spec.md#updating-the-offline-comparison-cases) before changing a case or a runtime pin.
+
 The view crates need the component library's system dependencies; on Linux those are the usual windowing, font and Vulkan development packages.
 
 ## Changes
