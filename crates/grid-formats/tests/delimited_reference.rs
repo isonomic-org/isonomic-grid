@@ -19,7 +19,7 @@ replay::replay_fixtures!(
         for index in 0..table.len() {
             let row = table.row(index);
             let cells: Vec<_> = row.iter().map(|cell| match cell {
-                Value::Int(n) => json!(n),
+                Value::Int(n) => json!({"$int": n.to_string()}),
                 Value::Text(s) => json!(s.as_ref()),
                 Value::Null => json!(null),
                 other => panic!("unexpected imported cell {other:?}"),
