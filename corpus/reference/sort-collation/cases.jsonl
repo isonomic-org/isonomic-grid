@@ -1,8 +1,13 @@
 {"id":"accent","fn":"compare","input":["é","f"],"ok":-1,"tags":["trap:collation"]}
+{"id":"bidi","fn":"sort","input":["גד 1","אב 1","אב 1","גד 2","אב 2"],"ok":[2,3,5,1,4],"tags":["trap:sort","trap:collation"]}
 {"id":"case","fn":"compare","input":["A","a"],"ok":-1,"tags":["trap:case"]}
 {"id":"combining","fn":"compare","input":["é","f"],"ok":-1,"tags":["trap:normalisation"]}
+{"id":"combining-marks","fn":"sort","input":["ä","ñ","ä","ô","é"],"ok":[1,3,5,2,4],"tags":["trap:sort","trap:normalisation"]}
+{"id":"controls","fn":"sort","input":["a\u0000b","b\tc","a\u0000c","b\td","a\u0000b"],"ok":[1,5,3,2,4],"tags":["trap:sort","trap:collation"]}
 {"id":"digit-runs","fn":"compare","input":["item 2","item 10"],"ok":1,"tags":["trap:collation"]}
+{"id":"emoji-sequences","fn":"sort","input":["👨‍💻","👩‍🔬","👩‍💻","👩‍🚀","👨‍💻"],"ok":[1,5,3,2,4],"tags":["trap:sort","trap:index"]}
 {"id":"empty","fn":"compare","input":["","a"],"ok":-1,"tags":["trap:sort"]}
+{"id":"english-vowels","fn":"sort","input":["ö","ä","z","ä"],"ok":[2,4,1,3],"tags":["trap:sort","trap:locale"]}
 {"id":"equal","fn":"compare","input":["字","字"],"ok":0,"tags":["trap:sort"]}
 {"id":"greek","fn":"compare","input":["β","α"],"ok":1,"tags":["trap:collation"]}
 {"id":"hebrew","fn":"compare","input":["א","ב"],"ok":-1,"tags":["trap:collation"]}
