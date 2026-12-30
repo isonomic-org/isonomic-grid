@@ -38,3 +38,19 @@ This is the specification the code is built against. When code and specification
 The [recorder](../tools/reference-recorder/README.md) is separate from the Rust tests. Keep runtime changes in a dedicated patch. Regenerate the affected sets with the pinned builds, compare every changed answer, then run the recorder again with `--check`. Never edit case lines by hand. Check all five sets at each minor release. Each regression adds an input tagged with its issue number.
 
 A case has one expected output or one error name. The date bindings map rejected out-of-range inputs to `RangeError`. An unexpected success, a different error or a panic fails the test. Import cases compare ordered headers and typed rows, including missing cells. Known differences must name their rationale, decision and exact local result. A stale exception fails the suite.
+
+### Signed zero in editable numbers
+
+Formatting negative zero yields `-0`. Keeping the sign lets a user copy the text and parse it back to the same floating-point bits.
+
+### Small editable decimals
+
+Use plain decimal notation below 0.000001. For example, write `0.0000001` so the digits and decimal point remain directly editable without expanding an exponent.
+
+### Leading byte-order mark in a cell
+
+Quote the first field of the file if it begins with U+FEFF. At the start of a file the opening quote keeps the reader from consuming the first character as a file signature.
+
+### Outer spaces in delimited fields
+
+Quote a field with leading or trailing spaces so readers that trim unquoted fields preserve those spaces.
