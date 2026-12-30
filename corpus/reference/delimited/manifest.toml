@@ -1,0 +1,19 @@
+schema = 1
+area = "delimited"
+locale = "en-US"
+python = "3.12.3"
+python_sha256 = "fe64b1ed12bf1c6b3fee2aa6ad1d77e57515b9771cdbc98cd97bf59272870dff"
+csv_sha256 = "46004923196e98a67f87d30da64d070027c81f144f5ac91242fbfae33507dda8"
+csv_license = "PSF-2.0"
+time_zone = "UTC"
+offsets = "none"
+seed = 0
+node = "18.19.1"
+icu = "74.2"
+cldr = "44.1"
+unicode = "15.1"
+licences = ["MIT", "Unicode-DFS-2016"]
+runtime_lock_sha256 = "da7a59c270b50148c9689577689c7797bc72a2bb5f0d93a3844e989c4352b05b"
+[files."cases.jsonl"]
+count = 20
+sha256 = "936da22e46544e851a0075a0fa16c7e05b16c63b063c25ebba7fcb42901a14e7"

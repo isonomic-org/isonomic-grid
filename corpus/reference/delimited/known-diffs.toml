@@ -1,0 +1,11 @@
+[[differences]]
+id = "mark-write"
+reason = "Quote a leading byte-order mark so the reader preserves the first character."
+decided_in = "https://github.com/isonomic-org/isonomic-grid/issues/38"
+actual = '"\"\ufeffa\",b\n"'
+
+[[differences]]
+id = "spaces-write"
+reason = "Grid quotes leading and trailing spaces so trimming readers retain them."
+decided_in = "crates/grid-formats/tests/delimited_edges.rs"
+actual = '"\" a\",\"b \"\n"'
