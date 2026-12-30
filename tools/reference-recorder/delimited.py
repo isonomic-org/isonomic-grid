@@ -18,8 +18,8 @@ def digest(path):
 
 pins = {
     "python": "3.12.3",
-    "python_sha256": "fe64b1ed12bf1c6b3fee2aa6ad1d77e57515b9771cdbc98cd97bf59272870dff",
-    "csv_sha256": "46004923196e98a67f87d30da64d070027c81f144f5ac91242fbfae33507dda8",
+    "python_sha256": "77832184a9edb53ff4ad1610b22239791a593307586fce3594daaf748f74ad66",
+    "csv_sha256": "5d74267a2b0d07c1eb468634047edfc915b101412f93f3e51419d97b879f8dcf",
     "csv_license": "PSF-2.0",
 }
 if (sys.version.split()[0] != pins["python"] or _csv.__spec__.origin != "built-in"
