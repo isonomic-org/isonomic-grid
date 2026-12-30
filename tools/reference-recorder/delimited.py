@@ -50,4 +50,27 @@ for name, delimiter, rows in [
     parsed = list(csv.reader(io.StringIO(source, newline=""), delimiter=delimiter))
     cases.append(dict(id=name + "-read", fn="read", input=[delimiter, source], ok=parsed, tags=tags))
 
+# Preserve the integer through JSON readers that use binary64 numbers.
+def imported(row):
+    return [{"$int": str(int(row["id"]))}, row["name"] or None, row["note"] or None]
+
+
+
+for name, delimiter, text in [
+    ("commas", ",", 'id,name,note\n1,"a,b","line\nbreak"\n2,c,"say ""hi"""\n'),
+    ("short", ",", "id,name,note\r\n3,Jo\r\n4,,last\r\n5\r\n"),
+    ("tabs", "\t", 'id\tname\tnote\n-7\t"two\twords"\t😀\n8\tא\t\n'),
+    ("integer", ";", "id;name;note\n9007199254740993;large;exact\n"
+     "-9007199254740993;negative;exact\n9223372036854775807;max;exact\n"
+     "-9223372036854775808;min;exact\n"),
+]:
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
+    titles = reader.fieldnames
+    records = [imported(row) for row in reader]
+    tags = ["trap:integer", "trap:order"]
+    if name == "integer":
+        tags.append("regression:281")
+    cases.append(dict(id=name + "-import", fn="import_rows", input=[delimiter, text],
+                      ok=[titles, records], tags=tags))
+
 print(json.dumps(dict(pins=pins, cases=cases)))

@@ -40,3 +40,9 @@
 {"id":"9999-12-31-from_days","fn":"from_days","input":2932896,"ok":[9999,12,31],"tags":["trap:date"]}
 {"id":"9999-12-31-parse","fn":"parse","input":"9999-12-31","ok":2932896,"tags":["trap:date"]}
 {"id":"9999-12-31-to_days","fn":"to_days","input":[9999,12,31],"ok":2932896,"tags":["trap:date"]}
+{"id":"invalid-2024-00-01","fn":"parse","input":"2024-00-01","throws":"RangeError","tags":["trap:errors"]}
+{"id":"invalid-2024-01-01T00:00:00+24:00","fn":"micros","input":"2024-01-01T00:00:00+24:00","throws":"RangeError","tags":["trap:errors"]}
+{"id":"invalid-2024-01-01T00:60:00Z","fn":"micros","input":"2024-01-01T00:60:00Z","throws":"RangeError","tags":["trap:errors"]}
+{"id":"invalid-2024-01-01T25:00:00Z","fn":"micros","input":"2024-01-01T25:00:00Z","throws":"RangeError","tags":["trap:errors"]}
+{"id":"invalid-2024-01-32","fn":"parse","input":"2024-01-32","throws":"RangeError","tags":["trap:errors"]}
+{"id":"invalid-2024-13-01","fn":"parse","input":"2024-13-01","throws":"RangeError","tags":["trap:errors"]}

@@ -22,4 +22,19 @@ for (const text of ['1969-12-31T23:59:59.999Z', '1970-01-01T00:00:00Z',
   '2024-11-03T01:30:00-04:00', '2024-11-03T01:30:00-05:00']) {
   record(text, 'micros', text, Date.parse(text) * 1000);
 }
+// Serializing an invalid instant raises a named error, unlike Date.parse.
+for (const [fn, input] of [
+  ['parse', '2024-00-01'], ['parse', '2024-13-01'], ['parse', '2024-01-32'],
+  ['micros', '2024-01-01T25:00:00Z'], ['micros', '2024-01-01T00:60:00Z'],
+  ['micros', '2024-01-01T00:00:00+24:00']
+]) {
+  try {
+    new Date(input).toISOString();
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    cases.push({ id: 'invalid-' + input, fn, input, throws: error.name, tags: ['trap:errors'] });
+    continue;
+  }
+  throw new Error('Expected an invalid instant: ' + input);
+}
 save('format-date', cases, 0);
