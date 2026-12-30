@@ -1,9 +1,11 @@
+{"id":"commas-import","fn":"import_rows","input":[",","id,name,note\n1,\"a,b\",\"line\nbreak\"\n2,c,\"say \"\"hi\"\"\"\n"],"ok":[["id","name","note"],[[1,"a,b","line\nbreak"],[2,"c","say \"hi\""]]],"tags":["trap:integer","trap:order"]}
 {"id":"commas-read","fn":"read","input":[",","\"a,b\",c\nd,\"e,f\"\n"],"ok":[["a,b","c"],["d","e,f"]],"tags":["trap:whitespace"]}
 {"id":"commas-write","fn":"write","input":[",",[["a,b","c"],["d","e,f"]]],"ok":"\"a,b\",c\nd,\"e,f\"\n","tags":["trap:whitespace"]}
 {"id":"crlf-read","fn":"read","input":[",","\"a\r\nb\",c\n"],"ok":[["a\r\nb","c"]],"tags":["trap:whitespace"]}
 {"id":"crlf-write","fn":"write","input":[",",[["a\r\nb","c"]]],"ok":"\"a\r\nb\",c\n","tags":["trap:whitespace"]}
 {"id":"empty-read","fn":"read","input":[",","\"\"\na\n\"\"\n"],"ok":[[""],["a"],[""]],"tags":["trap:whitespace"]}
 {"id":"empty-write","fn":"write","input":[",",[[""],["a"],[""]]],"ok":"\"\"\na\n\"\"\n","tags":["trap:whitespace"]}
+{"id":"integer-import","fn":"import_rows","input":[";","id;name;note\n9007199254740993;large;exact\n"],"ok":[["id","name","note"],[[9007199254740992,"large","exact"]]],"tags":["trap:integer","trap:order"]}
 {"id":"last-read","fn":"read","input":[",","a,\n,b\n"],"ok":[["a",""],["","b"]],"tags":["trap:whitespace"]}
 {"id":"last-write","fn":"write","input":[",",[["a",""],["","b"]]],"ok":"a,\n,b\n","tags":["trap:whitespace"]}
 {"id":"mark-read","fn":"read","input":[",","\"﻿a\",b\n"],"ok":[["﻿a","b"]],"tags":["regression:38"]}
@@ -12,8 +14,10 @@
 {"id":"newline-write","fn":"write","input":[";",[["a\nb","c;d"]]],"ok":"\"a\nb\";\"c;d\"\n","tags":["trap:whitespace"]}
 {"id":"quotes-read","fn":"read","input":[",","\"\"\"a\"\"\",\"b\"\"c\",\"\"\"\"\n"],"ok":[["\"a\"","b\"c","\""]],"tags":["trap:whitespace"]}
 {"id":"quotes-write","fn":"write","input":[",",[["\"a\"","b\"c","\""]]],"ok":"\"\"\"a\"\"\",\"b\"\"c\",\"\"\"\"\n","tags":["trap:whitespace"]}
+{"id":"short-import","fn":"import_rows","input":[",","id,name,note\r\n3,Jo\r\n4,,last\r\n5\r\n"],"ok":[["id","name","note"],[[3,"Jo",null],[4,null,"last"],[5,null,null]]],"tags":["trap:integer","trap:order"]}
 {"id":"spaces-read","fn":"read","input":[","," a,b \n"],"ok":[[" a","b "]],"tags":["trap:whitespace"]}
 {"id":"spaces-write","fn":"write","input":[",",[[" a","b "]]],"ok":" a,b \n","tags":["trap:whitespace"]}
+{"id":"tabs-import","fn":"import_rows","input":["\t","id\tname\tnote\n-7\t\"two\twords\"\t😀\n8\tא\t\n"],"ok":[["id","name","note"],[[-7,"two\twords","😀"],[8,"א",null]]],"tags":["trap:integer","trap:order"]}
 {"id":"tabs-read","fn":"read","input":["\t","\"a\tb\"\t☕\nc\td\n"],"ok":[["a\tb","☕"],["c","d"]],"tags":["trap:whitespace"]}
 {"id":"tabs-write","fn":"write","input":["\t",[["a\tb","☕"],["c","d"]]],"ok":"\"a\tb\"\t☕\nc\td\n","tags":["trap:whitespace"]}
 {"id":"unicode-read","fn":"read","input":["|","😀|é|א\n"],"ok":[["😀","é","א"]],"tags":["trap:whitespace"]}

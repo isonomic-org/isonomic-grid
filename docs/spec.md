@@ -32,3 +32,9 @@ This is the specification the code is built against. When code and specification
 | [Interaction and view state](spec/interaction.md) | B9. Interaction, B11. View state |
 | [Filtering UI, continued](spec/filtering.md) | B9 as built: more of the filtering UI |
 | [Formats, computed columns, agents, testing and integration](spec/integration.md) | B12. Formats, B13. Computed columns, B14. Agents, B17. Testing, B18. Integration, B19. Limits |
+
+## Updating the offline comparison cases
+
+The [recorder](../tools/reference-recorder/README.md) is separate from the Rust tests. Keep runtime changes in a dedicated patch. Regenerate the affected sets with the pinned builds, compare every changed answer, then run the recorder again with `--check`. Never edit case lines by hand. Check all five sets at each minor release. Each regression adds an input tagged with its issue number.
+
+A case has one expected output or one error name. The date bindings map rejected out-of-range inputs to `RangeError`. An unexpected success, a different error or a panic fails the test. Import cases compare ordered headers and typed rows, including missing cells. Known differences must name their rationale, decision and exact local result. A stale exception fails the suite.

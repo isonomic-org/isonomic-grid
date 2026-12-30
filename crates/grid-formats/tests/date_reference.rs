@@ -9,8 +9,8 @@ fn column(ty: ColumnType) -> ColumnSpec {
     ColumnSpec::new("d", "Date", ty)
 }
 
-fn parsed(input: &Json, ty: ColumnType) -> Value {
-    parse_value(input.as_str().unwrap(), &column(ty)).unwrap()
+fn parsed(input: &Json, ty: ColumnType) -> Result<Value, String> {
+    parse_value(input.as_str().unwrap(), &column(ty)).map_err(|_| "RangeError".to_owned())
 }
 
 replay::replay_fixtures!(
@@ -25,11 +25,11 @@ replay::replay_fixtures!(
         Ok(json!(format_value(&date, &column(ColumnType::Date))))
     },
     parse => |input| {
-        let Value::Date(days) = parsed(input, ColumnType::Date) else { panic!("expected date") };
+        let Value::Date(days) = parsed(input, ColumnType::Date)? else { panic!("expected date") };
         Ok(json!(days))
     },
     micros => |input| {
-        let value = parsed(input, ColumnType::DateTime);
+        let value = parsed(input, ColumnType::DateTime)?;
         let Value::DateTime(micros) = value else { panic!("expected date-time") };
         Ok(json!(micros))
     },

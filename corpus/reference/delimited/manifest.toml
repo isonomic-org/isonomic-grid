@@ -15,5 +15,5 @@ unicode = "15.1"
 licences = ["MIT", "Unicode-DFS-2016"]
 runtime_lock_sha256 = "da7a59c270b50148c9689577689c7797bc72a2bb5f0d93a3844e989c4352b05b"
 [files."cases.jsonl"]
-count = 20
-sha256 = "936da22e46544e851a0075a0fa16c7e05b16c63b063c25ebba7fcb42901a14e7"
+count = 24
+sha256 = "ad2469ea24041425c9e8956e18423e6661a64eed89b5fc2153ee085feb402a5c"

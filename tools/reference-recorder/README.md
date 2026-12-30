@@ -11,3 +11,15 @@ The reference is English collation with uppercase first and numeric comparison o
 Run `node tools/reference-recorder/number.mjs --check` to reproduce the ECMAScript Number and String outputs. Float parsing compares all 64 bits in big-endian hex. Formatting compares exact strings. Grid preserves negative zero and uses plain decimal notation even below 0.000001 so editable values can be copied without an exponent. The two intentional departures are pinned in the number fixture policy. Each exception records the exact Grid output as JSON in a TOML string. A newly matching answer or any other output fails the test.
 
 Run `cargo test -p grid-formats --test number_reference` for the number replay. Both suites verify the case digest, runtime lock digest, count, binding names, ordering and exception IDs in Rust. Only development dependencies use the replay crate.
+
+## Checking every set
+
+From the repository root, run the following with the pinned builds available locally.
+
+```sh
+for set in sort number date filter delimited; do
+  node "tools/reference-recorder/$set.mjs" --check || exit 1
+done
+```
+
+Use `--write` only for the set being deliberately updated. The delimited recorder also checks the interpreter and CSV module digests listed in its manifest. The [update policy](../../docs/spec.md#updating-the-offline-comparison-cases) covers changes to inputs, pins and expected answers.

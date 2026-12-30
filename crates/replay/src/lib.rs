@@ -48,6 +48,11 @@ pub fn verify(area: &str, names: &[&str]) {
     assert_eq!(manifest["area"].as_str(), Some(area));
     let lock = include_bytes!("../../../tools/reference-recorder/runtime.lock.json");
     assert_eq!(manifest["runtime_lock_sha256"].as_str().unwrap(), digest(lock));
+    let pins: Value = serde_json::from_slice(lock).unwrap();
+    for key in ["node", "icu", "cldr", "unicode"] {
+        let version = pins[key].as_str().unwrap();
+        assert_eq!(manifest[key].as_str(), Some(version), "{area}: {key}");
+    }
     let file = &manifest["files"]["cases.jsonl"];
     let lines = read(area, "cases.jsonl");
     assert_eq!(file["sha256"].as_str().unwrap(), digest(lines.as_bytes()));
@@ -62,6 +67,10 @@ pub fn verify(area: &str, names: &[&str]) {
         ids.insert(id);
         assert!(names.contains(&row["fn"].as_str().unwrap()), "unbound case {id}");
         assert_ne!(row.get("ok").is_some(), row.get("throws").is_some(), "{id}");
+        if let Some(error) = row.get("throws") {
+            let name = error.as_str().unwrap();
+            assert!(!name.trim().is_empty(), "empty error name for {id}");
+        }
         assert!(row.get("input").is_some() && row["tags"].is_array(), "{id}");
     }
     let exceptions = policy(area).differences;
